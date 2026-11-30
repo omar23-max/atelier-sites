@@ -793,7 +793,7 @@ function CanvasBoard({ onClose, X }) {
                 <button type="button" className={`is-main${panel === "image" || panel === "video" ? " is-on" : ""}`} onClick={() => (panel === "image" || panel === "video" ? togglePanel(panel) : togglePanel("image"))} title="Créer une image ou une vidéo (avec l'IA)" aria-label="Créer une image ou une vidéo">
                   <span>Créer image ou vidéo</span>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M11 3l1.6 4.4L17 9l-4.4 1.6L11 15l-1.6-4.4L5 9l4.4-1.6zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8zM6 15l.6 1.4L8 17l-1.4.6L6 19l-.6-1.4L4 17l1.4-.6z" fill="currentColor" />
+                    <path d="M11 3l1.6 4.4L17 9l-4.4 1.6L11 15l-1.6-4.4L5 9l4.4-1.6zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8zM6 15l.6 1.4L8 17l-1.4.6L6 19l-.6-1.4L4 17l1.4-.6z" fill="#facc15" />
                   </svg>
                 </button>
                 <button type="button" className={panel === "sections" ? "is-on" : ""} onClick={() => togglePanel("sections")} title="Section images" aria-label="Section images">
