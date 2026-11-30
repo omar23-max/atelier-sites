@@ -9,6 +9,7 @@ import { designById } from "./engine/designs.js";
 import { rebrand } from "./engine/texts.js";
 import { originalPhotoTargets } from "./studio-ui.jsx";
 import { IconDownload, IconGrid, IconHistory, IconReplace } from "./icons.jsx";
+import { avertissementRestes } from "./restes-ui.jsx";
 
 const pageName = new URLSearchParams(location.search).get("page") ?? "brouillon";
 const byId = sectionsIndex;
@@ -367,8 +368,10 @@ export function DownloadHtmlButton() {
   async function download() {
     const data = getPuck().appState.data;
     const originals = originalPhotoTargets(data.content ?? []).length;
-    if (originals && !confirm(`${originals} photo(s) d'origine du site d'inspiration ne seront pas incluses (elles ne doivent pas être publiées) : leurs emplacements seront vides.\nContinuer ?`))
-      return;
+    // Audit Gemini 6.2 : prévenir s'il reste des textes ou liens du site copié.
+    const restes = await avertissementRestes(data);
+    const avis = [originals && `${originals} photo(s) d'origine du site d'inspiration ne seront pas incluses (elles ne doivent pas être publiées) : leurs emplacements seront vides.`, restes].filter(Boolean);
+    if (avis.length && !confirm(`${avis.join("\n\n")}\nContinuer ?`)) return;
     setBusy(true);
     try {
       const { html, bilan } = await buildHtml(data);
@@ -410,6 +413,8 @@ export function DownloadZipButton() {
   async function download() {
     const data = getPuck().appState.data;
     const originals = originalPhotoTargets(data.content ?? []).length;
+    const restes = await avertissementRestes(data);
+    if (restes && !confirm(`${restes}\nContinuer ?`)) return;
     setBusy(true);
     try {
       const { html, bilan, files } = await buildHtml(data, { zip: true });

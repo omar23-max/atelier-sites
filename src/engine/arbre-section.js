@@ -234,7 +234,7 @@ export function applyValues(item, values) {
     const blocks = (props.blocks_element ?? []).map((b) => {
       const v = values[b.slot];
       return v
-        ? { ...b, ...(v.text != null ? { text: v.text } : {}), ...(v.image != null ? { image: v.image } : {}), ...(v.style != null ? { style: v.style } : {}) }
+        ? { ...b, ...(v.text != null ? { text: v.text } : {}), ...(v.image != null ? { image: v.image } : {}), ...(v.style != null ? { style: v.style } : {}), ...(v.link != null ? { link: v.link } : {}) } // lien : audit Gemini 6.1
         : b;
     });
     const ajouts = Array.isArray(props.atl_ajouts)

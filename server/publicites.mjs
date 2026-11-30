@@ -303,8 +303,7 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
   const file = join(dir, `${projet}.json`);
   if (req.method === "GET") {
     const d = await lireJson(file, { pubs: [] });
-    // Pub restée « en cours » depuis plus de 15 min (serveur redémarré) : signalée.
-    const vieux = Date.now() - 15 * 60 * 1000;
+    // Pub restée « en cours » alors qu'elle ne tourne plus ici (serveur redémarré) : signalée.
     const pubs = d.pubs
       .map((p) => (p.statut === "en cours" && !pubsEnCours.has(`${projet}:${p.id}`) && Date.parse(p.le) < Date.now() - 20000 ? { ...p, statut: "erreur", erreur: "Interrompue (serveur redémarré) : relance-la.", etape: null } : p))
       // Lot D (2026-11-24) : suivi de la pub dans le registre, distinct de l'état technique.

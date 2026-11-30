@@ -85,7 +85,7 @@ const court = (t, n = 200) => String(t ?? "").replace(/\s+/g, " ").trim().slice(
 export const norm = (t) =>
   String(t ?? "")
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")

@@ -756,6 +756,9 @@ function PaletteTool() {
       page.root.props.charte = { design: design.id, portee: P, ...opts, date: new Date().toISOString(), ...(over?.version ? { version: over.version } : {}) };
     }
     // Bilan avant d'écrire.
+    // Audit Gemini 6.3 (2026-11-30) : les espacements ne se mesurent qu'en vue
+    // Ordinateur (≥ 750 px) ; en vue mobile, le dire au lieu de ne rien faire en silence.
+    const vueMobile = Boolean(opts.espacements) && [...document.querySelectorAll("iframe")].some((f) => f.contentDocument?.querySelector("[data-atl-id]") && (f.contentWindow?.innerWidth ?? 9999) < 750);
     const parts = Object.entries(total).filter(([k]) => k !== "espacement").map(([k, n]) => `${k === "carte" ? "Cartes" : roleLabel(k)} : ${n}`);
     const lignes = [
       `${over?.version ? `Charte du projet, version ${over.version} : ` : ""}${P === "palette" ? "Palette" : P === "polices" ? "Couleurs et polices" : "Charte complète"} de ${design.id}.md`,
@@ -764,7 +767,7 @@ function PaletteTool() {
       opts.familles ? `• Polices : ${pol.titres ?? "?"} (titres), ${pol.texte ?? "?"} (texte).` : "• Polices : gardées.",
       P === "complete" ? `• Tailles des textes : ${opts.typo && !opts.proportions ? "celles de la charte (ordinateur et téléphone)" : "gardées (proportions de la page)"}.` : null,
       parts.length ? `• Éléments qui suivent la charte : ${parts.join(", ")}.` : P !== "palette" ? "• Aucun élément reconnu (sections du catalogue : couleurs et polices seulement)." : null,
-      opts.espacements ? `• Espacements (${{ serre: "serré", moyen: "moyen", aere: "aéré" }[opts.espacements]}) : ${total.espacement ? `${total.espacement} section(s) trop serrée(s) complétée(s) sur ordinateur` : "aucune section trop serrée"} ; les sections plus aérées sont gardées, le téléphone n'est pas touché.` : null,
+      vueMobile ? "• Espacements : non calculés en vue mobile (passe en vue Ordinateur pour les appliquer)." : opts.espacements ? `• Espacements (${{ serre: "serré", moyen: "moyen", aere: "aéré" }[opts.espacements]}) : ${total.espacement ? `${total.espacement} section(s) trop serrée(s) complétée(s) sur ordinateur` : "aucune section trop serrée"} ; les sections plus aérées sont gardées, le téléphone n'est pas touché.` : null,
       P !== "palette" ? (E ? "• Tes retouches de style sur ces éléments sont effacées." : "• Tes retouches de style sont gardées (elles passent devant la charte).") : null,
       "",
       "Une copie de sécurité est faite avant (Historique pour revenir). Appliquer ?",

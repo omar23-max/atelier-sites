@@ -1,16 +1,12 @@
 // API de l'atelier (/api/…, /partage, /imports) : pages, projets, designs,
 // templates, médias, Canvas, corbeille, demandes, IA… Sortie de
 // vite.config.js le 2026-11-17 (audit T6), code inchangé.
-import { defineConfig, loadEnv } from "vite";
-import { createClient } from "@supabase/supabase-js";
-import react from "@vitejs/plugin-react";
+import { loadEnv } from "vite";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
 import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture } from "./commun.mjs";
 const jsonOut = json;
 import { empreinte, statutFondations } from "../src/engine/fondations-etat.js";
@@ -985,7 +981,7 @@ ${contexteProjet(pj, { limite: 12000 }).texte}`;
                 posterSrc = pst;
               }
             }
-            const src = `${u.origin === "http://x" ? "" : ""}${v}`;
+            const src = v;
             const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#000}video{width:100%;height:100%;object-fit:contain;display:block;background:#000}</style></head><body><video controls playsinline preload="metadata" ${posterSrc ? `poster="${esc(posterSrc)}" src="${esc(src)}"` : `src="${esc(src)}#t=0.3"`}></video></body></html>`;
             res.statusCode = 200;
             res.setHeader("Content-Type", "text/html; charset=utf-8");

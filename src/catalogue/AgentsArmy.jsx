@@ -143,8 +143,6 @@ export function AgentsArmy({ espace = null }) {
     setVue("consigne");
     if (consigne == null) {
       return chargerConsigne(false);
-      const r = await fetch(`/api/agents/${cur}/consigne`);
-      setConsigne(r.ok ? await r.text() : "");
     }
   }
   useEffect(() => {

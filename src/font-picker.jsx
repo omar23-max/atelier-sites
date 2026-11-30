@@ -43,7 +43,7 @@ async function isOnGoogle(name) {
 }
 
 const SAMPLE = "Aa Bb 123 — Ton titre";
-const fold = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const fold = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function FontPicker({ label, value, designFont, onChange }) {
   const [open, setOpen] = useState(false);

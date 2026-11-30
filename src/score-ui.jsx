@@ -10,6 +10,7 @@ import { showSlot } from "./slot-picker.jsx";
 import { slotStore, useSlotStore } from "./engine/missing-slots.jsx";
 import { zoneOfFamilies } from "./engine/zones.js";
 import { localFidelity } from "./engine/fidelite.js";
+import { RestesCheck } from "./restes-ui.jsx";
 import { runDesignCheck, KIND_LABEL } from "./engine/design-check.js";
 
 const sectionsById = sectionsIndex;
@@ -510,6 +511,7 @@ export function ScorePanel() {
           <Beliefs result={result} onAdd={(type, index) => insertAt(getPuck, type, index)} />
           <TextChecks items={result.texts} />
           <FoundationsCheck data={data} />
+          <RestesCheck data={data} onShow={(id) => showSection(getPuck, id)} />
           <DesignCheck data={data} />
           {addable.length > 0 && (
             <>

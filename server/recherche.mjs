@@ -664,7 +664,7 @@ export async function rechercheRoute(req, res, parts, { root, readBody, json }) 
     let projet = String(b.projet ?? "");
     if (b.nouveau) {
       const nom = String(b.nouveau).trim().slice(0, 80);
-      projet = nom.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+      projet = nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
       if (!nom || !/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet)) return json(res, 400, { error: "Donne un nom au nouveau projet." });
       if (existsSync(join(root, "projets", `${projet}.json`))) return json(res, 409, { error: `Le projet « ${nom} » existe déjà : choisis-le dans la liste.` });
       await writeAtomic(join(root, "projets", `${projet}.json`), JSON.stringify({ id: projet, nom, produit: court(p.produitConcret || p.sujet, 120), description: "", creeLe: new Date().toISOString() }, null, 2) + "\n");

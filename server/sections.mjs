@@ -1,9 +1,5 @@
 // Liste des sections servie par /api/sections-data (cache, ETag, mise à jour
 // quand un dossier sections/<id>/ change). Sorti de vite.config.js le 2026-11-17.
-import { defineConfig, loadEnv } from "vite";
-import { createClient } from "@supabase/supabase-js";
-import react from "@vitejs/plugin-react";
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 
@@ -18,9 +14,8 @@ function envoyerGz(req, res, body) {
   return res.end(gunzipSync(body));
 }
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, normalize } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters } from "./commun.mjs";
 
 export function sectionsBundle() {

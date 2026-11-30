@@ -2975,15 +2975,6 @@ const writeStyle = (d) =>
     .filter(([, v]) => v !== "" && v != null)
     .map(([k, v]) => `${k}:${v}`)
     .join(";");
-const FONT_CHOICES = [
-  { value: "", label: "D'origine" },
-  { value: "var(--atl-font-heading, inherit)", label: "Police des titres" },
-  { value: "var(--atl-font-body, inherit)", label: "Police du texte" },
-];
-const toHex = (c) => {
-  const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(c ?? "");
-  return m ? `#${[m[1], m[2], m[3]].map((v) => Number(v).toString(16).padStart(2, "0")).join("")}` : "#000000";
-};
 
 function Seg({ value, options, onChange }) {
   return (
@@ -3080,46 +3071,6 @@ function CopySectionSettings({ item, onBack, onChange, onAiTexts, onAiDesign, on
       <button type="button" className="atl-aibtn-wide" onClick={onAiTexts}>
         ✨ Retravailler avec l'IA…
         <small>Textes, images ou design de la section</small>
-      </button>
-    </div>
-  );
-}
-
-// « Reconstruire avec l'IA » pour une section du catalogue : consigne et image
-// de référence facultative (la même chose que pour les sections copiées).
-function RebuildBox({ onRebuild }) {
-  const [prompt, setPrompt] = useState("");
-  const [ref, setRef] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const readRef = (file) => {
-    const r = new FileReader();
-    r.onload = () => setRef(r.result);
-    r.readAsDataURL(file);
-  };
-  return (
-    <div className="atl-aibox">
-      <p className="atl-aibox__title">✨ Reconstruire avec l'IA</p>
-      <p className="atl-aibox__hint">Dis ce qui doit changer, et montre un exemple si tu veux : l'IA redessine cette section.</p>
-      <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="ex. Comme sur l'image · 3 colonnes au lieu de 2 · Plus aéré" />
-      <label className="atl-aibox__ref">
-        {ref ? <img src={ref} alt="" /> : <span>+ Image de référence (facultatif)</span>}
-        <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && readRef(e.target.files[0])} />
-      </label>
-      <button
-        type="button"
-        className="atl-aibox__go"
-        disabled={busy || (!prompt.trim() && !ref)}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await onRebuild(prompt.trim() || "Redessine cette section comme sur l'image de référence, en gardant ses textes et ses images.", ref);
-          } catch (e) {
-            setBusy(false);
-            alert(e.message);
-          }
-        }}
-      >
-        {busy ? "Reconstruction en cours (30 à 90 s)…" : "Reconstruire la section"}
       </button>
     </div>
   );

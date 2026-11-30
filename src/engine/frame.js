@@ -119,4 +119,4 @@ export function frameCss(section, props, scope, { pageBackground = null, imageUr
   return rules.join("\n");
 }
 
-export const safeAnchor = (a) => String(a ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/^#/, "").replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+export const safeAnchor = (a) => String(a ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/^#/, "").replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
