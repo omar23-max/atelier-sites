@@ -115,6 +115,10 @@ class Faits {
     this.blocked = [];
   }
   add(n, kind, unit = null, origin = "texte") {
+    // Audit F04 (2026-11-30) : quand la fiche d'offre donne des prix, elle seule
+    // autorise un montant ; un vieux texte (offre, message, cartes) n'autorise
+    // plus « Prix 30 $ » si la fiche dit 99 CAD.
+    if (this.argentFiche && origin === "texte" && kind === "argent") return;
     const key = base(n, unit);
     if (!this.map.has(key)) this.map.set(key, []);
     this.map.get(key).push({ kind: kind || null, u: unit?.u ?? null, origin });
@@ -168,10 +172,12 @@ function addFacts(faits, v, path = []) {
 export function knownNumbers(project, root = {}) {
   const f = project?.fondations ?? {};
   const faits = new Faits();
+  const deFiche = faitsDeFiche(project?.offreFiche);
+  faits.argentFiche = deFiche.some((x) => x.nature === "argent");
   addFacts(faits, { reponses: withoutResearch(f.reponses), message: f.message, contenus: f.contenus?.[root.pageType], offre: project?.offre, produit: project?.produit, description: project?.description, infos: root.infos, fiche: root.produit });
   // Fiche d'offre (F09) : prix, prix par unité, remises, quantités, garantie
   // calculés ou saisis dans la fiche = chiffres autorisés.
-  for (const fait of faitsDeFiche(project?.offreFiche)) {
+  for (const fait of deFiche) {
     const n = numberOf(String(fait.valeur));
     if (n != null) faits.add(n, fait.nature, unitOf(` ${fait.unite ?? ""}`, ""), "fait");
   }

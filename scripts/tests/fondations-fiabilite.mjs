@@ -38,6 +38,17 @@ num("N10", "Un nombre sans nature n'autorise pas toute unité", { fondations: { 
 num("N11", "1 g validé couvre 1000 mg (conversion sûre)", { fondations: { faits: [fait("1", "g", "dose")] } }, "Dose 1000 mg", false);
 num("N12", "2 semaines validées couvrent 14 jours", { fondations: { faits: [fait("2", "semaines", "duree")] } }, "Essai 14 jours", false);
 num("N13", "Un prix « 49 » de l'offre couvre « 49 $ »", { offre: { prix: "49" } }, "Seulement 49 $", false);
+// Audit ChatGPT du 2026-11-27 (lot 2 du 2026-11-30)
+const ficheCad = { devise: "CAD", packs: [{ quantite: 1, prix: 99 }] };
+num("PRIX01", "Fiche à 99 CAD : l'ancien « Prix 30 $ » du texte d'offre reste signalé", { offreFiche: ficheCad, offre: { texte: "Prix 30 $" } }, "Prix 30 $", true);
+num("PRIX02", "Fiche à 99 CAD : 99 $ est autorisé", { offreFiche: ficheCad, offre: { texte: "Prix 30 $" } }, "Seulement 99 $", false);
+{
+  const { contexteProjet } = await imp("src/engine/contexte-projet.js");
+  const c1 = contexteProjet({ nom: "zz", fondations: { resultats: { avatars: ["Mélanie, maman de trois enfants"], objections: ["Est-ce que ça arrive à temps ?"] } } });
+  check("CTX01", "Un avatar et une objection retenus arrivent dans le contexte des agents", [true, true], [c1.texte.includes("Mélanie"), c1.texte.includes("arrive à temps")]);
+  const c2 = contexteProjet({ nom: "zz", fondations: { mecanismes: [{ id: "m1", nom: "Méca", statut: "etaye" }], mecanismeChoisi: "m1" } });
+  check("CTX02", "Un mécanisme « étayé » (etaye) n'est plus transmis comme hypothèse", "étayé par des preuves", c2.data.decide?.mecanismeChoisi?.statut);
+}
 num("N14", "« 49 $ US » validé couvre « $49 »", { fondations: { faits: [fait("49", "$ US", "argent")] } }, "Only $49", false);
 num("N15", "Garantie 30 jours écrite dans l'offre couvre 30 jours", { offre: { garantie: "Satisfait ou remboursé 30 jours" } }, "Garantie 30 jours", false);
 num("N16", "Un fait validé l'emporte sur un « à confirmer » identique", { fondations: { faits: [fait("30", "jours", "duree", "a-confirmer"), fait("30", "jours", "duree")] } }, "Garantie 30 jours", false);

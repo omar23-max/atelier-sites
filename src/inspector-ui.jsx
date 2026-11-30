@@ -4361,6 +4361,25 @@ function genreAvis(t) {
   if (/^[“"«„]/.test(s) && s.length > 30) return "citation";
   return null;
 }
+// Audit F06 (2026-11-30) : un avis SANS guillemets passait. Dans une section
+// qui contient déjà un avis repéré (signature, citation) ou dont le nom / les
+// emplacements parlent d'avis, un texte long à la première personne du
+// singulier (« I », « my », « j'ai », « mon »…) est aussi mis de côté.
+const PREMIERE_PERSONNE = /(?<!\p{L})(?:i|i'm|i’m|i've|i’ve|my|me|myself|j'ai|j’ai|je|j'|j’|mon|ma|mes|moi)(?!\p{L})/iu;
+const MOT_AVIS = /review|testimonial|temoign|témoign|avis|quote|citation/i;
+function avisDeSection(tous, label) {
+  const deja = tous.some((x) => genreAvis(x.text));
+  const nomAvis = MOT_AVIS.test(String(label ?? ""));
+  return (x) => {
+    const g = genreAvis(x.text);
+    if (g) return g;
+    const s = sansBalises(x.text);
+    if (s.length < 40) return null;
+    if (MOT_AVIS.test(String(x.id ?? "")) || MOT_AVIS.test(String(x.role ?? ""))) return "citation";
+    if ((deja || nomAvis) && PREMIERE_PERSONNE.test(s)) return "citation";
+    return null;
+  };
+}
 const CONSIGNE_AVIS = { citation: "[À REMPLACER : avis client réel, tel qu'il a été écrit]", signature: "[Prénom du client · achat vérifié]" };
 
 function FillFromFoundations({ content, root, onApply }) {
@@ -4389,8 +4408,9 @@ function FillFromFoundations({ content, root, onApply }) {
       .filter((b) => b.champs.length);
     const pourquoi = briefs.length ? "" : !all.length ? "" : all.every((b) => b.key === "temoignages") ? "avis clients : à placer à la main, jamais écrits par l'IA" : "contenu encore marqué [À VALIDER] ou [MANQUE] dans les Fondations";
     const tous = byId[item.type] ? aiTargets(item).texts : [];
-    const avis = tous.filter((x) => genreAvis(x.text));
-    const texts = tous.filter((x) => !genreAvis(x.text));
+    const genre = avisDeSection(tous, label);
+    const avis = tous.filter((x) => genre(x)).map((x) => ({ ...x, genre: genre(x) }));
+    const texts = tous.filter((x) => !genre(x));
     return { id: item.props.id, item, label, nav, briefs, pourquoi, texts, avis };
   });
   // Nombres connus du projet : tout chiffre « qui engage » écrit par l'IA et
@@ -4420,7 +4440,7 @@ function FillFromFoundations({ content, root, onApply }) {
       for (const job of jobs) {
         // Avis d'origine : jamais réécrits par l'IA, remplacés par une consigne visible.
         if (job.avis?.length) {
-          onApply(job.id, Object.fromEntries(job.avis.map((x) => [x.id, { text: CONSIGNE_AVIS[genreAvis(x.text)] }])));
+          onApply(job.id, Object.fromEntries(job.avis.map((x) => [x.id, { text: CONSIGNE_AVIS[x.genre ?? genreAvis(x.text) ?? "citation"] }])));
           avisMis += job.avis.length;
         }
         const enAngle = angle && isAngleZone(job.item);

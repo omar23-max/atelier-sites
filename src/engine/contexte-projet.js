@@ -82,6 +82,13 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
   // 2026-11-25 : 6 000 caractères pour Amazon et Reddit (les avis collés s'ajoutent à la fin).
   const collectes = Object.fromEntries(Object.entries(rep).filter(([k, v]) => /^collecte/.test(k) && realText(v)).map(([k, v]) => [k, court(v, /^collecte(Amazon|Reddit)$/.test(k) ? 6000 : 2500)]));
   const notes = (rep.notesAgents ?? []).map((n) => court(n.texte, 700));
+  // Audit F03 (2026-11-30) : la recherche retenue (avatars, douleurs,
+  // objections, mots des clients triés dans les Fondations) suit vers les
+  // agents suivants. Observations de marché, pas des preuves du produit.
+  const res = f.resultats && typeof f.resultats === "object" ? f.resultats : {};
+  const liste = (v, n, max) => (Array.isArray(v) ? v : realText(v) ? [v] : []).map((x) => (typeof x === "string" ? x : x?.texte ?? JSON.stringify(x))).filter((x) => realText(x)).slice(0, n).map((x) => court(x, max));
+  const retenue = { avatars: liste(res.avatars, 6, 500), douleurs: liste(res.douleurs, 8, 400), objections: liste(res.objections, 8, 400), motsDesClients: liste(res.mots, 10, 300) };
+  for (const k of Object.keys(retenue)) if (!retenue[k].length) delete retenue[k];
   const commerciale = offreCommerciale(p.offreFiche);
   const faitsApprouves = (f.faits ?? []).filter((x) => x && x.etat === "valide").slice(0, 30).map((x) => ({ nature: x.nature, valeur: x.valeur, unite: x.unite || undefined, source: court(x.source, 200) }));
   const choix = f.mecanismeChoisi;
@@ -90,7 +97,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
   const mecanisme = choix?.aucun
     ? { aucun: true, consigne: "Pas de mécanisme pour ce produit : il se vend par son usage, son design ou son offre. N'invente aucune explication scientifique ni « secret » technique.", raison: choix.raison ? court(choix.raison, 300) : undefined }
     : meca
-    ? { nom: meca.nom, probleme: court(meca.ump, 600), solution: court(meca.ums, 600), croyance: meca.croyance ? court(meca.croyance, 400) : undefined, statut: meca.statut === "etayee" ? "étayé par des preuves" : "hypothèse (ne pas présenter comme prouvé)", limites: meca.limites ? court(meca.limites, 400) : undefined, interdits: meca.interdits ? court(meca.interdits, 400) : undefined, raisonDuChoix: typeof choix === "object" && choix.raison ? court(choix.raison, 300) : undefined }
+    ? { nom: meca.nom, probleme: court(meca.ump, 600), solution: court(meca.ums, 600), croyance: meca.croyance ? court(meca.croyance, 400) : undefined, statut: meca.statut === "etaye" || meca.statut === "etayee" ? "étayé par des preuves" : "hypothèse (ne pas présenter comme prouvé)", limites: meca.limites ? court(meca.limites, 400) : undefined, interdits: meca.interdits ? court(meca.interdits, 400) : undefined, raisonDuChoix: typeof choix === "object" && choix.raison ? court(choix.raison, 300) : undefined }
     : idMeca || undefined;
   const brief = f.brief && typeof f.brief === "object" ? Object.fromEntries(Object.entries(f.brief).filter(([, v]) => realText(typeof v === "string" ? v : JSON.stringify(v))).map(([k, v]) => [k, court(v, 500)])) : undefined;
   // Prix du texte d'offre absents de l'offre commerciale : conflit signalé.
@@ -119,6 +126,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
     ["brief", brief && Object.keys(brief).length ? { ...brief, note: "Brief de campagne enregistré : cadre par défaut, qu'une campagne précise peut spécialiser." } : undefined],
     ["marque", p.marque ? { nom: p.marque.nom, couleurs: p.marque.couleurs, polices: p.marque.polices, ton: p.marque.ton ?? rep.ton, logos: (p.marque.logos ?? []).length || undefined } : rep.ton ? { ton: rep.ton } : undefined],
     ["client", Object.keys(client).length ? client : undefined],
+    ["rechercheRetenue", Object.keys(retenue).length ? { ...retenue, note: "Recherche client triée et retenue dans les Fondations : public prioritaire, douleurs, objections et mots des clients à utiliser. Ce sont des observations de marché, pas des preuves pour ce produit (aucun avis, chiffre ou résultat à en tirer)." } : undefined],
     ["aVerifier", aVerifier.length ? aVerifier.slice(0, 40) : undefined],
     ["recherche", recherche.length || Object.keys(collectes).length || notes.length ? { avertissement: "Recherche : vidéos concurrentes, mots des clients collés (Amazon, Reddit, avis), notes d'agents. Observations et inspiration ; ne prouvent RIEN pour notre produit.", videos: recherche.length ? recherche : undefined, motsDesClients: Object.keys(collectes).length ? collectes : undefined, notesAgents: notes.length ? notes : undefined } : undefined],
   ].filter(([, v]) => v !== undefined);
@@ -126,7 +134,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
   const data = Object.fromEntries(rubriques);
   let json = JSON.stringify(data, null, 1);
   const retirees = [];
-  for (const nom of ["recherche", "client", "marque", "brief", "aVerifier"]) {
+  for (const nom of ["recherche", "client", "rechercheRetenue", "marque", "brief", "aVerifier"]) {
     if (json.length <= limite) break;
     if (data[nom] === undefined) continue;
     delete data[nom];

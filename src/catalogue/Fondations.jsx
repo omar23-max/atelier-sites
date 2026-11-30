@@ -774,7 +774,14 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
       if (k === "objection") {
         // « objection → réponse » ou « Objection : … Réponse : … ».
         const [o, r] = texte.replace(/^\s*objection\s*:\s*/i, "").split(/\s*(?:→|->|\bR[ée]ponse\s*:)\s*/i);
-        if (annule) return setMsg({ ...m, objections: m.objections.map((x) => (x.objection === o ? { objection: "", reponse: "" } : x)) }), true;
+        if (annule) {
+          // Audit F07 (2026-11-30) : objection ET réponse doivent être encore
+          // celles ajoutées ; une réponse corrigée depuis n'est jamais effacée.
+          const i = m.objections.findIndex((x) => String(x.objection).trim() === String(o ?? texte).trim());
+          if (i < 0) return true;
+          if (String(m.objections[i].reponse ?? "").trim() !== String(r ?? "").trim()) return dejaModifie();
+          return setMsg({ ...m, objections: m.objections.map((x, j) => (j === i ? { objection: "", reponse: "" } : x)) }), true;
+        }
         const i = m.objections.findIndex((x) => !x.objection.trim());
         if (i < 0) return "choisir";
         return setMsg({ ...m, objections: m.objections.map((x, j) => (j === i ? { objection: o ?? texte, reponse: r ?? "" } : x)) }), true;
@@ -831,7 +838,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
     const m = normalizeMessage(msg);
     const avant = m.objections[i];
     setMsg({ ...m, objections: m.objections.map((x, j) => (j === i ? { objection: choixObj.o, reponse: choixObj.r } : x)) });
-    maj(b.id, { statut: "accepté", champ: "message.objection", ajoute: texteDe(b).trim(), remplace: { index: i, avant }, decideLe: new Date().toISOString() });
+    maj(b.id, { statut: "accepté", champ: "message.objection", ajoute: texteDe(b).trim(), remplace: { index: i, avant, pose: { objection: choixObj.o, reponse: choixObj.r } }, decideLe: new Date().toISOString() });
     setChoixObj(null);
   }
   // « Annuler » sûr (avis ChatGPT, 2026-11-26) : on ne défait une proposition
@@ -842,8 +849,12 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
     setErr(null);
     if (b.remplace && setMsg) {
       const m = normalizeMessage(msg);
-      const [o] = decoupe(String(b.ajoute ?? ""));
-      if (String(m.objections[b.remplace.index]?.objection ?? "").trim() !== String(o ?? b.ajoute ?? "").trim()) return dejaModifie();
+      const [o, r] = decoupe(String(b.ajoute ?? ""));
+      // Audit F07 : on compare l'objection ET la réponse posées (une réponse
+      // corrigée depuis bloque l'annulation au lieu d'être effacée).
+      const pose = b.remplace.pose ?? { objection: o ?? b.ajoute ?? "", reponse: r ?? "" };
+      const cur = m.objections[b.remplace.index] ?? {};
+      if (String(cur.objection ?? "").trim() !== String(pose.objection ?? "").trim() || String(cur.reponse ?? "").trim() !== String(pose.reponse ?? "").trim()) return dejaModifie();
       setMsg({ ...m, objections: m.objections.map((x, j) => (j === b.remplace.index ? b.remplace.avant : x)) });
       maj(b.id, { statut: "proposé", ajoute: undefined, remplace: undefined, decideLe: undefined });
       return;

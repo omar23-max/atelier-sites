@@ -8,9 +8,10 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { controlesFiche } from "../src/engine/offre-fiche.js";
 
 export const PHASES = [
-  { id: "client", titre: "Produit et recherche client", etapes: ["produit", "recherche"], prefixes: ["role", "usage", "qui", "douleur", "echec", "resultats.", "curiosite", "aggravation"], arret: "Trie les propositions (produit, douleurs, mots des clients, objections) : ajoute ce qui est juste, rejette le reste." },
+  { id: "client", titre: "Produit et recherche client", etapes: ["produit", "recherche"], prefixes: ["role", "usage", "qui", "douleur", "echec", "resultats.", "curiosite", "aggravation", "collecte"], arret: "Trie les propositions (produit, douleurs, mots des clients, objections) : ajoute ce qui est juste, rejette le reste." },
   { id: "offre", titre: "Offre et mécanisme", etapes: ["offre", "mecanisme"], prefixes: ["offre", "offreFiche"], arret: "Vérifie la fiche d'offre (prix, packs, garantie), trie les propositions, puis choisis une piste de mécanisme ou « Pas de mécanisme pour ce produit »." },
   { id: "discours", titre: "Message, angles et brief", etapes: ["message", "angles", "brief"], prefixes: ["message.", "brief."], arret: "Trie les propositions du message et du brief, puis coche les angles à tester." },
 ];
@@ -34,11 +35,15 @@ async function etat(root, projet) {
   const journal = await lireJson(fichierJournal(root, projet), { runs: [] });
   const prep = await lireJson(join(root, "projets-rapports", projet, "_preparations.json"), []);
   const aTrier = (ph) => brouillons.filter((b) => b.statut === "proposé" && ph.prefixes.some((x) => String(b.champ ?? "").startsWith(x))).length;
-  const faite = (ph) => ph.etapes.every((e) => prep.some((x) => x.etape === e && !x.erreur && !x.enCours));
+  // Audit F08 (2026-11-30) : une préparation dont la réponse n'a pas pu être
+  // lue (sansJson) n'est pas « faite » : elle est à relancer.
+  const faite = (ph) => ph.etapes.every((e) => prep.some((x) => x.etape === e && !x.erreur && !x.enCours && !x.sansJson));
+  // Fiche d'offre : des packs ET aucune erreur (prix manquant, devise…).
+  const erreursFiche = controlesFiche(p.offreFiche).filter((x) => x.niveau === "erreur");
   const decisions = {
     client: true,
     offre: true,
-    discours: Boolean(f.mecanismeChoisi) && Boolean(p.offreFiche?.packs?.length),
+    discours: Boolean(f.mecanismeChoisi) && Boolean(p.offreFiche?.packs?.length) && !erreursFiche.length,
   };
   const run = journal.runs[0] ?? null;
   if (run && run.statut === "en cours" && !actifs.has(projet)) run.statut = "interrompu";
@@ -49,7 +54,7 @@ async function etat(root, projet) {
     let bloque = null;
     if (avant && !avant.faite) bloque = `Termine d'abord « ${avant.titre} ».`;
     else if (avant && avant.aTrier) bloque = `Trie d'abord les ${avant.aTrier} proposition(s) de « ${avant.titre} ».`;
-    else if (!decisions[ph.id]) bloque = !f.mecanismeChoisi ? "Choisis d'abord une piste de mécanisme, ou « Pas de mécanisme pour ce produit » (étape Message central)." : "Remplis d'abord la fiche d'offre (packs et prix).";
+    else if (!decisions[ph.id]) bloque = !f.mecanismeChoisi ? "Choisis d'abord une piste de mécanisme, ou « Pas de mécanisme pour ce produit » (étape Message central)." : !p.offreFiche?.packs?.length ? "Remplis d'abord la fiche d'offre (packs et prix)." : `Corrige d'abord la fiche d'offre : ${erreursFiche[0].texte}`;
     phases.push({ id: ph.id, titre: ph.titre, etapes: ph.etapes, arret: ph.arret, faite: faite(ph), aTrier: aTrier(ph), enCours, bloque, cout: Math.round(ph.etapes.length * COUT_ETAPE * 100) / 100 });
   }
   return { phases, run };
