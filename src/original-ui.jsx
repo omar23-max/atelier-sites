@@ -438,14 +438,17 @@ function PhonePane({ getData, canvas }) {
 
 // Même largeur d'écran et même zoom que l'aperçu de Puck.
 function usePreviewSize(canvas) {
-  const [size, setSize] = useState({ width: 1440, scale: 1, height: 800 });
+  const [size, setSize] = useState({ width: 1440, scale: 1, height: 800, top: 0, frameH: 0 });
   useEffect(() => {
     const measure = () => {
       const frame = canvas.querySelector('[class*="PuckPreview"] iframe, iframe');
       const width = frame?.offsetWidth || 1440;
-      const shown = frame?.getBoundingClientRect().width || width;
-      const next = { width, scale: shown / width || 1, height: canvas.clientHeight };
-      setSize((s) => (s.width === next.width && Math.abs(s.scale - next.scale) < 0.001 && s.height === next.height ? s : next));
+      const rect = frame?.getBoundingClientRect();
+      const shown = rect?.width || width;
+      // top / frameH : place et hauteur de la page à modifier, pour poser la
+      // page d'origine exactement à la même hauteur dans la vue côte à côte.
+      const next = { width, scale: shown / width || 1, height: canvas.clientHeight, top: Math.round(rect?.top ?? 0), frameH: frame?.offsetHeight || 0 };
+      setSize((s) => (s.width === next.width && Math.abs(s.scale - next.scale) < 0.001 && s.height === next.height && s.top === next.top && s.frameH === next.frameH ? s : next));
     };
     measure();
     const timer = setInterval(measure, 400);
@@ -459,14 +462,106 @@ function usePreviewSize(canvas) {
 const ratioOf = (w) => w.scrollY / Math.max(1, w.document.documentElement.scrollHeight - w.innerHeight);
 const scrollToRatio = (w, r) => w.scrollTo(0, r * Math.max(0, w.document.documentElement.scrollHeight - w.innerHeight));
 
+// Défilement section par section (2026-11-30) : les deux pages n'ont pas les
+// mêmes hauteurs de sections, la proportion seule les décale. On cherche des
+// repères communs aux deux pages — identifiant de section Shopify
+// (template--…__…), même image (nom de fichier), même titre — et on fait
+// correspondre les positions entre deux repères (interpolation linéaire).
+const normTexte = (s) =>
+  String(s ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+function reperesDe(doc) {
+  const out = new Map(); // clé -> positions (px depuis le haut de la page)
+  const sy = doc.defaultView?.scrollY ?? 0;
+  const add = (k, el) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    const list = out.get(k) ?? [];
+    list.push(r.top + sy);
+    out.set(k, list);
+  };
+  for (const el of doc.querySelectorAll("h1, h2, h3, h4, img, [class*='template--'], [id*='template--']")) {
+    if (el.tagName === "IMG") {
+      const src = el.currentSrc || el.getAttribute("src") || "";
+      if (/^data:/.test(src)) continue;
+      const nom = src.split(/[?#]/)[0].split("/").pop().replace(/_(\d+x\d*|\d*x\d+)(?=\.)/, "").replace(/^[0-9a-f]{8,}-/, "");
+      if (nom.length > 6) add(`i:${nom}`, el);
+      continue;
+    }
+    if (/^H\d$/.test(el.tagName)) {
+      const t = normTexte(el.textContent).slice(0, 60);
+      if (t.length >= 10) add(`t:${t}`, el);
+    }
+    const tok = `${el.getAttribute("class") ?? ""} ${el.id ?? ""}`.match(/template--\d+__\w+/);
+    if (tok) add(`s:${tok[0]}`, el);
+  }
+  return out;
+}
+// Paires (y copie, y original), dans l'ordre des deux pages.
+function pairesRepères(copyDoc, origDoc) {
+  const a = reperesDe(copyDoc);
+  const b = reperesDe(origDoc);
+  let pairs = [];
+  for (const [k, ya] of a) {
+    const yb = b.get(k);
+    if (!yb) continue;
+    // Une section : son haut. Une image ou un titre : seulement s'il est unique des deux côtés.
+    if (k.startsWith("s:")) pairs.push([Math.min(...ya), Math.min(...yb)]);
+    else if (ya.length === 1 && yb.length === 1) pairs.push([ya[0], yb[0]]);
+  }
+  pairs.sort((p, q) => p[0] - q[0]);
+  if (pairs.length > 400) pairs = pairs.filter((_, i) => i % Math.ceil(pairs.length / 400) === 0);
+  // Plus longue suite croissante des deux côtés : un repère qui « croise » est écarté.
+  const n = pairs.length;
+  const len = new Array(n).fill(1);
+  const prev = new Array(n).fill(-1);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < i; j++)
+      if (pairs[j][0] < pairs[i][0] && pairs[j][1] < pairs[i][1] && len[j] + 1 > len[i]) {
+        len[i] = len[j] + 1;
+        prev[i] = j;
+      }
+  let best = len.indexOf(Math.max(0, ...len));
+  const keep = [];
+  while (best >= 0) keep.unshift(pairs[best]), (best = prev[best]);
+  const hA = copyDoc.documentElement.scrollHeight;
+  const hB = origDoc.documentElement.scrollHeight;
+  return [[0, 0], ...keep.filter(([x, y]) => x > 0 && y > 0 && x < hA && y < hB), [hA, hB]];
+}
+// Position y d'une page vers l'autre (from 0 = copie, 1 = original).
+function convertir(pairs, y, from) {
+  const to = 1 - from;
+  for (let i = 1; i < pairs.length; i++) {
+    const p = pairs[i - 1];
+    const q = pairs[i];
+    if (y <= q[from] || i === pairs.length - 1) {
+      const span = q[from] - p[from];
+      const t = span > 0 ? Math.min(1, Math.max(0, (y - p[from]) / span)) : 0;
+      return p[to] + t * (q[to] - p[to]);
+    }
+  }
+  return y;
+}
+
 // « Original » = la page EN LIGNE, à son adresse web (2026-11-08) : rendue par
 // le serveur (scripts/original-live.mjs, les sites refusent d'être affichés
 // dans un cadre) puis servie par l'atelier, scripts coupés. Refaite au plus
 // toutes les 6 h, ou avec « Actualiser ». La capture faite à l'import reste
 // visible avec « Voir la capture ».
 function OriginalView({ importSource, info, canvas, split = false }) {
-  const { width, scale, height } = usePreviewSize(canvas);
-  const frameHeight = (height - 40) / scale;
+  const { width, scale, height, top, frameH } = usePreviewSize(canvas);
+  // Côte à côte : même hauteur et même place que la page à modifier (le
+  // bandeau d'adresse passe en bas, il ne décale plus la page d'origine).
+  const paneRef = useRef(null);
+  const [paneTop, setPaneTop] = useState(0);
+  useEffect(() => {
+    if (split && paneRef.current) setPaneTop(Math.round(paneRef.current.getBoundingClientRect().top));
+  }, [split, top, height]);
+  const frameHeight = split && frameH ? frameH : (height - 40) / scale;
   const frameRef = useRef(null);
   const [mode, setMode] = useState(info.url ? "live" : "capture");
   const [nonce, setNonce] = useState(0); // « Actualiser » : nouveau rendu de la page en ligne
@@ -508,26 +603,46 @@ function OriginalView({ importSource, info, canvas, split = false }) {
       // cachée pendant ce temps (sans hauteur) : la position lui est appliquée
       // juste après son retour, en revenant sur « Modifiable ».
       let ratio = start;
-      let lastCopy = ratioOf(pw);
+      let pairs = null;
+      let pairsAt = 0;
+      // -10 : au premier passage, la copie « a bougé » et l'original se cale dessus.
+      let lastCopyY = -10;
+      let lastOrigY = ow.scrollY;
       // (Au retour, la page d'origine est déjà retirée : on garde la dernière
       // position relevée tant qu'elle était affichée.)
       const poll = setInterval(() => {
         if (!frame.isConnected || !(ow.document?.documentElement?.scrollHeight > ow.innerHeight)) return;
-        // Côte à côte (« Édition + originale ») : les deux pages défilent ensemble.
+        // Côte à côte (« Édition + originale ») : les deux pages défilent
+        // ensemble, section par section (repères communs), sinon en proportion.
         if (split) {
           const w = copy();
           if (!w) return;
-          const c = ratioOf(w);
-          if (Math.abs(c - lastCopy) > 0.002) {
-            lastCopy = c;
-            ratio = c;
-            return scrollToRatio(ow, c);
+          const now = Date.now();
+          if (now - pairsAt > 1500) {
+            pairsAt = now;
+            try {
+              pairs = pairesRepères(w.document, ow.document);
+            } catch {
+              pairs = null;
+            }
           }
-          const o = ratioOf(ow);
-          if (Math.abs(o - ratio) > 0.002) {
-            ratio = o;
-            scrollToRatio(w, o);
-            lastCopy = ratioOf(w);
+          const ok = pairs && pairs.length > 2;
+          // Ligne de lecture : le quart haut de l'écran.
+          const ref = (x) => x.innerHeight * 0.25;
+          if (Math.abs(w.scrollY - lastCopyY) > 2) {
+            lastCopyY = w.scrollY;
+            ratio = ratioOf(w);
+            if (ok) ow.scrollTo(0, convertir(pairs, w.scrollY + ref(w), 0) - ref(ow));
+            else scrollToRatio(ow, ratio);
+            lastOrigY = ow.scrollY;
+            return;
+          }
+          if (Math.abs(ow.scrollY - lastOrigY) > 2) {
+            lastOrigY = ow.scrollY;
+            if (ok) w.scrollTo(0, convertir(pairs, ow.scrollY + ref(ow), 1) - ref(w));
+            else scrollToRatio(w, ratioOf(ow));
+            lastCopyY = w.scrollY;
+            ratio = ratioOf(w);
           }
           return;
         }
@@ -544,8 +659,8 @@ function OriginalView({ importSource, info, canvas, split = false }) {
     return () => (clearInterval(timer), detach());
   }, [canvas, src, split]);
   return (
-    <div className={`atl-original-pane${split ? " is-split" : ""}`}>
-      <div className="atl-original-pane__note">
+    <div ref={paneRef} className={`atl-original-pane${split ? " is-split" : ""}`}>
+      <div className="atl-original-pane__note" title={split && info.url ? info.url : undefined}>
         {mode === "live" ? "Page en ligne, telle qu'elle apparaît sur internet (lecture seule)" : "Capture faite à l'import (lecture seule)"}
         {info.url && (
           <>
@@ -569,7 +684,7 @@ function OriginalView({ importSource, info, canvas, split = false }) {
           </button>
         )}
       </div>
-      <div className="atl-original-pane__frame" style={{ width: width * scale, height: frameHeight * scale }}>
+      <div className="atl-original-pane__frame" style={{ width: width * scale, height: frameHeight * scale, ...(split ? { marginTop: Math.max(0, top - paneTop) } : null) }}>
         {loading && <div className="atl-original-pane__loading">{mode === "live" ? "Chargement de la page en ligne… (jusqu'à 15 s la première fois)" : "Chargement…"}</div>}
         <iframe
           key={src}

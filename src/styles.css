@@ -10539,3 +10539,27 @@ html body .atl-cv__ai button span, html body .atl-cv__ai .atl-cv__whlogo { font:
 .atl-cv__modal > div.atl-cv__export { width: min(1760px, calc(100vw - 24px)); height: calc(100vh - 32px); }
 .atl-cv__placewrap { grid-template-columns: minmax(0, 1fr) 560px; }
 .atl-cv__placewrap .atl-cv__pagepick { max-height: calc(100vh - 220px); }
+
+/* Vue côte à côte (2026-11-30) : le panneau de droite s ouvre par la languette
+   (html.atl-rp-open), pas à la sélection. La place lui est donc réservée
+   seulement quand il est ouvert (avant : bande vide à droite quand il était
+   fermé, ou panneau posé sur la page d origine quand rien n était choisi). */
+html[data-atl-edit]:not(.atl-rp-open) body.atl-view-split [class*="PuckCanvas_"] { padding-right: 50% !important; }
+html[data-atl-edit]:not(.atl-rp-open) .atl-original-pane.is-split { right: 0; width: 50%; }
+html[data-atl-edit]:not(.atl-rp-open) body.atl-view-phone [class*="PuckCanvas_"] { padding-right: 440px !important; }
+html[data-atl-edit]:not(.atl-rp-open) .atl-phone-pane { right: 0; }
+html.atl-rp-open body.atl-view-split [class*="PuckCanvas_"] { padding-right: calc(50% + 100px) !important; }
+html.atl-rp-open .atl-original-pane.is-split { right: 200px; width: calc(50% - 100px); }
+html.atl-rp-open body.atl-view-phone [class*="PuckCanvas_"] { padding-right: 640px !important; }
+html.atl-rp-open .atl-phone-pane { right: 200px; }
+/* Côte à côte : la page d origine commence à la même hauteur que la page à
+   modifier ; le bandeau « lecture seule · lien · relevée le » passe en bas. */
+.atl-original-pane.is-split { justify-content: flex-start; }
+.atl-original-pane.is-split .atl-original-pane__note {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  height: 24px; padding: 0 8px; gap: 4px; justify-content: center;
+  overflow: hidden; white-space: nowrap; font-size: 11px;
+  background: #e9e9ec;
+}
+.atl-original-pane.is-split .atl-original-pane__note a { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.atl-original-pane.is-split .atl-original-pane__btn { flex: none; }
