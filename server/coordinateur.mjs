@@ -117,9 +117,10 @@ export async function coordinateurRoute(req, res, parts, { root, readBody, json 
   // Budget : il doit rester de quoi faire les étapes restantes (estimation prudente).
   const reprise = run && run.phase === ph.id && ["interrompu", "erreur"].includes(run.statut) ? run : null;
   const restantes = ph.etapes.filter((e) => !(reprise?.etapes ?? []).some((x) => x.etape === e && x.statut === "fait")).length;
-  const { resumeCouts } = await import("./couts.mjs");
-  const r = await resumeCouts(root, `projet-${projet}`);
-  if (r.budget != null && r.total.dollars + restantes * COUT_ETAPE > r.budget) return json(res, 409, { error: `Plafond trop proche : ≈ ${r.total.dollars.toFixed(2)} $ dépensés sur ${r.budget} $, et cette phase peut coûter ≈ ${(restantes * COUT_ETAPE).toFixed(2)} $. Augmente le plafond (panneau « Dépense IA ») pour continuer.` });
+  // Audit F01 (2026-11-30) : dépense connue + estimation des appels sans tarif.
+  const { depensePlafond } = await import("./couts.mjs");
+  const r = await depensePlafond(root, `projet-${projet}`);
+  if (r.budget != null && r.compte + restantes * COUT_ETAPE > r.budget) return json(res, 409, { error: `Plafond trop proche : ≈ ${r.compte.toFixed(2)} $ comptés sur ${r.budget} $${r.total.estime ? ` (dont ≈ ${r.total.estime.toFixed(2)} $ estimés pour des appels sans tarif)` : ""}, et cette phase peut coûter environ ${(restantes * COUT_ETAPE).toFixed(2)} $. Augmente le plafond ou saisis les tarifs manquants (panneau « Dépense IA ») pour continuer.` });
   actifs.add(projet);
   derouler(root, projet, ph, reprise).catch(() => {});
   return json(res, 202, { ok: true, reprise: Boolean(reprise) });

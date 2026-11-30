@@ -39,15 +39,17 @@ export function CoutsPanneau({ cle, titre = "Dépense IA", compact = false }) {
   }
   const resume = rien
     ? "aucune dépense enregistrée pour l'instant"
-    : `${fmt(t.entree)} tokens lus · ${fmt(t.sortie)} écrits${t.appelsWh ? ` · ${t.appelsWh} appel(s) WinningHunter` : ""}${t.dollars ? ` · ≈ ${t.dollars.toLocaleString("fr-CA")} $` : ""}${t.sansPrix ? " (prix à renseigner)" : ""}`;
-  const depasse = d.budget != null && t.dollars >= d.budget;
+    : `${fmt(t.entree)} tokens lus · ${fmt(t.sortie)} écrits${t.appelsWh ? ` · ${t.appelsWh} appel(s) WinningHunter` : ""}${t.dollars ? ` · ≈ ${t.dollars.toLocaleString("fr-CA")} $` : ""}${t.estime ? ` · + ≈ ${t.estime.toLocaleString("fr-CA")} $ estimés (${t.appelsInconnus} appel(s) sans tarif)` : t.sansPrix ? " (prix à renseigner)" : ""}`;
+  // Audit F01 (2026-11-30) : le plafond compte aussi l'estimation prudente des appels sans tarif.
+  const compte = (t.dollars ?? 0) + (t.estime ?? 0);
+  const depasse = d.budget != null && compte >= d.budget;
   return (
     <details className={`cat-couts${depasse ? " is-depasse" : ""}`}>
       <summary>
         <b>{titre}</b> : {resume}
-        {d.budget != null && <span className="cat-couts__budget"> · plafond {d.budget} ${d.budgetDefaut ? " (par défaut)" : ""} {depasse ? "atteint : nouveaux appels bloqués" : t.dollars >= d.budget * 0.8 ? `(${Math.round((t.dollars / d.budget) * 100)} % : bientôt atteint)` : `(${Math.round((t.dollars / d.budget) * 100) || 0} %)`}</span>}
+        {d.budget != null && <span className="cat-couts__budget"> · plafond {d.budget} ${d.budgetDefaut ? " (par défaut)" : ""} {depasse ? "atteint : nouveaux appels bloqués" : compte >= d.budget * 0.8 ? `(${Math.round((compte / d.budget) * 100)} % : bientôt atteint)` : `(${Math.round((compte / d.budget) * 100) || 0} %)`}</span>}
       </summary>
-      <p className="cat-muted">Compté automatiquement depuis le {d.depuis ? date(d.depuis) : "branchement du compteur (25 nov.)"} : chaque appel à OpenAI, Gemini, Claude ou WinningHunter fait pour {cle.startsWith("projet-") ? "ce projet (et la recherche du produit lancé dedans)" : cle.startsWith("produit-") ? "ce produit" : "la recherche"}. Les dépenses plus anciennes ne sont pas connues. Le coût en dollars n'apparaît que pour les modèles dont tu as saisi le prix (tableau de bord du fournisseur, rubrique Pricing).</p>
+      <p className="cat-muted">Compté automatiquement depuis le {d.depuis ? date(d.depuis) : "branchement du compteur (25 nov.)"} : chaque appel à OpenAI, Gemini, Claude ou WinningHunter fait pour {cle.startsWith("projet-") ? "ce projet (et la recherche du produit lancé dedans)" : cle.startsWith("produit-") ? "ce produit" : "la recherche"}. Les dépenses plus anciennes ne sont pas connues. Le coût en dollars n'apparaît que pour les modèles dont tu as saisi le prix (tableau de bord du fournisseur, rubrique Pricing). Un appel sans tarif connu (prix pas encore saisi, ou vidéo et image qui ne disent pas leur consommation) compte quand même dans le plafond pour un montant prudent (0,50 $ OpenAI ou Claude, 0,15 $ Gemini) : c'est une estimation, pas un tarif. Dès que tu saisis le vrai prix du modèle, le compte devient exact.</p>
       {d.parModele.length > 0 && (
         <table className="cat-couts__table">
           <thead>
@@ -87,7 +89,7 @@ export function CoutsPanneau({ cle, titre = "Dépense IA", compact = false }) {
                       ""
                     )}
                   </td>
-                  <td>{m.dollars != null ? `${m.dollars.toLocaleString("fr-CA")} $` : ""}</td>
+                  <td>{m.dollars != null ? `${m.dollars.toLocaleString("fr-CA")} $` : m.inconnus ? `inconnu (${m.inconnus} appel${m.inconnus > 1 ? "s" : ""})` : ""}</td>
                 </tr>
               );
             })}

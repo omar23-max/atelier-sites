@@ -65,27 +65,39 @@ export function installerCompteur(root) {
     // cours de la même clé sont réservés (montant prudent par appel).
     const st = { ...(ctxCout.getStore() ?? {}) };
     const cleAppel = await cleDe(st).catch(() => "general");
-    await garde(cleAppel, f);
-    engages.set(cleAppel, (engages.get(cleAppel) ?? 0) + (RESERVE[f] ?? 0));
+    // Audit F02 (2026-11-30) : la réserve est posée AVANT le contrôle (deux
+    // appels simultanés se voient l'un l'autre) et gardée jusqu'à ce que le
+    // coût réel soit écrit dans le journal (avant : rendue dès les en-têtes).
+    const reserve = RESERVE[f] ?? 0;
+    engages.set(cleAppel, (engages.get(cleAppel) ?? 0) + reserve);
+    let libere = false;
+    const liberer = () => {
+      if (libere) return;
+      libere = true;
+      engages.set(cleAppel, Math.max(0, (engages.get(cleAppel) ?? 0) - reserve));
+    };
     let res;
     try {
+      await garde(cleAppel, f);
       res = await vrai(input, init);
-    } finally {
-      engages.set(cleAppel, Math.max(0, (engages.get(cleAppel) ?? 0) - (RESERVE[f] ?? 0)));
+    } catch (e) {
+      liberer();
+      throw e;
     }
-    {
-      const corps = typeof init?.body === "string" ? init.body : "";
-      if (f === "winninghunter") {
-        noter(st, f, url, corps, res.status, "").catch(() => {});
-        return res;
-      }
-      // Lecture de la réponse en arrière-plan, sur une copie (la vraie reste intacte).
-      res
-        .clone()
-        .text()
-        .then((t) => noter(st, f, url, corps, res.status, t))
-        .catch(() => {});
+    const corps = typeof init?.body === "string" ? init.body : "";
+    if (f === "winninghunter") {
+      noter(st, f, url, corps, res.status, "")
+        .catch(() => {})
+        .finally(liberer);
+      return res;
     }
+    // Lecture de la réponse en arrière-plan, sur une copie (la vraie reste intacte).
+    res
+      .clone()
+      .text()
+      .then((t) => noter(st, f, url, corps, res.status, t))
+      .catch(() => {})
+      .finally(liberer);
     return res;
   };
 }
@@ -101,7 +113,7 @@ async function depenseDe(cle) {
   const c = depenses.get(cle);
   if (c && Date.now() - c.le < 15000) return c;
   const r = await resumeCouts(racine, cle);
-  const v = { dollars: r.total.dollars, sansPrix: r.total.sansPrix, le: Date.now() };
+  const v = { dollars: r.total.dollars, estime: r.total.estime, appelsInconnus: r.total.appelsInconnus, sansPrix: r.total.sansPrix, le: Date.now() };
   depenses.set(cle, v);
   return v;
 }
@@ -114,12 +126,20 @@ async function garde(cle, fournisseur) {
   const budgets = await lireJson(join(racine, "couts", "budgets.json"), {});
   const plafond = plafondDe(budgets, cle);
   if (plafond == null) return;
-  const { dollars } = await depenseDe(cle);
+  const { dollars, estime = 0, appelsInconnus = 0 } = await depenseDe(cle);
+  // La réserve de CET appel est déjà comprise dans « engages » (posée avant).
   const engage = engages.get(cle) ?? 0;
-  if (dollars + engage + (RESERVE[fournisseur] ?? 0) > plafond) {
+  if (dollars + estime + engage > plafond) {
     const qui = cle.startsWith("projet-") ? "ce projet" : cle.startsWith("produit-") ? "ce produit" : "cette partie de l'atelier";
-    throw new BudgetAtteint(`Plafond de dépense atteint pour ${qui} : ≈ ${dollars.toFixed(2)} $ dépensés${engage ? ` + ${engage.toFixed(2)} $ en cours` : ""} sur ${plafond} $. Rien n'a été facturé pour cette demande. Pour continuer, augmente le plafond (panneau « Dépense IA »).`);
+    const autre = engage - (RESERVE[fournisseur] ?? 0);
+    throw new BudgetAtteint(`Plafond de dépense atteint pour ${qui} : ≈ ${dollars.toFixed(2)} $ dépensés${estime ? ` + ≈ ${estime.toFixed(2)} $ estimés pour ${appelsInconnus} appel(s) sans tarif connu` : ""}${autre > 0.001 ? ` + ${autre.toFixed(2)} $ en cours` : ""} sur ${plafond} $. Rien n'a été facturé pour cette demande. Pour continuer, augmente le plafond ou saisis les tarifs manquants (panneau « Dépense IA »).`);
   }
+}
+// Pour le chef de projet et les écrans : dépense qui compte dans le plafond
+// (connue + estimation prudente des appels sans tarif).
+export async function depensePlafond(root, cle) {
+  const r = await resumeCouts(root, cle);
+  return { ...r, compte: Math.round((r.total.dollars + r.total.estime) * 100) / 100 };
 }
 
 function nombre(t, cle) {
@@ -163,6 +183,10 @@ async function noter(st, fournisseur, url, corps, statut, texte) {
     ligne.appelsWh = 1;
   }
   if (statut >= 400 && !ligne.entree && !ligne.sortie && !ligne.appelsWh) return;
+  // Audit F01 (2026-11-30) : un lancement (requête avec un corps) qui ne dit
+  // pas ce qu'il a consommé (vidéo, image…) = coût inconnu, jamais zéro. Les
+  // simples vérifications d'avancement (sans corps) ne coûtent rien.
+  if (fournisseur !== "winninghunter" && !ligne.entree && !ligne.sortie && corps) ligne.inconnu = true;
   const cle = await cleDe(st);
   if (cle !== "general") ligne.cle = cle;
   const dir = join(racine, "couts");
@@ -221,13 +245,33 @@ export async function resumeCouts(root, cle) {
   }
   const toutes = (await Promise.all(cles.map((k) => lignes(root, k)))).flat().sort((a, b) => String(b.le).localeCompare(String(a.le)));
   const parModele = {};
-  const total = { entree: 0, sortie: 0, appelsWh: 0, appels: 0, dollars: 0, sansPrix: 0 };
+  const total = { entree: 0, sortie: 0, appelsWh: 0, appels: 0, dollars: 0, sansPrix: 0, estime: 0, appelsInconnus: 0 };
+  // Audit F01 (2026-11-30) : coût inconnu d'un appel = modèle sans tarif
+  // complet, ou lancement sans consommation lisible (vidéo…). Il compte dans le
+  // plafond pour le montant prudent déjà réservé pendant l'appel (RESERVE),
+  // affiché à part (« estimé ») : ce n'est pas un tarif, juste une prudence.
+  const tarifComplet = (l) => {
+    const p = prix[l.modele] ?? {};
+    return (!l.entree || p.entree != null) && (!l.sortie || p.sortie != null);
+  };
+  const inconnu = (l) => {
+    if (l.fournisseur === "winninghunter" || (l.statut ?? 200) >= 400) return false;
+    if (l.entree || l.sortie) return !tarifComplet(l);
+    // Anciennes lignes sans le drapeau : un modèle lisible = un lancement.
+    return Boolean(l.inconnu || (l.modele && l.modele !== l.fournisseur));
+  };
   for (const l of toutes) {
-    const m = (parModele[l.modele] ??= { modele: l.modele, fournisseur: l.fournisseur, entree: 0, sortie: 0, appelsWh: 0, appels: 0 });
+    const m = (parModele[l.modele] ??= { modele: l.modele, fournisseur: l.fournisseur, entree: 0, sortie: 0, appelsWh: 0, appels: 0, inconnus: 0 });
     for (const k of ["entree", "sortie", "appelsWh"]) (m[k] += l[k] ?? 0), (total[k] += l[k] ?? 0);
     m.appels++;
     total.appels++;
+    if (inconnu(l)) {
+      m.inconnus++;
+      total.appelsInconnus++;
+      total.estime += RESERVE[l.fournisseur] ?? 0;
+    }
   }
+  total.estime = Math.round(total.estime * 100) / 100;
   for (const m of Object.values(parModele)) {
     const p = prix[m.modele] ?? {};
     // Un tarif manquant pour une partie consommée = coût inconnu (jamais compté zéro).
