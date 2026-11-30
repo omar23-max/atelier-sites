@@ -392,7 +392,13 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
     const okU = (u) => typeof u === "string" && /^\/medias\//.test(u) && !u.includes("..");
     const next = { ...pub, note, planPrecedent: pub.plan, arret: "plan", statut: "en cours", erreur: null, etape: "L'agent corrige sa proposition…", le: new Date().toISOString(), corrections: [...(pub.corrections ?? []), { note, le: new Date().toISOString() }] };
     if (Array.isArray(b.refs)) next.refs = b.refs.filter(okU).slice(0, 6);
-    await majPub(file, pub.id, { note, planPrecedent: pub.plan, arret: "plan", statut: "en cours", erreur: null, etape: next.etape, le: next.le, corrections: next.corrections, refs: next.refs });
+    // Audit Gemini 2.2 (2026-11-30) : écriture ratée → verrou rendu (sinon 409 jusqu'au redémarrage).
+    try {
+      await majPub(file, pub.id, { note, planPrecedent: pub.plan, arret: "plan", statut: "en cours", erreur: null, etape: next.etape, le: next.le, corrections: next.corrections, refs: next.refs });
+    } catch (e) {
+      pubsEnCours.delete(`${projet}:${pub.id}`);
+      throw e;
+    }
     tourne(`${projet}:${pub.id}`, () => produire(root, projet, file, next));
     return json(res, 202, next);
   }
@@ -401,12 +407,13 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
     const pub = d.pubs.find((x) => x.id === parts[2]);
     if (!pub) return json(res, 404, { error: "Pub introuvable." });
     if (pubsEnCours.has(`${projet}:${pub.id}`)) return json(res, 409, { error: "Déjà en cours." });
+    // Audit Gemini 2.2 : contrôles d'abord (un 400 ne laisse plus la pub bloquée), verrou ensuite.
+    if (parts[3] === "generer" && !(pub.plan ?? {}).prompt && !(b.plan ?? {}).prompt) return json(res, 400, { error: "Pas de proposition à générer." });
     pubsEnCours.add(`${projet}:${pub.id}`);
     let next = { ...pub };
     if (parts[3] === "generer") {
       const pl = b.plan ?? {};
       const cur = pub.plan ?? {};
-      if (!cur.prompt && !pl.prompt) return json(res, 400, { error: "Pas de proposition à générer." });
       next.plan = { ...cur, voix: typeof pl.voix === "string" ? pl.voix.slice(0, 600) : cur.voix, accroche: typeof pl.accroche === "string" ? pl.accroche.slice(0, 300) : cur.accroche, textesVisibles: Array.isArray(pl.textesVisibles) ? pl.textesVisibles.map((t) => String(t).slice(0, 300)).slice(0, 12) : cur.textesVisibles, prompt: typeof pl.prompt === "string" && pl.prompt.trim() ? pl.prompt.slice(0, 6000) : cur.prompt };
       if (MODELES_IMG[b.modele]) next.modele = b.modele;
       const okU = (u) => typeof u === "string" && /^\/medias\//.test(u) && !u.includes("..");
@@ -417,7 +424,12 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
       if (["360p", "720p", "1080p"].includes(b.qualite)) next.qualite = b.qualite;
       next.arret = null;
     }
-    await majPub(file, pub.id, { plan: next.plan, modele: next.modele, format: next.format, duree: next.duree, qualite: next.qualite, refs: next.refs, source: next.source, arret: next.arret ?? null, statut: "en cours", erreur: null, etape: "En file…", le: new Date().toISOString() });
+    try {
+      await majPub(file, pub.id, { plan: next.plan, modele: next.modele, format: next.format, duree: next.duree, qualite: next.qualite, refs: next.refs, source: next.source, arret: next.arret ?? null, statut: "en cours", erreur: null, etape: "En file…", le: new Date().toISOString() });
+    } catch (e) {
+      pubsEnCours.delete(`${projet}:${pub.id}`);
+      throw e;
+    }
     if (next.plan?.prompt && (parts[3] === "generer" || next.arret !== "plan")) tourne(`${projet}:${pub.id}`, () => generer(root, projet, file, next));
     else tourne(`${projet}:${pub.id}`, () => produire(root, projet, file, next));
     return json(res, 202, { ...next, statut: "en cours" });

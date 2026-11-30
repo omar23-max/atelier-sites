@@ -375,6 +375,45 @@ export function numbersOfText(text) {
 
 const isNav = (name, fams) => /^(header|footer|nav|en-?t[êe]te|pied|menu)/i.test(name) || (fams.length > 0 && fams.every((x) => ["entete", "pied-de-page", "newsletter"].includes(x)));
 
+// Audit Gemini 2.3 (2026-11-30) : tous les textes lus par le client d'une
+// section, sans dépendre du navigateur (pas de sections.js ici).
+//   - copie (meta.arbre) : blocs blocks_element + ajouts (atl_ajouts) ;
+//   - section du catalogue : réglages de texte de la section (valeur ou texte
+//     par défaut, celui qui s'affiche) et de ses blocs (titre, citation,
+//     réponse… quel que soit leur nom) ;
+//   - section inconnue : comme avant, le champ « text » des blocs.
+const TEXT_SETTING = new Set(["text", "textarea", "richtext", "inline_richtext", "html"]);
+export function extractSectionTexts(item, section) {
+  const props = item?.props ?? {};
+  const out = [];
+  const add = (v) => {
+    const t = typeof v === "string" ? plain(v) : "";
+    if (t) out.push(t);
+  };
+  const ajouts = () => (Array.isArray(props.atl_ajouts) ? props.atl_ajouts : []).forEach((a) => add(a?.text));
+  if (section?.meta?.arbre) {
+    for (const b of Array.isArray(props.blocks_element) ? props.blocks_element : []) add(b?.text);
+    ajouts();
+    return out;
+  }
+  const schema = section?.schema;
+  if (schema) {
+    for (const st of schema.settings ?? []) if (TEXT_SETTING.has(st.type)) add(props[st.id] ?? st.default);
+    for (const bl of schema.blocks ?? []) {
+      const ids = (bl.settings ?? []).filter((st) => TEXT_SETTING.has(st.type)).map((st) => st.id);
+      for (const b of Array.isArray(props[`blocks_${bl.type}`]) ? props[`blocks_${bl.type}`] : []) for (const id of ids) add(b?.[id]);
+    }
+    ajouts();
+    return out;
+  }
+  return Object.values(props)
+    .filter(Array.isArray)
+    .flat()
+    .filter((b) => b && typeof b === "object")
+    .map((b) => plain(b.text))
+    .filter(Boolean);
+}
+
 // page : données Puck { root, content } ; project : projets/<id>.json.
 export function localFidelity(page, sectionsById, project) {
   const root = page.root?.props ?? {};
@@ -401,12 +440,7 @@ export function localFidelity(page, sectionsById, project) {
       sectionsUtiles++;
       if (briefFor(type, fams, contenus).length) avecContenu++;
     }
-    const texts = Object.values(item.props ?? {})
-      .filter(Array.isArray)
-      .flat()
-      .filter((b) => b && typeof b === "object")
-      .map((b) => plain(b.text))
-      .filter(Boolean);
+    const texts = extractSectionTexts(item, section);
     for (const text of texts) {
       if (/\[\s*(MANQUE|À VALIDER|A VALIDER)/i.test(text)) notes.push({ sectionId: item.props.id, name, text: text.slice(0, 90) });
       if (nav) continue;
@@ -417,7 +451,9 @@ export function localFidelity(page, sectionsById, project) {
         const to = fig.index + fig.valeur.length + 30;
         chiffres.push({ sectionId: item.props.id, name, valeur: fig.valeur, extrait: `${from ? "…" : ""}${text.slice(from, to)}${to < text.length ? "…" : ""}` });
       }
-      for (const c of claimsIn(text)) {
+      // Audit Gemini 2.3 : toutes les affirmations (« Vegan et approuvé par la
+      // FDA » : la 2e n'est plus masquée par la 1re de la même sorte).
+      for (const c of claimsAll(text)) {
         const key = `${c.id}|${c.valeur.toLowerCase()}`;
         if (claimKnown(c, knownC) || seenClaims.has(key)) continue;
         seenClaims.add(key);

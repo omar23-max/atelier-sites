@@ -177,6 +177,20 @@ check("C02", "Sans modification locale, un fait ajouté ailleurs est gardé", 1,
 }
 
 // ---- Essais réels de l'API (projet jetable) ----
+// ---- Audit Gemini 2.3 (2026-11-30) : contrôle local de la page ----
+{
+  const { localFidelity } = await imp("src/engine/fidelite.js");
+  const pVegan = { fondations: { reponses: { preuves: { certification: { oui: true, detail: "Certifié Vegan (label Vegan Society)" } } } } };
+  const copie = { type: "zz-copie", props: { id: "s1", blocks_element: [{ slot: "a", text: "Vegan et approuvé par la FDA" }] } };
+  const byIdCopie = { "zz-copie": { meta: { arbre: true, label: "Avantages" }, schema: { settings: [], blocks: [] } } };
+  const r1 = localFidelity({ root: { props: {} }, content: [copie] }, byIdCopie, pVegan);
+  check("G01", "« Vegan et approuvé par la FDA » avec la seule preuve Vegan : la FDA est signalée", true, r1.affirmations.some((a) => /fda/i.test(a.valeur)));
+  const cat = { type: "zz-cat", props: { id: "s2", heading: "98 % des clientes conquises", blocks_avis: [{ quote: "Cliniquement prouvé !" }] } };
+  const byIdCat = { "zz-cat": { meta: { label: "Avis" }, schema: { settings: [{ id: "heading", type: "text" }], blocks: [{ type: "avis", settings: [{ id: "quote", type: "textarea" }] }] } } };
+  const r2 = localFidelity({ root: { props: {} }, content: [cat] }, byIdCat, {});
+  check("G02", "Section du catalogue (titre racine + bloc « quote ») : chiffre et affirmation signalés", [true, true], [r2.chiffres.some((c) => /98/.test(c.valeur)), r2.affirmations.some((a) => /prouv/i.test(a.valeur))]);
+}
+
 if (process.argv.includes("--http")) {
   const B = "http://127.0.0.1:5180";
   const id = "zz-test-fiab-lot1";

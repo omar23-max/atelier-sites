@@ -279,7 +279,11 @@ export async function validationRoute(req, res, parts, { root, readBody, json })
     const { loadEnv } = await import("vite");
     const env = loadEnv("development", root, "");
     if (!env.OPENAI_API_KEY) return json(res, 500, { error: "Clé OpenAI absente (OPENAI_API_KEY)." });
-    const consigne = `Voici le rapport d'un agent de sourcing. Relève les chiffres pour UN plaid (une unité) dans la voie que l'agent recommande pour lancer (en général Alibaba), en dollars canadiens (convertis avec le taux du rapport s'il le donne). Ne recalcule rien d'autre et n'invente rien : null si le rapport ne donne pas le chiffre.
+    // Audit Gemini 2.1 (2026-11-30) : le produit du projet (avant : « UN plaid » écrit en dur).
+    const pj = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8").catch(() => "{}"));
+    const nomProduit = String((typeof pj.produit === "object" ? pj.produit?.nom : pj.produit) || r.nom || pj.nom || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const unite = nomProduit ? `une unité de « ${nomProduit} »` : "une unité du produit";
+    const consigne = `Voici le rapport d'un agent de sourcing. Relève les chiffres pour ${unite} dans la voie que l'agent recommande pour lancer (en général Alibaba), en dollars canadiens (convertis avec le taux du rapport s'il le donne). Ne recalcule rien d'autre et n'invente rien : null si le rapport ne donne pas le chiffre.
 Réponds en JSON : {"prix": prix de vente d'une unité (pack de base) ou null, "cout": coût produit unitaire ou null, "livraison": livraison + droits + préparation par unité ou null, "voie": "en quelques mots, la voie retenue", "note": "une phrase : d'où viennent ces chiffres (fourchette, estimation…)"}
 Si le rapport donne une fourchette, prends le milieu et dis-le dans la note.
 
@@ -310,7 +314,13 @@ ${texte.slice(0, 30000)}`;
     if (!r) return json(res, 404, { error: "Aucune validation trouvée dans la Recherche pour ce produit." });
     enCours.add(projet);
     const avant = await lire();
-    await ecrire(etatFile, { ...avant, statut: "en cours", lanceLe: new Date().toISOString() });
+    // Audit Gemini 2.2 : si l'écriture échoue, le verrou est rendu (sinon « déjà en cours » jusqu'au redémarrage).
+    try {
+      await ecrire(etatFile, { ...avant, statut: "en cours", lanceLe: new Date().toISOString() });
+    } catch (e) {
+      enCours.delete(projet);
+      throw e;
+    }
     (async () => {
       try {
         const p = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
@@ -353,8 +363,13 @@ ${texte.slice(0, 30000)}`;
     return json(res, 202, { statut: "en cours" });
   }
   enCours.add(projet);
-  const avant = await lire();
-  await ecrire(etatFile, { ...avant, statut: "en cours", lanceLe: new Date().toISOString() });
+  try {
+    const avant = await lire();
+    await ecrire(etatFile, { ...avant, statut: "en cours", lanceLe: new Date().toISOString() });
+  } catch (e) {
+    enCours.delete(projet);
+    throw e;
+  }
   lancer(root, projet, etatFile);
   return json(res, 202, { statut: "en cours" });
 }
