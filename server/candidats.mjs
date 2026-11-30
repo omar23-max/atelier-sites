@@ -45,11 +45,12 @@ function chercherMiniature(root, cle) {
     let url = "";
     try {
       const ua = { "User-Agent": "Mozilla/5.0 (atelier)", Accept: "text/html,*/*" };
+      const { fetchPublic } = await import("./commun.mjs"); // anti-SSRF (audit Gemini 3.2)
       // La page produit d'abord ; si elle a disparu, l'accueil de la boutique.
       let html = "";
       let base = adresse;
       for (const u of [adresse, new URL(adresse).origin]) {
-        html = await fetch(u, { headers: ua, redirect: "follow", signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+        html = await fetchPublic(u, { headers: ua, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
         base = u;
         if (html) break;
       }
@@ -61,7 +62,7 @@ function chercherMiniature(root, cle) {
       if (img) {
         adresse = base;
         img = new URL(img.replace(/&amp;/g, "&"), base).href;
-        const r = await fetch(img, { headers: ua, signal: AbortSignal.timeout(10000) });
+        const r = await fetchPublic(img, { headers: ua, signal: AbortSignal.timeout(10000) });
         const type = r.headers.get("content-type") ?? "";
         const buf = Buffer.from(await r.arrayBuffer());
         if (r.ok && /^image\//.test(type) && buf.length > 2000 && buf.length < 4_000_000) {

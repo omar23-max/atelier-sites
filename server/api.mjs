@@ -443,6 +443,8 @@ export function atelierApi() {
 
             // Restaurer (avec ce qui est parti en même temps)
             if (parts[2] && parts[3] === "restore" && req.method === "POST") {
+              // Audit Gemini 3.1 (2026-11-30) : nom vérifié (« ..%2F » ne sort plus de la corbeille).
+              if (!TRASH_NAME.test(parts[2])) return json(res, 400, { error: "Entrée invalide." });
               const [id, when] = parts[2].split("__");
               const back = async (k, entryId) => {
                 const def = KINDS[k];
@@ -717,6 +719,7 @@ export function atelierApi() {
             // 15 s ; JSON accepte les espaces au début. Une erreur arrive
             // alors en 200 avec { error } (l'éditeur la lit aussi).
             let beat = setTimeout(function tick() {
+              if (res.writableEnded || res.destroyed) return clearTimeout(beat); // audit Gemini 3.5
               if (!res.headersSent) {
                 res.statusCode = 200;
                 res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -1022,7 +1025,7 @@ ${contexteProjet(pj, { limite: 12000 }).texte}`;
                 const credits = await whGet("/credits", key);
                 let env = existsSync(envFile) ? await readFile(envFile, "utf8") : "";
                 env = /^WINNINGHUNTER_API_KEY=.*$/m.test(env) ? env.replace(/^WINNINGHUNTER_API_KEY=.*$/m, `WINNINGHUNTER_API_KEY=${key}`) : `${env.replace(/\n*$/, "\n")}WINNINGHUNTER_API_KEY=${key}\n`;
-                await writeFile(envFile, env, "utf8");
+                await writeFile(envFile, env, { encoding: "utf8", mode: 0o600 }); // lisible par l atelier seul (audit Gemini 3.3)
                 return json(res, 200, { ok: true, credits });
               } catch (e) {
                 return json(res, 400, { error: e.message });

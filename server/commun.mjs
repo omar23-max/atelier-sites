@@ -24,6 +24,43 @@ export const mediasDir = join(root, "medias");
 export const NAME = /^[a-z0-9][a-z0-9-]{0,80}$/;
 export const TRASH_NAME = /^[a-z0-9][a-z0-9-]{0,80}__\d{8}-\d{6}$/;
 
+// Audit Gemini 3.2 (2026-11-30) : anti-SSRF. Une adresse tapée ou relevée sur
+// le web (miniatures, aperçus) ne doit jamais faire appeler le serveur
+// lui-même ou le réseau interne (127.0.0.1, 169.254.169.254, 10.x…).
+const IP_PRIVEE = [/^127\./, /^10\./, /^172\.(1[6-9]|2\d|3[01])\./, /^192\.168\./, /^169\.254\./, /^0\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, /^(22[4-9]|2[3-5]\d)\./];
+export function ipPrivee(ip) {
+  const a = String(ip).toLowerCase().replace(/^::ffff:/, "");
+  if (a.includes(":")) return a === "::" || a === "::1" || /^f[cd]/.test(a) || /^fe[89ab]/.test(a);
+  return IP_PRIVEE.some((re) => re.test(a));
+}
+export async function assertSafePublicUrl(raw) {
+  let u;
+  try {
+    u = new URL(String(raw));
+  } catch {
+    throw new Error("Adresse invalide.");
+  }
+  if (!["https:", "http:"].includes(u.protocol)) throw new Error("Adresse refusée (http ou https seulement).");
+  const h = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!h || h === "localhost" || /\.(localhost|local|internal|lan|home)$/.test(h)) throw new Error("Adresse interne refusée.");
+  const { lookup } = await import("node:dns/promises");
+  const ips = /^[\d.]+$|:/.test(h) ? [{ address: h }] : await lookup(h, { all: true });
+  if (!ips.length || ips.some((x) => ipPrivee(x.address))) throw new Error("Adresse interne refusée.");
+  return u;
+}
+// fetch d'une page publique : chaque redirection est revérifiée (3 au plus).
+export async function fetchPublic(url, init = {}) {
+  let cur = String(url);
+  for (let i = 0; i <= 3; i++) {
+    await assertSafePublicUrl(cur);
+    const r = await fetch(cur, { ...init, redirect: "manual" });
+    const loc = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+    if (!loc) return r;
+    cur = new URL(loc, cur).href;
+  }
+  throw new Error("Trop de redirections.");
+}
+
 export const stamp = () => new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 
 export async function readBody(req) {

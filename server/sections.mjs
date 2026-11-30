@@ -5,7 +5,18 @@ import { createClient } from "@supabase/supabase-js";
 import react from "@vitejs/plugin-react";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
+
+// Audit Gemini 3.5 (2026-11-30) : données compressées seulement si le
+// navigateur les accepte (sinon envoyées en clair, sans mentir sur l'en-tête).
+function envoyerGz(req, res, body) {
+  res.setHeader("Vary", "Accept-Encoding");
+  if (/\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) {
+    res.setHeader("Content-Encoding", "gzip");
+    return res.end(body);
+  }
+  return res.end(gunzipSync(body));
+}
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
@@ -86,8 +97,7 @@ export function sectionsBundle() {
           return res.end();
         }
         res.setHeader("Content-Type", "application/json; charset=utf-8");
-        res.setHeader("Content-Encoding", "gzip");
-        res.end(designsGz.body);
+        envoyerGz(req, res, designsGz.body);
       });
       let designsTimer = null;
       const designsChanged = () => {
@@ -145,8 +155,7 @@ export function sectionsBundle() {
           return res.end();
         }
         res.setHeader("Content-Type", "application/json; charset=utf-8");
-        res.setHeader("Content-Encoding", "gzip");
-        res.end(entry.body);
+        envoyerGz(req, res, entry.body);
       });
 
       // Changement dans sections/<id>/ : ce dossier seulement est relu, puis

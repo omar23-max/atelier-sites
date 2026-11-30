@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useGetPuck } from "@puckeditor/core";
 import { IconPen } from "./icons.jsx";
+import { enregistrerPage } from "./page-rev.js";
 
 const pageName = new URLSearchParams(location.search).get("page") ?? "brouillon";
 const MIN_INFO = 100;
@@ -70,12 +71,7 @@ function RewriteDialog({ onClose }) {
     try {
       // La demande porte sur le fichier : on enregistre d'abord la page telle
       // qu'elle est dans l'éditeur.
-      const save = await fetch(`/api/pages/${pageName}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(getPuck().appState.data),
-      });
-      if (!save.ok) throw new Error((await save.json()).error);
+      await enregistrerPage(pageName, getPuck().appState.data);
       const res = await fetch("/api/requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

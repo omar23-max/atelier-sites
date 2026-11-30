@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { designById } from "./engine/designs.js";
 import { applyDesignToPage } from "./catalogue/Designs.jsx";
+import { enregistrerPage } from "./page-rev.js";
 
 const MAX_RECENTS = 5;
 const OTHER = "__autre";
@@ -27,12 +28,7 @@ export function DesignSelect({ pageName, current, getData }) {
     if (!id || id === current) return;
     setBusy(true);
     try {
-      const save = await fetch(`/api/pages/${pageName}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(getData()),
-      });
-      if (!save.ok) throw new Error((await save.json()).error);
+      await enregistrerPage(pageName, getData());
       await applyDesignToPage(pageName, designById[id]);
       location.reload();
     } catch (e) {

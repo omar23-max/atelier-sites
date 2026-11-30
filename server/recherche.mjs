@@ -34,7 +34,8 @@ const imagesDe = (...objs) =>
 async function imagePage(url) {
   if (!/^https?:\/\//.test(url ?? "")) return null;
   try {
-    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; atelier)" }, redirect: "follow", signal: AbortSignal.timeout(8000) });
+    const { fetchPublic } = await import("./commun.mjs"); // anti-SSRF (audit Gemini 3.2)
+    const r = await fetchPublic(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; atelier)" }, signal: AbortSignal.timeout(8000) });
     const h = (await r.text()).slice(0, 200000);
     const m = h.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)/i) || h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image/i);
     const u = m?.[1]?.replace(/^\/\//, "https://").replace(/^http:\/\//, "https://");

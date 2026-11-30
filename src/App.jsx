@@ -24,6 +24,7 @@ import { OriginalSwitch } from "./original-ui.jsx";
 import { TrialHost } from "./trial-ui.jsx";
 import { CharteKeeper } from "./charte-keeper.jsx";
 import { Inspector, ProjectBrandSync } from "./inspector-ui.jsx";
+import { revPage } from "./page-rev.js";
 import { ClosePageButton, DeletePageButton, OrphanBanner, PageCrumb, ProjectsMenu, useProjectsAndTemplates } from "./pages-ui.jsx";
 
 // Chaque page est un fichier pages/<nom>.json, ouvert avec ?page=<nom>.
@@ -49,10 +50,9 @@ function withDefaults(data) {
 
 // Version de la page chargée / enregistrée par cet éditeur (en-tête ETag) :
 // renvoyée à chaque enregistrement pour détecter une autre version (T3).
-let pageRev = null;
 async function loadPage() {
   const res = await fetch(`/api/pages/${pageName}`);
-  pageRev = res.headers.get("ETag");
+  revPage.valeur = res.headers.get("ETag");
   if (res.status === 404) return EMPTY_PAGE;
   if (!res.ok) throw new Error((await res.json()).error);
   return res.json();
@@ -210,7 +210,7 @@ export default function App() {
     saving.current = true;
     saveStore.set("saving");
     try {
-      const res = await fetch(`/api/pages/${pageName}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(pageRev ? { "If-Match": pageRev } : {}) }, body: json });
+      const res = await fetch(`/api/pages/${pageName}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(revPage.valeur ? { "If-Match": revPage.valeur } : {}) }, body: json });
       const body = await res.json();
       if (res.status === 409 && body.conflit) {
         saveStore.set("error");
@@ -218,7 +218,7 @@ export default function App() {
         return;
       }
       if (!res.ok) throw new Error(body.error);
-      pageRev = res.headers.get("ETag") ?? body.rev ?? pageRev;
+      revPage.valeur = res.headers.get("ETag") ?? body.rev ?? revPage.valeur;
       setConflict(false);
       savedJson.current = json;
       saveStore.set(isDirty() ? "dirty" : "saved");
@@ -282,7 +282,7 @@ export default function App() {
   async function keepMine() {
     // L'autre version reste dans l'Historique (copie de sécurité d'abord).
     await fetch(`/api/pages/${pageName}/snapshot`, { method: "POST" }).catch(() => {});
-    pageRev = null;
+    revPage.valeur = null;
     setConflict(false);
     savePage();
   }

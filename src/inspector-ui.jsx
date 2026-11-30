@@ -2898,7 +2898,12 @@ function cleanHtml(html) {
       if (c.nodeType !== 1) continue;
       walk(c);
       if (!ALLOWED.test(c.tagName)) c.replaceWith(...c.childNodes);
-      else for (const a of [...c.attributes]) if (!["style", "href"].includes(a.name)) c.removeAttribute(a.name);
+      else {
+        for (const a of [...c.attributes]) if (!["style", "href"].includes(a.name)) c.removeAttribute(a.name);
+        // Audit Gemini 3.3 (2026-11-30) : lien sûr seulement (pas de javascript: ni data:).
+        const href = (c.getAttribute("href") ?? "").trim();
+        if (c.hasAttribute("href") && !/^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(href)) c.removeAttribute("href");
+      }
     }
   };
   walk(box);

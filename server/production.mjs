@@ -9,7 +9,7 @@
 // Le mode développement reste possible : npx vite --host 127.0.0.1.
 import http from "node:http";
 import { EventEmitter } from "node:events";
-import { existsSync, watch } from "node:fs";
+import { createReadStream, existsSync, watch } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -94,7 +94,17 @@ function fail(res, e) {
 const clients = new Set();
 function send(event, data) {
   const line = `data: ${JSON.stringify({ event, data })}\n\n`;
-  for (const c of clients) c.write(line);
+  ecrireTous(line);
+}
+// Audit Gemini 3.5 (2026-11-30) : une connexion morte est retirée, sans faire tomber les autres.
+function ecrireTous(line) {
+  for (const c of clients) {
+    try {
+      c.write(line);
+    } catch {
+      clients.delete(c);
+    }
+  }
 }
 middlewares.use("/api/evenements", (req, res) => {
   res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
@@ -104,7 +114,7 @@ middlewares.use("/api/evenements", (req, res) => {
 });
 // Le tunnel coupe une connexion muette : un signe de vie toutes les 25 s.
 setInterval(() => {
-  for (const c of clients) c.write(": garde\n\n");
+  ecrireTous(": garde\n\n");
 }, 25000).unref();
 
 // ---- Ce que les modules server/ attendent de Vite ----
@@ -191,6 +201,33 @@ async function serveStatic(req, res) {
   if (req.headers["if-none-match"] === etag) {
     res.statusCode = 304;
     return res.end();
+  }
+  // Audit Gemini 3.5 : vidéos et sons lus par morceaux (HTTP Range, 206) au
+  // lieu d'être chargés en entier en mémoire ; le lecteur peut sauter au milieu.
+  if (/^(video|audio)\//.test(type)) {
+    res.setHeader("Accept-Ranges", "bytes");
+    const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? "").trim());
+    let start = 0;
+    let end = info.size - 1;
+    if (m && (m[1] || m[2])) {
+      if (m[1]) {
+        start = Number(m[1]);
+        if (m[2]) end = Math.min(Number(m[2]), info.size - 1);
+      } else start = Math.max(0, info.size - Number(m[2]));
+      if (start > end || start >= info.size) {
+        res.statusCode = 416;
+        res.setHeader("Content-Range", `bytes */${info.size}`);
+        return res.end();
+      }
+      res.statusCode = 206;
+      res.setHeader("Content-Range", `bytes ${start}-${end}/${info.size}`);
+    }
+    res.setHeader("Content-Length", end - start + 1);
+    if (req.method === "HEAD") return res.end();
+    const flux = createReadStream(file, { start, end });
+    flux.on("error", () => res.destroy());
+    res.on("close", () => flux.destroy());
+    return flux.pipe(res);
   }
   let body = await readFile(file);
   if (COMPRESS.test(type) && body.length > 1024 && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) {
