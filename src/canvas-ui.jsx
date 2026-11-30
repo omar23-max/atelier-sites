@@ -790,18 +790,11 @@ function CanvasBoard({ onClose, X }) {
                   <b className="atl-cv__whlogo">WH</b>
                   <span>WinningHunter</span>
                 </button>
-                <button type="button" className={`is-main${panel === "image" ? " is-on" : ""}`} onClick={() => togglePanel("image")} title="Créer une image" aria-label="Créer une image">
+                <button type="button" className={`is-main${panel === "image" || panel === "video" ? " is-on" : ""}`} onClick={() => (panel === "image" || panel === "video" ? togglePanel(panel) : togglePanel("image"))} title="Créer une image ou une vidéo (avec l'IA)" aria-label="Créer une image ou une vidéo">
+                  <span>Créer image ou vidéo</span>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M11 3l1.6 4.4L17 9l-4.4 1.6L11 15l-1.6-4.4L5 9l4.4-1.6zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8zM6 15l.6 1.4L8 17l-1.4.6L6 19l-.6-1.4L4 17l1.4-.6z" fill="currentColor" />
                   </svg>
-                  <span>Créer</span>
-                </button>
-                <button type="button" className={`is-video${panel === "video" ? " is-on" : ""}`} onClick={() => togglePanel("video")} title="Créer une vidéo (Gemini Omni)" aria-label="Créer une vidéo">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <rect x="3" y="6" width="13" height="12" rx="2" fill="currentColor" />
-                    <path d="M17 10l4-2.5v9L17 14z" fill="currentColor" />
-                  </svg>
-                  <span>Vidéo</span>
                 </button>
                 <button type="button" className={panel === "sections" ? "is-on" : ""} onClick={() => togglePanel("sections")} title="Section images" aria-label="Section images">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -932,8 +925,8 @@ function CanvasBoard({ onClose, X }) {
         </div>
       )}
 
-      {api && panel === "video" && <VideoPanel projet={root.projet ?? null} selVid={selVid} refs={refs} setRefs={setRefs} makeVideo={makeVideo} addVideosAtCenter={addVideosAtCenter} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => setPanel(null)} />}
-      {api && panel === "image" && <CreatePanel projet={root.projet ?? null} refs={refs} setRefs={setRefs} makeImage={makeImage} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onSections={() => togglePanel("sections")} onClose={() => setPanel(null)} />}
+      {api && panel === "video" && <VideoPanel onglets={ongletsCreer(panel, setPanel)} projet={root.projet ?? null} selVid={selVid} refs={refs} setRefs={setRefs} makeVideo={makeVideo} addVideosAtCenter={addVideosAtCenter} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => setPanel(null)} />}
+      {api && panel === "image" && <CreatePanel onglets={ongletsCreer(panel, setPanel)} projet={root.projet ?? null} refs={refs} setRefs={setRefs} makeImage={makeImage} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onSections={() => togglePanel("sections")} onClose={() => setPanel(null)} />}
       <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={(e) => (addVideo(e.target.files[0]), (e.target.value = ""))} />
       {api && whOpen && <WhImport page={pageName} title="Importer depuis WinningHunter → ce tableau" onImported={(items) => placeGrid(items)} onClose={() => setWhOpen(false)} />}
       {api && imagesOpen && <MediaLibrary root={root} onAddImages={(urls) => addImagesAtCenter(urls, { origine: { source: "Médias" } })} onAddVideos={addVideosAtCenter} onClose={() => setImagesOpen(false)} />}
@@ -1070,6 +1063,18 @@ async function uploadFiles(files) {
   return urls;
 }
 
+// Onglets Image / Vidéo du bouton unique « Créer image ou vidéo » (2026-11-30).
+const ongletsCreer = (panel, setPanel) => (
+  <div className="atl-cb__onglets" role="tablist" aria-label="Type de création">
+    <button type="button" role="tab" aria-selected={panel === "image"} className={panel === "image" ? "is-on" : ""} onClick={() => setPanel("image")}>
+      Image
+    </button>
+    <button type="button" role="tab" aria-selected={panel === "video"} className={panel === "video" ? "is-on" : ""} onClick={() => setPanel("video")}>
+      Vidéo
+    </button>
+  </div>
+);
+
 // ---- « Créer » par besoin (lot B du plan images et vidéos, 2026-11-24) ----
 // On choisit ce qu'on veut obtenir ; l'atelier prend l'agent branché pour ce
 // besoin (moteur de l'étape Publicités : server/publicites.mjs). Deux temps :
@@ -1093,7 +1098,7 @@ const PRIX_PROPOSER = 0.05;
 const AGENT_SLUG = { concept: "shopfunnels-chatgpt-2-0-ai-image-ad-generator", rebuildWL: "whitelabeler-ai-ad-rebuilder-v-1", maquetteMarque: "whitelabeler-brand-mockup-studio-v-1", ugcVideo: "shopfunnels-claude-ugc-video-producer-v-2", pubVideo: "shopfunnels-ai-video-ad-generator", rebuild: "shopfunnels-ai-ad-rebuilder-v-3", replicator: "shopfunnels-ai-winning-ad-replicator", ugc: "whitelabeler-hyper-realistic-ugc-image-studio-v-1", mockup: "whitelabeler-product-mockup-generator-v-1", marque: "whitelabeler-branded-image-creator-v-1", scroll: "shopfunnels-ai-scroll-stopping-image-ad-specialists", transformation: "shopfunnels-ai-transformation-image-ad-generator" };
 const sansQuery = (u) => String(u).split("?")[0];
 
-function CreatePanel({ projet, refs, setRefs, makeImage, addImagesAtCenter, setFlash, onSections, onClose }) {
+function CreatePanel({ onglets = null, projet, refs, setRefs, makeImage, addImagesAtCenter, setFlash, onSections, onClose }) {
   const [besoin, setBesoin] = useState(() => localStorage.getItem("atl-cv-besoin") || "libre");
   const b = BESOINS.find((x) => x.id === besoin) ?? BESOINS[0];
   function pick(id) {
@@ -1103,6 +1108,7 @@ function CreatePanel({ projet, refs, setRefs, makeImage, addImagesAtCenter, setF
   }
   const bar = (
     <div className="atl-cb__bar">
+      {onglets}
       <label>
         <span>Ce que tu veux obtenir</span>
         <select value={b.id} onChange={(e) => pick(e.target.value)}>
@@ -1598,11 +1604,12 @@ const BESOINS_VIDEO = [
   { id: "pubVideo", label: "Pub vidéo depuis le projet", agent: "AI Video Ad Generator", video: true, aide: "L'agent part de ton offre et de tes preuves. Clique tes photos produit." },
   { id: "prolonger", label: "Prolonger une vidéo", aide: "Sélectionne une vidéo sur le tableau (15 s au plus) : Omni continue la scène de 3 à 10 s." },
 ];
-function VideoPanel({ projet, selVid, refs, setRefs, makeVideo, addVideosAtCenter, addImagesAtCenter, setFlash, onClose }) {
+function VideoPanel({ onglets = null, projet, selVid, refs, setRefs, makeVideo, addVideosAtCenter, addImagesAtCenter, setFlash, onClose }) {
   const [besoin, setBesoin] = useState(() => localStorage.getItem("atl-cv-besoin-video") || "libre");
   const b = BESOINS_VIDEO.find((x) => x.id === besoin) ?? BESOINS_VIDEO[0];
   const bar = (
     <div className="atl-cb__bar">
+      {onglets}
       <label>
         <span>Ce que tu veux obtenir</span>
         <select value={b.id} onChange={(e) => (localStorage.setItem("atl-cv-besoin-video", e.target.value), setBesoin(e.target.value))}>
@@ -2375,6 +2382,7 @@ function PagePicker({ name, selected, onToggle, width = 360 }) {
 // consignes » ; puis pour chaque section : format, consigne, Créer, Placer
 // dans la page.
 function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, addImagesAtCenter, setFlash, onClose }) {
+  const [vue, setVue] = useState(0);
   const getPuck = useGetPuck();
   const pages = usePages();
   const [page, setPage] = useState(pageName);
@@ -2604,6 +2612,10 @@ export function ExportToPage({ urls, onClose, onDone }) {
     try {
       await placeInPage(getPuck, page, s.id, im.key, next);
       setDone((d) => ({ ...d, [`${s.id}|${im.key}`]: next }));
+      // Aperçu de la page rafraîchi tout de suite (2026-11-30) ; page ouverte :
+      // après son enregistrement automatique (≈ 2 s).
+      if (page === pageName) setTimeout(() => setVue((v) => v + 1), 2600);
+      else setVue((v) => v + 1);
       onDone?.(`Placée dans « ${s.label} » (${page === pageName ? "page ouverte, Ctrl+Z pour annuler" : `page ${page}, copie de sécurité faite`}).`);
     } catch (e) {
       setError(e.message);
@@ -2717,7 +2729,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
                 </section>
               ))}
             </div>
-            {page && <PagePicker name={page} selected={[]} width={280} onToggle={(n) => document.getElementById(`atl-exp-${n}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} />}
+            {page && <PagePicker key={`${page}-${vue}`} name={page} selected={[]} width={540} onToggle={(n) => document.getElementById(`atl-exp-${n}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} />}
             </div>
           </>
         )}

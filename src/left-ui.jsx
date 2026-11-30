@@ -111,17 +111,7 @@ export function LeftPanel() {
         {/* Projet ▾ · Page ▾ (2026-11-22, rendus par App.jsx dans cette place). */}
         <div className="atl-rail__proj" />
         {TOOLS.map(({ id, label, short, icon: Icon }) => [
-          id === "score" && (
-            <a key="agents" href={`/agents.html${location.search}`} title="Agents army (fenêtre à part)" aria-label="Agents army">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="9" cy="8" r="3.2" />
-                <path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" />
-                <circle cx="17" cy="9" r="2.4" />
-                <path d="M15.5 14.2c2.4-.3 4.4 1.2 5 4" />
-              </svg>
-              <span className="atl-rail__label" aria-hidden="true">Agents</span>
-            </a>
-          ),
+          // Agents army : retiré du rail (2026-11-30), il est déjà dans le menu du haut.
           id === "score" && (
             <a key="catalogue" href={`/catalogue.html${location.search}#tout`} title="Catalogue" aria-label="Catalogue">
               <IconGrid />

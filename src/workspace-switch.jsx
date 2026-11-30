@@ -6,7 +6,7 @@
 // rouvrent la page puis s'ouvrent tout seuls (?ouvrir=studio|canvas).
 const SPACES = [
   { id: "projets", label: "Projets", title: "Tes projets (Fondations, pages, exports)" },
-  { id: "recherche", label: "Recherche", title: "Recherche produits : tendances, chasse aux produits gagnants (WinningHunter et Whitelabeler)" },
+  { id: "recherche", label: "Recherche produits", title: "Recherche produits : tendances, chasse aux produits gagnants (WinningHunter et Whitelabeler)" },
   { id: "page", label: "Page", title: "Revenir à la page" },
   { id: "agents", label: "Agents army", title: "Agents army (fenêtre à part)" },
   { id: "studio", label: "Studio", title: "Studio d'images" },

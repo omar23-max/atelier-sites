@@ -118,7 +118,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
       <div className="rg__agents">
         {agentsOmar.map((a) => (
           <button key={a.slug} type="button" className="rg__agent" onClick={() => onOuvrir(a.slug)} title={a.accroche}>
-            <b>{a.titre.replace(/^Omar_winninghunter_/, "")}</b>
+            <b>{a.titre}</b>
             <small>{enCours.some((e) => e.agent === a.slug) ? "⏳ en cours…" : "Réglages et lancement"}</small>
             {UTILITE[a.slug] && <small className="rg__utilite">{UTILITE[a.slug]}</small>}
           </button>

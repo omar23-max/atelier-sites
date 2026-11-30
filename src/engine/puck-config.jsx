@@ -256,8 +256,7 @@ const EDITOR_CSS = `
 }
 [data-atl-slot].atl-hover,
 [data-atl-group].atl-hover {
-  transform: scale(1.015) !important;
-  filter: brightness(1.04);
+  /* 2026-11-30 : plus de grossissement au survol (le mouvement gênait) ; les pointillés seuls. */
   outline: 1px dashed rgba(44, 110, 203, 0.75) !important;
   outline-offset: 2px;
 }

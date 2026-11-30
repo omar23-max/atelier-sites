@@ -51,7 +51,11 @@ export function AgentsArmy({ espace = null }) {
           const garder = new Set(e.whitelabeler ?? []);
           const wl = d.agents.filter((a) => garder.has(a.slug)).map((a) => ({ ...a, titre: a.titre.replace(/^(ShopFunnels|Shopfunnels)\s+/, "Whitelabeler ") }));
           const om = (e.omar ?? []).map((a) => ({ slug: a.slug, titre: a.titre, accroche: a.but, omar: a }));
-          d = { ...d, agents: [...om, ...wl], source: "Omar_winninghunter + Whitelabeler" };
+          d = { ...d, agents: [...om, ...wl], source: "Omar-Whunter + Whitelabeler" };
+        } else {
+          const e = await fetch("/api/agents/recherche").then((r) => r.json()).catch(() => ({}));
+          const om = (e.omar ?? []).map((a) => ({ slug: a.slug, titre: a.titre, accroche: a.but, omar: a }));
+          d = { ...d, agents: [...om, ...d.agents] };
         }
         setData(d);
         // Espace Recherche : la grille des résultats d'abord (2026-11-25).
@@ -800,7 +804,7 @@ function OmarAgent({ a, cible = null }) {
       ),
     );
   const tourne = etat?.statut === "en cours";
-  const nom = a.titre.replace(/^Omar_winninghunter_/i, "");
+  const nom = a.titre;
   const cartes = [["Quand l'utiliser", pg.quand], ["Ce que tu obtiens", pg.obtiens], ["Ce qu'il utilise", pg.utilise]].filter(([, l]) => l?.length);
   return (
     <div className="cat-omar">

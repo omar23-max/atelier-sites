@@ -393,7 +393,8 @@ export function atelierApi() {
             // kind = un type ci-dessus ou « sections » (corbeille des sections).
             if (parts[1] === "purge" && req.method === "POST") {
               const { items } = await readBody(req);
-              const ENTRY = /^[a-z0-9_-]+__[0-9-]+$/i;
+              // 2026-11-30 : aussi les entrées sans date (restes de tests « zz-… ») ; jamais de / ni de « .. ».
+              const ENTRY = /^(?!.*\.\.)[a-z0-9_.-]+$/i;
               let done = 0;
               for (const { kind: k, entry } of Array.isArray(items) ? items : []) {
                 if (!ENTRY.test(entry ?? "")) continue;
