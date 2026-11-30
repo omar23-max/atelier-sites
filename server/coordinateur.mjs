@@ -17,6 +17,9 @@ export const PHASES = [
 ];
 const COUT_ETAPE = 0.35; // estimation prudente par préparation (sans recherche web)
 const actifs = new Set(); // projets dont une phase tourne dans CE serveur
+// Audit F10 (2026-11-30) : projet réservé dès la réception de la demande,
+// AVANT toute attente (deux clics rapprochés = un seul lancement, l'autre 409).
+const reserves = new Set();
 
 const lireJson = async (f, d) => {
   try {
@@ -113,7 +116,15 @@ export async function coordinateurRoute(req, res, parts, { root, readBody, json 
   const b = (await readBody(req).catch(() => ({}))) || {};
   const ph = PHASES.find((x) => x.id === b.phase);
   if (!ph) return json(res, 400, { error: "Phase inconnue." });
-  if (actifs.has(projet)) return json(res, 409, { error: "Le chef de projet travaille déjà sur ce projet." });
+  if (actifs.has(projet) || reserves.has(projet)) return json(res, 409, { error: "Le chef de projet travaille déjà sur ce projet." });
+  reserves.add(projet);
+  try {
+    return await lancer(req, res, { root, json, projet, ph });
+  } finally {
+    reserves.delete(projet);
+  }
+}
+async function lancer(req, res, { root, json, projet, ph }) {
   const { phases, run } = await etat(root, projet);
   const cur = phases.find((x) => x.id === ph.id);
   if (cur.bloque) return json(res, 409, { error: cur.bloque });

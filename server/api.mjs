@@ -697,9 +697,16 @@ export function atelierApi() {
               const b = await readBody(req);
               if (!b || typeof b.results !== "object") return json(res, 400, { error: "Lot invalide." });
               await mkdir(dirname(f), { recursive: true });
+              // Audit F16 (2026-11-30) : numéro de version (rev). Un onglet qui
+              // envoie un état plus ancien que celui du serveur reçoit 409 avec
+              // le lot actuel, le fusionne, puis renvoie : rien n'est écrasé.
               return lockFile(f, async () => {
-                await writeAtomic(f, JSON.stringify({ results: b.results, retirees: Array.isArray(b.retirees) ? b.retirees.slice(0, 500) : [], modifie: new Date().toISOString() }) + "\n");
-                return json(res, 200, { ok: true });
+                const cur = existsSync(f) ? JSON.parse(await readFile(f, "utf8")) : null;
+                const revCur = Number(cur?.rev ?? 0);
+                if (cur && b.rev != null && Number(b.rev) !== revCur) return json(res, 409, { error: "Le lot a changé dans un autre onglet.", lot: { ...cur, rev: revCur } });
+                const rev = revCur + 1;
+                await writeAtomic(f, JSON.stringify({ results: b.results, retirees: Array.isArray(b.retirees) ? b.retirees.slice(0, 500) : [], modifie: new Date().toISOString(), rev }) + "\n");
+                return json(res, 200, { ok: true, rev });
               });
             }
           }

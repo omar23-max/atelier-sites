@@ -245,39 +245,74 @@ function StudioDialog({ onClose }) {
   // Enregistrement du lot visible (avis ChatGPT, 2026-11-26) : un échec n'est plus silencieux.
   const [lotErr, setLotErr] = useState(null);
   const [lotEssai, setLotEssai] = useState(0);
+  // Audit F16 (2026-11-30) : version du lot sur le serveur (rev), un seul envoi
+  // à la fois ; un refus 409 (autre onglet plus récent) fusionne puis renvoie.
+  const revLot = useRef(0);
+  const envoi = useRef({ enCours: false, encore: false });
+  const etatLot = useRef({ results, retirees });
+  etatLot.current = { results, retirees };
+  function fusionnerLot(d) {
+    if (d?.results)
+      setResults((cur) => {
+        const out = { ...d.results };
+        for (const [k, v] of Object.entries(cur ?? {})) {
+          const s = out[k];
+          if (!s) {
+            out[k] = v;
+            continue;
+          }
+          const urls = new Set((s.versions ?? []).map((x) => x.url));
+          out[k] = { ...v, ...s, versions: [...(s.versions ?? []), ...(v.versions ?? []).filter((x) => !urls.has(x.url))] };
+        }
+        return out;
+      });
+    if (Array.isArray(d?.retirees) && d.retirees.length) setRetirees((cur) => new Set([...cur, ...d.retirees]));
+  }
   useEffect(() => {
     fetch(`/api/studio-lot/${pageName}`)
-      .then((r) => (r.ok ? r.json() : {}))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d) => {
-        if (d?.results)
-          setResults((cur) => {
-            const out = { ...d.results };
-            for (const [k, v] of Object.entries(cur ?? {})) {
-              const s = out[k];
-              if (!s) {
-                out[k] = v;
-                continue;
-              }
-              const urls = new Set((s.versions ?? []).map((x) => x.url));
-              out[k] = { ...v, ...s, versions: [...(s.versions ?? []), ...(v.versions ?? []).filter((x) => !urls.has(x.url))] };
-            }
-            return out;
-          });
-        if (Array.isArray(d?.retirees) && d.retirees.length) setRetirees((cur) => new Set([...cur, ...d.retirees]));
+        revLot.current = Number(d?.rev ?? 0);
+        fusionnerLot(d);
       })
-      .catch(() => {})
+      // Lecture ratée : ce n'est pas « aucun lot » ; le numéro de version
+      // empêchera d'écraser le lot du serveur au prochain envoi.
+      .catch(() => setLotErr("Le lot enregistré sur le serveur n'a pas pu être lu : tes nouvelles images restent ici, rien n'est écrasé."))
       .finally(() => (lotCharge.current = true));
   }, []);
+  function envoyerLot() {
+    if (envoi.current.enCours) return void (envoi.current.encore = true);
+    envoi.current.enCours = true;
+    const { results: r0, retirees: t0 } = etatLot.current;
+    fetch(`/api/studio-lot/${pageName}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ results: r0, retirees: [...t0], rev: revLot.current }) })
+      .then(async (r) => {
+        const b = await r.json().catch(() => ({}));
+        if (r.status === 409 && b.lot) {
+          // Fusion de l'autre onglet, puis nouvel envoi APRÈS l'affichage fusionné.
+          revLot.current = Number(b.lot.rev ?? 0);
+          envoi.current.encore = false; // pas d'envoi avant que la fusion soit affichée
+          fusionnerLot(b.lot);
+          setLotEssai((x) => x + 1);
+          return setLotErr(null);
+        }
+        if (r.ok && b.rev != null) revLot.current = Number(b.rev);
+        setLotErr(r.ok ? null : `Le serveur a refusé l'enregistrement (erreur ${r.status}).`);
+      })
+      .catch(() => setLotErr("Pas de connexion avec l'atelier : tes choix (versions gardées, images retirées) ne sont pas encore enregistrés."))
+      .finally(() => {
+        envoi.current.enCours = false;
+        if (envoi.current.encore) {
+          envoi.current.encore = false;
+          envoyerLot();
+        }
+      });
+  }
   useEffect(() => {
     try {
       localStorage.setItem(LS, JSON.stringify(results));
     } catch {}
     if (!lotCharge.current) return;
-    const t = setTimeout(() => {
-      fetch(`/api/studio-lot/${pageName}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ results, retirees: [...retirees] }) })
-        .then((r) => setLotErr(r.ok ? null : `Le serveur a refusé l'enregistrement (erreur ${r.status}).`))
-        .catch(() => setLotErr("Pas de connexion avec l'atelier : tes choix (versions gardées, images retirées) ne sont pas encore enregistrés."));
-    }, 800);
+    const t = setTimeout(envoyerLot, 800);
     return () => clearTimeout(t);
   }, [results, retirees, lotEssai]);
   useEffect(() => {
