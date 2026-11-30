@@ -6,7 +6,7 @@ import { useGetPuck, canvasSeul } from "./page-acces.js";
 import { sections, sectionsIndex } from "./engine/sections.js";
 import { ROOT_ZONE } from "./library-ui.jsx";
 import { WorkspaceSwitch, useOpenFromUrl } from "./workspace-switch.jsx";
-import { aiTargets, applyValues } from "./engine/arbre-section.js";
+import { aiTargets, applyValues, leavesOf, treeForItem, isImageType } from "./engine/arbre-section.js";
 import { familiesOf } from "./engine/page-score.js";
 import { FAMILIES } from "./engine/families.js";
 import { fondationsPourAudit } from "./engine/fidelite.js";
@@ -2066,7 +2066,7 @@ function sectionsOf(content) {
     .map((item, i) => {
       const section = byId[item.type];
       if (!section) return null;
-      const { texts, images } = aiTargets(item);
+      const { texts, images, vides = [] } = aiTargets(item);
       const name = (section.meta.label ?? item.type).split(" — ")[0];
       const fam = familiesOf(item, i, byId)
         .filter((f) => f !== "entete")
@@ -2080,7 +2080,8 @@ function sectionsOf(content) {
         label: code ? fam?.label ?? textes[0]?.slice(0, 40) ?? "Section" : name,
         role: fam ? `${fam.label} (${fam.hint})` : name,
         textes: textes.slice(0, 14).map((t) => t.slice(0, 300)),
-        images,
+        // Cadres vides à la suite : on peut y placer une image (src vide = cadre gris).
+        images: [...images, ...vides.map((v) => ({ key: v.key, src: "", vide: true }))],
       };
     })
     .filter(Boolean);
@@ -2173,7 +2174,8 @@ const baseName = (u) => String(u ?? "").split("?")[0].split("/").pop();
 function slotAt(getPuck, doc, x, y) {
   let best = null;
   let bestArea = Infinity;
-  for (const img of doc.querySelectorAll("[data-atl-id] img")) {
+  // Cadres d'image vides (atl-vide, fond Whitelabeler atl-wl-fond, data-wld-img) : acceptés aussi (2026-11-30).
+  for (const img of doc.querySelectorAll("[data-atl-id] img, [data-atl-id] .atl-vide, [data-atl-id] .atl-wl-fond, [data-atl-id] [data-wld-img]")) {
     const r = img.getBoundingClientRect();
     if (!r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
     if (r.width * r.height < bestArea) {
@@ -2188,7 +2190,12 @@ function slotAt(getPuck, doc, x, y) {
   const section = byId[item.type];
   // Page copiée : l'emplacement porte son nom dans la page (data-atl-slot).
   const slot = best.closest("[data-atl-slot]")?.dataset.atlSlot;
-  if (section?.meta.arbre && slot) return { img: best, sectionId, key: slot };
+  if (section?.meta.arbre && slot) {
+    if (best.tagName === "IMG") return { img: best, sectionId, key: slot };
+    // Cadre vide : seulement si l'emplacement est bien une image dans l'arbre de la section.
+    const leaf = leavesOf(treeForItem(item)).find((l) => l.key === slot);
+    return { img: best, sectionId, key: leaf && isImageType(leaf.type) ? slot : null };
+  }
   // Section du catalogue : l'image se reconnaît à son fichier.
   const name = baseName(best.getAttribute("src"));
   const im = aiTargets(item).images.find((i) => baseName(i.src) === name);
@@ -2415,7 +2422,7 @@ function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, ad
     setChosen((c) => (c.includes(index) ? c.filter((x) => x !== index) : [...c, index]));
     const s = list.find((x) => x.index === index);
     if (s && !rows[s.id]) {
-      const [w, h] = s.images[0] ? await sizeOf(s.images[0].src) : [1024, 1024];
+      const [w, h] = s.images[0]?.src ? await sizeOf(s.images[0].src) : [1024, 1024];
       setRow(s.id, { on: true, slot: s.images[0]?.key ?? null, format: nearestFormat(w, h), prompt: "", results: [], sel: 0, placed: null });
     }
   }
@@ -2720,7 +2727,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
                       const d = done[`${s.id}|${im.key}`];
                       return (
                         <button key={im.key} type="button" className={d ? "is-on" : ""} onClick={() => place(s, im)} title="Remplacer cette image">
-                          <img src={d ?? im.src} alt="" />
+                          {d || im.src ? <img src={d ?? im.src} alt="" /> : <span className="atl-cv__vide">Cadre vide</span>}
                           {d && <em>✓</em>}
                         </button>
                       );
