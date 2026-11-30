@@ -135,7 +135,7 @@ export async function rebuildSectionWith(getPuck, sectionId, instruction, refere
   const res = await fetch("/api/ia/section", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ html, css: section.css, prompt: `${instruction}
+    body: JSON.stringify({ page: pageName, html, css: section.css, prompt: `${instruction}
 ${consigneLangue(data.root?.props)}`, reference, rootClass: "ROOT" }),
   });
   const body = await iaJson(res);
@@ -185,7 +185,7 @@ export async function createSectionFromImage(getPuck, index, image, instruction 
   const res = await fetch("/api/ia/section", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ html: '<div class="ROOT"></div>', css: "", prompt, reference: image, rootClass: "ROOT" }),
+    body: JSON.stringify({ page: pageName, html: '<div class="ROOT"></div>', css: "", prompt, reference: image, rootClass: "ROOT" }),
   });
   const body = await iaJson(res);
   const id = `${pageName}-ia-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.slice(0, 80);
@@ -2505,7 +2505,7 @@ function AiDialog({ target, item, onClose, onApply, root, onRebuild, onAdapt, on
         const res = await fetch("/api/ia/textes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: texts, regles: !/tradui|translat/i.test(prompt), prompt: /tradui|translat/i.test(prompt) ? prompt : `${prompt}
+          body: JSON.stringify({ page: pageName, items: texts, regles: !/tradui|translat/i.test(prompt), prompt: /tradui|translat/i.test(prompt) ? prompt : `${prompt}
 ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.produit ?? "", profil: root.profil ?? "", infosProduit: String(root.infos ?? "").slice(0, 8000), typeDePage: root.pageType ?? "" }, references: refs }),
         });
         const body = await iaJson(res);
@@ -4288,6 +4288,7 @@ function RewritePage({ content, root, onApply, onRoot }) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              page: pageName, // coût imputé au projet de la page (plafond, audit Gemini 1.3)
               items: batch,
               prompt:
                 "Réécris chaque texte pour MON produit et MA marque (voir contexte), en gardant le rôle du texte dans la page (titre, accroche, liste, avis, bouton…), sa longueur et ses balises de mise en forme. Remplace tout nom de marque, de produit, prix ou chiffre de la page d'origine par les miens ; si une information manque, reste général plutôt que d'inventer." + anglesPrompt + " " + consigneLangue(root),
@@ -4614,6 +4615,7 @@ function DeclinePage({ content, root, onApply }) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              page: pageName, // coût imputé au projet de la page (plafond, audit Gemini 1.3)
               items: batch,
               prompt:
                 "Décline chaque texte pour l'ANGLE du contexte. Ces textes sont les zones d'angle de la page (titre, accroche, ouverture, problème, bénéfices, avis mis en avant, boutons) : parle directement à l'avatar de l'angle et à sa douleur, et mène vers la promesse de l'angle, en restant fidèle au message central (même produit, même mécanisme, même offre). Garde le rôle du texte dans la page, sa longueur et ses balises de mise en forme. Ne change ni les prix, ni l'offre, ni la garantie, ni les chiffres ; n'invente aucune preuve, étude ou avis. " +
@@ -4687,6 +4689,7 @@ function TranslatePage({ content, root, onApply, onLangue }) {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              page: pageName, // coût imputé au projet de la page (plafond, audit Gemini 1.3)
               items: batch,
               regles: false, // une traduction ne réécrit pas : pas de règles de copy
               prompt: `Traduis chaque texte en ${langue}, de façon naturelle et vendeuse pour une page de vente (pas mot à mot). Garde les chiffres, les noms de marque et de produit, les balises de mise en forme, et une longueur proche de l'original.`,

@@ -2509,6 +2509,7 @@ function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, ad
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          page: pageName, // coût imputé au projet de la page (audit Gemini 1.3)
           produit: pr.produit || project?.produit || project?.nom || "",
           description: pr.infos || project?.description || "",
           pageType: pageTypeOf(pr)?.label ?? "",

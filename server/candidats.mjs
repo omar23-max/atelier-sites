@@ -722,6 +722,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       if (m) m.lance = projet;
       else e.etats[id] = { ...(e.etats[id] ?? {}), lance: projet };
     });
+    (await import("./couts.mjs")).oublierLances(); // plafond : le produit compte tout de suite dans son projet
     return json(res, 200, { ok: true, projet, brouillons: nb });
   }
   return json(res, 400, { error: "Action inconnue." });

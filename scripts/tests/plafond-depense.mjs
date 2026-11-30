@@ -34,5 +34,14 @@ writeFileSync(join(root, "couts", "projet-zz-b.jsonl"), [
 const b = (await resumeCouts(root, "projet-zz-b")).total;
 check("2 appels inconnus (le suivi d'avancement ne compte pas)", b.appelsInconnus === 2);
 check("estimation 0,65 $", b.estime === 0.65);
+// Audit Gemini 1.2 : image envoyée en FormData → modèle lu dans le formulaire, coût inconnu (jamais 0).
+{
+  const fd = new FormData();
+  fd.append("model", "zz-image");
+  await ctxCout.run({ projet: "zz-c" }, () => fetch("https://api.openai.com/v1/images/edits", { method: "POST", body: fd }).then((r) => r.text()));
+  await new Promise((s) => setTimeout(s, 600));
+  const c = await resumeCouts(root, "projet-zz-c");
+  check("FormData : modèle zz-image noté", c.derniers[0]?.modele === "zz-image");
+}
 console.log(`${ok} conformes, ${ko} écarts`);
 process.exit(ko ? 1 : 0);

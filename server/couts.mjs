@@ -84,7 +84,10 @@ export function installerCompteur(root) {
       liberer();
       throw e;
     }
-    const corps = typeof init?.body === "string" ? init.body : "";
+    // Audit Gemini 1.2 (2026-11-30) : images OpenAI envoyées en FormData → le
+    // modèle est lu dans le formulaire (avant : retombait sur « openai »).
+    let corps = typeof init?.body === "string" ? init.body : "";
+    if (!corps && typeof FormData !== "undefined" && init?.body instanceof FormData) corps = JSON.stringify({ model: String(init.body.get("model") ?? "") || undefined, formulaire: true });
     if (f === "winninghunter") {
       noter(st, f, url, corps, res.status, "")
         .catch(() => {})
@@ -234,15 +237,30 @@ const lireJson = async (f, d) => {
     return d;
   }
 };
+// Audit Gemini 1.4 (2026-11-30) : quels produits de la grille sont lancés dans
+// quel projet. Avant, chaque contrôle de plafond relisait toute la grille
+// (jusqu'à 15 fichiers d'agents). Gardé 60 s, et oublié dès qu'un produit est
+// lancé (candidats.mjs appelle oublierLances).
+let lances = { le: 0, root: null, par: new Map() };
+export function oublierLances() {
+  lances = { le: 0, root: null, par: new Map() };
+  depenses.clear();
+}
+async function produitsLances(root, projet) {
+  if (lances.root !== root || Date.now() - lances.le > 60000) {
+    const { listerCandidats } = await import("./candidats.mjs");
+    const par = new Map();
+    for (const c of await listerCandidats(root).catch(() => [])) if (c.lance) par.set(c.lance, [...(par.get(c.lance) ?? []), c.id]);
+    lances = { le: Date.now(), root, par };
+  }
+  return lances.par.get(projet) ?? [];
+}
 export async function resumeCouts(root, cle) {
   const prix = await lireJson(join(root, "couts", "prix.json"), {});
   const budgets = await lireJson(join(root, "couts", "budgets.json"), {});
   const cles = [cle];
   // Projet : les coûts de la recherche du produit lancé dedans comptent aussi.
-  if (cle.startsWith("projet-")) {
-    const { listerCandidats } = await import("./candidats.mjs");
-    for (const c of await listerCandidats(root)) if (c.lance === cle.slice(7)) cles.push(`produit-${c.id}`);
-  }
+  if (cle.startsWith("projet-")) for (const id of await produitsLances(root, cle.slice(7))) cles.push(`produit-${id}`);
   const toutes = (await Promise.all(cles.map((k) => lignes(root, k)))).flat().sort((a, b) => String(b.le).localeCompare(String(a.le)));
   const parModele = {};
   const total = { entree: 0, sortie: 0, appelsWh: 0, appels: 0, dollars: 0, sansPrix: 0, estime: 0, appelsInconnus: 0 };
