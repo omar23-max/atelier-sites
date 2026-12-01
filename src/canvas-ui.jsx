@@ -2364,8 +2364,9 @@ function closeWorkspaces() {
 
 // ---- Aperçu d'une page, sections cliquables (comme dans Section images) ----
 // /partage/<page>?reperes=1 : un repère avant chaque section (n = rang).
-function PagePicker({ name, selected, onToggle, width = 360, onPickImage = null }) {
+function PagePicker({ name, selected, onToggle, width = 360, onPickImage = null, apiRef = null, scrollRef = null }) {
   const ref = useRef(null);
+  const boxRef = useRef(null);
   const scale = width / 1440;
   const [h, setH] = useState(2000);
   const selRef = useRef(selected);
@@ -2377,6 +2378,43 @@ function PagePicker({ name, selected, onToggle, width = 360, onPickImage = null 
     setH(doc.documentElement.scrollHeight);
     const marks = [...doc.querySelectorAll("template[data-atl-sec]")];
     const z = 1 / scale;
+    // Aperçu rechargé malgré tout : on revient à l'endroit où l'on était (2026-12-01).
+    if (scrollRef?.current && boxRef.current) setTimeout(() => boxRef.current && (boxRef.current.scrollTop = scrollRef.current), 50);
+    // Remplacement sur place, sans recharger l'aperçu (2026-12-01) : l'image
+    // (ou le cadre vide) prend le nouveau média tout de suite.
+    const poser = (el, url) => {
+      if (!el?.isConnected) return false;
+      const video = estVideo(url);
+      el.removeAttribute("data-atl-cible");
+      el.style.outline = "";
+      if (el.tagName === "IMG" && !video) {
+        el.removeAttribute("srcset");
+        el.closest("picture")?.querySelectorAll("source").forEach((x) => x.remove());
+        el.src = url;
+        return true;
+      }
+      const n = doc.createElement(video ? "video" : "img");
+      for (const a of [...el.attributes]) if (!/^(src|srcset|sizes)$/.test(a.name)) n.setAttribute(a.name, a.value);
+      n.classList.remove("atl-vide");
+      if (el.tagName !== "IMG" && el.tagName !== "VIDEO") Object.assign(n.style, { width: "100%", height: "100%", objectFit: "cover", display: "block" });
+      if (video) Object.assign(n, { muted: true, autoplay: true, loop: true, playsInline: true });
+      n.src = url;
+      el.replaceWith(n);
+      return true;
+    };
+    if (apiRef)
+      apiRef.current = {
+        poserSurCible: (url) => poser(doc.querySelector("[data-atl-cible]"), url),
+        poserSurEmplacement: (index, slot, url) => {
+          const debut = marks.find((m) => Number(m.dataset.atlSec) === index);
+          if (!debut) return false;
+          const fin = marks[marks.indexOf(debut) + 1];
+          const el = [...doc.querySelectorAll(`[data-atl-slot="${CSS.escape(slot)}"]`)].find(
+            (x) => debut.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING && (!fin || fin.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING),
+          );
+          return poser(el, url);
+        },
+      };
     const style = doc.createElement("style");
     style.textContent = `[data-atl-box]{position:absolute;left:0;width:100%;pointer-events:none;z-index:2147483646;box-sizing:border-box}[data-atl-box].is-hover{outline:${3 * z}px solid rgba(79,70,229,.45);outline-offset:-${3 * z}px}[data-atl-box].is-sel{outline:${4 * z}px solid #4f46e5;outline-offset:-${4 * z}px;background:rgba(79,70,229,.07)}`;
     doc.head.append(style);
@@ -2441,7 +2479,7 @@ function PagePicker({ name, selected, onToggle, width = 360, onPickImage = null 
     ref.current?._paint?.();
   }, [selected]);
   return (
-    <div className="atl-cv__pagepick" style={{ height: Math.min(h * scale, 520) }}>
+    <div ref={boxRef} className="atl-cv__pagepick" style={{ height: Math.min(h * scale, 520) }} onScroll={(e) => scrollRef && (scrollRef.current = e.currentTarget.scrollTop)}>
       <div style={{ width, height: h * scale, overflow: "hidden" }}>
         <iframe ref={ref} title="Aperçu de la page" src={`/partage/${name}?reperes=1`} onLoad={() => setTimeout(arm, 400)} style={{ width: 1440, height: h, border: 0, transform: `scale(${scale})`, transformOrigin: "0 0" }} />
       </div>
@@ -2684,6 +2722,8 @@ export function ExportToPage({ urls, onClose, onDone }) {
   // Image de la page choisie d'un clic dans l'aperçu (2026-11-30) : un clic sur
   // une vignette en haut la remplace par ce média.
   const [cible, setCible] = useState(null); // { s, im }
+  const apercuRef = useRef(null); // remplacement sur place dans l'aperçu
+  const scrollApercu = useRef(0); // position de l'aperçu, gardée s'il se recharge
   function choisirCible({ index, slot, src }) {
     setError(null);
     const sec = list.find((x) => x.index === index);
@@ -2697,14 +2737,19 @@ export function ExportToPage({ urls, onClose, onDone }) {
   }
   async function place(s, im, url = next) {
     setError(null);
+    const surCible = cible?.s.id === s.id && cible?.im.key === im.key;
     try {
       await placeInPage(getPuck, page, s.id, im.key, url);
       setDone((d) => ({ ...d, [`${s.id}|${im.key}`]: url }));
       setCible(null);
-      // Aperçu de la page rafraîchi tout de suite (2026-11-30) ; page ouverte :
-      // après son enregistrement automatique (≈ 2 s).
-      if (page === pageName && !canvasSeul) setTimeout(() => setVue((v) => v + 1), 2600);
-      else setVue((v) => v + 1);
+      // Aperçu mis à jour sur place, sans recharger ni perdre l'endroit (2026-12-01).
+      const api = apercuRef.current;
+      const fait = api && (surCible ? api.poserSurCible(url) : api.poserSurEmplacement(s.index, im.key, url));
+      // Sinon : aperçu refait (page ouverte : après son enregistrement automatique, ≈ 2 s), à la même position.
+      if (!fait) {
+        if (page === pageName && !canvasSeul) setTimeout(() => setVue((v) => v + 1), 2600);
+        else setVue((v) => v + 1);
+      }
       onDone?.(`Placée dans « ${s.label} » (${page === pageName ? "page ouverte, Ctrl+Z pour annuler" : `page ${page}, copie de sécurité faite`}).`);
     } catch (e) {
       setError(e.message);
@@ -2847,7 +2892,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
                 </section>
               ))}
             </div>
-            {page && <PagePicker key={`${page}-${vue}`} name={page} selected={[]} width={540} onToggle={(n) => document.getElementById(`atl-exp-${n}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} onPickImage={choisirCible} />}
+            {page && <PagePicker key={`${page}-${vue}`} name={page} selected={[]} width={540} onToggle={(n) => document.getElementById(`atl-exp-${n}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} onPickImage={choisirCible} apiRef={apercuRef} scrollRef={scrollApercu} />}
             </div>
           </>
         )}
