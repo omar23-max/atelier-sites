@@ -1089,17 +1089,24 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
   useDescendreVers(vise, onglet);
   const lignes = r.lignes ?? [];
   const maxi = Object.fromEntries((r.colonnes ?? []).filter((c) => c.type === "barre").map((c) => [c.cle, Math.max(1, ...lignes.map((l) => Number(l[c.cle]) || 0))]));
+  // Présentation (2026-12-01) : une colonne vide sur toutes les lignes est masquée (signalée sous le tableau).
+  const vide = (v) => v == null || v === "" || v === "—" || (Array.isArray(v) && !v.length);
+  const colonnes = (r.colonnes ?? []).filter((c) => ["nom", "verdict", "images"].includes(c.type) || lignes.some((l) => !vide(l[c.cle])));
+  const masquees = (r.colonnes ?? []).filter((c) => !colonnes.includes(c));
   const cellule = (c, l) => {
     const v = l[c.cle];
     if (c.type === "images") return <Vignettes urls={v} />;
     if (c.type === "verdict") return <span className={`om-statut ${VERDICT_CLASSE[v] ?? ""}`}>{v === "feu vert" ? "✓ " : v === "écarté" ? "✕ " : "! "}{v}</span>;
     if (c.type === "barre")
-      return (
-        <>
+      return vide(v) ? (
+        <span className="om-vide">—</span>
+      ) : (
+        <span className="om-barrebox">
           <span className="om-barre"><i style={{ width: `${Math.round(((Number(v) || 0) / maxi[c.cle]) * 100)}%` }} /></span>
-          <span className="om-num">{v == null ? "—" : `${fmt(v)}${c.suffixe ?? ""}`}</span>
-        </>
+          <span className="om-num">{`${fmt(v)}${c.suffixe ?? ""}`}</span>
+        </span>
       );
+    if (c.type === "nom") return <span className="om-nom2">{v ?? "—"}</span>;
     if (c.type === "num") return <span className="om-num">{v == null ? "—" : `${fmt(v)}${c.suffixe ?? ""}`}</span>;
     if (c.type === "chip") return v && v !== "—" ? <span className="om-chip">{v}</span> : "—";
     if (c.type === "lien") return v ? <a className="om-lien" href={`https://${v}`} target="_blank" rel="noreferrer">{v}</a> : "—";
@@ -1116,15 +1123,16 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
         {onglet === "tableau" && (
           <>
             {lignes.length ? (
-              <table className="om-table">
+              <div className="om-table__defile">
+              <table className="om-table om-table--res">
                 <thead>
-                  <tr>{r.colonnes.map((c) => <th key={c.cle}>{c.label}</th>)}</tr>
+                  <tr>{colonnes.map((c) => <th key={c.cle} className={`om-col--${c.type}`}>{c.label}</th>)}</tr>
                 </thead>
                 <tbody>
                   {lignes.map((l) => (
                     <tr key={l.id}>
-                      {r.colonnes.map((c) => (
-                        <td key={c.cle} className={c.type === "nom" ? "om-table__nom" : ""} title={c.type === "nom" ? l.texte ?? "" : undefined}>
+                      {colonnes.map((c) => (
+                        <td key={c.cle} className={`om-col--${c.type}${c.type === "nom" ? " om-table__nom" : ""}`} title={c.type === "nom" ? l.texte ?? (typeof l[c.cle] === "string" ? l[c.cle] : "") : undefined}>
                           {cellule(c, l)}
                         </td>
                       ))}
@@ -1132,9 +1140,11 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
                   ))}
                 </tbody>
               </table>
+              </div>
             ) : (
               <p className="om-board__note">Rien à afficher pour ces réglages.</p>
             )}
+            {lignes.length > 0 && masquees.length > 0 && <p className="om-board__note om-masquees">Colonnes sans aucune donnée dans cette recherche, masquées : {masquees.map((c) => c.label).join(", ")}.</p>}
             <p className="om-board__note">{r.resume}</p>
             {(r.notes ?? []).map((n) => <p key={n} className="om-board__note">{n}</p>)}
             <p className="om-board__note om-portee">
