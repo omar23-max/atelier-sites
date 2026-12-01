@@ -55,7 +55,7 @@ const ROLES_SECTION = FAMILIES.filter((f) => f.id !== "article").map((f) => `${f
 const ROLES_ELEMENT = [
   "surtitre", "titre", "sous-titre", "paragraphe", "puce", "bouton", "lien", "badge", "note-avis", "citation-avis", "signature-avis",
   "prix", "prix-barre", "remise", "question", "reponse", "compteur", "etape", "legende", "mention-legale", "menu",
-  "image-produit", "image-situation", "image-avant-apres", "image-ingredient", "image-personne", "icone", "logo", "video", "decor", "autre",
+  "slogan", "bonus", "image-produit", "image-situation", "image-avant-apres", "image-ingredient", "image-personne", "icone", "logo", "video", "decor", "autre",
 ].join(", ");
 
 const instructions = `Tu analyses la structure d'une page de vente e-commerce copiée d'un site concurrent, pour savoir quel contenu mettre dans chaque section quand on la réutilisera pour un AUTRE produit.
@@ -95,6 +95,8 @@ for (const s of sections) {
     continue;
   }
   if (!valides.has(a.role)) rapport.rolesInconnus.push(`${s.n}:${a.role}`);
+  // Deuxième rôle hors de la liste : retiré (« compteur », « preuve »… ne sont pas des rôles de section).
+  if (a.role2 && (!valides.has(a.role2) || a.role2 === a.role)) a.role2 = null;
   for (const e of s.elements) if (!a.elements?.[e.cle]) rapport.elementsSansRole++;
   a.id = s.id;
   a.type = s.type;
