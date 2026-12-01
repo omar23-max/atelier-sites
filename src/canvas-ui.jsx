@@ -535,7 +535,8 @@ function CanvasBoard({ onClose, X }) {
       setSel(one && url ? { id: one.id, fileId: one.fileId, url, left: (one.x + appState.scrollX) * z + one.width * z * 0.5, top: (one.y + appState.scrollY) * z, customData: one.customData ?? {} } : null);
       // « Clique des images du tableau pour les ajouter » (Nouvelle image,
       // ou Section images en mode « Choisir sur le tableau »).
-      if (one && url && (panelRef.current === "image" || panelRef.current === "video" || pickingRef.current)) {
+      // Section images ouvert (2026-11-30) : un clic sur une image du tableau l’ajoute aussi, aperçu en haut du panneau.
+      if (one && url && (panelRef.current === "image" || panelRef.current === "video" || panelRef.current === "sections" || pickingRef.current)) {
         setRefs((r) => (r.some((x) => x.fileId === one.fileId) ? r : r.length >= MAX_REFS ? r : [...r, { fileId: one.fileId, url }]));
       }
     }
@@ -2544,7 +2545,7 @@ function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, ad
           ×
         </button>
       </div>
-      <div className="atl-cv__refsrow">
+      <div className="atl-cv__refsrow is-sections">
         <RefChips refs={refs} setRefs={setRefs} />
         <AddImageMenu onUpload={upload} onPick={() => setPicking(true)} />
       </div>
