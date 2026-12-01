@@ -610,7 +610,23 @@ function ParTache({ taches, agents, cur, onPick }) {
       </button>
     );
   };
-  return taches.map((t) => (
+  // Agents Omar-Whunter (2026-11-30) : pas rangés dans les tâches, ils
+  // n'apparaissaient pas dans « Par tâche ». Groupe à part, en tête.
+  const omar = agents.filter((a) => a.omar);
+  const groupeOmar = omar.length ? (
+    <div key="omar" className="cat-army__tache">
+      <p className="cat-army__tacheTitre">
+        TROUVER UN PRODUIT GAGNANT<small> · Recherche produits (Omar-Whunter)</small>
+      </p>
+      {omar.map((a) => (
+        <button key={a.slug} type="button" className={a.slug === cur ? "is-on" : ""} onClick={() => onPick(a.slug)} title={a.accroche}>
+          <span className="cat-army__star">★</span>
+          {a.titre}
+        </button>
+      ))}
+    </div>
+  ) : null;
+  return [groupeOmar, ...taches.map((t) => (
     <div key={t.id} className="cat-army__tache">
       <p className="cat-army__tacheTitre">
         {t.titre}
@@ -630,7 +646,7 @@ function ParTache({ taches, agents, cur, onPick }) {
         </details>
       )}
     </div>
-  ));
+  ))];
 }
 
 // « Adopter dans le projet » (lot 5) : un résultat d'agent entre dans le
