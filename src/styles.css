@@ -10600,3 +10600,11 @@ html.atl-rp-open .atl-phone-pane { right: 200px; }
 /* Section images : images choisies sur le tableau, aperçu plus grand en haut du panneau (2026-11-30). */
 .atl-cv__refsrow.is-sections .atl-cv__chip { width: 88px; height: 88px; }
 .atl-cv__refsrow.is-sections .atl-cv__chip img { border-radius: 12px; }
+/* Exporter vers une page : choisir l image dans l aperçu, puis cliquer le média (2026-11-30). */
+.atl-cv__thumbbtn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
+.atl-cv__thumbbtn.is-armed img, .atl-cv__thumbbtn.is-armed video { border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245,158,11,.35); }
+.atl-cv__slots button.is-cible { outline: 3px solid #f59e0b; outline-offset: 1px; }
+.atl-cv__linkbtn { padding: 0; border: 0; background: none; color: #4f46e5; text-decoration: underline; cursor: pointer; font: inherit; }
+/* Exporter vers une page : les médias restent visibles en haut quand on choisit une image plus bas (2026-12-01). */
+.atl-cv__modal > div.atl-cv__export .atl-cv__thumbs { position: sticky; top: -20px; z-index: 6; background: #fff; padding: 8px 20px; margin: -8px -20px 0; box-shadow: 0 6px 8px -8px rgba(0,0,0,.25); }
+.atl-cv__modal > div.atl-cv__export .atl-cv__thumbs img, .atl-cv__modal > div.atl-cv__export .atl-cv__thumbs video { width: 56px; height: 56px; }

@@ -2364,7 +2364,7 @@ function closeWorkspaces() {
 
 // ---- Aperçu d'une page, sections cliquables (comme dans Section images) ----
 // /partage/<page>?reperes=1 : un repère avant chaque section (n = rang).
-function PagePicker({ name, selected, onToggle, width = 360 }) {
+function PagePicker({ name, selected, onToggle, width = 360, onPickImage = null }) {
   const ref = useRef(null);
   const scale = width / 1440;
   const [h, setH] = useState(2000);
@@ -2408,6 +2408,24 @@ function PagePicker({ name, selected, onToggle, width = 360 }) {
           const r = rectOf(k);
           return r.height > 4 && y >= r.top && y < r.bottom;
         });
+        // Exporter vers une page (2026-11-30) : clic sur une image = image à remplacer.
+        if (onPickImage) {
+          let best = null;
+          let area = Infinity;
+          for (const el of doc.querySelectorAll("img, video[data-atl-slot], .atl-vide, .atl-wl-fond, [data-wld-img]")) {
+            const r = el.getBoundingClientRect();
+            if (!r.width || e.clientX < r.left || e.clientX > r.right || y < r.top || y > r.bottom) continue;
+            if (r.width * r.height < area) (best = el), (area = r.width * r.height);
+          }
+          if (best) {
+            doc.querySelectorAll("[data-atl-cible]").forEach((x) => (x.removeAttribute("data-atl-cible"), (x.style.outline = "")));
+            best.setAttribute("data-atl-cible", "");
+            best.style.outline = `${5 / scale}px solid #f59e0b`;
+            best.style.outlineOffset = `-${5 / scale}px`;
+            const m = [...marks].reverse().find((mk) => mk.compareDocumentPosition(best) & Node.DOCUMENT_POSITION_FOLLOWING);
+            return onPickImage({ index: m ? Number(m.dataset.atlSec) : -1, slot: best.closest("[data-atl-slot]")?.dataset.atlSlot ?? null, src: best.getAttribute("src") ?? "" });
+          }
+        }
         if (i >= 0) onToggle(Number(marks[i].dataset.atlSec));
       },
       true,
@@ -2663,14 +2681,29 @@ export function ExportToPage({ urls, onClose, onDone }) {
   const [error, setError] = useState(null);
   const [vue, setVue] = useState(0); // aperçu de la page rafraîchi après chaque pose
   const next = ticked.find((u) => !Object.values(done).includes(u)) ?? ticked[ticked.length - 1];
-  async function place(s, im) {
+  // Image de la page choisie d'un clic dans l'aperçu (2026-11-30) : un clic sur
+  // une vignette en haut la remplace par ce média.
+  const [cible, setCible] = useState(null); // { s, im }
+  function choisirCible({ index, slot, src }) {
+    setError(null);
+    const sec = list.find((x) => x.index === index);
+    const im = sec && (sec.images.find((i) => slot && i.key === slot) ?? sec.images.find((i) => i.src && baseName(i.src) === baseName(src)));
+    if (!im) {
+      setCible(null);
+      return setError("Cet élément ne se remplace pas d'ici : clique une image ou un cadre vide de l'aperçu.");
+    }
+    setCible({ s: sec, im });
+    document.getElementById(`atl-exp-${index}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  async function place(s, im, url = next) {
     setError(null);
     try {
-      await placeInPage(getPuck, page, s.id, im.key, next);
-      setDone((d) => ({ ...d, [`${s.id}|${im.key}`]: next }));
+      await placeInPage(getPuck, page, s.id, im.key, url);
+      setDone((d) => ({ ...d, [`${s.id}|${im.key}`]: url }));
+      setCible(null);
       // Aperçu de la page rafraîchi tout de suite (2026-11-30) ; page ouverte :
       // après son enregistrement automatique (≈ 2 s).
-      if (page === pageName) setTimeout(() => setVue((v) => v + 1), 2600);
+      if (page === pageName && !canvasSeul) setTimeout(() => setVue((v) => v + 1), 2600);
       else setVue((v) => v + 1);
       onDone?.(`Placée dans « ${s.label} » (${page === pageName ? "page ouverte, Ctrl+Z pour annuler" : `page ${page}, copie de sécurité faite`}).`);
     } catch (e) {
@@ -2714,7 +2747,19 @@ export function ExportToPage({ urls, onClose, onDone }) {
         </ol>
         <div className="atl-cv__thumbs">
           {ticked.map((u) => (
-            <Media key={u} src={u} className={u === next && step === 3 ? "is-next" : ""} />
+            step === 3 ? (
+              <button
+                key={u}
+                type="button"
+                className={`atl-cv__thumbbtn${cible ? " is-armed" : ""}`}
+                onClick={() => (cible ? place(cible.s, cible.im, u) : setError("Clique d'abord, à droite, l'image de la page à remplacer."))}
+                title={cible ? `Mettre ce média à la place de l'image choisie (« ${cible.s.label} »)` : "Clique d'abord l'image à remplacer dans l'aperçu à droite"}
+              >
+                <Media src={u} className={u === next ? "is-next" : ""} />
+              </button>
+            ) : (
+              <Media key={u} src={u} className={u === next && step === 3 ? "is-next" : ""} />
+            )
           ))}
         </div>
         {step === 1 && (
@@ -2757,8 +2802,19 @@ export function ExportToPage({ urls, onClose, onDone }) {
         {step === 3 && (
           <>
             <p className="atl-cv__q">
-              Clique l'image de la page à remplacer
-              {ticked.length > 1 ? " (une image par clic, dans l'ordre)" : ""}.
+              {cible ? (
+                <>
+                  Image choisie dans « {cible.s.label} » : clique maintenant le média à mettre à sa place, en haut.{" "}
+                  <button type="button" className="atl-cv__linkbtn" onClick={() => setCible(null)}>
+                    Annuler
+                  </button>
+                </>
+              ) : (
+                <>
+                  Clique l'image à remplacer dans l'aperçu à droite, puis le média en haut — ou clique une image de la liste
+                  {ticked.length > 1 ? " (une image par clic, dans l'ordre)" : ""}.
+                </>
+              )}
             </p>
             {!data && <p className="atl-cv__muted">Chargement de la page…</p>}
             {data && !list.length && <p className="atl-cv__muted">Aucune image dans cette page.</p>}
@@ -2781,7 +2837,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
                     {s.images.map((im) => {
                       const d = done[`${s.id}|${im.key}`];
                       return (
-                        <button key={im.key} type="button" className={d ? "is-on" : ""} onClick={() => place(s, im)} title="Remplacer cette image">
+                        <button key={im.key} type="button" className={`${d ? "is-on" : ""}${cible?.s.id === s.id && cible?.im.key === im.key ? " is-cible" : ""}`} onClick={() => place(s, im)} title="Remplacer cette image">
                           {d || im.src ? <Media src={d ?? im.src} /> : <span className="atl-cv__vide">Cadre vide</span>}
                           {d && <em>✓</em>}
                         </button>
@@ -2791,7 +2847,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
                 </section>
               ))}
             </div>
-            {page && <PagePicker key={`${page}-${vue}`} name={page} selected={[]} width={540} onToggle={(n) => document.getElementById(`atl-exp-${n}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} />}
+            {page && <PagePicker key={`${page}-${vue}`} name={page} selected={[]} width={540} onToggle={(n) => document.getElementById(`atl-exp-${n}`)?.scrollIntoView({ block: "center", behavior: "smooth" })} onPickImage={choisirCible} />}
             </div>
           </>
         )}
