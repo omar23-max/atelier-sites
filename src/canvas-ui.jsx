@@ -970,7 +970,7 @@ function CanvasBoard({ onClose, X }) {
         />
       )}
       {api && panel === "sections" && (
-        <SectionImages root={root} refs={refs} setRefs={setRefs} picking={picking} setPicking={setPicking} makeImage={makeImage} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => (setPanel(null), setPicking(false))} />
+        <SectionImages api={api} root={root} refs={refs} setRefs={setRefs} picking={picking} setPicking={setPicking} makeImage={makeImage} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => (setPanel(null), setPicking(false))} />
       )}
 
       {details && (
@@ -2363,7 +2363,7 @@ function closeWorkspaces() {
 
 // ---- Aperçu d'une page, sections cliquables (comme dans Section images) ----
 // /partage/<page>?reperes=1 : un repère avant chaque section (n = rang).
-function PagePicker({ name, selected, onToggle, width = 360 }) {
+function PagePicker({ name, selected, onToggle, width = 360, dragRef = null, onDropMedia = null }) {
   const ref = useRef(null);
   const scale = width / 1440;
   const [h, setH] = useState(2000);
@@ -2417,6 +2417,48 @@ function PagePicker({ name, selected, onToggle, width = 360 }) {
         b.classList.toggle("is-hover", e.clientY >= r.top && e.clientY < r.bottom);
       });
     });
+    if (!onDropMedia || !dragRef) return;
+    // Glisser-déposer (2026-11-30) : image, vidéo posée ou cadre vide sous la souris.
+    const CIBLES = "img, video[data-atl-slot], .atl-vide, .atl-wl-fond, [data-wld-img]";
+    const cibleA = (x, y) => {
+      let best = null;
+      let area = Infinity;
+      for (const el of doc.querySelectorAll(CIBLES)) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+        if (r.width * r.height < area) (best = el), (area = r.width * r.height);
+      }
+      return best;
+    };
+    let lit = null;
+    const light = (el) => {
+      if (lit === el) return;
+      if (lit) lit.style.outline = "";
+      lit = el;
+      if (lit) {
+        lit.style.outline = `${4 / scale}px solid #4f46e5`;
+        lit.style.outlineOffset = `-${4 / scale}px`;
+      }
+    };
+    doc.addEventListener("dragover", (e) => {
+      if (!dragRef.current) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      light(cibleA(e.clientX, e.clientY));
+    });
+    doc.addEventListener("dragleave", () => light(null));
+    doc.addEventListener("drop", (e) => {
+      if (!dragRef.current) return;
+      e.preventDefault();
+      const url = dragRef.current;
+      dragRef.current = null;
+      const el = cibleA(e.clientX, e.clientY);
+      light(null);
+      if (!el) return onDropMedia({ index: -1, url });
+      // Section : dernier repère placé avant l'élément.
+      const m = [...marks].reverse().find((mk) => mk.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      onDropMedia({ index: m ? Number(m.dataset.atlSec) : -1, slot: el.closest("[data-atl-slot]")?.dataset.atlSlot ?? null, src: el.getAttribute("src") ?? "", url });
+    });
   }
   useEffect(() => {
     ref.current?._paint?.();
@@ -2435,8 +2477,27 @@ function PagePicker({ name, selected, onToggle, width = 360 }) {
 // cliquer les sections dans l'aperçu, Image ou Infographie, « Écrire les
 // consignes » ; puis pour chaque section : format, consigne, Créer, Placer
 // dans la page.
-function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, addImagesAtCenter, setFlash, onClose }) {
+function SectionImages({ api, root, refs, setRefs, picking, setPicking, makeImage, addImagesAtCenter, setFlash, onClose }) {
   const [vue, setVue] = useState(0);
+  // Glisser une image (ou vidéo) du tableau sur un cadre de l'aperçu (2026-11-30).
+  const [tableau, setTableau] = useState([]);
+  const dragRef = useRef(null);
+  useEffect(() => {
+    if (!api) return;
+    const lire = () => {
+      const files = api.getFiles?.() ?? {};
+      const urls = api
+        .getSceneElements()
+        .filter((e) => !e.isDeleted && (e.type === "image" || (e.type === "embeddable" && estVideo(e.customData?.url))))
+        .map((e) => (e.type === "image" ? e.customData?.url ?? files[e.fileId]?.dataURL : e.customData.url))
+        .filter((u) => u && !/^data:/.test(u));
+      const next = [...new Set(urls)];
+      setTableau((t) => (t.join("|") === next.join("|") ? t : next));
+    };
+    lire();
+    const timer = setInterval(lire, 2000);
+    return () => clearInterval(timer);
+  }, [api]);
   const getPuck = useGetPuck();
   const pages = usePages();
   const [page, setPage] = useState(pageName);
@@ -2534,6 +2595,21 @@ function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, ad
     const els = await addImagesAtCenter(urls, { origine: { source: "Ajoutée à la main" } });
     setRefs((rr) => [...rr, ...els.map((e, i) => ({ fileId: e.fileId, url: urls[i] }))].slice(0, MAX_REFS));
   }
+  async function deposer({ index, slot, src, url }) {
+    const sec = list.find((x) => x.index === index);
+    if (!sec) return setFlash({ error: "Dépose l'image sur une section de l'aperçu." });
+    const key = slot && sec.images.some((im) => im.key === slot) ? slot : sec.images.find((im) => im.src && baseName(im.src) === baseName(src))?.key;
+    if (!key) return setFlash({ error: `« ${sec.label} » : cet emplacement ne se remplit pas par glisser. Dépose sur une image ou un cadre vide.` });
+    try {
+      await placeInPage(getPuck, page, sec.id, key, url);
+      setFlash({ ok: `Placée dans « ${sec.label} »${page === pageName && !canvasSeul ? ". Ctrl+Z dans la page pour annuler" : " (copie de sécurité faite)"}.` });
+      // Aperçu refait : page ouverte, après son enregistrement automatique (≈ 2 s).
+      if (page === pageName && !canvasSeul) setTimeout(() => setVue((v) => v + 1), 2600);
+      else setVue((v) => v + 1);
+    } catch (e) {
+      setFlash({ error: e.message });
+    }
+  }
   const prix = (MODELES[modele]?.prix ?? 0.05) * Math.max(1, withPrompt.length);
 
   return (
@@ -2556,8 +2632,29 @@ function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, ad
           </option>
         ))}
       </select>
-      {page && <PagePicker name={page} selected={chosen} onToggle={toggle} />}
-      <small className="atl-cv__muted">Clique les sections qui doivent recevoir une image. Reclique pour en retirer une.</small>
+      {tableau.length > 0 && (
+        <>
+          <p className="atl-cv__label">Images du tableau · glisse-en une sur un cadre de l'aperçu</p>
+          <div className="atl-cv__dragstrip">
+            {tableau.map((u) => (
+              <Media
+                key={u}
+                src={u}
+                draggable
+                title="Glisse-moi sur une image ou un cadre vide de l'aperçu"
+                onDragStart={(e) => {
+                  dragRef.current = u;
+                  e.dataTransfer.effectAllowed = "copy";
+                  e.dataTransfer.setData("text/uri-list", u);
+                }}
+                onDragEnd={() => setTimeout(() => (dragRef.current = null), 0)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {page && <PagePicker key={`${page}-${vue}`} name={page} selected={chosen} onToggle={toggle} dragRef={dragRef} onDropMedia={deposer} />}
+      <small className="atl-cv__muted">Clique les sections qui doivent recevoir une image (reclique pour en retirer une), ou glisse une image du tableau sur un cadre.</small>
       <p className="atl-cv__label">Images</p>
       <div className="atl-cv__seg is-full">
         <button type="button" className={type === "image" ? "is-on" : ""} onClick={() => setType("image")}>
