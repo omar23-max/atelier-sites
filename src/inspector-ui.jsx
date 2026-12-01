@@ -590,6 +590,8 @@ export function Inspector({ children }) {
     // posée dans le coin haut gauche, comme dans les éditeurs visuels.
     const tagLabel = (el) => {
       if (el.hasAttribute("data-atl-group") && !el.hasAttribute("data-atl-slot")) return "▢ Bloc";
+      // Vidéo posée à la place d’une image (2026-11-30) : « Vidéo », pas « Texte ».
+      if (el.tagName === "VIDEO" || el.querySelector?.(":scope > video:only-child")) return "▶ Vidéo";
       if (el.tagName === "IMG" || el.tagName === "PICTURE" || el.querySelector?.(":scope > img:only-child")) return "🖼 Image";
       // Cadres d image vides (atl-vide, image de fond Whitelabeler) et icônes : image aussi (2026-11-24).
       if (el.classList.contains("atl-vide") || el.classList.contains("atl-wl-fond")) return "🖼 Image";
@@ -1982,7 +1984,7 @@ function ElementSettings({ item, elementKey, onBack, onAi, onChange, onChangePro
     };
     return (
       <div className="atl-insp__panel">
-        <PanelHead onBack={onBack} title={`${t.icon} ${leaf.name ?? t.label}${leaf.size ? ` ${leaf.size}` : ""}`} sub={sectionName} onAi={onAi} onDelete={onDelete} />
+        <PanelHead onBack={onBack} title={isImageType(leaf.type) && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(block.image ?? "") ? "▶ Vidéo (à la place de l’image)" : `${t.icon} ${leaf.name ?? t.label}${leaf.size ? ` ${leaf.size}` : ""}`} sub={sectionName} onAi={onAi} onDelete={onDelete} />
         {isImageType(leaf.type) ? (
           <>
             {F("image", "image")}
