@@ -25,7 +25,7 @@ import { TrialHost } from "./trial-ui.jsx";
 import { CharteKeeper } from "./charte-keeper.jsx";
 import { Inspector, ProjectBrandSync } from "./inspector-ui.jsx";
 import { revPage } from "./page-rev.js";
-import { ClosePageButton, DeletePageButton, OrphanBanner, PageCrumb, ProjectsMenu, useProjectsAndTemplates } from "./pages-ui.jsx";
+import { ClosePageButton, DeletePageButton, RenamePageButton, OrphanBanner, PageCrumb, ProjectsMenu, useProjectsAndTemplates } from "./pages-ui.jsx";
 
 // Chaque page est un fichier pages/<nom>.json, ouvert avec ?page=<nom>.
 // « Enregistrer » (automatique, ou Ctrl + S) écrit dans ce fichier : c'est lui que lisent les exports.
@@ -401,6 +401,7 @@ export default function App() {
                   <span className="atl-crumbbox">
                     <PageCrumb current={pageName} pages={pages} projects={projects} />
                     <ClosePageButton current={pageName} pages={pages} onSave={() => savePage()} />
+                    <RenamePageButton current={pageName} pages={pages} onSave={() => savePage()} />
                     <DeletePageButton current={pageName} pages={pages} />
                     <span className="atl-save-host atl-save-inline">
                       <SaveButton onSave={savePage} />

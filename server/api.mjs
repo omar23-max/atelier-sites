@@ -181,6 +181,7 @@ export function atelierApi() {
                 details.push({
                   name: n,
                   title: p.title ?? n,
+                  nom: p.nomPage ?? "", // nom donné avec « Renommer » (2026-11-30)
                   pageType: p.pageType ?? "",
                   produit: p.produit ?? "",
                   profil: p.profil ?? "",

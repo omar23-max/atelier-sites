@@ -238,6 +238,17 @@ function PageMenu({ pageName, importSource, projet, pages, getData }) {
             </>
           ) : (
             <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(null);
+                  // Même geste que le bouton ✎ de la barre : enregistre d'abord la page ouverte.
+                  document.querySelector(".atl-rename-page")?.click();
+                }}
+              >
+                ✎ Renommer cette page
+              </button>
               <button type="button" role="menuitem" onClick={reset}>
                 ↺ Repartir de l'original
               </button>

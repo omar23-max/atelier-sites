@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PAGE_TYPES, pageTypeById } from "./engine/page-types.js";
-import { confirmDelete, createPage, listProjects, listTemplates, pageNameFor, saveProject, slug, trashItem, uniquePageName, NAME } from "./projects.js";
+import { confirmDelete, createPage, listProjects, listTemplates, pageNameFor, renommerPage, saveProject, slug, trashItem, uniquePageName, NAME } from "./projects.js";
 import { designById } from "./engine/designs.js";
 import { applyDesignToPage } from "./catalogue/Designs.jsx";
 
@@ -22,7 +22,7 @@ export function useProjectsAndTemplates() {
 const pageLabel = (p) => {
   const type = pageTypeById[p.pageType];
   if (!type) return p.title;
-  const detail = !p.projet && p.importSource ? p.produit || p.importSource : p.profil;
+  const detail = p.nom || (!p.projet && p.importSource ? p.produit || p.importSource : p.profil);
   return `${type.label}${detail ? ` · ${detail}` : ""}`;
 };
 
@@ -127,7 +127,7 @@ export function pageMenuGroups(own, project) {
       .sort((a, b) => rank(a) - rank(b) || String(a.title).localeCompare(String(b.title)))
       .map((p) => {
         const angle = angleOf(p.name);
-        const detail = angle?.titre || p.profil || (!p.projet && p.importSource ? p.produit || p.importSource : "") || p.title;
+        const detail = p.nom || angle?.titre || p.profil || (!p.projet && p.importSource ? p.produit || p.importSource : "") || p.title;
         return { name: p.name, mere: p.name === motherName, angle: !!angle, detail };
       });
     groups.push({ id: t, label: TYPE_MENU[t] ?? "Sans type", items });
@@ -310,6 +310,28 @@ export function ClosePageButton({ current, pages, onSave }) {
   return (
     <button type="button" onClick={close} title="Fermer cette page (elle reste dans le projet)" className="atl-plus atl-close-page" aria-label="Fermer cette page">
       ✕
+    </button>
+  );
+}
+
+// « ✎ » : renommer la page ouverte (2026-11-30). Enregistre d'abord, renomme,
+// puis recharge (le nom s'affiche partout, l'adresse ne change pas).
+export function RenamePageButton({ current, pages, onSave }) {
+  async function go() {
+    const info = pages.find((p) => p.name === current);
+    try {
+      await onSave?.();
+    } catch {}
+    try {
+      const nom = await renommerPage(current, info?.nom || info?.title || "");
+      if (nom) location.reload();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+  return (
+    <button type="button" onClick={go} title="Renommer cette page (l'adresse ne change pas)" className="atl-plus atl-rename-page" aria-label="Renommer cette page">
+      ✎
     </button>
   );
 }

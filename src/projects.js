@@ -31,6 +31,25 @@ async function api(method, url, body) {
 }
 
 export const listPages = () => api("GET", "/api/pages?details=1");
+
+// Renommer une page (2026-11-30) : « page de la marque X » → « marque Y ».
+// Change le nom affiché partout (titre de la page + nomPage) ; l'adresse
+// (?page=…) reste la même, pour ne casser ni les liens, ni les médias, ni
+// l'historique. Renvoie le nouveau nom, ou null si annulé.
+export async function renommerPage(name, actuel = "") {
+  const saisi = window.prompt("Nouveau nom de la page\n(ex. « Page produit — marque Y »)\n\nL'adresse de la page ne change pas.", actuel);
+  const nom = saisi?.trim();
+  if (!nom || nom === actuel) return null;
+  const lu = await fetch(`/api/pages/${name}`);
+  if (!lu.ok) throw new Error("Page introuvable.");
+  const rev = lu.headers.get("ETag");
+  const page = await lu.json();
+  page.root = { ...page.root, props: { ...page.root?.props, title: nom, nomPage: nom } };
+  const res = await fetch(`/api/pages/${name}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(rev ? { "If-Match": rev } : {}) }, body: JSON.stringify(page) });
+  if (res.status === 409) throw new Error("La page a été modifiée ailleurs entre-temps : recharge puis recommence.");
+  if (!res.ok) throw new Error("Le nouveau nom n'a pas pu être enregistré.");
+  return nom;
+}
 export const listProjects = () => api("GET", "/api/projects");
 // Templates rangés par score de vente, du plus haut au plus faible (2026-11-09) :
 // partout où on les liste (catalogue, « Partir de… », nouveau projet).

@@ -6,7 +6,7 @@ import { familiesOf, scorePage } from "../engine/page-score.js";
 import { blueprintOf, briefPourSection } from "../engine/page-blueprints.js";
 import { originalPhotoTargets } from "../engine/photos.js";
 import { pageTexts } from "../engine/texts.js";
-import { changePageOrigin, confirmDelete, createPage, empreinte, getPage, listMedias, listPages, listProjects, listTemplates, pageNameFor, renameProductInPages, saveProject, trashItem, uniquePageName } from "../projects.js";
+import { changePageOrigin, confirmDelete, createPage, empreinte, getPage, listMedias, listPages, listProjects, listTemplates, pageNameFor, renameProductInPages, renommerPage, saveProject, trashItem, uniquePageName } from "../projects.js";
 import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages-ui.jsx";
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
@@ -794,6 +794,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
                 <tr key={info.name} className={item?.mere ? "is-mere" : ""}>
                   <td>
                     <b>{item?.mere ? (declineParAngle(g.id) ? `★ ${g.label} mère` : `★ ${g.label} · tous les angles`) : item?.angle ? `${g.label} angle` : type?.label ?? info.title}</b>
+                    {info.nom && <span className="cat-page-nom">{info.nom}</span>}
                     <small className="cat-muted">{info.name}</small>
                   </td>
                   <td>{info.profil || <span className="cat-muted">—</span>}</td>
@@ -814,6 +815,21 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
                     <a className="cat-btn cat-btn--ghost" href={`/?page=${info.name}`}>
                       Ouvrir
                     </a>
+                    <button
+                      type="button"
+                      className="cat-btn cat-btn--ghost"
+                      title="Renommer cette page (l'adresse ne change pas)"
+                      onClick={async () => {
+                        try {
+                          const nom = await renommerPage(info.name, info.nom || info.title);
+                          if (nom) (onMessage({ text: `Page renommée « ${nom} ».` }), onChanged());
+                        } catch (e) {
+                          onMessage({ error: true, text: e.message });
+                        }
+                      }}
+                    >
+                      Renommer
+                    </button>
                     <button
                       type="button"
                       className="cat-btn cat-btn--danger"
