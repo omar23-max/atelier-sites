@@ -5014,3 +5014,9 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 
 .cat-mereauto__alerte { color: #9a3412; }
 .cat-mereauto__ok { color: #1f7a44; }
+/* « Utiliser ce template » (2026-12-01) : un long nom de projet dans la liste
+   élargissait le menu au-delà de la fenêtre. Les champs restent dans le cadre. */
+.cat-use { box-sizing: border-box; padding: 18px 22px 22px; width: min(560px, 100%); max-width: 560px; }
+.cat-use__form, .cat-use__form > * { min-width: 0; }
+.cat-use .cat-field select, .cat-use .cat-field input, .cat-use .cat-field textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+.cat-use .cat-use__vierge, .cat-use button.cat-btn { max-width: 100%; box-sizing: border-box; }
