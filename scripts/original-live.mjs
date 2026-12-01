@@ -39,7 +39,10 @@ try {
           const isHeader = el.closest("header, .shopify-section-group-header-group, [class*=announcement]");
           const covers = r.width * r.height > vw * vh * 0.25;
           const looksLikePopup = /klaviyo|popup|modal|cookie|consent|newsletter|chat|intercom|gorgias|tidio|privy|justuno/i.test(`${el.id} ${el.className}`);
-          if (!isHeader && (covers || looksLikePopup)) el.style.setProperty("display", "none", "important");
+          // 2026-12-01 : une grande zone « sticky » fait partie de la page (colonne
+          // d'achat qui suit le défilement, ex. Zion's Organics) : seules les
+          // grandes zones « fixed » (fenêtres par-dessus la page) sont masquées.
+          if (!isHeader && ((cs.position === "fixed" && covers) || looksLikePopup)) el.style.setProperty("display", "none", "important");
         }
         document.documentElement.style.overflow = "";
         document.body.style.overflow = "";
