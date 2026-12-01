@@ -3,7 +3,7 @@
 // vite.config.js le 2026-11-17 (audit T6), code inchangé.
 import { loadEnv } from "vite";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
@@ -123,18 +123,28 @@ export function atelierApi() {
           if (parts[0] === "original" && parts[1] && req.method === "GET") {
             const base = join(importsDir, parts[1]);
             const file = join(base, "page.html");
-            if (!/^[a-z0-9-]+$/.test(parts[1]) || !existsSync(file)) return json(res, 404, { error: "Pas de page d'origine pour cet import." });
+            // Clones Kimi / ChatGPT (2026-12-01) : pas de page.html, mais l'adresse
+            // d'origine est dans template.json → la page en ligne reste affichable,
+            // et la capture d'import (desktop.png) sert de « capture ».
+            const report = ["advertorial.json", "capture.json", "template.json"].map((f) => join(base, f)).find((f) => existsSync(f) && /"url"\s*:\s*"https?:/.test(readFileSync(f, "utf8")));
+            const r0 = report ? JSON.parse(await readFile(report, "utf8")) : {};
+            const aCapture = existsSync(file) || existsSync(join(base, "desktop.png"));
+            if (!/^[a-z0-9-]+$/.test(parts[1]) || (!existsSync(file) && !r0.url)) return json(res, 404, { error: "Pas de page d'origine pour cet import." });
             const liveFile = join(base, "live.html");
             const liveInfoFile = join(base, "live.json");
             const liveInfo = existsSync(liveInfoFile) ? JSON.parse(await readFile(liveInfoFile, "utf8")) : null;
             if (parts[2] === "info") {
-              const report = ["advertorial.json", "capture.json"].map((f) => join(base, f)).find((f) => existsSync(f));
-              const r = report ? JSON.parse(await readFile(report, "utf8")) : {};
-              return json(res, 200, { url: r.url ?? null, capturedAt: r.capturedAt ?? null, liveAt: liveInfo?.le ?? null, desktop: existsSync(join(base, "desktop.png")), mobile: existsSync(join(base, "mobile.png")) });
+              return json(res, 200, { url: r0.url ?? null, capturedAt: r0.capturedAt ?? null, liveAt: liveInfo?.le ?? null, desktop: existsSync(join(base, "desktop.png")), mobile: existsSync(join(base, "mobile.png")), capture: aCapture });
             }
-            const report = ["advertorial.json", "capture.json"].map((f) => join(base, f)).find((f) => existsSync(f));
-            let url = report ? JSON.parse(await readFile(report, "utf8")).url : null;
+            let url = r0.url ?? null;
             let source = file;
+            // Pas de page.html : la capture est l'image de l'import, dans une page simple.
+            if (!existsSync(file) && parts[2] !== "live") {
+              if (!existsSync(join(base, "desktop.png"))) return json(res, 404, { error: "Pas de capture pour cet import." });
+              res.statusCode = 200;
+              res.setHeader("Content-Type", "text/html; charset=utf-8");
+              return res.end(`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#fff}img{display:block;width:100%;height:auto}</style><img src="/imports/${parts[1]}/desktop.png" alt="Capture faite à l'import">`);
+            }
             // « /live » (2026-11-08) : la page EN LIGNE, rendue par Edge sur le
             // serveur (scripts/original-live.mjs), refaite au plus toutes les
             // 6 h ou sur « ?refresh=1 ». Échec (site injoignable) : la capture.
@@ -152,6 +162,11 @@ export function atelierApi() {
                 url = JSON.parse(await readFile(liveInfoFile, "utf8")).url ?? url;
                 res.setHeader("X-Atl-Live", JSON.parse(await readFile(liveInfoFile, "utf8")).le);
               }
+            }
+            if (!existsSync(source)) {
+              res.statusCode = 200;
+              res.setHeader("Content-Type", "text/html; charset=utf-8");
+              return res.end(existsSync(join(base, "desktop.png")) ? `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#fff}img{display:block;width:100%;height:auto}</style><img src="/imports/${parts[1]}/desktop.png" alt="Capture faite à l'import">` : "<!doctype html><p>Page d'origine injoignable.</p>");
             }
             let html = await readFile(source, "utf8");
             html = html
