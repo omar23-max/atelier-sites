@@ -1375,7 +1375,13 @@ export function Inspector({ children }) {
           onApplyMany={(map) => {
             // Propositions acceptées : une seule étape d'historique (Ctrl+Z).
             const { appState, dispatch } = getPuck();
-            const next = appState.data.content.map((c) => (map[c.props.id] ? applyValues(c, map[c.props.id]) : c));
+            // « @props » (2026-12-01) : réglages de la section elle-même (ex. ancre « offre »).
+            const poser = (c, v) => {
+              const { "@props": pp, ...vals } = v;
+              const n = applyValues(c, vals);
+              return pp ? { ...n, props: { ...n.props, ...pp } } : n;
+            };
+            const next = appState.data.content.map((c) => (map[c.props.id] ? poser(c, map[c.props.id]) : c));
             dispatch({ type: "setData", data: { ...appState.data, content: next }, recordHistory: true });
           }}
           onRoot={patchRoot}
@@ -3955,10 +3961,16 @@ function ProposalReview({ content, proposals, onApply, onReject }) {
     .map((id) => {
       const item = content.find((c) => c.props.id === id);
       if (!item) return null;
-      const old = Object.fromEntries(aiTargets(item).texts.map((t) => [t.id, t.text]));
-      const changes = Object.entries(proposals[id])
-        .filter(([k, v]) => v?.text != null && plain(v.text) !== plain(old[k] ?? ""))
-        .map(([k, v]) => ({ k, avant: plain(old[k] ?? ""), apres: plain(v.text) }));
+      const blocs = Object.fromEntries((item.props.blocks_element ?? []).map((b) => [b.slot, b]));
+      const old = { ...Object.fromEntries(Object.entries(blocs).map(([k, b]) => [k, b.text])), ...Object.fromEntries(aiTargets(item).texts.map((t) => [t.id, t.text])) };
+      // Liens et ancre aussi (2026-12-01) : une section où seuls les liens changent n'est plus oubliée.
+      const changes = Object.entries(proposals[id]).flatMap(([k, v]) => {
+        if (k === "@props") return Object.entries(v ?? {}).map(([pk, pv]) => ({ k: `@${pk}`, avant: pk === "atl_ancre" ? `ancre : ${item.props[pk] || "aucune"}` : String(item.props[pk] ?? ""), apres: pk === "atl_ancre" ? `ancre de section « #${pv} » (les boutons y descendent)` : String(pv) }));
+        const out = [];
+        if (v?.text != null && plain(v.text) !== plain(old[k] ?? "")) out.push({ k, avant: plain(old[k] ?? ""), apres: plain(v.text) });
+        if (v?.link != null && v.link !== (blocs[k]?.link ?? "")) out.push({ k: `${k}:lien`, avant: `lien : ${blocs[k]?.link || "aucun"}`, apres: v.link ? `lien : ${v.link}` : "lien retiré (à relier)" });
+        return out;
+      });
       return { id, index: content.indexOf(item), name: (byId[item.type]?.meta?.label ?? item.type).split(" — ")[0], changes };
     })
     .filter((r) => r && r.changes.length)
@@ -4457,6 +4469,26 @@ const PLAN_ACTIONS = {
 };
 // Éléments gardés quand on neutralise une section (libellés d'interface).
 const GARDER_ELEMENT = /^(Bouton|Menu|Compteur|Mention|Lien)/i;
+// Finitions du remplissage (2026-12-01) : liens vers le site d'origine, textes
+// d'interface, nombres annoncés dans un titre.
+const LIEN_EXTERNE = /^(https?:)?\/\/|^\/(?!\/)|^mailto:|^tel:|^www\./i;
+const ROLES_ACHAT = ["fiche-produit", "packs", "offre"];
+const SANS_LETTRE = /^[\d\s:.,;%$€£+\-–—/|·•*#()!?×x]*$/i;
+const PROMPT_INTERFACE =
+  "Adapte ces textes d'interface de la page (menus, boutons, libellés, mentions, compte à rebours, pied de page, en-tête) pour NOTRE marque : traduis-les dans la langue demandée. Remplace tout nom de marque ou de produit de la page d'origine par la marque du contexte (s'il n'y en a pas, retire-le). Un compte de réseau social (@…), un e-mail, une adresse web ou un numéro de téléphone devient « [À renseigner] ». Un texte qui porte une information sur le produit ou l'univers d'origine (ingrédient, bénéfice, chiffre, promesse, avis, catégorie de produits comme « Supplements » ou « Skincare ») devient une consigne courte entre crochets, par exemple « [À écrire : catégorie de produits] ». Garde la longueur et les balises de mise en forme. N'invente rien, n'ajoute aucune promesse. ";
+const MOTS_NOMBRES = { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, two: 2, three: 3, four: 4, five: 5, seven: 7, eight: 8, nine: 9, ten: 10 };
+const ANNONCE_NOMBRE = /(\b\d{1,2}\b|\b(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix|two|three|four|five|seven|eight|nine|ten)\b)(\s+(?:étapes?|raisons?|bénéfices?|avantages?|conseils?|façons?|astuces?|gestes?|points?|ingrédients?|secrets?|signes?|steps?|reasons?|benefits?|ways?))/i;
+// Remplace le nombre annoncé dans le texte visible seulement (jamais dans une balise).
+function corrigerNombre(html, n) {
+  let fait = false;
+  return String(html)
+    .split(/(<[^>]+>)/)
+    .map((part) => {
+      if (fait || part.startsWith("<")) return part;
+      return part.replace(ANNONCE_NOMBRE, (m, nb, suite) => ((fait = true), `${n}${suite}`));
+    })
+    .join("");
+}
 
 function FillFromFoundations({ content, root, onApply }) {
   const [neutr, setNeutr] = useState(true);
@@ -4505,6 +4537,8 @@ function FillFromFoundations({ content, root, onApply }) {
     preuves: [...new Set(rows.filter((r) => r.preuve && !r.preuveOk).map((r) => r.preuve))],
     concurrent: rows.reduce((n, r) => n + (r.anat?.concurrent?.length ?? 0), 0),
     sansAnalyse: rows.filter((r) => !r.anat && !r.nav).length,
+    liens: rows.reduce((n, r) => n + (r.item.props.blocks_element ?? []).filter((b) => LIEN_EXTERNE.test(String(b.link ?? ""))).length, 0),
+    nav: rows.filter((r) => r.nav).length,
   };
   // Nombres connus du projet : tout chiffre « qui engage » écrit par l'IA et
   // absent de cette liste est remplacé par une consigne entre crochets.
@@ -4527,6 +4561,12 @@ function FillFromFoundations({ content, root, onApply }) {
     const aNeutraliser = neutr ? rows.filter((r) => r.action === "neutraliser" || (r.action === "avis" && r.texts.length + r.avis.length)) : [];
     if (!total && !aNeutraliser.length) return setState({ error: "Coche au moins une section." });
     if (!confirm(`Remplir ${jobs.length} section(s) (${total} textes) avec le contenu des Fondations${aNeutraliser.length ? `, et neutraliser ${aNeutraliser.length} section(s) sans contenu prévu (leurs textes du concurrent deviennent des consignes « [À écrire : …] », sans IA)` : ""} ? Les textes actuels seront remplacés (Ctrl+Z pour annuler).`)) return;
+    // Suivi de ce qui est posé (finitions : textes encore d'origine, nombres).
+    const poses = {};
+    const poser = (id, vals) => {
+      onApply(id, vals);
+      poses[id] = { ...(poses[id] ?? {}), ...vals };
+    };
     // Sections sans contenu dans les Fondations : plus de texte du concurrent
     // laissé tel quel ; une consigne visible à la place (gratuit, sans IA).
     let neutralises = 0;
@@ -4538,7 +4578,7 @@ function FillFromFoundations({ content, root, onApply }) {
         neutralises++;
       }
       if (r.avis?.length) for (const x of r.avis) vals[x.id] = { text: CONSIGNE_AVIS[x.genre ?? "citation"] };
-      if (Object.keys(vals).length) onApply(r.id, vals);
+      if (Object.keys(vals).length) poser(r.id, vals);
     }
     let done = 0;
     let guarded = 0;
@@ -4547,7 +4587,7 @@ function FillFromFoundations({ content, root, onApply }) {
       for (const job of jobs) {
         // Avis d'origine : jamais réécrits par l'IA, remplacés par une consigne visible.
         if (job.avis?.length) {
-          onApply(job.id, Object.fromEntries(job.avis.map((x) => [x.id, { text: CONSIGNE_AVIS[x.genre ?? genreAvis(x.text) ?? "citation"] }])));
+          poser(job.id, Object.fromEntries(job.avis.map((x) => [x.id, { text: CONSIGNE_AVIS[x.genre ?? genreAvis(x.text) ?? "citation"] }])));
           avisMis += job.avis.length;
         }
         const enAngle = angle && isAngleZone(job.item);
@@ -4579,7 +4619,7 @@ function FillFromFoundations({ content, root, onApply }) {
               page: pageName, // coût imputé au projet de la page (plafond)
               items: batch,
               prompt:
-                "Écris chaque texte de cette section à partir du BRIEF du contexte (« section » → « contenu ») : c'est le contenu validé dans les Fondations du projet pour cette section de la page. Répartis ce contenu dans les textes selon leur rôle (titre, sous-titre, liste, avis, bouton…), en gardant la longueur de chaque texte et ses balises de mise en forme. N'ajoute aucune information, aucun chiffre, aucune preuve ni aucun avis absent du brief, du message central ou de l'offre (fiche d'offre ; un mécanisme marqué « hypothese » ne se présente jamais comme prouvé). Un passage du brief entre crochets (« [MANQUE … ] », « [À VALIDER … ] ») n'est pas une information : ne le recopie pas et n'invente rien à la place ; à cet endroit, reste général. Ne recopie pas les notes destinées à l'équipe (« coché d'avance », « en petit dessous », « ne pas écrire… »). Garde les signes † et * des allégations. La page d'origine vend UN AUTRE produit, d'une autre marque : n'en garde aucun nom de marque ou de produit, aucun prix, aucune monnaie, aucun chiffre, aucun avis, aucun ingrédient, aucun animal ni aucune promesse. Avis clients : recopie chaque avis du brief mot pour mot, avec son auteur, un avis par emplacement ; ne mélange pas deux avis, ne les complète pas, n'en crée pas ; n'écris ni « achat vérifié », ni note moyenne, ni nombre d'avis, ni répartition par étoiles si le brief ne les donne pas. S'il y a moins de contenu que de textes : un texte en trop qui est un simple libellé (« Quantité », « Voir plus », un intertitre neutre) est adapté au produit ; un texte en trop qui portait une information de la page d'origine (nom, prix, chiffre, avis, promesse, caractéristique) devient une consigne courte entre crochets qui dit quoi écrire, par exemple « [Avis client à ajouter] », « [Prix à compléter] », « [Bénéfice à compléter] ». Mieux vaut une consigne entre crochets qu'une information non prouvée." +
+                "Écris chaque texte de cette section à partir du BRIEF du contexte (« section » → « contenu ») : c'est le contenu validé dans les Fondations du projet pour cette section de la page. Répartis ce contenu dans les textes selon leur rôle (titre, sous-titre, liste, avis, bouton…), en gardant la longueur de chaque texte et ses balises de mise en forme. N'ajoute aucune information, aucun chiffre, aucune preuve ni aucun avis absent du brief, du message central ou de l'offre (fiche d'offre ; un mécanisme marqué « hypothese » ne se présente jamais comme prouvé). Un passage du brief entre crochets (« [MANQUE … ] », « [À VALIDER … ] ») n'est pas une information : ne le recopie pas et n'invente rien à la place ; à cet endroit, reste général. Ne recopie pas les notes destinées à l'équipe (« coché d'avance », « en petit dessous », « ne pas écrire… »). Garde les signes † et * des allégations. La page d'origine vend UN AUTRE produit, d'une autre marque : n'en garde aucun nom de marque ou de produit, aucun prix, aucune monnaie, aucun chiffre, aucun avis, aucun ingrédient, aucun animal ni aucune promesse. Avis clients : recopie chaque avis du brief mot pour mot, avec son auteur, un avis par emplacement ; ne mélange pas deux avis, ne les complète pas, n'en crée pas ; n'écris ni « achat vérifié », ni note moyenne, ni nombre d'avis, ni répartition par étoiles si le brief ne les donne pas. S'il y a moins de contenu que de textes : un texte en trop qui est un simple libellé (« Quantité », « Voir plus », un intertitre neutre) est adapté au produit ; un texte en trop qui portait une information de la page d'origine (nom, prix, chiffre, avis, promesse, caractéristique) devient une consigne courte entre crochets qui dit quoi écrire, par exemple « [Avis client à ajouter] », « [Prix à compléter] », « [Bénéfice à compléter] ». Mieux vaut une consigne entre crochets qu'une information non prouvée. Si un titre annonce un nombre (« 3 étapes », « 5 raisons »), il doit être égal au nombre d'éléments que tu écris dans la section." +
                 (enAngle ? " Cette section est une zone d'angle : parle à l'avatar de l'angle du contexte, de sa douleur, vers sa promesse, sans contredire le brief." : "") +
                 " " +
                 consigneLangue(root),
@@ -4598,12 +4638,89 @@ function FillFromFoundations({ content, root, onApply }) {
             guarded++;
             return { ...x, text: figure ? "[À compléter : chiffre absent des Fondations]" : "[À compléter : preuve absente des Fondations]" };
           });
-          onApply(job.id, Object.fromEntries(safe.map((x) => [x.id, { text: x.text }])));
+          poser(job.id, Object.fromEntries(safe.map((x) => [x.id, { text: x.text }])));
           done += batch.length;
         }
       }
+
+      // ---- Finitions (2026-12-01) ----
+      const typePage = root.pageType ?? "";
+      const preVente = ["advertorial", "listicle", "comparatif"].includes(typePage);
+      const cibleAchat = preVente ? (/^https?:\/\//.test(String(root.pageAchat ?? "")) ? root.pageAchat : "") : "#offre";
+      const achat = rows.find((r) => !r.nav && ROLES_ACHAT.includes(r.anat?.role ?? r.role?.id));
+      let liens = 0;
+      let aRelier = 0;
+      let alts = 0;
+      let adaptes = 0;
+      let nombres = 0;
+      // 1. Descriptions des images d'origine (texte alternatif) et 2. liens vers le site d'origine.
+      for (const r of rows) {
+        const types = Object.fromEntries((byId[r.item.type]?.meta?.arbre ? leavesOf(treeForItem(r.item)) : []).map((l) => [l.key, l.type]));
+        const vals = {};
+        for (const b of r.item.props.blocks_element ?? []) {
+          if (isImageType(types[b.slot] ?? "") && plain(b.text ?? "") && !plain(b.text).startsWith("[") && (!b.image || /\/imports\//.test(String(b.image)))) {
+            vals[b.slot] = { ...(vals[b.slot] ?? {}), text: `[Image à remplacer — ${r.label}]` };
+            alts++;
+          }
+          const lien = String(b.link ?? "");
+          if (lien && LIEN_EXTERNE.test(lien)) {
+            const n = !r.nav && r !== achat ? cibleAchat : "";
+            vals[b.slot] = { ...(vals[b.slot] ?? {}), link: n };
+            if (n) liens++;
+            else aRelier++;
+          }
+        }
+        if (Object.keys(vals).length) poser(r.id, vals);
+      }
+      if (achat && cibleAchat === "#offre" && liens && !achat.item.props.atl_ancre) poser(achat.id, { "@props": { atl_ancre: "offre" } });
+      // 3. Textes que rien n'a changés (en-tête, pied de page, libellés courts) : adaptés par l'IA.
+      const encoreOrigine = (r) => {
+        const p = poses[r.id] ?? {};
+        return (byId[r.item.type] ? aiTargets(r.item).texts : []).filter((x) => {
+          const t = plain(x.text);
+          if (!t || t.startsWith("[") || SANS_LETTRE.test(t)) return false;
+          return !p[x.id] || plain(p[x.id].text ?? "") === t;
+        });
+      };
+      for (const r of rows) {
+        const restants = encoreOrigine(r);
+        for (let i = 0; i < restants.length; i += 40) {
+          const batch = restants.slice(i, i + 40);
+          setState({ busy: true, step: `Interface : « ${r.label} »…` });
+          const res = await fetch("/api/ia/textes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ page: pageName, items: batch, prompt: PROMPT_INTERFACE + consigneLangue(root), contexte: { marque: root.marque ?? "", produit: root.produit ?? "", section: r.label, typeDePage: typePage } }),
+          });
+          const body = await iaJson(res);
+          const avant = Object.fromEntries(batch.map((x) => [x.id, plain(x.text)]));
+          const changes = body.items
+            .map((x) => (hasUnknownFigure(x.text, known) ? { ...x, text: "[À compléter : chiffre absent des Fondations]" } : x))
+            .filter((x) => avant[x.id] != null && plain(x.text) !== avant[x.id]);
+          if (changes.length) poser(r.id, Object.fromEntries(changes.map((x) => [x.id, { text: x.text }])));
+          adaptes += changes.length;
+        }
+      }
+      // 4. Nombre annoncé dans un titre (« 3 étapes ») = nombre d'éléments numérotés de la section.
+      for (const r of rows) {
+        const p = poses[r.id] ?? {};
+        const textes = (byId[r.item.type] ? aiTargets(r.item).texts : []).map((x) => ({ id: x.id, t: p[x.id]?.text ?? x.text }));
+        const numeros = new Set(textes.map((x) => /^\s*(\d{1,2})[.)]\s/.exec(plain(x.t))?.[1]).filter(Boolean));
+        if (numeros.size < 2) continue;
+        const vals = {};
+        for (const x of textes) {
+          const m = ANNONCE_NOMBRE.exec(plain(x.t));
+          if (!m) continue;
+          const n = /^\d+$/.test(m[1]) ? Number(m[1]) : MOTS_NOMBRES[m[1].toLowerCase()];
+          if (n && n !== numeros.size) vals[x.id] = { text: corrigerNombre(x.t, numeros.size) };
+        }
+        if (Object.keys(vals).length) {
+          poser(r.id, vals);
+          nombres += Object.keys(vals).length;
+        }
+      }
       setState({
-        done: `${neutralises ? `${neutralises} texte(s) du concurrent neutralisé(s) dans ${aNeutraliser.length} section(s) sans contenu prévu. ` : ""}${avisMis ? `${avisMis} texte(s) d'avis clients mis de côté (consigne « À REMPLACER » : place tes vrais avis à la main). ` : ""}${done} textes écrits depuis les Fondations${guarded ? `, dont ${guarded} remplacé(s) par une consigne entre crochets (chiffre ou preuve absents des Fondations)` : ""}. Vérifie avec l'outil Couverture → Fidélité aux Fondations. Vérifie les propositions ci-dessous, puis applique celles que tu gardes.`,
+        done: `${liens || aRelier ? `Liens : ${liens} relié(s) ${cibleAchat === "#offre" ? "au bloc d'achat (#offre)" : "à la page d'achat"}${aRelier ? `, ${aRelier} retiré(s) à relier (en-tête, pied de page, bloc d'achat${preVente && !cibleAchat ? ", page d'achat non réglée" : ""})` : ""}. ` : ""}${alts ? `${alts} description(s) d'image d'origine neutralisée(s). ` : ""}${adaptes ? `${adaptes} texte(s) d'interface adapté(s) (langue, marque, comptes). ` : ""}${nombres ? `${nombres} nombre(s) annoncé(s) recalé(s) sur la section. ` : ""}${neutralises ? `${neutralises} texte(s) du concurrent neutralisé(s) dans ${aNeutraliser.length} section(s) sans contenu prévu. ` : ""}${avisMis ? `${avisMis} texte(s) d'avis clients mis de côté (consigne « À REMPLACER » : place tes vrais avis à la main). ` : ""}${done} textes écrits depuis les Fondations${guarded ? `, dont ${guarded} remplacé(s) par une consigne entre crochets (chiffre ou preuve absents des Fondations)` : ""}. Vérifie avec l'outil Couverture → Fidélité aux Fondations. Vérifie les propositions ci-dessous, puis applique celles que tu gardes.`,
       });
     } catch (e) {
       setState({ error: `${e.message} (${done} / ${total} déjà écrits)` });
@@ -4630,6 +4747,8 @@ function FillFromFoundations({ content, root, onApply }) {
         {plan.preuves.length ? ` · preuves exigées que tu n'as pas : ${plan.preuves.join(", ")}` : ""}
         {plan.concurrent ? ` · ${plan.concurrent} élément(s) du concurrent repérés` : ""}
         {plan.sansAnalyse ? ` · ${plan.sansAnalyse} section(s) sans analyse IA (rôle deviné d'après les mots)` : ""}
+        <br />
+        Finitions : {plan.liens ? `${plan.liens} lien(s) vers le site d'origine reliés au bloc d'achat${["advertorial", "listicle", "comparatif"].includes(type) ? " (page d'achat)" : ""} ou retirés · ` : ""}descriptions des images d'origine neutralisées · en-tête, pied de page et libellés non traduits adaptés par l'IA (langue, marque, comptes) · nombres annoncés dans les titres recalés.
       </div>
       <ul className="atl-fill atl-plan">
         {rows.map((r, i) => {
