@@ -49,5 +49,8 @@ export const FAMILIES = [
 export const familyById = Object.fromEntries(FAMILIES.map((f) => [f.id, f]));
 
 export function familyOf(section) {
+  // Anatomie du template (2026-12-01) : le rôle trouvé par l'IA passe avant « article ».
+  const a = section.meta?.anatomie?.role;
+  if (a && familyById[a]) return familyById[a];
   return familyById[section.meta?.family] ?? { id: "autres", label: "Autres", hint: "" };
 }

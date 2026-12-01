@@ -6,7 +6,7 @@ import { useGetPuck } from "@puckeditor/core";
 import { addSections, sections, sectionsIndex } from "./engine/sections.js";
 import { fieldsFor } from "./engine/puck-config.jsx";
 import { blocksKey, editableSettings, normalizeProps } from "./engine/render.js";
-import { familyOf } from "./engine/families.js";
+import { FAMILIES, familyOf } from "./engine/families.js";
 import { StyleEditor, currentDevice } from "./style-editor-ui.jsx";
 import { CarrouselPanel } from "./carrousel-ui.jsx";
 import { ROOT_ZONE, Thumb, scrollCanvasTo, usePuckSelect, AddSectionButton } from "./library-ui.jsx";
@@ -1818,6 +1818,91 @@ function PanelHead({ onBack, title, sub, onAi, onDelete, saveItem }) {
   );
 }
 
+// Anatomie (2026-12-01) : rôle trouvé par l'IA, preuve exigée, ce qui vient du
+// concurrent ; « Corriger » change le nom ou le rôle (enregistré pour le template).
+const PREUVE_NOM = { avis: "avis clients réels", etude: "une étude", expert: "un expert", presse: "des mentions presse", chiffres: "des chiffres vérifiés", "avant-apres": "des avant / après", certification: "une certification", origine: "l'origine des ingrédients" };
+function AnatomieSection({ section }) {
+  const a = section.meta?.anatomie;
+  const [edit, setEdit] = useState(null);
+  const [, refaire] = useState(0);
+  if (!a) return null;
+  async function enregistrer() {
+    try {
+      const r = await fetch(`/api/anatomie/${a.template}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ n: a.n, nom: edit.nom, role: edit.role, role2: edit.role2 || null }) });
+      const b = await r.json();
+      if (!r.ok) throw new Error(b.error);
+      // Affichage tout de suite ; le serveur prévient aussi les autres onglets.
+      const [, variante] = String(section.meta.label ?? "").split(" — ");
+      section.meta.label = `${b.section.nom}${variante ? ` — ${variante}` : ""}`;
+      section.meta.anatomie = { ...a, nom: b.section.nom, role: b.section.role, role2: b.section.role2, corrige: true };
+      setEdit(null);
+      refaire((x) => x + 1);
+    } catch (e) {
+      alert(`Correction impossible : ${e.message}`);
+    }
+  }
+  if (edit)
+    return (
+      <div className="atl-anat is-edit">
+        <label>
+          Nom
+          <input value={edit.nom} onChange={(e) => setEdit({ ...edit, nom: e.target.value })} />
+        </label>
+        <label>
+          Rôle
+          <select value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>
+            {FAMILIES.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          2e rôle
+          <select value={edit.role2 ?? ""} onChange={(e) => setEdit({ ...edit, role2: e.target.value })}>
+            <option value="">—</option>
+            {FAMILIES.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="atl-anat__btns">
+          <button type="button" onClick={() => setEdit(null)}>
+            Annuler
+          </button>
+          <button type="button" className="is-main" onClick={enregistrer}>
+            Enregistrer
+          </button>
+        </div>
+      </div>
+    );
+  const lab = (id) => FAMILIES.find((f) => f.id === id)?.label ?? id;
+  return (
+    <div className="atl-anat">
+      <p>
+        <b>Rôle :</b> {lab(a.role)}
+        {a.role2 ? ` + ${lab(a.role2)}` : ""} {a.corrige ? <small>(corrigé)</small> : <small>(trouvé par l'IA)</small>}
+      </p>
+      {a.preuve && a.preuve !== "aucune" && (
+        <p>
+          <b>Exige :</b> {PREUVE_NOM[a.preuve] ?? a.preuve}
+        </p>
+      )}
+      {a.concurrent?.length > 0 && (
+        <p className="atl-anat__conc">
+          <b>À retirer (concurrent) :</b> {a.concurrent.join(" · ")}
+        </p>
+      )}
+      <button type="button" className="atl-anat__fix" onClick={() => setEdit({ nom: a.nom, role: a.role, role2: a.role2 ?? "" })}>
+        ✎ Corriger le nom ou le rôle
+      </button>
+    </div>
+  );
+}
+
 function SectionSettings({ item, onBack, onAi, onAiDesign, onChange, onDelete }) {
   const [busy, setBusy] = useState(false);
   if (!item) return null;
@@ -1829,6 +1914,7 @@ function SectionSettings({ item, onBack, onAi, onAiDesign, onChange, onDelete })
   return (
     <div className="atl-insp__panel">
       <PanelHead onBack={onBack} title={name} sub={familyOf(section).label} onAi={onAi} onDelete={onDelete} saveItem={item} />
+      <AnatomieSection section={section} />
       <div className="atl-insp__thumbbox">
         <Thumb section={section} />
       </div>
@@ -3003,6 +3089,7 @@ function CopySectionSettings({ item, onBack, onChange, onAiTexts, onAiDesign, on
   return (
     <div className="atl-insp__panel">
       <PanelHead onBack={onBack} title={name} sub={familyOf(section).label} onDelete={onDelete} saveItem={item} />
+      <AnatomieSection section={section} />
       {/* Section qui est une FAQ (sa racine) : ses questions, modifiables ici. */}
       {section.meta.arbre?.kind === "faq" && <GroupContents node={{ kind: "faq", children: treeForItem(item) }} onChange={onValues} onOpen={onOpen} onMove={onMoveNode} />}
       <div className="atl-tabs2">

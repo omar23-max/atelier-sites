@@ -503,6 +503,16 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
   };
   const plan = blueprintOf(type);
   const fondationsOk = fd.statut === "validée" || fd.statut === "modifiée";
+  // Classement avec l'anatomie des templates (2026-12-01) : preuves exigées
+  // par le template comparées aux preuves cochées dans les Fondations,
+  // templates mal découpés signalés, une phrase d'explication par template.
+  const PREUVE_CLES = { avis: ["avis"], etude: ["etude", "clinique"], expert: ["expert"], presse: ["presse"], chiffres: ["chiffres"], "avant-apres": ["avantApres"], certification: ["certification", "labels"], origine: ["origine"] };
+  const PREUVE_NOMS = { avis: "avis clients", etude: "étude", expert: "expert", presse: "presse", chiffres: "chiffres", "avant-apres": "avant/après", certification: "certification", origine: "origine des ingrédients" };
+  const preuvesFd = fd.reponses?.preuves ?? {};
+  const aLaPreuve = (p) => (PREUVE_CLES[p] ?? [p]).some((k) => {
+    const v = preuvesFd[k];
+    return v && (typeof v !== "object" || (v.oui && String(v.detail ?? "").trim()));
+  });
   async function classer() {
     setBusy("classement");
     try {
@@ -523,7 +533,43 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
         const utiles = page.content.filter((item) => !["entete", "pied-de-page"].includes(byId[item.type]?.meta?.family));
         const remplissables = utiles.filter((item) => briefPourSection(type, item, page.content.indexOf(item), byId, fd.contenus).length).length;
         const ratio = utiles.length ? remplissables / utiles.length : 0;
-        out.push({ tpl, couverture, remplissables, utiles: utiles.length, note: Math.round(couverture * decoupage * (0.4 + 0.6 * ratio)), manque: plan.filter((b) => !couverts.includes(b)).map((b) => b.label), sections: page.content.length, peuDecoupee: decoupage < 1 });
+        const anat = await fetch(`/api/anatomie/${tpl.page}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        let exigees = [];
+        let preuvesManquantes = [];
+        let malDecoupe = false;
+        if (anat) {
+          exigees = [...new Set((anat.sections ?? []).map((x) => x.preuve).filter((x) => x && x !== "aucune"))];
+          preuvesManquantes = exigees.filter((x) => !aLaPreuve(x));
+          const vides = page.content.filter((it) => !(it.props?.blocks_element ?? []).length && byId[it.type]?.meta?.pageSpecific).length;
+          malDecoupe = vides > page.content.length * 0.4 || (anat.rapport?.elementsSansRole ?? 0) > 30 || (anat.sections ?? []).length > page.content.length;
+        }
+        let note = Math.round(couverture * decoupage * (0.4 + 0.6 * ratio));
+        if (anat) note = Math.round(note * Math.max(0.3, 1 - 0.18 * preuvesManquantes.length) * (malDecoupe ? 0.3 : 1));
+        out.push({ tpl, couverture, remplissables, utiles: utiles.length, note, manque: plan.filter((b) => !couverts.includes(b)).map((b) => b.label), sections: page.content.length, peuDecoupee: decoupage < 1, analyse: Boolean(anat), exigees, preuvesManquantes, malDecoupe });
+      }
+      // Adéquation au produit (2026-12-01) : un appel IA pour tous les templates
+      // (ton, public, sections hors sujet). Note × (0,2 + 0,08 × adéquation).
+      try {
+        const avecNoms = [];
+        for (const o of out) {
+          const a = await fetch(`/api/anatomie/${o.tpl.page}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          avecNoms.push({ id: o.tpl.id, nom: o.tpl.nom, sections: a ? a.sections.map((x) => x.nom) : [] });
+        }
+        const angle = choisis.find((x) => x.id === angleId);
+        const r = await fetch("/api/ia/adequation-templates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ projet: project.id, produit: project.produit || project.nom, description: project.description ?? "", angle: angle ? `${angle.titre ?? ""} ${angle.promesse ?? ""}` : "", templates: avecNoms }),
+        }).then((x) => x.json());
+        for (const res of r.resultats ?? []) {
+          const o = out.find((x) => x.tpl.id === res.id);
+          if (!o) continue;
+          o.adequation = Math.max(0, Math.min(10, Number(res.adequation) || 0));
+          o.raison = res.raison;
+          o.note = Math.round(o.note * (0.2 + 0.08 * o.adequation));
+        }
+      } catch (e) {
+        onMessage?.({ error: true, text: `Adéquation au produit non vérifiée : ${e.message}` });
       }
       out.sort((a, b) => Number(pilotes.includes(b.tpl.id)) - Number(pilotes.includes(a.tpl.id)) || b.note - a.note || (b.tpl.photos ?? 0) - (a.tpl.photos ?? 0));
       setClassement(out);
@@ -590,7 +636,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
           {classement && !classement.length && <p className="cat-muted">Aucun template de type « {typeLabel} » dans le catalogue.</p>}
           {liste.length > 0 && (
             <div className="cat-mereauto__grille">
-              {liste.map(({ tpl, couverture, note, manque, sections, peuDecoupee, remplissables, utiles }, i) => (
+              {liste.map(({ tpl, couverture, note, manque, sections, peuDecoupee, remplissables, utiles, analyse, exigees, preuvesManquantes, malDecoupe, adequation, raison }, i) => (
                 <div key={tpl.id} className="cat-mereauto__carte">
                   {tpl.vignette && <img src={tpl.vignette} alt="" loading="lazy" />}
                   <b>
@@ -600,7 +646,23 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
                   <small>
                     Note {note}/100 · couvre {couverture} % du plan · {remplissables}/{utiles} sections remplies automatiquement · {tpl.photos ?? 0} photos
                   </small>
-                  {peuDecoupee && <small className="cat-muted">Peu de blocs : se remplit moins bien section par section.</small>}
+                  {adequation != null && (
+                    <small className={adequation >= 6 ? "cat-mereauto__ok" : "cat-mereauto__alerte"}>
+                      Adapté à ton produit : {adequation}/10{raison ? ` — ${raison}` : ""}
+                    </small>
+                  )}
+                  {malDecoupe && <small className="cat-mereauto__alerte">⚠ Mal découpé à l'import (sections vides ou une section géante) : à éviter pour un remplissage section par section.</small>}
+                  {analyse && !malDecoupe && (
+                    <small className={preuvesManquantes.length ? "cat-mereauto__alerte" : "cat-mereauto__ok"}>
+                      {preuvesManquantes.length
+                        ? `Exige des preuves que tu n'as pas : ${preuvesManquantes.map((x) => PREUVE_NOMS[x] ?? x).join(", ")} (sections à neutraliser ou à fournir).`
+                        : exigees.length
+                          ? `Tes Fondations couvrent les preuves qu'il exige (${exigees.map((x) => PREUVE_NOMS[x] ?? x).join(", ")}).`
+                          : "N'exige aucune preuve particulière."}
+                    </small>
+                  )}
+                  {!analyse && <small className="cat-muted">Pas encore analysé par l'IA : classement d'après les mots seulement.</small>}
+                  {peuDecoupee && !malDecoupe && <small className="cat-muted">Peu de blocs : se remplit moins bien section par section.</small>}
                   {manque.length > 0 && <small className="cat-muted">Manque : {manque.slice(0, 4).join(", ")}{manque.length > 4 ? "…" : ""}</small>}
                   <span className="cat-mereauto__btns">
                     <button type="button" className="cat-btn" disabled={Boolean(busy)} onClick={() => creer(tpl)}>

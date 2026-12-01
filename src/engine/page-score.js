@@ -164,6 +164,9 @@ function verdictOf(score) {
 export function familiesOf(item, index, sectionsById) {
   const section = sectionsById[item.type];
   const family = section?.meta?.family ?? null;
+  // Anatomie du template (2026-12-01) : rôle(s) trouvé(s) par l'IA, sans deviner d'après les mots.
+  const anat = section?.meta?.anatomie;
+  if (anat?.role) return [anat.role, anat.role2].filter(Boolean);
   if (!section?.meta?.pageSpecific) return family ? [family] : [];
   const text = Object.values(item.props ?? {})
     .filter(Array.isArray)

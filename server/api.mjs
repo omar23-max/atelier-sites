@@ -876,6 +876,23 @@ ${contexteProjet(pj, { limite: 12000 }).texte}`;
                 await noterFiche(root, `projet-${b.projet}`, out.url, { type: "image", provenance: "creee", sous: "ia", choix: "brouillon", destination: ["marque"], origine: { source: "Marque · planche proposée par l'IA", modele: "Nano Banana", references: refs } });
                 return json(res, 200, { urls: [out.url], cout: 0.04 });
               }
+              // Adéquation des templates au produit (2026-12-01) : ton, public,
+              // catégorie, sections inutilisables pour ce produit. Un appel par classement.
+              if (parts[1] === "adequation-templates") {
+                const tpls = (b.templates ?? []).slice(0, 40).map((t) => ({ id: String(t.id).slice(0, 80), nom: String(t.nom ?? "").slice(0, 120), sections: (t.sections ?? []).slice(0, 40).map((x) => String(x).slice(0, 60)) }));
+                const instructions = `Tu choisis des modèles de pages de vente pour un produit. Pour CHAQUE modèle, note de 0 à 10 son adéquation au produit : public visé, ton, catégorie, et surtout sections qui n'auraient aucun sens pour ce produit (ex. étude clinique pour un cadeau, performance sexuelle pour un produit enfant). 10 = structure et ton parfaits pour ce produit ; 0 = hors sujet ou déplacé. Donne une raison d'UNE phrase en français, concrète. Réponds UNIQUEMENT en json : {"resultats":[{"id":"…","adequation":7,"raison":"…"}]}`;
+                const r = await fetch("https://api.openai.com/v1/responses", {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({ model: "gpt-5.4-mini", instructions, input: "Produit et modèles (json) : " + JSON.stringify({ produit: String(b.produit ?? "").slice(0, 300), description: String(b.description ?? "").slice(0, 800), angle: String(b.angle ?? "").slice(0, 200), modeles: tpls }), text: { format: { type: "json_object" } } }),
+                  signal: AbortSignal.timeout(180000),
+                });
+                const rb = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(`OpenAI (${r.status}) : ${String(rb.error?.message ?? "erreur").slice(0, 200)}`);
+                const texte = (rb.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []).map((x) => x.text ?? "").join("");
+                const data = JSON.parse(texte || "{}");
+                return json(res, 200, { resultats: (data.resultats ?? []).filter((x) => tpls.some((t) => t.id === x.id)) });
+              }
               if (parts[1] === "section-prompts") {
                 const { sectionImagePrompts } = await import("../scripts/lib/ia.mjs");
                 return json(res, 200, { prompts: await sectionImagePrompts({ key: env.OPENAI_API_KEY, ...b, sections: (b.sections ?? []).slice(0, 30) }) });
