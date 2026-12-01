@@ -120,10 +120,23 @@ export function renderSectionHtml(section, props, instanceId = "apercu") {
     });
   }
 
-  let html = keepChosenImages(renderLiquid(section.template, { section: { id: instanceId, settings, blocks } }));
+  let html = imagesEnVideos(keepChosenImages(renderLiquid(section.template, { section: { id: instanceId, settings, blocks } })));
   html = injectAjouts(html, merged.atl_ajouts);
   if (/data-atl-(q|acc)=/.test(html)) html += ACC_SCRIPT;
   return withSectionFrame(section, merged, instanceId, html);
+}
+
+// Vidéo posée dans un emplacement d'image (2026-11-30) : l'emplacement garde
+// ses classes et son style, la balise <img> devient une <video> muette en
+// boucle (comme un GIF), jouée sur la page publiée comme dans l'atelier.
+const EST_VIDEO = /\.(mp4|webm|mov|m4v)(\?[^"]*)?$/i;
+export function imagesEnVideos(html) {
+  if (!/\.(mp4|webm|mov|m4v)/i.test(html)) return html;
+  return html.replace(/<img\b([^>]*?)\ssrc="([^"]+)"([^>]*)>/gi, (tag, avant, src, apres) => {
+    if (!EST_VIDEO.test(src)) return tag;
+    const attrs = `${avant} ${apres}`.replace(/\s(srcset|sizes|alt|loading|decoding|fetchpriority|width|height)="[^"]*"/gi, "").replace(/\s*\/\s*$/, "");
+    return `<video${attrs} src="${src}" autoplay muted loop playsinline preload="metadata"${/\sstyle="/i.test(attrs) ? "" : ' style="object-fit:cover;max-width:100%"'}></video>`;
+  });
 }
 
 // FAQ et accordéons des copies (2026-11-07) : question [data-atl-q=n], réponse

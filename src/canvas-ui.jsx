@@ -292,6 +292,8 @@ function CanvasBoard({ onClose, X }) {
   const [sel, setSel] = useState(null); // image sélectionnée : { id, url, x, y, w, customData }
   const [details, setDetails] = useState(null);
   const [exportUrls, setExportUrls] = useState(null);
+  const [selMany, setSelMany] = useState(null);
+  const lastMany = useRef("");
   const [flash, setFlash] = useState(null);
   const [busy, setBusy] = useState({});
   const [renaming, setRenaming] = useState(false);
@@ -536,6 +538,22 @@ function CanvasBoard({ onClose, X }) {
       if (one && url && (panelRef.current === "image" || panelRef.current === "video" || pickingRef.current)) {
         setRefs((r) => (r.some((x) => x.fileId === one.fileId) ? r : r.length >= MAX_REFS ? r : [...r, { fileId: one.fileId, url }]));
       }
+    }
+    // Plusieurs images ou vidéos sélectionnées (2026-11-30) : barre « Exporter
+    // vers une page (N) » ; le glisser les met toutes dans le bandeau de gauche.
+    const many = ids.length > 1 ? elements.filter((e) => ids.includes(e.id) && !e.isDeleted && (e.type === "image" || (e.type === "embeddable" && estVideo(e.customData?.url)))) : [];
+    const mkey = many.length > 1 ? `${many.map((e) => e.id).join(",")}:${appState.scrollX | 0}:${appState.scrollY | 0}:${z}` : "";
+    if (mkey !== lastMany.current) {
+      lastMany.current = mkey;
+      if (many.length > 1) {
+        const urlsOf = many
+          .map((e) => (e.type === "image" ? e.customData?.url ?? (files[e.fileId] && !/^data:/.test(files[e.fileId].dataURL) ? files[e.fileId].dataURL : uploaded.current[e.fileId]) : e.customData.url))
+          .filter((u) => u && !/^data:/.test(u));
+        const x0 = Math.min(...many.map((e) => e.x));
+        const x1 = Math.max(...many.map((e) => e.x + e.width));
+        const y0 = Math.min(...many.map((e) => e.y));
+        setSelMany(urlsOf.length > 1 ? { urls: [...new Set(urlsOf)], left: (x0 + appState.scrollX) * z + ((x1 - x0) * z) / 2, top: (y0 + appState.scrollY) * z } : null);
+      } else setSelMany(null);
     }
     // Vidéo sélectionnée → barre « Mirror » au-dessus d'elle (2026-11-20).
     const vid = ids.length === 1 ? elements.find((e) => e.id === ids[0] && e.type === "embeddable" && /\.(mp4|mov|webm)$/i.test(e.customData?.url ?? "")) : null;
@@ -867,10 +885,21 @@ function CanvasBoard({ onClose, X }) {
         </div>
       )}
 
+      {selMany && api && !picking && !mirrorImg && !mirror && (
+        <div className="atl-cv__bar" style={{ left: Math.min(Math.max(selMany.left, 300), window.innerWidth - 300), top: Math.max(70, selMany.top - 50) }}>
+          <button type="button" className="is-main" onClick={() => setExportUrls(selMany.urls)} title="Exporter ces images et vidéos vers une page (placer, ou glisser dans la page ouverte)">
+            Exporter vers une page ({selMany.urls.length})
+          </button>
+        </div>
+      )}
+
       {selVid && api && !picking && !mirror && (
         <div className="atl-cv__bar" style={{ left: Math.min(Math.max(selVid.left, 300), window.innerWidth - 300), top: Math.max(70, selVid.top - 50) }}>
           <button type="button" className="is-main" onClick={() => setMirror({ url: selVid.url, poster: selVid.poster })}>
             Mirror : adapter à mon produit
+          </button>
+          <button type="button" onClick={() => setExportUrls([selVid.url])} title="Placer cette vidéo dans une page (à la place d une image ou dans un cadre vide)">
+            Exporter vers une page
           </button>
           <button
             type="button"
@@ -2169,13 +2198,18 @@ function previewFrame() {
   return null;
 }
 const baseName = (u) => String(u ?? "").split("?")[0].split("/").pop();
+export const estVideo = (u) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(u ?? ""));
+// Vignette d'un média : image, ou vidéo muette (première image).
+function Media({ src, ...rest }) {
+  return estVideo(src) ? <video src={/#t=/.test(src) ? src : `${src}#t=0.5`} muted playsInline preload="auto" {...rest} /> : <img src={src} alt="" {...rest} />;
+}
 
 // Image de l'aperçu sous le point (x, y du document de l'aperçu) → section + emplacement.
 function slotAt(getPuck, doc, x, y) {
   let best = null;
   let bestArea = Infinity;
   // Cadres d'image vides (atl-vide, fond Whitelabeler atl-wl-fond, data-wld-img) : acceptés aussi (2026-11-30).
-  for (const img of doc.querySelectorAll("[data-atl-id] img, [data-atl-id] .atl-vide, [data-atl-id] .atl-wl-fond, [data-atl-id] [data-wld-img]")) {
+  for (const img of doc.querySelectorAll("[data-atl-id] img, [data-atl-id] video[data-atl-slot]:not([data-atl-ajout]), [data-atl-id] .atl-vide, [data-atl-id] .atl-wl-fond, [data-atl-id] [data-wld-img]")) {
     const r = img.getBoundingClientRect();
     if (!r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
     if (r.width * r.height < bestArea) {
@@ -2191,7 +2225,7 @@ function slotAt(getPuck, doc, x, y) {
   // Page copiée : l'emplacement porte son nom dans la page (data-atl-slot).
   const slot = best.closest("[data-atl-slot]")?.dataset.atlSlot;
   if (section?.meta.arbre && slot) {
-    if (best.tagName === "IMG") return { img: best, sectionId, key: slot };
+    if (best.tagName === "IMG" || best.tagName === "VIDEO") return { img: best, sectionId, key: slot };
     // Cadre vide : seulement si l'emplacement est bien une image dans l'arbre de la section.
     const leaf = leavesOf(treeForItem(item)).find((l) => l.key === slot);
     return { img: best, sectionId, key: leaf && isImageType(leaf.type) ? slot : null };
@@ -2267,18 +2301,17 @@ function DropTray({ urls, onClose }) {
   return createPortal(
     <aside className="atl-droptray" aria-label="Images à placer">
       <header>
-        <b>Glisse une image sur la page</b>
+        <b>Glisse une image ou une vidéo sur la page</b>
         <button type="button" onClick={onClose} aria-label="Fermer le bandeau">
           ×
         </button>
       </header>
-      <small>Dépose-la sur l'image à remplacer, à droite.</small>
+      <small>Dépose-la sur l'image ou le cadre vide à remplacer, à droite (une vidéo remplace aussi une image).</small>
       <div className="atl-droptray__list">
         {urls.map((u) => (
-          <img
+          <Media
             key={u}
             src={u}
-            alt=""
             draggable
             className={placed.includes(u) ? "is-placed" : ""}
             onDragStart={(e) => {
@@ -2297,9 +2330,23 @@ function DropTray({ urls, onClose }) {
   );
 }
 
+const TRAY_DEPART = (() => {
+  if (canvasSeul) return null;
+  try {
+    const l = JSON.parse(sessionStorage.getItem("atl-drop-tray") ?? "null");
+    sessionStorage.removeItem("atl-drop-tray");
+    return Array.isArray(l) && l.length ? l : null;
+  } catch {
+    return null;
+  }
+})();
 // Monté une fois dans l'éditeur (avec le Canvas) : ouvre le bandeau sur demande.
 export function DropTrayHost() {
-  const [urls, setUrls] = useState(null);
+  // Canvas seul (canvas.html) : les médias à glisser arrivent par
+  // sessionStorage, la page se rouvre avec le bandeau à gauche (2026-11-30).
+  // (Lu une seule fois au chargement du fichier : le bandeau peut être monté
+  // deux fois au démarrage de l'éditeur.)
+  const [urls, setUrls] = useState(() => TRAY_DEPART);
   useEffect(() => {
     const on = (e) => setUrls(e.detail?.urls ?? null);
     window.addEventListener("atl-drop-tray", on);
@@ -2630,6 +2677,12 @@ export function ExportToPage({ urls, onClose, onDone }) {
   }
   const shown = pages.filter((p) => !q || `${p.title} ${p.name}`.toLowerCase().includes(q.toLowerCase()));
   function dragIntoPage() {
+    if (canvasSeul) {
+      // Canvas ouvert seul : on rouvre la page, les médias attendent dans le bandeau de gauche.
+      sessionStorage.setItem("atl-drop-tray", JSON.stringify(ticked));
+      location.href = `/?page=${encodeURIComponent(pageName)}`;
+      return;
+    }
     window.dispatchEvent(new CustomEvent("atl-drop-tray", { detail: { urls: ticked } }));
     onClose();
     closeWorkspaces();
@@ -2641,7 +2694,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
           <div>
             <h3>Exporter vers une page</h3>
             <small className="atl-cv__muted">
-              {ticked.length} image{ticked.length > 1 ? "s" : ""} cochée{ticked.length > 1 ? "s" : ""} · gratuit
+              {ticked.length} média{ticked.length > 1 ? "s" : ""} coché{ticked.length > 1 ? "s" : ""} (images ou vidéos) · gratuit
             </small>
           </div>
           <button type="button" onClick={onClose} aria-label="Fermer">
@@ -2659,7 +2712,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
         </ol>
         <div className="atl-cv__thumbs">
           {ticked.map((u) => (
-            <img key={u} src={u} alt="" className={u === next && step === 3 ? "is-next" : ""} />
+            <Media key={u} src={u} className={u === next && step === 3 ? "is-next" : ""} />
           ))}
         </div>
         {step === 1 && (
@@ -2668,7 +2721,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
             <div className="atl-cv__grid is-big">
               {urls.map((u) => (
                 <button key={u} type="button" className={ticked.includes(u) ? "is-on" : ""} onClick={() => setTicked((t) => (t.includes(u) ? t.filter((x) => x !== u) : [...t, u]))}>
-                  <img src={u} alt="" />
+                  <Media src={u} />
                 </button>
               ))}
             </div>
@@ -2682,10 +2735,10 @@ export function ExportToPage({ urls, onClose, onDone }) {
         {step === 2 && (
           <>
             <p className="atl-cv__q">Sur quelle page vont-elles ?</p>
-            {pageName && !canvasSeul && (
+            {pageName && pageName !== "brouillon" && (
               <button type="button" className="atl-cv__dragbtn" onClick={dragIntoPage} disabled={!ticked.length}>
-                ✋ Glisser dans la page ouverte
-                <small>Les images restent à gauche, la page à droite : dépose chaque image sur celle à remplacer.</small>
+                ✋ Glisser dans la page {canvasSeul ? "(elle se rouvre)" : "ouverte"}
+                <small>Les images et vidéos restent à gauche, la page à droite : dépose chacune sur l'image ou le cadre à remplacer.</small>
               </button>
             )}
             <input className="atl-cv__search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher une page" />
@@ -2710,7 +2763,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
             {error && <p className="atl-cv__err">{error}</p>}
             {page === pageName && (
               <button type="button" className="atl-cv__dragbtn" onClick={dragIntoPage}>
-                ✋ Plutôt glisser les images dans la page
+                ✋ Plutôt glisser les images et vidéos dans la page
               </button>
             )}
             {/* Miniature de la page à droite (2026-11-16) : un clic sur une
@@ -2727,7 +2780,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
                       const d = done[`${s.id}|${im.key}`];
                       return (
                         <button key={im.key} type="button" className={d ? "is-on" : ""} onClick={() => place(s, im)} title="Remplacer cette image">
-                          {d || im.src ? <img src={d ?? im.src} alt="" /> : <span className="atl-cv__vide">Cadre vide</span>}
+                          {d || im.src ? <Media src={d ?? im.src} /> : <span className="atl-cv__vide">Cadre vide</span>}
                           {d && <em>✓</em>}
                         </button>
                       );
