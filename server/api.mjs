@@ -171,6 +171,8 @@ export function atelierApi() {
             let html = await readFile(source, "utf8");
             html = html
               .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+              // <noscript> : affiché par le navigateur puisque les scripts sont coupés (doublons, ex. galerie Zion s) ; la page a été relevée scripts actifs (2026-12-01).
+              .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, "")
               .replace(/<base\b[^>]*>/gi, "")
               .replace(/<meta[^>]+http-equiv=["']?refresh[^>]*>/gi, "")
               .replace(/\son[a-z]+=("[^"]*"|'[^']*')/gi, "");
