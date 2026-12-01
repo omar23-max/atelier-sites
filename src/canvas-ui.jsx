@@ -2660,6 +2660,7 @@ export function ExportToPage({ urls, onClose, onDone }) {
   const list = useMemo(() => (data ? sectionsOf(data.content ?? []).filter((s) => s.images.length) : []), [data]);
   const [done, setDone] = useState({}); // slot → url
   const [error, setError] = useState(null);
+  const [vue, setVue] = useState(0); // aperçu de la page rafraîchi après chaque pose
   const next = ticked.find((u) => !Object.values(done).includes(u)) ?? ticked[ticked.length - 1];
   async function place(s, im) {
     setError(null);
