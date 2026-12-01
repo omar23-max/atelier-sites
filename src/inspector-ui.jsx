@@ -4428,7 +4428,38 @@ function avisDeSection(tous, label) {
 }
 const CONSIGNE_AVIS = { citation: "[À REMPLACER : avis client réel, tel qu'il a été écrit]", signature: "[Prénom du client · achat vérifié]" };
 
+// Plan de remplissage (2026-12-01) : pour chaque section, son rôle, ce qui
+// ira dedans, la preuve qu'elle exige, les restes du concurrent et l'action.
+const PLAN_PREUVE_CLES = { avis: ["avis"], etude: ["etude", "clinique"], expert: ["expert"], presse: ["presse"], chiffres: ["chiffres"], "avant-apres": ["avantApres"], certification: ["certification", "labels"], origine: ["origine"] };
+const planALaPreuve = (preuves, p) =>
+  (PLAN_PREUVE_CLES[p] ?? [p]).some((k) => {
+    const v = preuves?.[k];
+    return v && (typeof v !== "object" || (v.oui && String(v.detail ?? "").trim()));
+  });
+const PLAN_SOURCES = {
+  hero: "promesse du message central",
+  "fiche-produit": "fiche d'offre (prix, packs)",
+  packs: "fiche d'offre (packs)",
+  offre: "fiche d'offre (offre)",
+  garantie: "garantie de la fiche d'offre",
+  livraison: "livraison de la fiche d'offre",
+  bonus: "bonus de la fiche d'offre",
+  faq: "objections du message central",
+  solution: "mécanisme choisi",
+  probleme: "douleurs de la recherche client",
+};
+const PLAN_ACTIONS = {
+  ecrire: ["✍ Écrire", "is-ok"],
+  avis: ["⭐ Tes avis à placer", "is-warn"],
+  neutraliser: ["⊘ Neutraliser", "is-warn"],
+  garder: ["= Garder", "is-muted"],
+  rien: ["— Rien à écrire", "is-muted"],
+};
+// Éléments gardés quand on neutralise une section (libellés d'interface).
+const GARDER_ELEMENT = /^(Bouton|Menu|Compteur|Mention|Lien)/i;
+
 function FillFromFoundations({ content, root, onApply }) {
+  const [neutr, setNeutr] = useState(true);
   const [info, setInfo] = useState(null);
   const [picked, setPicked] = useState(null);
   const [state, setState] = useState(null);
@@ -4457,8 +4488,24 @@ function FillFromFoundations({ content, root, onApply }) {
     const genre = avisDeSection(tous, label);
     const avis = tous.filter((x) => genre(x)).map((x) => ({ ...x, genre: genre(x) }));
     const texts = tous.filter((x) => !genre(x));
-    return { id: item.props.id, item, label, nav, briefs, pourquoi, texts, avis };
+    const sec = byId[item.type];
+    const anat = sec?.meta?.anatomie ?? null;
+    const role = sec ? familyOf(sec) : null;
+    const preuve = anat?.preuve && anat.preuve !== "aucune" ? anat.preuve : null;
+    const preuveOk = preuve ? planALaPreuve(fd.reponses?.preuves, preuve) : true;
+    const sources = [...new Set([PLAN_SOURCES[anat?.role ?? role?.id], PLAN_SOURCES[anat?.role2], ...briefs.map((b) => b.label)].filter(Boolean))];
+    const estAvis = (anat?.role ?? role?.id) === "temoignages";
+    const action = nav ? "garder" : briefs.length && texts.length ? "ecrire" : estAvis || (!texts.length && avis.length) ? "avis" : !texts.length ? "rien" : "neutraliser";
+    return { id: item.props.id, item, label: String(label).split(" — ")[0], nav, briefs, pourquoi, texts, avis, role, anat, preuve, preuveOk, sources, action };
   });
+  const plan = {
+    ecrire: rows.filter((r) => r.action === "ecrire").length,
+    neutraliser: rows.filter((r) => r.action === "neutraliser").length,
+    avis: rows.reduce((n, r) => n + r.avis.length, 0),
+    preuves: [...new Set(rows.filter((r) => r.preuve && !r.preuveOk).map((r) => r.preuve))],
+    concurrent: rows.reduce((n, r) => n + (r.anat?.concurrent?.length ?? 0), 0),
+    sansAnalyse: rows.filter((r) => !r.anat && !r.nav).length,
+  };
   // Nombres connus du projet : tout chiffre « qui engage » écrit par l'IA et
   // absent de cette liste est remplacé par une consigne entre crochets.
   const known = info?.project ? knownNumbers(info.project, root) : new Set();
@@ -4477,8 +4524,22 @@ function FillFromFoundations({ content, root, onApply }) {
   async function run() {
     const jobs = ready.filter((r) => chosen.has(r.id));
     const total = jobs.reduce((n, j) => n + j.texts.length, 0);
-    if (!total) return setState({ error: "Coche au moins une section." });
-    if (!confirm(`Remplir ${jobs.length} section(s) (${total} textes) avec le contenu des Fondations ? Les textes actuels de ces sections seront remplacés (Ctrl+Z pour annuler).`)) return;
+    const aNeutraliser = neutr ? rows.filter((r) => r.action === "neutraliser" || (r.action === "avis" && r.texts.length + r.avis.length)) : [];
+    if (!total && !aNeutraliser.length) return setState({ error: "Coche au moins une section." });
+    if (!confirm(`Remplir ${jobs.length} section(s) (${total} textes) avec le contenu des Fondations${aNeutraliser.length ? `, et neutraliser ${aNeutraliser.length} section(s) sans contenu prévu (leurs textes du concurrent deviennent des consignes « [À écrire : …] », sans IA)` : ""} ? Les textes actuels seront remplacés (Ctrl+Z pour annuler).`)) return;
+    // Sections sans contenu dans les Fondations : plus de texte du concurrent
+    // laissé tel quel ; une consigne visible à la place (gratuit, sans IA).
+    let neutralises = 0;
+    for (const r of aNeutraliser) {
+      const vals = {};
+      for (const x of r.texts) {
+        if (GARDER_ELEMENT.test(x.role ?? "")) continue;
+        vals[x.id] = { text: `[À écrire : ${(x.role ?? "texte").toLowerCase()} — ${r.label}]` };
+        neutralises++;
+      }
+      if (r.avis?.length) for (const x of r.avis) vals[x.id] = { text: CONSIGNE_AVIS[x.genre ?? "citation"] };
+      if (Object.keys(vals).length) onApply(r.id, vals);
+    }
     let done = 0;
     let guarded = 0;
     let avisMis = 0;
@@ -4542,7 +4603,7 @@ function FillFromFoundations({ content, root, onApply }) {
         }
       }
       setState({
-        done: `${avisMis ? `${avisMis} texte(s) d'avis clients mis de côté (consigne « À REMPLACER » : place tes vrais avis à la main). ` : ""}${done} textes écrits depuis les Fondations${guarded ? `, dont ${guarded} remplacé(s) par une consigne entre crochets (chiffre ou preuve absents des Fondations)` : ""}. Vérifie avec l'outil Couverture → Fidélité aux Fondations. Vérifie les propositions ci-dessous, puis applique celles que tu gardes.`,
+        done: `${neutralises ? `${neutralises} texte(s) du concurrent neutralisé(s) dans ${aNeutraliser.length} section(s) sans contenu prévu. ` : ""}${avisMis ? `${avisMis} texte(s) d'avis clients mis de côté (consigne « À REMPLACER » : place tes vrais avis à la main). ` : ""}${done} textes écrits depuis les Fondations${guarded ? `, dont ${guarded} remplacé(s) par une consigne entre crochets (chiffre ou preuve absents des Fondations)` : ""}. Vérifie avec l'outil Couverture → Fidélité aux Fondations. Vérifie les propositions ci-dessous, puis applique celles que tu gardes.`,
       });
     } catch (e) {
       setState({ error: `${e.message} (${done} / ${total} déjà écrits)` });
@@ -4563,24 +4624,47 @@ function FillFromFoundations({ content, root, onApply }) {
       {TYPES_CONTENU.includes(type) && !ready.length && (
         <p className="atl-topbar__error">Aucune section de cette page n'a de contenu prêt : remplis d'abord la carte « {typeLabel} » dans les Fondations du projet (partie 9).</p>
       )}
-      <ul className="atl-fill">
+      <div className="atl-plan__resume">
+        <b>Plan de la page</b> (gratuit, rien n'est encore écrit) : {plan.ecrire} section(s) à écrire depuis les Fondations · {plan.neutraliser} sans contenu prévu (à neutraliser)
+        {plan.avis ? ` · ${plan.avis} avis clients à remplacer par tes vrais avis` : ""}
+        {plan.preuves.length ? ` · preuves exigées que tu n'as pas : ${plan.preuves.join(", ")}` : ""}
+        {plan.concurrent ? ` · ${plan.concurrent} élément(s) du concurrent repérés` : ""}
+        {plan.sansAnalyse ? ` · ${plan.sansAnalyse} section(s) sans analyse IA (rôle deviné d'après les mots)` : ""}
+      </div>
+      <ul className="atl-fill atl-plan">
         {rows.map((r, i) => {
           const ok = r.briefs.length && r.texts.length;
+          const [libAction, clsAction] = PLAN_ACTIONS[r.action];
           return (
             <li key={r.id} className={ok ? "" : "is-off"}>
               <label>
                 <input type="checkbox" disabled={!ok || state?.busy} checked={Boolean(ok) && chosen.has(r.id)} onChange={() => toggle(r.id)} />
                 <span>
                   <b>
-                    {i + 1}. {r.label}
+                    {i + 1}. {r.label} <em className={`atl-plan__action ${clsAction}`}>{libAction}</em>
                   </b>
-                  <small>{ok ? `${r.briefs.map((b) => b.label).join(" + ")} · ${r.texts.length} texte(s)` : r.nav ? "en-tête ou pied de page : laissé tel quel" : !r.texts.length ? "pas de texte" : r.pourquoi || "pas de contenu dans les Fondations pour cette section"}</small>
+                  <small>
+                    {r.role ? `Rôle : ${r.role.label}` : ""}
+                    {r.action === "ecrire" ? ` · reçoit : ${r.sources.join(" + ")} · ${r.texts.length} texte(s)` : ""}
+                    {r.action === "neutraliser" ? ` · rien dans les Fondations pour cette section : ${r.texts.length} texte(s) du concurrent deviendront des consignes « [À écrire : …] »` : ""}
+                    {r.action === "garder" ? " · en-tête ou pied de page : laissé tel quel, à vérifier" : ""}
+                    {r.action === "rien" ? " · pas de texte" : ""}
+                    {r.action === "avis" ? " · section d'avis : ses avis du concurrent deviennent « À REMPLACER : avis client réel » ; place tes vrais avis à la main (jamais écrits par l'IA)" : ""}
+                  </small>
+                  {r.preuve && <small className={r.preuveOk ? "atl-plan__ok" : "atl-plan__warn"}>{r.preuveOk ? `Exige ${PREUVE_NOM[r.preuve] ?? r.preuve} : présent dans tes Fondations` : `Exige ${PREUVE_NOM[r.preuve] ?? r.preuve} : absent de tes Fondations (rien ne sera inventé, consignes à la place)`}</small>}
+                  {r.avis.length > 0 && r.action !== "avis" && <small className="atl-plan__warn">{r.avis.length} avis du concurrent : remplacés par « À REMPLACER : avis client réel »</small>}
+                  {r.anat?.concurrent?.length > 0 && <small className="atl-plan__conc">Concurrent à retirer : {r.anat.concurrent.join(" · ")}</small>}
                 </span>
               </label>
             </li>
           );
         })}
       </ul>
+      {plan.neutraliser > 0 && (
+        <label className="atl-plan__neutr">
+          <input type="checkbox" checked={neutr} onChange={(e) => setNeutr(e.target.checked)} /> Neutraliser aussi les {plan.neutraliser} section(s) sans contenu prévu (consignes à la place des textes du concurrent, sans IA)
+        </label>
+      )}
       {ready.length > 0 && (
         <p className="atl-aibox__hint">
           <button type="button" className="atl-linkbtn" onClick={() => setPicked(new Set(ready.map((r) => r.id)))}>
@@ -4592,8 +4676,8 @@ function FillFromFoundations({ content, root, onApply }) {
           </button>
         </p>
       )}
-      <button type="button" className="atl-aibox__go" disabled={state?.busy || !ready.some((r) => chosen.has(r.id))} onClick={run}>
-        {state?.busy ? "Écriture en cours…" : `Remplir ${ready.filter((r) => chosen.has(r.id)).length} section(s)`}
+      <button type="button" className="atl-aibox__go" disabled={state?.busy || (!ready.some((r) => chosen.has(r.id)) && !(neutr && plan.neutraliser))} onClick={run}>
+        {state?.busy ? "Écriture en cours…" : `Remplir ${ready.filter((r) => chosen.has(r.id)).length} section(s)${neutr && plan.neutraliser ? ` + neutraliser ${plan.neutraliser}` : ""}`}
       </button>
       {state?.busy && <p className="atl-aidlg__step">{state.step}</p>}
       {state?.done && <p className="atl-topbar__ok">{state.done}</p>}
