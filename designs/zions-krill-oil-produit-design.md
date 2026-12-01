@@ -10,8 +10,8 @@ Page produit santé, rouge profond et blanc : bloc d'achat avec packs, preuves, 
 
 ## Typographie
 
-- **Titres : "Readex Pro"** (Google Fonts).
-- **Texte : "Inter Tight"** (Google Fonts).
+- **Titres : "Readex Pro"** et **texte : "Inter Tight"** : polices des variables du thème (--atl-font-heading / --atl-font-body), celles qu un autre design remplace.
+- **Poppins** est aussi écrite en dur dans une partie de la page (dont le grand titre du bloc d achat) : elle ne change pas avec le design.
 
 ## Couleurs
 
