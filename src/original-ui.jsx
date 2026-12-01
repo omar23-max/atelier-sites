@@ -660,8 +660,8 @@ function OriginalView({ importSource, info, canvas, split = false }) {
   }, [canvas, src, split]);
   return (
     <div ref={paneRef} className={`atl-original-pane${split ? " is-split" : ""}`}>
-      <div className="atl-original-pane__note" title={split && info.url ? info.url : undefined}>
-        {mode === "live" ? "Page en ligne, telle qu'elle apparaît sur internet (lecture seule)" : "Capture faite à l'import (lecture seule)"}
+      <div className="atl-original-pane__note" title={split ? `${mode === "live" ? "Page en ligne, telle qu'elle apparaît sur internet (lecture seule)" : "Capture faite à l'import (lecture seule)"}${when && mode === "live" ? ` · relevée le ${when}` : ""}` : undefined}>
+        {split ? (mode === "live" ? "🌐 Original en ligne" : "📷 Capture") : mode === "live" ? "Page en ligne, telle qu'elle apparaît sur internet (lecture seule)" : "Capture faite à l'import (lecture seule)"}
         {info.url && (
           <>
             {" · "}
@@ -671,7 +671,7 @@ function OriginalView({ importSource, info, canvas, split = false }) {
             </a>
           </>
         )}
-        {mode === "live" && when && ` · relevée le ${when}`}
+        {mode === "live" && when && !split && ` · relevée le ${when}`}
         {mode === "capture" && info.capturedAt && ` · capturée le ${info.capturedAt}`}
         {info.url && mode === "live" && (
           <button type="button" className="atl-original-pane__btn" disabled={loading} onClick={() => (setLoading(true), setNonce(Date.now()))} title="Recharger la page en ligne maintenant">
