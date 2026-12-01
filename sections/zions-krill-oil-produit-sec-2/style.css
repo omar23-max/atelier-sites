@@ -1,0 +1,591 @@
+/* atl-controles-kimi 2026-11-07 */
+.atl-zions-krill-oil-produit-sec-2 :where(button){border:0 solid;background-color:transparent;font:inherit;color:inherit;cursor:pointer}
+@font-face { font-family: "Libre Baskerville"; font-style: normal; font-weight: 700; src: url("/imports/zions-krill-oil-produit/assets/kmKiZrc3Hgbbcjq75U4uslyuy4kn0qviTgY3KcA-3c23e4f553.woff2") format("woff2"); unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Karla; font-style: normal; font-weight: 400; src: url("/imports/zions-krill-oil-produit/assets/qkBbXvYC6trAT7RVLtw-911e2c22b7.woff2") format("woff2"); unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: slick; font-weight: 400; font-style: normal; src: url("/imports/zions-krill-oil-produit/assets/slick-9932dce41a.woff") format("woff"), url("/imports/zions-krill-oil-produit/assets/slick-38f9ecf1de.ttf") format("truetype"); }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button { height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,44px),55px); min-height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,44px),55px); border-radius: var(--shopify-accelerated-checkout-button-border-radius,0px); color: var(--atl-texte-sur-sombre, rgb(255, 255, 255)); cursor: pointer; text-align: center; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; width: 100%; font-size: 1em; font-weight: 500; line-height: 1; transition: background 0.2s ease-in-out; display: block; box-shadow: rgba(0, 0, 0, 0) 0px 0px; }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button[disabled] { opacity: 0.6; cursor: default; }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__more-options { cursor: pointer; text-align: center; background: 0px 0px; border: 0px; width: 100%; margin-top: 1em; font-size: 1em; text-decoration: underline; display: block; }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__more-options.shopify-payment-button__skeleton { width: 50%; margin-left: 25%; margin-right: 25%; border-radius: 4px !important; height: auto !important; min-height: 0px !important; }
+@keyframes shopify-rotator { 
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(270deg); }
+}
+@keyframes shopify-dash { 
+  0% { stroke-dashoffset: 280px; }
+  50% { stroke-dashoffset: 75px; transform: rotate(135deg); }
+  100% { stroke-dashoffset: 280px; transform: rotate(450deg); }
+}
+.atl-zions-krill-oil-produit-sec-2 #shopify-buyer-consent { width: 100%; margin-top: 1em; display: inline-block; }
+@keyframes acceleratedCheckoutLoadingSkeleton { 
+  50% { opacity: var(--shopify-accelerated-checkout-skeleton-animation-opacity-start,1); }
+  75% { opacity: var(--shopify-accelerated-checkout-skeleton-animation-opacity-end,.5); }
+  100% { opacity: var(--shopify-accelerated-checkout-skeleton-animation-opacity-start,1); }
+}
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__skeleton { background-color: var(--shopify-accelerated-checkout-skeleton-background-color,#dedede); box-sizing: border-box; height: var(--shopify-accelerated-checkout-button-block-size,inherit); border-radius: var(--shopify-accelerated-checkout-button-border-radius,inherit); min-height: 25px; max-height: 55px; animation-delay: -0.168s; text-decoration: none !important; }
+@container wrapper (width >= 100px) and (width <= 500px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:first-of-type).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(2))) { flex-direction: column; justify-content: flex-start; margin: 0px; } }
+@container wrapper (width >= 100px) and (width <= 500px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:first-of-type).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(2))) .wallet-cart-button-container { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); margin: var(--shopify-accelerated-checkout-row-gap,8px) 0 0 0; } }
+@container wrapper (width >= 100px) and (width <= 500px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:first-of-type).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(2))) .wallet-cart-button-container:first-child { margin: 8px 0px 0px; } }
+@container wrapper (width >= 100px) and (width <= 500px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:first-of-type).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(2))) .wallet-cart-button { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); } }
+@container wrapper (width <= 210px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(2)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(3))) { flex-direction: column; justify-content: flex-start; margin: 0px; } }
+@container wrapper (width <= 210px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(2)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(3))) .wallet-cart-button-container { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); margin: var(--shopify-accelerated-checkout-row-gap,8px) 0 0 0; } }
+@container wrapper (width <= 210px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(2)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(3))) .wallet-cart-button-container:first-child { margin: 8px 0px 0px; } }
+@container wrapper (width <= 210px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(2)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(3))) .wallet-cart-button { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); } }
+@container wrapper (width <= 320px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(3)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(4))) { flex-direction: column; justify-content: flex-start; margin: 0px; } }
+@container wrapper (width <= 320px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(3)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(4))) .wallet-cart-button-container { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); margin: var(--shopify-accelerated-checkout-row-gap,8px) 0 0 0; } }
+@container wrapper (width <= 320px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(3)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(4))) .wallet-cart-button-container:first-child { margin: 8px 0px 0px; } }
+@container wrapper (width <= 320px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(3)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(4))) .wallet-cart-button { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); } }
+@container wrapper (width <= 430px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(4)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(5))) { flex-direction: column; justify-content: flex-start; margin: 0px; } }
+@container wrapper (width <= 430px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(4)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(5))) .wallet-cart-button-container { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); margin: var(--shopify-accelerated-checkout-row-gap,8px) 0 0 0; } }
+@container wrapper (width <= 430px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(4)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(5))) .wallet-cart-button-container:first-child { margin: 8px 0px 0px; } }
+@container wrapper (width <= 430px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(4)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(5))) .wallet-cart-button { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); } }
+@container wrapper (width <= 540px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(5)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(6))) { flex-direction: column; justify-content: flex-start; margin: 0px; } }
+@container wrapper (width <= 540px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(5)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(6))) .wallet-cart-button-container { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); margin: var(--shopify-accelerated-checkout-row-gap,8px) 0 0 0; } }
+@container wrapper (width <= 540px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(5)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(6))) .wallet-cart-button-container:first-child { margin: 8px 0px 0px; } }
+@container wrapper (width <= 540px) { .atl-zions-krill-oil-produit-sec-2 .wallet-cart-grid:not(.wallet-cart-grid--horizontal):has(> .wallet-cart-button-container:nth-of-type(5)).wallet-cart-grid:not(:has(> .wallet-cart-button-container:nth-of-type(6))) .wallet-cart-button { width: 100%; height: clamp(25px,var(--shopify-accelerated-checkout-button-block-size,54px),55px); } }
+.atl-zions-krill-oil-produit-sec-2 ::slotted(more-payment-options-link) { text-align: center; margin-top: 1em; display: block; }
+.atl-zions-krill-oil-produit-sec-2 #shopify-buyer-consent { margin-top: 1em; display: inline-block; width: 100%; }
+.atl-zions-krill-oil-produit-sec-2 #shopify-buyer-consent.hidden { display: none; }
+@font-face { font-family: Poppins; font-weight: 400; font-style: normal; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/poppins_n4-0ba78fa5af9b0e1a374041b3ceaadf0a43b41362-e286132b22.woff2") format("woff2"), url("/imports/zions-krill-oil-produit/assets/poppins_n4-214741a72ff2596839fc9760ee7a770386cf16ca-bfada018ff.woff") format("woff"); }
+@font-face { font-family: Poppins; font-weight: 700; font-style: normal; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/poppins_n7-56758dcf284489feb014a026f3727f2f20a54626-1fc084c217.woff2") format("woff2"), url("/imports/zions-krill-oil-produit/assets/poppins_n7-f34f55d9b3d3205d2cd6f64955ff4b36f0cfd8da-d89fd2771b.woff") format("woff"); }
+@font-face { font-family: Poppins; font-weight: 400; font-style: italic; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/poppins_i4-846ad1e22474f856bd6b81ba4585a60799a9f5d2-1f7ba89aae.woff2") format("woff2"), url("/imports/zions-krill-oil-produit/assets/poppins_i4-56b43284e8b52fc64c1fd271f289a39e8477e9ec-265a542b91.woff") format("woff"); }
+@font-face { font-family: Poppins; font-weight: 700; font-style: italic; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/poppins_i7-42fd71da11e9d101e1e6c7932199f925f9eea42d-2f7f25800a.woff2") format("woff2"), url("/imports/zions-krill-oil-produit/assets/poppins_i7-ec8499dbd7616004e21155106d13837fff4cf556-312173a4b3.woff") format("woff"); }
+.atl-zions-krill-oil-produit-sec-2 { --font-body-family: Poppins, sans-serif; --font-body-style: normal; --font-body-weight: 400; --font-body-weight-bold: 700; }
+@font-face { font-family: Poppins; font-weight: 700; font-style: normal; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/poppins_n7-56758dcf284489feb014a026f3727f2f20a54626-1fc084c217.woff2") format("woff2"), url("/imports/zions-krill-oil-produit/assets/poppins_n7-f34f55d9b3d3205d2cd6f64955ff4b36f0cfd8da-d89fd2771b.woff") format("woff"); }
+.atl-zions-krill-oil-produit-sec-2 { --font-heading-family: Poppins, sans-serif; --font-heading-style: normal; --font-heading-weight: 700; }
+.atl-zions-krill-oil-produit-sec-2 { --font-body-scale: 1; --font-heading-scale: 1.3; --font-heading-line-height: .3; --font-heading-letter-spacing: 0.6px; --color-base-text: 18, 18, 18; --color-shadow: 18, 18, 18; --color-base-background-1: 255, 255, 255; --color-base-background-2: 242, 242, 242; --color-base-solid-button-labels: 255, 255, 255; --color-base-outline-button-labels: 0, 0, 0; --color-base-accent-1: 18, 18, 18; --color-base-accent-2: 118, 18, 18; --payment-terms-background-color: #ffffff; --gradient-base-background-1: #ffffff; --gradient-base-background-2: #f2f2f2; --gradient-base-accent-1: #121212; --gradient-base-accent-2: #761212; --media-padding: px; --media-border-opacity: .1; --media-border-width: 0px; --media-radius: 12px; --media-shadow-opacity: 0; --media-shadow-horizontal-offset: 0px; --media-shadow-vertical-offset: 0px; --media-shadow-blur-radius: 20px; --media-shadow-visible: 0; --page-width: 1400px; --page-width-margin: 0px; --product-card-image-padding: 0px; --product-card-corner-radius: 12px; --product-card-text-alignment: center; --product-card-border-width: 0px; --product-card-border-opacity: .1; --product-card-shadow-opacity: .1; --product-card-shadow-visible: 1; --product-card-shadow-horizontal-offset: 2px; --product-card-shadow-vertical-offset: 6px; --product-card-shadow-blur-radius: 15px; --collection-card-image-padding: 0px; --collection-card-corner-radius: 12px; --collection-card-text-alignment: center; --collection-card-border-width: 0px; --collection-card-border-opacity: .1; --collection-card-shadow-opacity: .05; --collection-card-shadow-visible: 1; --collection-card-shadow-horizontal-offset: 2px; --collection-card-shadow-vertical-offset: 6px; --collection-card-shadow-blur-radius: 15px; --blog-card-image-padding: 0px; --blog-card-corner-radius: 12px; --blog-card-text-alignment: center; --blog-card-border-width: 0px; --blog-card-border-opacity: .1; --blog-card-shadow-opacity: .05; --blog-card-shadow-visible: 1; --blog-card-shadow-horizontal-offset: 10px; --blog-card-shadow-vertical-offset: 10px; --blog-card-shadow-blur-radius: 35px; --badge-corner-radius: 6px; --popup-border-width: 1px; --popup-border-opacity: .1; --popup-corner-radius: 14px; --popup-shadow-opacity: .1; --popup-shadow-horizontal-offset: 10px; --popup-shadow-vertical-offset: 12px; --popup-shadow-blur-radius: 20px; --drawer-border-width: 1px; --drawer-border-opacity: .1; --drawer-shadow-opacity: 0; --drawer-shadow-horizontal-offset: 0px; --drawer-shadow-vertical-offset: 4px; --drawer-shadow-blur-radius: 5px; --spacing-sections-desktop: 0px; --spacing-sections-mobile: 0px; --grid-desktop-vertical-spacing: 40px; --grid-desktop-horizontal-spacing: 40px; --grid-mobile-vertical-spacing: 20px; --grid-mobile-horizontal-spacing: 20px; --text-boxes-border-opacity: .1; --text-boxes-border-width: 0px; --text-boxes-radius: 24px; --text-boxes-shadow-opacity: 0; --text-boxes-shadow-visible: 0; --text-boxes-shadow-horizontal-offset: 10px; --text-boxes-shadow-vertical-offset: 12px; --text-boxes-shadow-blur-radius: 20px; --buttons-radius: 6px; --buttons-radius-outset: 8px; --buttons-border-width: 2px; --buttons-border-opacity: 1; --buttons-shadow-opacity: 0; --buttons-shadow-visible: 0; --buttons-shadow-horizontal-offset: 0px; --buttons-shadow-vertical-offset: 4px; --buttons-shadow-blur-radius: 5px; --buttons-border-offset: .3px; --pickers-overlay-opacity: .08; --pickers-radius: 8px; --pickers-small-radius: 3.2px; --pickers-border-width: 1px; --pickers-border-color: var(--color-base-accent-1); --pickers-border-opacity: .2; --pickers-shadow-opacity: 0; --pickers-shadow-horizontal-offset: 0px; --pickers-margin-offset: 0px; --pickers-shadow-vertical-offset: 0px; --pickers-shadow-blur-radius: 0px; --pickers-radius-outset: 9px; --pickers-hover-overlay-opacity: .1; --pickers-hover-border-opacity: .55; --quantity-overlay-opacity: .06; --quantity-radius: 8px; --quantity-small-radius: 3.2px; --quantity-border-width: 1px; --quantity-border-color: var(--color-base-accent-1); --quantity-border-opacity: .2; --quantity-shadow-opacity: 0; --quantity-shadow-horizontal-offset: 0px; --quantity-margin-offset: 0px; --quantity-shadow-vertical-offset: 0px; --quantity-shadow-blur-radius: 0px; --quantity-radius-outset: 9px; --quantity-hover-overlay-opacity: .06; --quantity-hover-border-opacity: .15; --inputs-radius: 6px; --inputs-border-width: 1px; --inputs-border-opacity: .6; --inputs-shadow-opacity: 0; --inputs-shadow-horizontal-offset: 0px; --inputs-margin-offset: 0px; --inputs-shadow-vertical-offset: 4px; --inputs-shadow-blur-radius: 5px; --inputs-radius-outset: 7px; --inputs-hover-border-opacity: 1; --variant-pills-inactive-overlay-opacity: 0; --variant-pills-text-size: 14px; --variant-pills-padding-y: 10px; --variant-pills-padding-x: 20px; --variant-pills-radius: 40px; --variant-pills-border-width: 1px; --variant-pills-border-opacity: .55; --variant-pills-shadow-opacity: 0; --variant-pills-shadow-horizontal-offset: 0px; --variant-pills-shadow-vertical-offset: 4px; --variant-pills-shadow-blur-radius: 5px; }
+.atl-zions-krill-oil-produit-sec-2 *, .atl-zions-krill-oil-produit-sec-2 ::before, .atl-zions-krill-oil-produit-sec-2 ::after { box-sizing: inherit; }
+.atl-zions-krill-oil-produit-sec-2 { box-sizing: border-box; font-size: calc(var(--font-body-scale) * 62.5%); height: 100%; }
+.atl-zions-krill-oil-produit-sec-2 { display: grid; grid-template-rows: auto auto auto 1fr auto; grid-template-columns: 100%; margin: 0px; overflow-x: hidden; font-size: 15px; letter-spacing: 0.06em; line-height: calc(1 + .8 / var(--font-body-scale)); font-family: var(--font-body-family); font-style: var(--font-body-style); font-weight: var(--font-body-weight); }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 { font-size: 16px; } }
+@font-face { font-family: "Material Symbols Outlined"; src: url("/imports/zions-krill-oil-produit/assets/PIeeII9v6oDMzBwG-RpA6RzaxHMPdY40KH8nGzv3fzfVJU22ZZLsYEpzC_1qmr5Y0-9b5daa8e73.woff2") format("woff2"); font-style: normal; font-weight: 300; font-display: block; }
+.atl-zions-krill-oil-produit-sec-2 img, .atl-zions-krill-oil-produit-sec-2 video { max-width: 100%; height: auto; vertical-align: bottom; }
+.atl-zions-krill-oil-produit-sec-2 button { background-color: transparent; outline: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; color: rgb(var(--color-foreground)); }
+.atl-zions-krill-oil-produit-sec-2 button:not([disabled]) { cursor: pointer; }
+.atl-zions-krill-oil-produit-sec-2 a { color: inherit; }
+.atl-zions-krill-oil-produit-sec-2 a:not(:hover) { text-decoration: none; }
+@media screen and (max-device-width: 480px) { .atl-zions-krill-oil-produit-sec-2 { text-size-adjust: 100%; } }
+.atl-zions-krill-oil-produit-sec-2 .grid, .atl-zions-krill-oil-produit-sec-2 .list-unstyled, .atl-zions-krill-oil-produit-sec-2 summary { list-style: none; }
+.atl-zions-krill-oil-produit-sec-2 .customer a, .atl-zions-krill-oil-produit-sec-2 .link, .atl-zions-krill-oil-produit-sec-2 .share-button__button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.atl-zions-krill-oil-produit-sec-2 .link-with-icon, .atl-zions-krill-oil-produit-sec-2 .nowrap { white-space: nowrap; }
+.atl-zions-krill-oil-produit-sec-2 .badge, .atl-zions-krill-oil-produit-sec-2 .break, .atl-zions-krill-oil-produit-sec-2 .header__heading-link { word-break: break-word; }
+.atl-zions-krill-oil-produit-sec-2 .color-background-1, .atl-zions-krill-oil-produit-sec-2 { --color-foreground: var(--color-base-text); --color-background: var(--color-base-background-1); --gradient-background: var(--gradient-base-background-1); --color-link: var(--color-base-outline-button-labels); --alpha-link: .85; --color-button: var(--color-base-accent-1); --color-button-text: var(--color-base-solid-button-labels); --alpha-button-background: 1; --alpha-button-border: 1; --color-badge-background: var(--color-background); --color-badge-border: var(--color-foreground); --alpha-badge-border: .1; --accent-color: var(--color-base-accent-1); --border-color: var(--color-foreground); }
+.atl-zions-krill-oil-produit-sec-2 .color-inverse { --color-foreground: var(--color-base-background-1); --color-background: var(--color-base-text); --gradient-background: rgb(var(--color-base-text)); --accent-color: var(--color-base-accent-1); }
+.atl-zions-krill-oil-produit-sec-2 .color-accent-1, .atl-zions-krill-oil-produit-sec-2 .color-accent-2 { --color-foreground: var(--color-base-solid-button-labels); --accent-color: var(--color-foreground); }
+.atl-zions-krill-oil-produit-sec-2 .color-accent-2 { --color-background: var(--color-base-accent-2); --gradient-background: var(--gradient-base-accent-2); }
+.atl-zions-krill-oil-produit-sec-2 .color-foreground-text { --color-foreground: var(--color-base-text); }
+.atl-zions-krill-oil-produit-sec-2 .accent-color-accent-1 { --accent-color: var(--color-base-accent-1); }
+.atl-zions-krill-oil-produit-sec-2 .accent-2-color-text { --accent-2-color: var(--color-base-text); }
+.atl-zions-krill-oil-produit-sec-2 .color-accent-1, .atl-zions-krill-oil-produit-sec-2 .color-accent-2, .atl-zions-krill-oil-produit-sec-2 .color-background-2, .atl-zions-krill-oil-produit-sec-2 .color-inverse { --color-link: var(--color-foreground); --alpha-link: .7; --color-button: var(--color-foreground); --color-button-text: var(--color-background); --color-badge-background: var(--color-background); --color-badge-border: var(--color-background); --alpha-badge-border: 1; }
+.atl-zions-krill-oil-produit-sec-2 .color-background-1, .atl-zions-krill-oil-produit-sec-2 .color-background-2, .atl-zions-krill-oil-produit-sec-2 { --color-card-hover: var(--color-base-text); }
+.atl-zions-krill-oil-produit-sec-2 .color-inverse { --color-card-hover: var(--color-base-background-1); }
+.atl-zions-krill-oil-produit-sec-2 .color-accent-1, .atl-zions-krill-oil-produit-sec-2 .color-accent-2 { --color-card-hover: var(--color-base-solid-button-labels); }
+.atl-zions-krill-oil-produit-sec-2 .color-icon-text, .atl-zions-krill-oil-produit-sec-2 { --color-icon: rgb(var(--color-base-text)); }
+.atl-zions-krill-oil-produit-sec-2 .contains-media, .atl-zions-krill-oil-produit-sec-2 .global-media-settings { --border-radius: var(--media-radius); --border-width: var(--media-border-width); --border-opacity: var(--media-border-opacity); --shadow-horizontal-offset: var(--media-shadow-horizontal-offset); --shadow-vertical-offset: var(--media-shadow-vertical-offset); --shadow-blur-radius: var(--media-shadow-blur-radius); --shadow-opacity: var(--media-shadow-opacity); --shadow-visible: var(--media-shadow-visible); }
+.atl-zions-krill-oil-produit-sec-2 .hidden, .atl-zions-krill-oil-produit-sec-2 .no-js-inline, .atl-zions-krill-oil-produit-sec-2 .no-js:not(html), .atl-zions-krill-oil-produit-sec-2.no-js .no-js-hidden { display: none !important; }
+.atl-zions-krill-oil-produit-sec-2.no-js .no-js:not(html) { display: block !important; }
+.atl-zions-krill-oil-produit-sec-2.no-js .no-js-inline { display: inline-block !important; }
+.atl-zions-krill-oil-produit-sec-2 .page-width { max-width: var(--page-width); margin: 0px auto; padding: 0px 15px; }
+.atl-zions-krill-oil-produit-sec-2 .flex-center { display: flex; align-items: center; justify-content: center; }
+.atl-zions-krill-oil-produit-sec-2 .color-accent-1, .atl-zions-krill-oil-produit-sec-2 .color-accent-2, .atl-zions-krill-oil-produit-sec-2 .color-background-1, .atl-zions-krill-oil-produit-sec-2 .color-background-2, .atl-zions-krill-oil-produit-sec-2 .color-inverse, .atl-zions-krill-oil-produit-sec-2 .color-custom, .atl-zions-krill-oil-produit-sec-2 { color: rgba(var(--color-foreground),.9); background-color: rgb(var(--color-background)); }
+.atl-zions-krill-oil-produit-sec-2 .no-background { background: none; }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .desktop-hidden { display: none !important; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .mobile-hidden { display: none !important; } }
+.atl-zions-krill-oil-produit-sec-2 .list-unstyled { margin: 0px; padding: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .visually-hidden { overflow: hidden; width: 1px; height: 1px; margin: -1px; padding: 0px; border: 0px; clip: rect(0px, 0px, 0px, 0px); position: absolute !important; overflow-wrap: normal !important; }
+.atl-zions-krill-oil-produit-sec-2 .visually-hidden--inline { margin: 0px; height: 1em; }
+.atl-zions-krill-oil-produit-sec-2 .icon-arrow, .atl-zions-krill-oil-produit-sec-2 .title-wrapper-with-link .link-with-icon svg { width: 15px; }
+.atl-zions-krill-oil-produit-sec-2 .disclosure-has-popup, .atl-zions-krill-oil-produit-sec-2 .media, .atl-zions-krill-oil-produit-sec-2 summary { position: relative; }
+.atl-zions-krill-oil-produit-sec-2 ::selection { background-color: rgba(var(--color-foreground),.2); }
+.atl-zions-krill-oil-produit-sec-2 .h0, .atl-zions-krill-oil-produit-sec-2 .h1, .atl-zions-krill-oil-produit-sec-2 .h2, .atl-zions-krill-oil-produit-sec-2 .h3, .atl-zions-krill-oil-produit-sec-2 .h4, .atl-zions-krill-oil-produit-sec-2 .h5, .atl-zions-krill-oil-produit-sec-2 h1, .atl-zions-krill-oil-produit-sec-2 h2, .atl-zions-krill-oil-produit-sec-2 h3, .atl-zions-krill-oil-produit-sec-2 h4, .atl-zions-krill-oil-produit-sec-2 h5 { font-family: var(--font-heading-family); font-style: var(--font-heading-style); font-weight: var(--font-heading-weight); letter-spacing: calc(var(--font-heading-scale) * var(--font-heading-letter-spacing)); color: rgb(var(--color-foreground)); line-height: calc(1 + var(--font-heading-line-height) / max(1,var(--font-heading-scale))); word-break: break-word; }
+.atl-zions-krill-oil-produit-sec-2 .h1, .atl-zions-krill-oil-produit-sec-2 h1 { font-size: calc(var(--font-heading-scale) * 22.5px); }
+.atl-zions-krill-oil-produit-sec-2 .h2, .atl-zions-krill-oil-produit-sec-2 h2 { font-size: calc(var(--font-heading-scale) * 20px); }
+.atl-zions-krill-oil-produit-sec-2 .h4, .atl-zions-krill-oil-produit-sec-2 h4 { font-size: calc(var(--font-heading-scale) * 14.5px); }
+.atl-zions-krill-oil-produit-sec-2 .font-size--desktop-auto { font-size: var(--font-size); }
+@media only screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .h1, .atl-zions-krill-oil-produit-sec-2 h1 { font-size: calc(var(--font-heading-scale) * 30px); } }
+@media only screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .h2, .atl-zions-krill-oil-produit-sec-2 h2 { font-size: calc(var(--font-heading-scale) * 24px); } }
+@media only screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .font-size--desktop-auto { font-size: calc(var(--font-size) * 1.15); } }
+.atl-zions-krill-oil-produit-sec-2 .caption { font-size: 10px; letter-spacing: 0.7px; line-height: calc(1 + .7 / var(--font-body-scale)); }
+.atl-zions-krill-oil-produit-sec-2 .caption-large, .atl-zions-krill-oil-produit-sec-2 .customer .field input, .atl-zions-krill-oil-produit-sec-2 .customer select, .atl-zions-krill-oil-produit-sec-2 .field__input, .atl-zions-krill-oil-produit-sec-2 .form__label, .atl-zions-krill-oil-produit-sec-2 .select__select { font-size: 13px; line-height: calc(1 + .5 / var(--font-body-scale)); letter-spacing: 0.4px; }
+.atl-zions-krill-oil-produit-sec-2 .circle-divider:last-of-type::after, .atl-zions-krill-oil-produit-sec-2 a:empty, .atl-zions-krill-oil-produit-sec-2 article:empty, .atl-zions-krill-oil-produit-sec-2 div:empty, .atl-zions-krill-oil-produit-sec-2 dl:empty, .atl-zions-krill-oil-produit-sec-2 h1:empty, .atl-zions-krill-oil-produit-sec-2 h2:empty, .atl-zions-krill-oil-produit-sec-2 h3:empty, .atl-zions-krill-oil-produit-sec-2 h4:empty, .atl-zions-krill-oil-produit-sec-2 h5:empty, .atl-zions-krill-oil-produit-sec-2 h6:empty, .atl-zions-krill-oil-produit-sec-2 p:empty, .atl-zions-krill-oil-produit-sec-2 section:empty, .atl-zions-krill-oil-produit-sec-2 ul:empty { display: none; }
+.atl-zions-krill-oil-produit-sec-2 .customer a, .atl-zions-krill-oil-produit-sec-2 .link { cursor: pointer; display: inline-block; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; box-shadow: none; color: rgb(var(--color-link)); background-color: transparent; font-size: 14px; font-family: inherit; }
+.atl-zions-krill-oil-produit-sec-2 { --duration-short: .1s; --duration-default: .2s; --duration-long: .5s; }
+.atl-zions-krill-oil-produit-sec-2 .animate-arrow .icon-arrow path { transform: translate(-2.5px); transition: transform var(--duration-short) ease; }
+.atl-zions-krill-oil-produit-sec-2 .animate-arrow:hover .icon-arrow path { transform: translate(-0.5px); }
+.atl-zions-krill-oil-produit-sec-2 .no-js .focus-inset:focus:not(:focus-visible), .atl-zions-krill-oil-produit-sec-2 .no-js .focus-offset:focus:not(:focus-visible), .atl-zions-krill-oil-produit-sec-2 .no-js :focus:not(:focus-visible), .atl-zions-krill-oil-produit-sec-2 :focus { outline: 0px; box-shadow: none; }
+.atl-zions-krill-oil-produit-sec-2 :focus-visible { outline: 2px solid rgba(var(--color-foreground),.5); outline-offset: 3px; box-shadow: 0 0 0 3px rgb(var(--color-background)),0 0 5px 4px rgba(var(--color-foreground),.3); }
+.atl-zions-krill-oil-produit-sec-2 .focus-none { box-shadow: none !important; outline: 0px !important; }
+.atl-zions-krill-oil-produit-sec-2 .grid { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 20px; padding: 0px; column-gap: var(--grid-mobile-horizontal-spacing); row-gap: var(--grid-mobile-vertical-spacing); }
+.atl-zions-krill-oil-produit-sec-2 .grid:last-child, .atl-zions-krill-oil-produit-sec-2 .mb-0 { margin-bottom: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .grid__item { width: calc(25% - var(--grid-mobile-horizontal-spacing) * 3 / 4); max-width: calc(50% - var(--grid-mobile-horizontal-spacing) / 2); flex-grow: 1; flex-shrink: 0; }
+.atl-zions-krill-oil-produit-sec-2 .grid--1-col .grid__item { max-width: 100%; width: 100%; }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .page-width { padding: 0px 50px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .caption { font-size: 12px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .grid { column-gap: var(--grid-desktop-horizontal-spacing); row-gap: var(--grid-desktop-vertical-spacing); } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .grid__item { width: calc(25% - var(--grid-desktop-horizontal-spacing) * 3 / 4); max-width: calc(50% - var(--grid-desktop-horizontal-spacing) / 2); } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .grid--2-col-tablet .grid__item { width: calc(50% - var(--grid-desktop-horizontal-spacing) / 2); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .small-hide { display: none !important; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .grid--peek.slider--mobile { margin: 0px; width: 100%; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .grid--peek.slider--mobile .grid__item { box-sizing: content-box; margin: 0px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .grid--peek .grid__item { min-width: 35%; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .grid--peek.slider .grid__item:first-of-type { margin-left: 15px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .grid--peek.slider::after { margin-left: calc(-1 * var(--grid-mobile-horizontal-spacing)); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .grid--peek .grid__item, .atl-zions-krill-oil-produit-sec-2 .slider--tablet.grid--peek.grid--2-col-tablet-down .grid__item { width: calc(50% - var(--grid-mobile-horizontal-spacing) - 30px); } }
+.atl-zions-krill-oil-produit-sec-2 .media { display: block; background-color: rgba(var(--color-foreground),.1); overflow: hidden; }
+.atl-zions-krill-oil-produit-sec-2 .media--transparent { background-color: transparent; }
+.atl-zions-krill-oil-produit-sec-2 .media model-viewer, .atl-zions-krill-oil-produit-sec-2 .media > :not(.zoom):not(.deferred-media__poster-button) { display: block; max-width: 100%; position: absolute; top: 0px; left: 0px; height: 100%; width: 100%; }
+.atl-zions-krill-oil-produit-sec-2 .media > img, .atl-zions-krill-oil-produit-sec-2 .media > video, .atl-zions-krill-oil-produit-sec-2 .media > internal-video video { object-fit: cover; object-position: center center; transition: opacity 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+.atl-zions-krill-oil-produit-sec-2 .button, .atl-zions-krill-oil-produit-sec-2 .cart__dynamic-checkout-buttons [role="button"], .atl-zions-krill-oil-produit-sec-2 .cart__dynamic-checkout-buttons iframe, .atl-zions-krill-oil-produit-sec-2 .customer button, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button [role="button"], .atl-zions-krill-oil-produit-sec-2 button.shopify-payment-button__button--unbranded { --shadow-horizontal-offset: var(--buttons-shadow-horizontal-offset); --shadow-vertical-offset: var(--buttons-shadow-vertical-offset); --shadow-blur-radius: var(--buttons-shadow-blur-radius); --shadow-opacity: var(--buttons-shadow-opacity); --shadow-visible: var(--buttons-shadow-visible); --border-offset: var(--buttons-border-offset); --border-opacity: calc(1 - var(--buttons-border-opacity)); border-radius: var(--buttons-radius-outset); position: relative; font-weight: 700; }
+.atl-zions-krill-oil-produit-sec-2 .button, .atl-zions-krill-oil-produit-sec-2 .customer button, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button, .atl-zions-krill-oil-produit-sec-2 button.shopify-payment-button__button--unbranded { min-width: calc(120px + var(--buttons-border-width) * 2); min-height: calc(45px + var(--buttons-border-width) * 2); font-weight: 700; }
+.atl-zions-krill-oil-produit-sec-2 .button, .atl-zions-krill-oil-produit-sec-2 .customer button, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button { display: inline-flex; justify-content: center; align-items: center; border: 0px; padding: 0px 30px; font-style: inherit; font-variant: inherit; font-stretch: inherit; font-size: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; text-decoration: none; color: rgb(var(--color-button-text)); transition: box-shadow var(--duration-short) ease; appearance: none; background-color: rgba(var(--color-button),var(--alpha-button-background)); font-weight: 700; z-index: 0; }
+.atl-zions-krill-oil-produit-sec-2 .button span { position: relative; z-index: 2; }
+.atl-zions-krill-oil-produit-sec-2 .select__select, .atl-zions-krill-oil-produit-sec-2 .text-area { font-family: var(--font-body-family); font-style: var(--font-body-style); font-weight: var(--font-body-weight); }
+.atl-zions-krill-oil-produit-sec-2 .button::before, .atl-zions-krill-oil-produit-sec-2 .cart__dynamic-checkout-buttons [role="button"]::before, .atl-zions-krill-oil-produit-sec-2 .customer button::before, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button::before, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button [role="button"]::before, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded::before { content: ""; position: absolute; inset: 0px; z-index: -1; border-radius: var(--buttons-radius-outset); box-shadow: var(--shadow-horizontal-offset) var(--shadow-vertical-offset) var(--shadow-blur-radius) rgba(var(--color-shadow),var(--shadow-opacity)); }
+.atl-zions-krill-oil-produit-sec-2 .button::after, .atl-zions-krill-oil-produit-sec-2 .customer button::after, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button::after, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded::after { content: ""; position: absolute; top: var(--buttons-border-width); right: var(--buttons-border-width); bottom: var(--buttons-border-width); left: var(--buttons-border-width); z-index: 1; border-radius: var(--buttons-radius); box-shadow: 0 0 0 calc(var(--buttons-border-width) + var(--border-offset)) rgba(var(--color-button-text),var(--border-opacity)),0 0 0 var(--buttons-border-width) rgba(var(--color-button),var(--alpha-button-background)); transition: box-shadow var(--duration-short) ease; }
+.atl-zions-krill-oil-produit-sec-2 .button:not([disabled]):hover::after, .atl-zions-krill-oil-produit-sec-2 .customer button:hover::after, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button:hover::after, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded:hover::after { --border-offset: 1.3px; box-shadow: 0 0 0 calc(var(--buttons-border-width) + var(--border-offset)) rgba(var(--color-button-text),var(--border-opacity)),0 0 0 calc(var(--buttons-border-width) + 1px) rgba(var(--color-button),var(--alpha-button-background)); }
+.atl-zions-krill-oil-produit-sec-2 .button.focused, .atl-zions-krill-oil-produit-sec-2 .button:focus, .atl-zions-krill-oil-produit-sec-2 .button:focus-visible, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button [role="button"]:focus, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button [role="button"]:focus-visible, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded:focus, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded:focus-visible { outline: 0px; box-shadow: 0 0 0 3px rgb(var(--color-background)),0 0 0 5px rgba(var(--color-foreground),.5),0 0 5px 4px rgba(var(--color-foreground),.3); }
+.atl-zions-krill-oil-produit-sec-2 .button:focus:not(:focus-visible):not(.focused), .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button [role="button"]:focus:not(:focus-visible):not(.focused), .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded:focus:not(:focus-visible):not(.focused) { box-shadow: inherit; }
+.atl-zions-krill-oil-produit-sec-2 .button::selection, .atl-zions-krill-oil-produit-sec-2 .customer button::selection, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button::selection { background-color: rgba(var(--color-button-text),.3); }
+.atl-zions-krill-oil-produit-sec-2 .button, .atl-zions-krill-oil-produit-sec-2 .button-label, .atl-zions-krill-oil-produit-sec-2 .customer button, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button { font-size: 16px; letter-spacing: 1px; line-height: calc(1 + .2 / var(--font-body-scale)); }
+.atl-zions-krill-oil-produit-sec-2 .button--has-spinner:not(.loading) .loading-overlay__spinner { display: none; }
+@keyframes ripple { 
+  0% { opacity: 0; transform: none; }
+  20%, 70% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+.atl-zions-krill-oil-produit-sec-2 .button.disabled, .atl-zions-krill-oil-produit-sec-2 .button:disabled, .atl-zions-krill-oil-produit-sec-2 .button[aria-disabled="true"], .atl-zions-krill-oil-produit-sec-2 .customer button.disabled, .atl-zions-krill-oil-produit-sec-2 .customer button:disabled, .atl-zions-krill-oil-produit-sec-2 .customer button[aria-disabled="true"], .atl-zions-krill-oil-produit-sec-2 .quantity__button.disabled { cursor: not-allowed; opacity: 0.5; }
+.atl-zions-krill-oil-produit-sec-2 .button--full-width { display: flex; width: 100%; }
+@media (hover: hover) { .atl-zions-krill-oil-produit-sec-2 .link-btns--center a.button:not([aria-disabled="true"])::before, .atl-zions-krill-oil-produit-sec-2 .link-btns--left a.button:not([aria-disabled="true"])::before, .atl-zions-krill-oil-produit-sec-2 button.button:not([disabled], [disabled="true"], .button--tertiary)::before, .atl-zions-krill-oil-produit-sec-2 .action-btns--left button.button:not([disabled], [disabled="true"], .button--tertiary)::before { --alpha-button-background: 1; background: none; z-index: -2; box-shadow: var(--shadow-horizontal-offset) var(--shadow-vertical-offset) var(--shadow-blur-radius) rgba(var(--color-shadow),var(--shadow-opacity)),inset 0 0 0 calc(var(--buttons-border-width) + var(--border-offset)) rgba(var(--color-button-text),var(--border-opacity)),inset 0 0 0 var(--buttons-border-width) rgba(var(--color-button),var(--alpha-button-background)); } }
+@media (hover: hover) { .atl-zions-krill-oil-produit-sec-2 .link-btns--center a.button:not([aria-disabled="true"]), .atl-zions-krill-oil-produit-sec-2 .link-btns--left a.button:not([aria-disabled="true"]), .atl-zions-krill-oil-produit-sec-2 button.button:not([disabled], [disabled="true"], .button--tertiary), .atl-zions-krill-oil-produit-sec-2 .action-btns--left button.button:not([disabled], [disabled="true"], .button--tertiary) { --transition-duration: .3s; background-color: transparent; transition: color var(--transition-duration); } }
+@media (hover: hover) { .atl-zions-krill-oil-produit-sec-2 .link-btns--center a.button:not([aria-disabled="true"])::after, .atl-zions-krill-oil-produit-sec-2 .link-btns--left a.button:not([aria-disabled="true"])::after, .atl-zions-krill-oil-produit-sec-2 button.button:not([disabled], [disabled="true"], .button--tertiary)::after, .atl-zions-krill-oil-produit-sec-2 .action-btns--left button.button:not([disabled], [disabled="true"], .button--tertiary)::after { background-color: rgba(var(--color-button),var(--alpha-button-background)); z-index: -1; transition: transform var(--transition-duration); box-shadow: none; } }
+@media (hover: hover) { .atl-zions-krill-oil-produit-sec-2 .link-btns--center a.button:not([aria-disabled="true"], .button--secondary)::after, .atl-zions-krill-oil-produit-sec-2 .link-btns--left a.button:not([aria-disabled="true"], .button--secondary)::after, .atl-zions-krill-oil-produit-sec-2 button.button:not([disabled], [disabled="true"], .button--secondary, .button--tertiary)::after, .atl-zions-krill-oil-produit-sec-2 .action-btns--left button.button:not([disabled], [disabled="true"], .button--secondary, .button--tertiary)::after { inset: 0px; } }
+@media (hover: hover) { .atl-zions-krill-oil-produit-sec-2 .link-btns--center a.button:not([aria-disabled="true"]):hover, .atl-zions-krill-oil-produit-sec-2 .link-btns--left a.button:not([aria-disabled="true"]):hover, .atl-zions-krill-oil-produit-sec-2 button.button:not([disabled], [disabled="true"], .button--tertiary):hover, .atl-zions-krill-oil-produit-sec-2 .action-btns--left button.button:not([disabled], [disabled="true"], .button--tertiary):hover { color: rgb(var(--color-button)); } }
+@media (hover: hover) { .atl-zions-krill-oil-produit-sec-2 .link-btns--center a.button:not([aria-disabled="true"]):hover::after, .atl-zions-krill-oil-produit-sec-2 .link-btns--left a.button:not([aria-disabled="true"]):hover::after, .atl-zions-krill-oil-produit-sec-2 button.button:not([disabled], [disabled="true"], .button--tertiary):hover::after, .atl-zions-krill-oil-produit-sec-2 .action-btns--left button.button:not([disabled], [disabled="true"], .button--tertiary):hover::after { transform: scaleX(0); } }
+.atl-zions-krill-oil-produit-sec-2 .customer .field::after, .atl-zions-krill-oil-produit-sec-2 .customer select::after, .atl-zions-krill-oil-produit-sec-2 .field::after, .atl-zions-krill-oil-produit-sec-2 .localization-form__select::after, .atl-zions-krill-oil-produit-sec-2 .quantity::after, .atl-zions-krill-oil-produit-sec-2 .select::after, .atl-zions-krill-oil-produit-sec-2 .share-button__fallback::after { pointer-events: none; content: ""; position: absolute; top: var(--inputs-border-width); right: var(--inputs-border-width); bottom: var(--inputs-border-width); left: var(--inputs-border-width); border: 1px solid transparent; border-radius: var(--inputs-radius); box-shadow: 0 0 0 var(--inputs-border-width) rgba(var(--color-foreground),var(--inputs-border-opacity)); transition: box-shadow var(--duration-short) ease; z-index: 1; }
+.atl-zions-krill-oil-produit-sec-2 .field, .atl-zions-krill-oil-produit-sec-2 .select, .atl-zions-krill-oil-produit-sec-2 .text-area { position: relative; width: 100%; }
+.atl-zions-krill-oil-produit-sec-2 .customer .field input, .atl-zions-krill-oil-produit-sec-2 .customer select, .atl-zions-krill-oil-produit-sec-2 .field__input, .atl-zions-krill-oil-produit-sec-2 .select__select { appearance: none; background-color: rgb(var(--color-background)); color: rgb(var(--color-foreground)); font-size: 16px; width: 100%; box-sizing: border-box; transition: box-shadow var(--duration-short) ease; border-radius: var(--inputs-radius); height: 45px; min-height: calc(var(--inputs-border-width) * 2); min-width: calc(70px + (var(--inputs-border-width) * 2)); position: relative; border: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .customer .field::before, .atl-zions-krill-oil-produit-sec-2 .customer select::before, .atl-zions-krill-oil-produit-sec-2 .field::before, .atl-zions-krill-oil-produit-sec-2 .localization-form__select::before, .atl-zions-krill-oil-produit-sec-2 .select::before { pointer-events: none; content: ""; position: absolute; inset: 0px; border-radius: var(--inputs-radius-outset); box-shadow: var(--inputs-shadow-horizontal-offset) var(--inputs-shadow-vertical-offset) var(--inputs-shadow-blur-radius) rgba(var(--color-base-text),var(--inputs-shadow-opacity)); z-index: -1; }
+.atl-zions-krill-oil-produit-sec-2 .select__select { font-size: 14px; color: rgba(var(--color-foreground),.9); }
+.atl-zions-krill-oil-produit-sec-2 .customer .field:hover.field::after, .atl-zions-krill-oil-produit-sec-2 .customer select:hover.select::after, .atl-zions-krill-oil-produit-sec-2 .field:hover.field::after, .atl-zions-krill-oil-produit-sec-2 .localization-form__select:hover.localization-form__select::after, .atl-zions-krill-oil-produit-sec-2 .select:hover.select::after, .atl-zions-krill-oil-produit-sec-2 .select__select:hover.select__select::after { box-shadow: 0 0 0 var(--inputs-border-width) rgba(var(--color-foreground),var(--inputs-hover-border-opacity)); outline: 0px; border-radius: var(--inputs-radius); }
+.atl-zions-krill-oil-produit-sec-2 .customer .field input:focus-visible, .atl-zions-krill-oil-produit-sec-2 .customer select:focus-visible, .atl-zions-krill-oil-produit-sec-2 .field__input:focus-visible, .atl-zions-krill-oil-produit-sec-2 .localization-form__select:focus-visible.localization-form__select::after, .atl-zions-krill-oil-produit-sec-2 .select__select:focus-visible { box-shadow: 0 0 0 var(--inputs-border-width) rgba(var(--color-foreground),var(--inputs-hover-border-opacity)); outline: 0px; border-radius: var(--inputs-radius); }
+.atl-zions-krill-oil-produit-sec-2 .customer .field input:focus, .atl-zions-krill-oil-produit-sec-2 .customer select:focus, .atl-zions-krill-oil-produit-sec-2 .field__input:focus, .atl-zions-krill-oil-produit-sec-2 .localization-form__select:focus.localization-form__select::after, .atl-zions-krill-oil-produit-sec-2 .select__select:focus { box-shadow: 0 0 0 var(--inputs-border-width) rgba(var(--color-foreground),var(--inputs-hover-border-opacity)); outline: 0px; border-radius: var(--inputs-radius); }
+.atl-zions-krill-oil-produit-sec-2 .select, .atl-zions-krill-oil-produit-sec-2 .text-area { display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .customer select + svg, .atl-zions-krill-oil-produit-sec-2 .select .icon-caret { height: 6px; pointer-events: none; position: absolute; top: 50%; transform: translateY(-50%); right: calc(var(--inputs-border-width) + 15px); }
+.atl-zions-krill-oil-produit-sec-2 .customer select, .atl-zions-krill-oil-produit-sec-2 .select__select { cursor: pointer; line-height: calc(1 + .6 / var(--font-body-scale)); padding: 0 calc(var(--inputs-border-width) + 30px) 0 20px; margin: var(--inputs-border-width); min-height: calc(var(--inputs-border-width) * 2); }
+.atl-zions-krill-oil-produit-sec-2 .select { --inputs-radius: var(--pickers-radius); --inputs-border-width: var(--pickers-border-width); --inputs-border-opacity: var(--pickers-border-opacity); --inputs-shadow-opacity: var(--pickers-shadow-opacity); --inputs-shadow-horizontal-offset: var(--pickers-shadow-horizontal-offset); --inputs-margin-offset: var(--pickers-margin-offset); --inputs-shadow-vertical-offset: var(--pickers-shadow-vertical-offset); --inputs-shadow-blur-radius: var(--pickers-shadow-blur-radius); --inputs-radius-outset: var(--pickers-radius-outset); --inputs-hover-border-opacity: var(--pickers-hover-border-opacity); }
+.atl-zions-krill-oil-produit-sec-2 .select::after { --color-foreground: var(--pickers-border-color); }
+.atl-zions-krill-oil-produit-sec-2 .select:hover { --pickers-overlay-opacity: var(--pickers-hover-overlay-opacity); }
+.atl-zions-krill-oil-produit-sec-2 .select__select { background: linear-gradient(rgba(var(--accent-color),var(--pickers-overlay-opacity)),rgba(var(--accent-color),var(--pickers-overlay-opacity))),rgb(var(--color-background)); color: rgb(var(--accent-2-color)); }
+.atl-zions-krill-oil-produit-sec-2 .select__select:focus-visible, .atl-zions-krill-oil-produit-sec-2 .select__select:focus { box-shadow: 0 0 0 var(--inputs-border-width) rgba(var(--pickers-border-color),var(--inputs-hover-border-opacity)); }
+.atl-zions-krill-oil-produit-sec-2 .select .icon-caret { color: rgb(var(--accent-2-color)); }
+.atl-zions-krill-oil-produit-sec-2 details[open]:not(.menu-opening) > .header__icon--menu .icon-hamburger { visibility: visible; opacity: 1; transform: scale(1.07); }
+.atl-zions-krill-oil-produit-sec-2 details > .header__submenu { opacity: 0; transform: translateY(-15px); }
+@media (prefers-reduced-motion) { .atl-zions-krill-oil-produit-sec-2 .motion-reduce { transition: none !important; animation: auto ease 0s 1 normal none running none !important; } }
+@keyframes animateMenuOpen { 
+  0% { opacity: 0; transform: translateY(-15px); }
+  100% { opacity: 1; transform: translateY(0px); }
+}
+.atl-zions-krill-oil-produit-sec-2 .badge { border-width: 1px; border-style: solid; border-image: initial; border-radius: var(--badge-corner-radius); font-size: 12px; letter-spacing: 1px; text-align: center; background-color: rgb(var(--color-badge-background)); border-color: rgba(var(--color-badge-border),var(--alpha-badge-border)); font-weight: 700; line-height: 1.75em; padding: 0px 0.5em; display: inline-flex; align-items: center; column-gap: 0.4em; }
+.atl-zions-krill-oil-produit-sec-2 .badge svg { height: 1em; }
+.atl-zions-krill-oil-produit-sec-2 { background-attachment: fixed; }
+@media screen and (forced-colors: active) { .atl-zions-krill-oil-produit-sec-2 .icon { color: canvastext; fill: canvastext !important; } }
+.atl-zions-krill-oil-produit-sec-2 .global-media-settings { position: relative; border: var(--media-border-width) solid rgba(var(--color-foreground),var(--media-border-opacity)); border-radius: var(--media-radius); background-color: rgb(var(--color-background)); overflow: visible !important; }
+.atl-zions-krill-oil-produit-sec-2 .global-media-settings::after { position: absolute; top: calc(var(--media-border-width) * -1); right: calc(var(--media-border-width) * -1); bottom: calc(var(--media-border-width) * -1); left: calc(var(--media-border-width) * -1); border-radius: var(--media-radius); box-shadow: var(--media-shadow-horizontal-offset) var(--media-shadow-vertical-offset) var(--media-shadow-blur-radius) rgba(var(--color-shadow),var(--media-shadow-opacity)); z-index: -1; pointer-events: none; }
+.atl-zions-krill-oil-produit-sec-2 .global-media-settings iframe, .atl-zions-krill-oil-produit-sec-2 .global-media-settings img, .atl-zions-krill-oil-produit-sec-2 .global-media-settings model-viewer, .atl-zions-krill-oil-produit-sec-2 .global-media-settings video { border-radius: calc(var(--media-radius) - var(--media-border-width)); }
+@supports not (inset: 10px) { .atl-zions-krill-oil-produit-sec-2 .grid { margin-left: calc(-1 * var(--grid-mobile-horizontal-spacing)); } }
+@supports not (inset: 10px) { .atl-zions-krill-oil-produit-sec-2 .grid__item { padding-left: var(--grid-mobile-horizontal-spacing); padding-bottom: var(--grid-mobile-vertical-spacing); } }
+@supports not (inset: 10px) { @media screen and (min-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .grid--peek .grid__item { padding-left: var(--grid-mobile-horizontal-spacing); } } }
+@supports not (inset: 10px) { @media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .grid { margin-left: calc(-1 * var(--grid-desktop-horizontal-spacing)); } } }
+@supports not (inset: 10px) { @media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .grid__item { padding-left: var(--grid-desktop-horizontal-spacing); padding-bottom: var(--grid-desktop-vertical-spacing); } } }
+@media (forced-colors: active) { .atl-zions-krill-oil-produit-sec-2 .button, .atl-zions-krill-oil-produit-sec-2 .customer button, .atl-zions-krill-oil-produit-sec-2 .shopify-challenge__button { border: 1px solid transparent; } }
+@media (forced-colors: active) { .atl-zions-krill-oil-produit-sec-2 .button.focused, .atl-zions-krill-oil-produit-sec-2 .button:focus, .atl-zions-krill-oil-produit-sec-2 .button:focus-visible, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button [role="button"]:focus, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button [role="button"]:focus-visible, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded:focus, .atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button--unbranded:focus-visible { outline: transparent solid 1px; } }
+@media (forced-colors: active) { .atl-zions-krill-oil-produit-sec-2 .customer .field input:focus, .atl-zions-krill-oil-produit-sec-2 .customer select:focus, .atl-zions-krill-oil-produit-sec-2 .field__input:focus, .atl-zions-krill-oil-produit-sec-2 .localization-form__select:focus.localization-form__select::after, .atl-zions-krill-oil-produit-sec-2 .select__select:focus { outline: transparent solid 1px; } }
+@keyframes spin { 
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+@keyframes splide-loading { 
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(1turn); }
+}
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow { align-items: center; border: 0px; border-radius: 50%; display: flex; font-size: 30px; height: 1em; width: 1em; justify-content: center; opacity: 0.7; padding: 0px; position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; background-color: rgb(var(--color-background)); flex-shrink: 0; }
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow svg { fill: currentcolor; height: 0.6em; width: 0.6em; }
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow:hover:not(:disabled) { opacity: 0.9; }
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow:disabled { opacity: 0.3; }
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow:focus-visible { outline: 3px solid rgba(var(--color-foreground),.5); outline-offset: 3px; }
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow--prev { left: 10px; }
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow--prev svg { transform: scaleX(-1); }
+.atl-zions-krill-oil-produit-sec-2 .splide__arrow--next { right: 10px; }
+.atl-zions-krill-oil-produit-sec-2 .price { font-size: 16px; letter-spacing: 1px; line-height: calc(1 + .5 / var(--font-body-scale)); color: rgb(var(--color-foreground)); display: flex; align-items: center; flex-wrap: wrap; column-gap: 10px; }
+.atl-zions-krill-oil-produit-sec-2 .price .price-item { display: inline-block; margin: 0px; color: rgb(var(--accent-color)); font-weight: 700; }
+.atl-zions-krill-oil-produit-sec-2 .price--sold-out .price__availability, .atl-zions-krill-oil-produit-sec-2 .price__regular { display: block; }
+.atl-zions-krill-oil-produit-sec-2 .price__sale, .atl-zions-krill-oil-produit-sec-2 .price__availability, .atl-zions-krill-oil-produit-sec-2 .price .price__badge-sale, .atl-zions-krill-oil-produit-sec-2 .price .price__badge-sold-out, .atl-zions-krill-oil-produit-sec-2 .price--on-sale .price__regular, .atl-zions-krill-oil-produit-sec-2 .price--on-sale .price__availability { display: none; }
+.atl-zions-krill-oil-produit-sec-2 .unit-price { display: block; font-size: 11px; letter-spacing: 0.4px; line-height: calc(1 + .2 / var(--font-body-scale)); margin-top: 2px; text-transform: uppercase; color: rgba(var(--color-foreground),.7); }
+.atl-zions-krill-oil-produit-sec-2 .loading-overlay__spinner { width: 18px; display: inline-block; }
+.atl-zions-krill-oil-produit-sec-2 .spinner { animation: 1.4s linear 0s infinite normal none running rotator; }
+@keyframes rotator { 
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(270deg); }
+}
+.atl-zions-krill-oil-produit-sec-2 .path { stroke-dasharray: 280; stroke-dashoffset: 0; transform-origin: center center; stroke: rgb(var(--color-foreground)); animation: 1.4s ease-in-out 0s infinite normal none running dash; }
+@media screen and (forced-colors: active) { .atl-zions-krill-oil-produit-sec-2 .path { stroke: canvastext; } }
+@keyframes dash { 
+  0% { stroke-dashoffset: 280; }
+  50% { stroke-dashoffset: 75; transform: rotate(135deg); }
+  100% { stroke-dashoffset: 280; transform: rotate(450deg); }
+}
+.atl-zions-krill-oil-produit-sec-2 slider-component { --desktop-margin-left-first-item: max( 50px, calc( ( 100vw - var(--page-width) + 100px - var(--grid-desktop-horizontal-spacing) ) / 2 ) ); position: relative; display: block; }
+.atl-zions-krill-oil-produit-sec-2 .slider__slide { --focus-outline-padding: 5px; --shadow-padding-top: calc( (var(--shadow-vertical-offset) * -1 + var(--shadow-blur-radius)) * var(--shadow-visible) ); --shadow-padding-bottom: calc( (var(--shadow-vertical-offset) + var(--shadow-blur-radius)) * var(--shadow-visible) ); scroll-snap-align: start; flex-shrink: 0; padding-bottom: 0px; }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .slider.slider--mobile { position: relative; flex-wrap: inherit; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scroll-padding-left: 15px; margin-bottom: 0px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .slider--mobile::after { content: ""; width: 0px; padding-left: 15px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .slider.slider--mobile .slider__slide { margin-bottom: 0px; padding-top: 1px; padding-bottom: 1px; } }
+@media (prefers-reduced-motion) { .atl-zions-krill-oil-produit-sec-2 .slider { scroll-behavior: auto; } }
+.atl-zions-krill-oil-produit-sec-2 .slider { scrollbar-color: rgb(var(--color-foreground)) rgba(var(--color-foreground),.04); scrollbar-width: none; }
+.atl-zions-krill-oil-produit-sec-2 .slider::-webkit-scrollbar { height: 4px; width: 4px; display: none; }
+.atl-zions-krill-oil-produit-sec-2 .slider::-webkit-scrollbar-thumb { background-color: rgb(var(--color-foreground)); border-radius: 4px; border: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .slider::-webkit-scrollbar-track { background: rgba(var(--color-foreground),.04); border-radius: 4px; }
+.atl-zions-krill-oil-produit-sec-2 .slider-counter__link { padding: 10px; }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .slider-counter__link { padding: 7px; } }
+.atl-zions-krill-oil-produit-sec-2 .slider-counter__link--dots .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(var(--color-foreground),.5); padding: 0px; display: block; }
+.atl-zions-krill-oil-produit-sec-2 .slider-counter__link--dots:not(.slider-counter__link--active):hover .dot { border-color: rgb(var(--color-foreground)); }
+.atl-zions-krill-oil-produit-sec-2 .slider-counter__link--dots .dot, .atl-zions-krill-oil-produit-sec-2 .slider-counter__link--numbers { transition: transform 0.2s ease-in-out; }
+.atl-zions-krill-oil-produit-sec-2 .slider-counter__link--active.slider-counter__link--numbers, .atl-zions-krill-oil-produit-sec-2 .slider-counter__link--dots:not(.slider-counter__link--active):hover .dot, .atl-zions-krill-oil-produit-sec-2 .slider-counter__link--numbers:hover { transform: scale(1.1); }
+.atl-zions-krill-oil-produit-sec-2 .slider-buttons { display: flex; align-items: center; justify-content: center; }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .slider--mobile + .slider-buttons { display: none; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .slider.gallery-slider--desktop { position: relative; flex-wrap: inherit; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scroll-padding-left: 0px; margin-bottom: 0px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .slider.gallery-slider--desktop .grid__item { width: 100%; } }
+@keyframes slideBar { 
+  0% { background-position-x: 0px; }
+  100% { background-position-x: 100px; }
+}
+.atl-zions-krill-oil-produit-sec-2 .cart-drawer.cart-drawer .cart-item__price-wrapper > :only-child { margin-top: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .mega-menu__content { opacity: 0; transform: translateY(-15px); }
+.atl-zions-krill-oil-produit-sec-2 input::-webkit-search-decoration { appearance: none; }
+.atl-zions-krill-oil-produit-sec-2 menu-drawer > details > summary::before, .atl-zions-krill-oil-produit-sec-2 menu-drawer > details[open]:not(.menu-opening) > summary::before { content: ""; position: absolute; cursor: default; width: 100%; height: calc(var(--viewport-height, 100vh) - (var(--header-bottom-position, 100%))); left: 0px; background: rgba(var(--color-foreground),.5); opacity: 0; visibility: hidden; z-index: 2; transition: opacity, visibility; top: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .menu-drawer { height: 100vh; }
+.atl-zions-krill-oil-produit-sec-2 details[open] > .menu-drawer, .atl-zions-krill-oil-produit-sec-2 details[open] > .menu-drawer__submenu { transition: transform var(--duration-default) ease,visibility var(--duration-default) ease; }
+.atl-zions-krill-oil-produit-sec-2 .menu-drawer__navigation .submenu-open { visibility: hidden; }
+.atl-zions-krill-oil-produit-sec-2 .menu-drawer__menu li { margin-bottom: 2px; }
+.atl-zions-krill-oil-produit-sec-2 .menu-drawer__submenu { position: absolute; top: 0px; width: 100%; bottom: 0px; left: 0px; background-color: rgb(var(--color-background)); border-left: 1px solid rgba(var(--color-foreground),.2); z-index: 1; transform: translate(100%); visibility: hidden; }
+.atl-zions-krill-oil-produit-sec-2 .menu-drawer__submenu .menu-drawer__submenu { overflow-y: auto; }
+.atl-zions-krill-oil-produit-sec-2 .product { margin: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .product.grid { gap: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .product__media-wrapper { padding-left: 0px; }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product__column-sticky { display: block; position: sticky; top: 30px; z-index: 2; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product__info-wrapper { padding: 0px 0px 0px 50px; } }
+@media screen and (min-width: 990px) { .atl-zions-krill-oil-produit-sec-2 .product--medium:not(.product--no-media) .product__media-wrapper, .atl-zions-krill-oil-produit-sec-2 .product--small:not(.product--no-media) .product__info-wrapper { max-width: 55%; width: calc(55% - var(--grid-desktop-horizontal-spacing) / 2); } }
+@media screen and (min-width: 990px) { .atl-zions-krill-oil-produit-sec-2 .product--medium:not(.product--no-media) .product__info-wrapper, .atl-zions-krill-oil-produit-sec-2 .product--small:not(.product--no-media) .product__media-wrapper { max-width: 45%; width: calc(45% - var(--grid-desktop-horizontal-spacing) / 2); } }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button { font-family: inherit; min-height: 46px; }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__more-options { margin: 16px 0px 10px; font-size: 12px; line-height: calc(1 + .5 / var(--font-body-scale)); letter-spacing: 0.5px; text-decoration: underline; text-underline-offset: 3px; }
+.atl-zions-krill-oil-produit-sec-2 .product-form { display: block; }
+.atl-zions-krill-oil-produit-sec-2 .product-form__error-message-wrapper svg { flex-shrink: 0; width: 12px; height: 12px; margin-right: 7px; margin-top: 5px; }
+.atl-zions-krill-oil-produit-sec-2 .product-form__input { flex: 0 0 100%; padding: 0px; margin: 0px 0px 12px; max-width: 370px; min-width: fit-content; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; }
+.atl-zions-krill-oil-produit-sec-2 .product-form__input:last-of-type { margin-bottom: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .product-form__input .select { max-width: 250px; }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__more-options { color: rgb(var(--color-foreground)); }
+.atl-zions-krill-oil-produit-sec-2 .product-form__submit { margin-bottom: 10px; font-size: 19px; }
+.atl-zions-krill-oil-produit-sec-2 .product-form__buttons--uppercase .product-form__submit { text-transform: uppercase; }
+.atl-zions-krill-oil-produit-sec-2 .shopify-payment-button__button { letter-spacing: 1px; font-size: 19px; padding-top: 0px; padding-bottom: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .product-form__buttons--uppercase .shopify-payment-button__button { text-transform: uppercase; }
+.atl-zions-krill-oil-produit-sec-2 .product__info-container > * { margin-top: var(--margin-top); margin-bottom: var(--margin-bottom); }
+.atl-zions-krill-oil-produit-sec-2 .product__info-container > :first-child { margin-top: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .product__info-container > :last-child, .atl-zions-krill-oil-produit-sec-2 .main-product__info-container > :nth-last-child(2) { margin-bottom: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .product__title { word-break: break-word; }
+.atl-zions-krill-oil-produit-sec-2 .product__title > * { margin: 0px; }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product__info-container { max-width: 600px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__media-list { margin-left: -25px; margin-bottom: 30px; width: calc(100% + 40px); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__media-wrapper slider-component:not(.thumbnail-slider--no-slide) { margin-left: -15px; margin-right: -15px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .slider.product__media-list::-webkit-scrollbar { height: 2px; width: 2px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__media-list::-webkit-scrollbar-thumb { background-color: rgb(var(--color-foreground)); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__media-list::-webkit-scrollbar-track { background-color: rgba(var(--color-foreground),.2); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__media-list .product__media-item { width: calc(100% - 30px - var(--grid-mobile-horizontal-spacing)); } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product--thumbnail .product__media-list, .atl-zions-krill-oil-produit-sec-2 .product--thumbnail_slider .product__media-list { padding-bottom: calc(var(--media-shadow-vertical-offset) * var(--media-shadow-visible)); } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product__media-list { padding-right: calc(var(--media-shadow-horizontal-offset) * var(--media-shadow-visible)); } }
+@media screen and (min-width: 750px) and (max-width: 989px) { .atl-zions-krill-oil-produit-sec-2 .product__media-list .product__media-item:first-child { padding-left: 0px; } }
+@media screen and (min-width: 750px) and (max-width: 989px) { .atl-zions-krill-oil-produit-sec-2 .product--thumbnail_slider .product__media-list { margin-left: 0px; } }
+@media screen and (min-width: 750px) and (max-width: 989px) { .atl-zions-krill-oil-produit-sec-2 .product__media-list .product__media-item { width: 100%; } }
+.atl-zions-krill-oil-produit-sec-2 .product__media-icon .icon { width: 12px; height: 14px; }
+.atl-zions-krill-oil-produit-sec-2 .product__media-icon, .atl-zions-krill-oil-produit-sec-2 .thumbnail__badge { background-color: rgb(var(--color-background)); border-radius: 50%; border: 1px solid rgba(var(--color-foreground),.1); color: rgb(var(--color-foreground)); display: flex; align-items: center; justify-content: center; height: 30px; width: 30px; position: absolute; left: 10px; top: 10px; z-index: 1; transition: color var(--duration-short) ease,opacity var(--duration-short) ease; }
+.atl-zions-krill-oil-produit-sec-2 .product__modal-opener--image .product__media-toggle:hover { cursor: zoom-in; }
+.atl-zions-krill-oil-produit-sec-2 .product__modal-opener:hover .product__media-icon { border: 1px solid rgba(var(--color-foreground),.1); }
+@media screen and (min-width: 990px) { .atl-zions-krill-oil-produit-sec-2 .product:not(.product--columns) .product__media-list .product__media-item:first-child, .atl-zions-krill-oil-produit-sec-2 .product:not(.product--columns) .product__media-list .product__media-item--full { width: 100%; max-width: 100%; } }
+@media screen and (min-width: 990px) { .atl-zions-krill-oil-produit-sec-2 .product__modal-opener .product__media-icon { opacity: 0; } }
+@media screen and (min-width: 990px) { .atl-zions-krill-oil-produit-sec-2 .product__modal-opener:hover .product__media-icon, .atl-zions-krill-oil-produit-sec-2 .product__modal-opener:focus .product__media-icon { opacity: 1; } }
+.atl-zions-krill-oil-produit-sec-2 .product__media-item > * { display: block; position: relative; }
+.atl-zions-krill-oil-produit-sec-2 .product__media-toggle { display: flex; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background-color: transparent; color: currentcolor; padding: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .product__media-toggle::after { content: ""; cursor: pointer; display: block; margin: 0px; padding: 0px; position: absolute; top: calc(var(--border-width) * -1); right: calc(var(--border-width) * -1); bottom: calc(var(--border-width) * -1); left: calc(var(--border-width) * -1); z-index: 2; }
+.atl-zions-krill-oil-produit-sec-2 .product__media-toggle:focus-visible { outline: 0px; box-shadow: none; }
+@media (forced-colors: active) { .atl-zions-krill-oil-produit-sec-2 .product__media-toggle:focus-visible, .atl-zions-krill-oil-produit-sec-2 .product__media-toggle:focus-visible::after, .atl-zions-krill-oil-produit-sec-2 .product-form__input input[type="radio"]:focus-visible + label { outline: transparent solid 1px; outline-offset: 2px; } }
+.atl-zions-krill-oil-produit-sec-2 .product__media-toggle:focus-visible::after { box-shadow: 0 0 0 3px rgb(var(--color-background)),0 0 0 5px rgba(var(--color-foreground),.5); border-radius: var(--media-radius); }
+.atl-zions-krill-oil-produit-sec-2 .product__media-list .media > * { overflow: hidden; }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__media-item { display: flex; align-items: center; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__modal-opener { width: 100%; } }
+.atl-zions-krill-oil-produit-sec-2 .product__modal-opener--image .product__media-zoom-none, .atl-zions-krill-oil-produit-sec-2 .product__media-icon--none { display: none; }
+.atl-zions-krill-oil-produit-sec-2 .product__media { overflow: hidden !important; }
+.atl-zions-krill-oil-produit-sec-2 .product:not(.featured-product) .product__view-details { display: none; }
+.atl-zions-krill-oil-produit-sec-2 .product__view-details { display: block; text-decoration: none; }
+.atl-zions-krill-oil-produit-sec-2 .product__view-details:hover { text-decoration: underline; text-underline-offset: 3px; }
+.atl-zions-krill-oil-produit-sec-2 .product__view-details .icon { width: 12px; margin-left: 12px; flex-shrink: 0; }
+.atl-zions-krill-oil-produit-sec-2 .product-media-container { --aspect-ratio: var(--preview-ratio); --ratio-percent: calc(1 / var(--aspect-ratio) * 100%); position: relative; width: 100%; max-width: calc(100% - calc(var(--media-border-width) * 2)); }
+.atl-zions-krill-oil-produit-sec-2 .product-media-container .media { padding-top: var(--ratio-percent); }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product-media-container.constrain-height { --viewport-offset: 400px; --constrained-min-height: 300px; --constrained-height: max( var(--constrained-min-height), calc(100vh - var(--viewport-offset)) ); margin-right: auto; margin-left: auto; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product-media-container.constrain-height.media-fit-contain { --contained-width: calc(var(--constrained-height) * var(--aspect-ratio)); width: min(var(--contained-width),100%); } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product-media-container.constrain-height .media { padding-top: min(var(--constrained-height),var(--ratio-percent)); } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product-media-container { max-width: 100%; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .product-media-container.constrain-height { --viewport-offset: 170px; --constrained-min-height: 500px; } }
+.atl-zions-krill-oil-produit-sec-2 .product-media-container .product__modal-opener { display: block; position: relative; }
+.atl-zions-krill-oil-produit-sec-2 media-gallery .slider-buttons { width: 100%; }
+.atl-zions-krill-oil-produit-sec-2 .slider__dots { height: auto; min-height: 30px; flex-wrap: wrap; max-width: 100%; padding: 0px 3px; }
+.atl-zions-krill-oil-produit-sec-2 media-gallery .slider-counter__link { padding: 5px; }
+.atl-zions-krill-oil-produit-sec-2 media-gallery .slider-counter__link--dots .dot { width: 6px; height: 6px; border-radius: 50%; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; padding: 0px; display: block; opacity: 0.5; margin: 1px; }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product__info-wrapper--top-padding { padding-top: 15px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 media-gallery .slider.slider--mobile .slider__slide { padding-top: 0px; padding-bottom: 0px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 media-gallery .slider-buttons { column-gap: 10px; padding: 5px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 media-gallery .slider-mobile-buttons-overlay-container, .atl-zions-krill-oil-produit-sec-2 media-gallery .slider-buttons--no-pagination { padding: 0px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 media-gallery .slider.slider--mobile { scroll-padding-left: var(--mobile-scroll-padding); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 media-gallery .slider.slider--mobile .grid__item { width: calc(var(--slide-container-percentage-width) - (var(--mobile-scroll-padding) * 2) - (var(--grid-mobile-horizontal-spacing) * 2)); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 media-gallery .slider.slider--mobile .grid__item .product-media-container { width: var(--slide-inner-percentage-width); margin-left: auto; margin-right: auto; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .slider--mobile.product__media-list--no-outer-spacing .grid__item:first-of-type { margin-left: 0px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .slider--mobile.product__media-list--no-outer-spacing::after { display: none; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 media-gallery .product__media-list + .slider-buttons { display: flex; } }
+.atl-zions-krill-oil-produit-sec-2 .product-form__input .select__select { height: 35px; padding: 0 calc(var(--inputs-border-width) + 15px) 0 12.5px; }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .input--small, .atl-zions-krill-oil-produit-sec-2 .product-form__input .select::after, .atl-zions-krill-oil-produit-sec-2 .product-form__input .select:hover::after, .atl-zions-krill-oil-produit-sec-2 .product-form__input .select, .atl-zions-krill-oil-produit-sec-2 .product-form__input .select__select, .atl-zions-krill-oil-produit-sec-2 .product__info-container .quantity::after, .atl-zions-krill-oil-produit-sec-2 .product__info-container .quantity:hover::after, .atl-zions-krill-oil-produit-sec-2 .product__info-container .quantity { border-radius: calc((var(--inputs-radius) / 5) * 4); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .product-form__input .select::before, .atl-zions-krill-oil-produit-sec-2 .product__info-container .quantity::before { border-radius: calc(((var(--inputs-radius) / 5) * 4) + var(--inputs-border-width)); } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .input--small, .atl-zions-krill-oil-produit-sec-2 .product-form__input .select__select { height: 40px; padding: 5px 12px; } }
+@keyframes box-disappear { 
+  0% { transform: translateY(25%); opacity: 1; }
+  20% { transform: translateY(48%); opacity: 1; }
+  80% { transform: translateY(48%); opacity: 1; }
+  100% { transform: translateY(48%) scale(0.2); opacity: 0; }
+}
+@keyframes box-lid { 
+  0%, 42% { transform: translate3d(-50%, 0px, 0px) rotate(0deg); }
+  60% { transform: translate3d(-85%, -230%, 0px) rotate(-25deg); }
+  90%, 100% { transform: translate3d(-119%, 225%, 0px) rotate(-70deg); }
+}
+@keyframes box-body { 
+  0% { transform: translateZ(0px) rotate(0deg); }
+  25% { transform: translate3d(0px, 25%, 0px) rotate(20deg); }
+  50% { transform: translate3d(0px, -15%, 0px) rotate(0deg); }
+  70% { transform: translateZ(0px) rotate(0deg); }
+}
+@keyframes image-1 { 
+  0% { transform: translate(-50%, -25%) translateZ(0px) rotate(0deg); }
+  12.5% { transform: translate(-50%, -25%) translate3d(0px, 25%, 0px) rotate(20deg); }
+  25% { transform: translate(-50%, -25%) translate3d(0px, -15%, 0px) rotate(0deg); }
+  35% { transform: translate(-50%, -25%) translateZ(0px) rotate(0deg); }
+  45% { transform: translate(-50%, -100%); }
+  85% { transform: translate(-50%, -100%); }
+  92% { transform: translate(-50%, -50%) scale(1.75); }
+  100% { transform: translate(-50%, -50%) scale(1.75); }
+}
+@keyframes box-bowtie-right { 
+  0%, 50%, 75% { transform: translate(0px) rotate(90deg) skew(10deg, 10deg); }
+  90%, 100% { transform: translate(-50%, -15%) rotate(45deg) skew(10deg, 10deg); box-shadow: rgba(0, 0, 0, 0.3) 0px 4px 8px -4px; }
+}
+@keyframes box-bowtie-left { 
+  0% { transform: translate(-100%) rotate(0deg) skew(10deg, 10deg); }
+  50%, 75% { transform: translate(-50%, -15%) rotate(45deg) skew(10deg, 10deg); }
+  90%, 100% { transform: translate(-100%) rotate(0deg) skew(10deg, 10deg); }
+}
+.atl-zions-krill-oil-produit-sec-2 .rating-stars-and-text { justify-content: var(--alignment); }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__container { display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__container svg { width: 1em; height: 1em; margin-left: 0.125em; flex-shrink: 0; }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__container svg:first-of-type { margin-left: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__container--underlay { position: relative; }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__container--underlay svg { color: var(--bg-star-color); }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__container--overlay { position: absolute; top: 0px; left: 0px; overflow: hidden; width: calc(100% / 5 * var(--rating)); }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__container--overlay svg { color: var(--star-color); }
+.atl-zions-krill-oil-produit-sec-2 .rating-stars__label { margin-left: 0.125em; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc { position: fixed; bottom: 0px; left: 0px; width: 100%; margin: 0px; padding: 10px 0px 15px; z-index: 2; box-shadow: rgba(0, 0, 0, 0.2) 0px -1px 10px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc-container { display: flex; justify-content: space-between; align-items: center; column-gap: 10px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__button { flex-shrink: 0; background: rgb(var(--color-background)); border-radius: var(--buttons-radius-outset); }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc .button { padding: 0px 10px; min-height: auto; min-width: auto; line-height: 2.75em; font-size: 15px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__title { margin: 0px; font-size: 15px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .price { column-gap: 5px; margin: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .price, .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .price-item--regular { font-size: 13px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .badge { font-size: 8px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc .price__regular .price-item--regular { font-size: 20px; line-height: 1.1; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__left { display: flex; justify-content: space-between; align-items: center; flex-grow: 1; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__image { flex-shrink: 0; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__image img { width: auto; height: 42px; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc__left__content > * { margin: 0px; }
+.atl-zions-krill-oil-produit-sec-2 secondary-variant-select { display: block; }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc .product-form__input { margin: 0px; }
+@media screen and (min-width: 400px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .price, .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .price-item--regular { font-size: 16px; } }
+@media screen and (min-width: 400px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__title { font-size: 17px; } }
+@media screen and (min-width: 400px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .badge { font-size: 10px; } }
+@media screen and (min-width: 400px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc .button { font-size: 17px; padding: 0px 1.1em; } }
+@media screen and (min-width: 500px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .badge { font-size: 12px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc { padding: 10px 0px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc-container { column-gap: 15px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__left { padding-right: 10px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc .select { width: 200px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__image img { height: 52px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .price, .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .price-item--regular { font-size: 18px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc .price__regular .price-item--regular { font-size: 22px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__title { font-size: 19px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__price .badge { font-size: 13px; } }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc .button { font-size: 19px; padding: 0px 1.5em; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc--mobile-no-badge .badge.price__badge-sale { display: none; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc__left { flex-direction: column; align-items: flex-start; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc--small-mobile-select .select { --inputs-radius: var(--pickers-small-radius); } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc secondary-variant-select { width: 100%; padding-right: 5px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc--small-mobile-select secondary-variant-select { padding-top: 5px; max-width: 150px; } }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .sticky-atc--small-mobile-select .select__select { font-size: 12px; height: 21px; padding: 0px 25px 0px 10px; } }
+.atl-zions-krill-oil-produit-sec-2 .sticky-atc[data-after-scroll="true"] { transform: translateY(100%); transition: transform 0.15s ease-in-out; }
+@keyframes vertTicker { 
+  100% { transform: translateY(-50%); }
+}
+@keyframes horTicker { 
+  100% { transform: translate(-50%); }
+}
+.atl-zions-krill-oil-produit-sec-2 .banner__box > :first-child { margin-top: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .multicolumn-card__info > :nth-child(2) { margin-top: 10px; }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 .multicolumn[data-mobile-columns="2"] .multicolumn-card__info > :nth-child(2) { margin-top: 7.5px; } }
+.atl-zions-krill-oil-produit-sec-2 .icon-bar .icon-bar-card--horizontal .multicolumn-card__info > :nth-child(2) { margin-top: 5px; font-size: 13px; line-height: 1.6; }
+@keyframes move-forever1 { 
+  0% { transform: translate(85px); }
+  100% { transform: translate(-90px); }
+}
+@keyframes move-forever2 { 
+  0% { transform: translate(-90px); }
+  100% { transform: translate(85px); }
+}
+@keyframes move-forever3 { 
+  0% { transform: translate(85px); }
+  100% { transform: translate(-90px); }
+}
+@keyframes move-forever4 { 
+  0% { transform: translate(-90px); }
+  100% { transform: translate(85px); }
+}
+.atl-zions-krill-oil-produit-sec-2 .icon-with-content__content > :first-child { margin-top: 0px; }
+@keyframes fillProgress { 
+  0% { width: 0px; }
+  100% { width: 100%; }
+}
+@keyframes appear-down { 
+  0% { opacity: 0; margin-top: -10px; }
+  100% { opacity: 1; margin-top: 0px; }
+}
+@keyframes animateLocalization { 
+  0% { opacity: 0; transform: translateY(0px); }
+  100% { opacity: 1; transform: translateY(-10px); }
+}
+.atl-zions-krill-oil-produit-sec-2 kaching-bundle, .atl-zions-krill-oil-produit-sec-2 kaching-bundle-deals, .atl-zions-krill-oil-produit-sec-2 kaching-deal-page-promotion { width: 100%; }
+.atl-zions-krill-oil-produit-sec-2 kaching-bundle:empty, .atl-zions-krill-oil-produit-sec-2 kaching-bundle-deals:empty { display: none; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles-sticky-atc-wrapper { width: 100%; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles-sticky-atc-wrapper .kaching-bundles-sticky-atc-spacer { width: 100%; display: block; }
+.atl-zions-krill-oil-produit-sec-2 kaching-bundles-sticky-atc { z-index: 999; transition: transform 0.1s ease-in-out; display: none; position: fixed; bottom: 0px; left: 0px; right: 0px; transform: translateY(100%); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles__block, .atl-zions-krill-oil-produit-sec-2 .kaching-bundles-sticky-atc { display: none; }
+.atl-zions-krill-oil-produit-sec-2 { --jdgm-primary-color: #929933; --jdgm-secondary-color: rgba(146,153,51,.1); --jdgm-star-color: #929933; --jdgm-write-review-text-color: white; --jdgm-write-review-bg-color: #929933; --jdgm-paginate-color: #929933; --jdgm-border-radius: 0; --jdgm-reviewer-name-color: #929933; }
+@-webkit-keyframes jdgm-spin { 
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(359deg); }
+}
+@keyframes jdgm-spin { 
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(359deg); }
+}
+@font-face { font-family: JudgemeStar; src: url("data:application/x-font-woff;charset=utf-8;base64,d09GRgABAAAAAAScAA0AAAAABrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABGRlRNAAAEgAAAABoAAAAcbyQ+3kdERUYAAARgAAAAHgAAACAAMwAGT1MvMgAAAZgAAABGAAAAVi+vS9xjbWFwAAAB8AAAAEAAAAFKwBMjvmdhc3AAAARYAAAACAAAAAj//wADZ2x5ZgAAAkAAAAEJAAABdH33LXtoZWFkAAABMAAAAC0AAAA2BroQKWhoZWEAAAFgAAAAHAAAACQD5QHQaG10eAAAAeAAAAAPAAAAFAYAAABsb2NhAAACMAAAAA4AAAAOAO4AeG1heHAAAAF8AAAAHAAAACAASgAvbmFtZQAAA0wAAADeAAABkorWfVZwb3N0AAAELAAAACkAAABEp3ubLXgBY2BkYADhPPP4OfH8Nl8ZuJkYQODS2fRrCPr/aSYGxq1ALgcDWBoAO60LkwAAAHgBY2BkYGDc+v80gx4TAwgASaAICmABAFB+Arl4AWNgZGBgYGPQYWBiAAIwyQgWc2AAAwAHVQB6eAFjYGRiYJzAwMrAwejDmMbAwOAOpb8ySDK0MDAwMbByMsCBAAMCBKS5pjA4PGB4wMR44P8BBj3GrQymQGFGkBwAjtgK/gAAeAFjYoAAEA1jAwAAZAAHAHgB3crBCcAwDEPRZydkih567CDdf4ZskmLwFBV8xBfCaC4BXkOUmx4sU0h2ngNb9V0vQCxaRKIAevT7fGWuBrEAAAAAAAAAAAA0AHgAugAAeAF9z79Kw1AUx/FzTm7un6QmJtwmQ5Bg1abgEGr/BAqlU6Gju+Cgg1MkQ/sA7Vj7BOnmO/gUvo2Lo14NqIO6/IazfD8HEODtmQCfoANwNsyp2/GJt3WKQrd1NLiYYWx2PBqOsmJMEOznPOTzfSCrhAtbbLdmeFLJV9eKd63WLrZcIcuaEVdssWCKM6pLCfTVOYbz/0pNSMSZKLIZpvh78sAUH6PlMrreTCabP9r+Z/puPZ2ur/RqpQHgh+MIegCnXeM4MRAPjYN//5tj4ZtTjkFqEdmeMShlEJ7tVAly2TAkx6R68Fl4E/aVvn8JqHFQ4JS1434gXKcuL31dDhzs3YbsEOAd/IU88gAAAHgBfY4xTgMxEEVfkk0AgRCioKFxQYd2ZRtpixxgRU2RfhU5q5VWseQ4JdfgAJyBlmNwAM7ABRhZQ0ORwp7nr+eZAa54YwYg9zm3ynPOeFRe8MCrciXOh/KSS76UV5L/iDmrLiS5AeU519wrL3jmSbkS5115yR2fyivJv9kx0ZMZ2RLZw27q87iNQi8EBo5FSPIMw3HqBboi5lKTGAGDp8FKXWP+t9TU01Lj5His1Ba6uM9dTEMwvrFmbf5GC/q2drW3ruXUhhsCiQOjznFlCzYhHUZp4xp76vsvQh89CQAAeAFjYGJABowM6IANLMrEyMTIzMjCXpyRWJBqZshWXJJYBKOMAFHFBucAAAAAAAAB//8AAngBY2BkYGDgA2IJBhBgAvKZGViBJAuYxwAABJsAOgAAeAFjYGBgZACCk535hiD60tn0azAaAEqpB6wAAA==") format("woff"); font-weight: 400; font-style: normal; }
+.atl-zions-krill-oil-produit-sec-2:has(.kaching-bundles__choose-multiple-gifts-modal) { overflow: hidden; }
+.atl-zions-krill-oil-produit-sec-2:has(.kaching-bundles__mix-and-match-choose-product-modal) { overflow: hidden; }
+@keyframes kaching-choose-product-loading-spin { 
+  100% { transform: rotate(360deg); }
+}
+.atl-zions-krill-oil-produit-sec-2:has(.kaching-bundles__choose-product-modal) { overflow: hidden; }
+@keyframes kaching-progressive-gift-unlock { 
+  0% { opacity: 0; transform: translateY(32px); }
+  100% { opacity: 1; transform: translateY(0px); }
+}
+@keyframes kaching-scratch-off-badge-pop { 
+  0% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes kaching-scratch-off-hint-draw { 
+  0% { stroke-dashoffset: 1200px; opacity: 1; }
+  60% { stroke-dashoffset: 0; opacity: 1; }
+  80% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc { padding: var(--kaching-bundles-sticky-atc-bar-padding,16px); background-color: var(--kaching-bundles-sticky-atc-background-color,var(--atl-fond, #fff)); justify-content: space-between; align-items: center; gap: 16px; display: flex; box-shadow: rgba(0, 0, 0, 0.25) 0px 0px 10px; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__content { align-items: center; gap: 16px; min-width: 0px; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__title { color: var(--kaching-bundles-sticky-atc-title-color,#000); font-size: var(--kaching-bundles-sticky-atc-title-font-size,16px); font-style: var(--kaching-bundles-sticky-atc-title-font-style,normal); font-weight: var(--kaching-bundles-sticky-atc-title-font-weight,400); -webkit-line-clamp: 2; overflow-wrap: anywhere; -webkit-box-orient: vertical; line-height: 1.3; display: -webkit-box; overflow: hidden; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__button { color-scheme: unset; forced-color-adjust: unset; math-depth: unset; position: unset; position-anchor: unset; text-size-adjust: unset; appearance: unset; font-family: unset; font-feature-settings: unset; font-kerning: unset; font-language-override: unset; font-optical-sizing: unset; font-palette: unset; font-size-adjust: unset; font-stretch: unset; font-synthesis: unset; font-variant: unset; font-variation-settings: unset; position-area: unset; text-orientation: unset; text-rendering: unset; text-spacing-trim: unset; -webkit-font-smoothing: unset; -webkit-locale: unset; -webkit-text-orientation: unset; -webkit-writing-mode: unset; writing-mode: unset; zoom: unset; accent-color: unset; place-content: unset; place-items: unset; place-self: unset; alignment-baseline: unset; anchor-name: unset; anchor-scope: unset; animation-composition: unset; animation: unset; animation-trigger: unset; app-region: unset; aspect-ratio: unset; backdrop-filter: unset; backface-visibility: unset; background-attachment: unset; background-blend-mode: unset; background-clip: unset; background-image: unset; background-origin: unset; background-position: unset; background-repeat: unset; background-size: unset; baseline-shift: unset; baseline-source: unset; block-size: unset; border-block: unset; border: unset; border-collapse: unset; border-end-end-radius: unset; border-end-start-radius: unset; border-inline: unset; border-shape: unset; border-start-end-radius: unset; border-start-start-radius: unset; inset: unset; box-decoration-break: unset; box-shadow: unset; box-sizing: unset; break-after: unset; break-before: unset; break-inside: unset; buffered-rendering: unset; caption-side: unset; caret-animation: unset; caret-color: unset; caret-shape: unset; clear: unset; clip: unset; clip-path: unset; clip-rule: unset; color-interpolation: unset; color-interpolation-filters: unset; color-rendering: unset; columns: unset; column-fill: unset; gap: unset; column-rule: unset; column-span: unset; contain: unset; contain-intrinsic-block-size: unset; contain-intrinsic-size: unset; contain-intrinsic-inline-size: unset; container: unset; content: unset; content-visibility: unset; corner-shape: unset; corner-block-end-shape: unset; corner-block-start-shape: unset; counter-increment: unset; counter-reset: unset; counter-set: unset; cx: unset; cy: unset; d: unset; display: unset; dominant-baseline: unset; dynamic-range-limit: unset; empty-cells: unset; field-sizing: unset; fill: unset; fill-opacity: unset; fill-rule: unset; filter: unset; flex-basis: unset; flex-flow: unset; flex-grow: unset; float: unset; flood-color: unset; flood-opacity: unset; grid: unset; grid-area: unset; height: unset; hyphenate-character: unset; hyphenate-limit-chars: unset; hyphens: unset; image-orientation: unset; image-rendering: unset; initial-letter: unset; inline-size: unset; inset-block: unset; inset-inline: unset; interactivity: unset; interest-delay: unset; interpolate-size: unset; isolation: unset; letter-spacing: unset; lighting-color: unset; line-break: unset; line-height: unset; list-style: unset; margin-block: unset; margin: unset; margin-inline: unset; marker: unset; mask: unset; mask-type: unset; math-shift: unset; math-style: unset; max-block-size: unset; max-height: unset; max-inline-size: unset; max-width: unset; min-block-size: unset; min-height: unset; min-inline-size: unset; min-width: unset; mix-blend-mode: unset; object-fit: unset; object-position: unset; object-view-box: unset; offset: unset; opacity: unset; order: unset; orphans: unset; outline: unset; outline-offset: unset; overflow-anchor: unset; overflow-block: unset; overflow-clip-margin: unset; overflow-inline: unset; overflow-wrap: unset; overflow: unset; overlay: unset; overscroll-behavior-block: unset; overscroll-behavior-inline: unset; overscroll-behavior: unset; padding-block: unset; padding-inline: unset; page: unset; page-orientation: unset; paint-order: unset; perspective: unset; perspective-origin: unset; pointer-events: unset; position-try: unset; position-visibility: unset; print-color-adjust: unset; quotes: unset; r: unset; reading-flow: unset; reading-order: unset; resize: unset; rotate: unset; ruby-align: unset; ruby-position: unset; rx: unset; ry: unset; scale: unset; scroll-behavior: unset; scroll-initial-target: unset; scroll-margin-block: unset; scroll-margin: unset; scroll-margin-inline: unset; scroll-marker-group: unset; scroll-padding-block: unset; scroll-padding: unset; scroll-padding-inline: unset; scroll-snap-align: unset; scroll-snap-stop: unset; scroll-snap-type: unset; scroll-target-group: unset; scroll-timeline: unset; scrollbar-color: unset; scrollbar-gutter: unset; scrollbar-width: unset; shape-image-threshold: unset; shape-margin: unset; shape-outside: unset; shape-rendering: unset; size: unset; speak: unset; stop-color: unset; stop-opacity: unset; stroke: unset; stroke-dasharray: unset; stroke-dashoffset: unset; stroke-linecap: unset; stroke-linejoin: unset; stroke-miterlimit: unset; stroke-opacity: unset; stroke-width: unset; tab-size: unset; table-layout: unset; text-align: unset; text-align-last: unset; text-anchor: unset; text-autospace: unset; text-box: unset; text-combine-upright: unset; text-decoration: unset; text-decoration-skip-ink: unset; text-emphasis: unset; text-emphasis-position: unset; text-indent: unset; text-justify: unset; text-overflow: unset; text-shadow: unset; text-transform: unset; text-underline-offset: unset; text-underline-position: unset; text-wrap-style: unset; timeline-scope: unset; timeline-trigger: unset; touch-action: unset; transform: unset; transform-box: unset; transform-origin: unset; transform-style: unset; transition: unset; translate: unset; trigger-scope: unset; user-select: unset; vector-effect: unset; vertical-align: unset; view-timeline: unset; view-transition-class: unset; view-transition-group: unset; view-transition-name: unset; view-transition-scope: unset; visibility: unset; border-spacing: unset; -webkit-box-align: unset; -webkit-box-decoration-break: unset; -webkit-box-direction: unset; -webkit-box-flex: unset; -webkit-box-ordinal-group: unset; -webkit-box-orient: unset; -webkit-box-pack: unset; -webkit-box-reflect: unset; -webkit-line-break: unset; -webkit-line-clamp: unset; -webkit-mask-box-image: unset; -webkit-rtl-ordering: unset; -webkit-ruby-position: unset; -webkit-tap-highlight-color: unset; -webkit-text-combine: unset; -webkit-text-decorations-in-effect: unset; -webkit-text-fill-color: unset; -webkit-text-security: unset; -webkit-text-stroke: unset; -webkit-user-drag: unset; widows: unset; width: unset; will-change: unset; word-break: unset; word-spacing: unset; x: unset; y: unset; z-index: unset; white-space: nowrap; cursor: pointer; background-color: var(--kaching-bundles-sticky-atc-button-color,#303030); color: var(--kaching-bundles-sticky-atc-button-text-color,var(--atl-texte-sur-sombre, #fff)); font-size: var(--kaching-bundles-sticky-atc-button-font-size,16px); font-style: var(--kaching-bundles-sticky-atc-button-font-style,normal); font-weight: var(--kaching-bundles-sticky-atc-button-font-weight,400); padding: var(--kaching-bundles-sticky-atc-button-padding,15px); border-radius: var(--kaching-bundles-sticky-atc-button-corner-radius,8px); flex-shrink: 0; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__button:hover { opacity: 0.9; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__button:active { opacity: 0.8; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__button:focus-visible { outline: 2px solid var(--kaching-bundles-sticky-atc-title-color,#000); outline-offset: 2px; }
+@media not (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc { padding: var(--kaching-bundles-sticky-atc-bar-padding-mobile,var(--kaching-bundles-sticky-atc-bar-padding,16px)); } }
+@media not (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__title { font-size: var(--kaching-bundles-sticky-atc-title-font-size-mobile,var(--kaching-bundles-sticky-atc-title-font-size,16px)); } }
+@media not (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles-sticky-atc .kaching-bundles-sticky-atc__button { font-size: var(--kaching-bundles-sticky-atc-button-font-size-mobile,var(--kaching-bundles-sticky-atc-button-font-size,16px)); padding: var(--kaching-bundles-sticky-atc-button-padding-mobile,var(--kaching-bundles-sticky-atc-button-padding,15px)); border-radius: var(--kaching-bundles-sticky-atc-button-corner-radius-mobile,var(--kaching-bundles-sticky-atc-button-corner-radius,8px)); } }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__block { text-align: start; width: 100%; line-height: 1.4; font-family: var(--block-font-family,inherit); flex-direction: column; margin-top: 15px; margin-bottom: 10px; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__block.kaching-bundles__block--loaded { display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bars { flex-direction: column; display: flex; position: relative; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__subscriptions-wrapper { position: relative; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar { margin: calc(5px * var(--block-spacing,1)) 0; flex: 1 1 0%; display: flex; position: relative; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar > input[type="radio"] { display: none; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-radio { box-sizing: border-box; width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--bar-border-color,#0000004d); background: var(--atl-fond, rgb(255, 255, 255)); border: 3px solid var(--atl-fond, rgb(255, 255, 255)); border-radius: 50%; flex-shrink: 0; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar--selected .kaching-bundles__bar-radio { background: var(--bar-selected-border-color,#000); box-shadow: 0 0 0 2px var(--bar-selected-border-color,#000); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-container { justify-content: center; align-items: initial; box-sizing: border-box; cursor: pointer; background-color: var(--bar-background-color,var(--atl-fond, #fff)); border-radius: var(--bar-border-radius); width: 100%; box-shadow: inset 0 0 0 1px var(--bar-border-color,#0000004d); border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; flex-direction: column; margin: 0px; padding: 0px; position: relative; display: flex !important; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-wrapper { padding: calc(10px * var(--block-spacing,1)) calc(15px * var(--block-spacing,1) + 5px); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-container:hover, .atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-container:has(:focus-visible) { opacity: 1; box-shadow: inset 0 0 0 2px var(--bar-border-color,#0000004d); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-container * { letter-spacing: normal; text-transform: initial; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar--selected .kaching-bundles__bar-container { cursor: default; background-color: var(--bar-selected-background-color); box-shadow: inset 0 0 0 2px var(--bar-selected-border-color,#000); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-main { align-items: center; gap: 18px; min-height: 55px; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar--selected .kaching-bundles__bar-main { cursor: pointer; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-content { flex: 1 1 0%; justify-content: space-between; align-items: center; gap: 8px; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-content-left { flex-direction: column; flex: 1 1 0%; align-items: flex-start; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-first-line { flex-wrap: wrap; align-items: center; column-gap: 8px; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-second-line { flex-wrap: wrap; align-items: center; column-gap: 10px; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-title { overflow-wrap: break-word; font-size: var(--bar-title-font-size,20px); font-weight: var(--bar-title-font-weight,500); font-style: var(--bar-title-font-style); color: var(--bar-title-color,#000); display: inline-block; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-subtitle { overflow-wrap: break-word; font-size: var(--bar-subtitle-font-size,14px); font-weight: var(--bar-subtitle-font-weight); font-style: var(--bar-subtitle-font-style); color: var(--bar-subtitle-color,#555); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-pricing { flex-direction: column; align-items: flex-end; display: flex; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-price { font-size: var(--bar-title-font-size,20px); font-weight: var(--bar-title-font-weight,500); font-style: var(--bar-title-font-style); color: var(--bar-price-color,#000); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-full-price, .atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-unit-price { font-size: var(--bar-subtitle-font-size,14px); font-weight: var(--bar-subtitle-font-weight); font-style: var(--bar-subtitle-font-style); color: var(--bar-full-price-color,#555); }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-full-price { text-decoration: line-through; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-full-price::before, .atl-zions-krill-oil-produit-sec-2 .kaching-bundles .kaching-bundles__bar-price::before { content: attr(data-a11y-label); clip-path: inset(50%); white-space: nowrap; border: 0px; width: 1px; height: 1px; margin: -1px; padding: 0px; position: absolute; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .atl-zions-krill-oil-produit-sec-2 .kaching-bundles *, .atl-zions-krill-oil-produit-sec-2 .kaching-bundles ::before, .atl-zions-krill-oil-produit-sec-2 .kaching-bundles ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+.atl-zions-krill-oil-produit-sec-2 *, .atl-zions-krill-oil-produit-sec-2 ::before, .atl-zions-krill-oil-produit-sec-2 ::after { animation-delay: -0.1ms !important; animation-duration: 0.1ms !important; animation-iteration-count: 1 !important; transition-delay: 0s !important; transition-duration: 0s !important; caret-color: transparent !important; scroll-behavior: auto !important; }
+.atl-zions-krill-oil-produit-sec-2 .section-template--29680582656294__main-padding { padding-top: 0px; padding-bottom: 0px; }
+@media screen and (min-width: 750px) { .atl-zions-krill-oil-produit-sec-2 .section-template--29680582656294__main-padding { padding-top: 0px; padding-bottom: 0px; } }
+.atl-zions-krill-oil-produit-sec-2 #MediaGallery-template--29680582656294__main { --desktop-thumbnails: 5; --mobile-thumbnails: 5; }
+@media screen and (max-width: 749px) { .atl-zions-krill-oil-produit-sec-2 #MediaGallery-template--29680582656294__main { --media-radius: 0px; --grid-mobile-horizontal-spacing: 0px; --mobile-scroll-padding: calc(0% + 0px); --slide-container-percentage-width: 100%; --slide-inner-percentage-width: 100%; } }
+.atl-zions-krill-oil-produit-sec-2 #ProductSubmitButton-template--29680582656294__main, .atl-zions-krill-oil-produit-sec-2 #SectionAtcBtn-template--29680582656294__main { --icon-scale: 1.2em; --icon-spacing: 10px; }
+.atl-zions-krill-oil-produit-sec-2 #ProductSubmitButton-template--29680582656294__main { --color-button: 118, 18, 18; }
+.atl-zions-krill-oil-produit-sec-2 #SectionAtcBtn-template--29680582656294__main { --color-base-accent-1: 0, 0, 0; --color-base-outline-button-labels: 0, 0, 0; }
+.atl-zions-krill-oil-produit-sec-2 :is(kaching-bundles-block[deal-block-id="9e183c45-28c7-4aaa-be10-eed26fba0d8e"], div[data-kaching-portal-deal-block-id="9e183c45-28c7-4aaa-be10-eed26fba0d8e"]) .kaching-bundles .kaching-bundles__bar-main { min-height: 40px !important; }
+.atl-zions-krill-oil-produit-sec-2 pickup-availability { display: block; }
+@keyframes animateDrawerOpen { 
+}
+.atl-zions-krill-oil-produit-sec-2 .atc-trust-bar { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 4px 0px 10px; font-size: 13px; color: rgb(17, 24, 39); font-weight: 400; letter-spacing: 0.01em; width: 100%; box-sizing: border-box; overflow: hidden; }
+.atl-zions-krill-oil-produit-sec-2 .atc-trust-bar__item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; min-width: 0px; }
+.atl-zions-krill-oil-produit-sec-2 .atc-trust-bar__item svg { flex-shrink: 0; }
+.atl-zions-krill-oil-produit-sec-2 .atc-trust-bar__divider { color: rgb(75, 85, 99); font-weight: 300; flex-shrink: 0; }
+@media (max-width: 480px) { .atl-zions-krill-oil-produit-sec-2 .atc-trust-bar { font-size: clamp(10px, 2.8vw, 13px); gap: clamp(6px, 2vw, 12px); } }
+.atl-zions-krill-oil-produit-sec-2 #shopify-section-template--29680582656294__main .shopify-payment-button__more-options { display: none !important; }
+@font-face { font-family: var(--atl-font-body, "Inter Tight"); font-style: normal; font-weight: 300; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/NGSnv5HMAFg6IuGlBNMjxJEL2VmU3NS7Z2mjUQ-qXA-5ad79647b5.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-body, "Inter Tight"); font-style: normal; font-weight: 400; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/NGSnv5HMAFg6IuGlBNMjxJEL2VmU3NS7Z2mjDw-qXA-ca85e95510.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-body, "Inter Tight"); font-style: normal; font-weight: 500; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/NGSnv5HMAFg6IuGlBNMjxJEL2VmU3NS7Z2mjPQ-qXA-4356549b98.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-body, "Inter Tight"); font-style: normal; font-weight: 600; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/NGSnv5HMAFg6IuGlBNMjxJEL2VmU3NS7Z2mj0QiqXA-1c9f61aefc.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-body, "Inter Tight"); font-style: normal; font-weight: 700; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/NGSnv5HMAFg6IuGlBNMjxJEL2VmU3NS7Z2mj6AiqXA-e7cf9b4d4d.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-body, "Inter Tight"); font-style: normal; font-weight: 800; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/NGSnv5HMAFg6IuGlBNMjxJEL2VmU3NS7Z2mjjwiqXA-e8fc387cf9.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-heading, "Readex Pro"); font-style: normal; font-weight: 400; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/SLXnc1bJ7HE5YDoGPuzj_dh8uc7wUy8ZQQyX2KY8TL0kGZN6blTC4USmgg-19185fc1bb.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-heading, "Readex Pro"); font-style: normal; font-weight: 500; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/SLXnc1bJ7HE5YDoGPuzj_dh8uc7wUy8ZQQyX2KY8TL0kGZN6blTC00Smgg-a5b94b93d4.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-heading, "Readex Pro"); font-style: normal; font-weight: 600; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/SLXnc1bJ7HE5YDoGPuzj_dh8uc7wUy8ZQQyX2KY8TL0kGZN6blTCP0Omgg-46101937b1.ttf") format("truetype"); }
+@font-face { font-family: var(--atl-font-heading, "Readex Pro"); font-style: normal; font-weight: 700; font-display: swap; src: url("/imports/zions-krill-oil-produit/assets/SLXnc1bJ7HE5YDoGPuzj_dh8uc7wUy8ZQQyX2KY8TL0kGZN6blTCBkOmgg-1aecf9e68d.ttf") format("truetype"); }
+.atl-zions-krill-oil-produit-sec-2, .atl-zions-krill-oil-produit-sec-2 { overflow-x: clip; }
+@keyframes zolmq { 
+  100% { transform: translate(-50%); }
+}
+.atl-zions-krill-oil-produit-sec-2 [hidden] { display: none !important; }
+.atl-zions-krill-oil-produit-sec-2 .kaching-bundles { display: block !important; }
+.atl-zions-krill-oil-produit-sec-2 .atelier-gallery-track { overflow-x: auto; scroll-snap-type: x mandatory; }
+.atl-zions-krill-oil-produit-sec-2 .atelier-gallery-track > * { scroll-snap-align: start; }
+.atl-zions-krill-oil-produit-sec-2:has(#atelier-dialog:not([hidden])) { overflow: hidden; }
+.atl-zions-krill-oil-produit-sec-2 [data-atl-car="track"] { overflow-x: auto !important; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; }
+.atl-zions-krill-oil-produit-sec-2 [data-atl-car="track"]::-webkit-scrollbar { display: none; }
+.atl-zions-krill-oil-produit-sec-2 [data-atl-car="track"] > * { transform: none !important; }
+.atl-zions-krill-oil-produit-sec-2 [data-atl-car="track"] > * > * { scroll-snap-align: start; }
+.atl-zions-krill-oil-produit-sec-2 [data-atl-h] { display: none !important; }
+.atl-zions-krill-oil-produit-sec-2 [data-atl-href] { cursor: pointer; }
