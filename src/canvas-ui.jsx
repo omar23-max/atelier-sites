@@ -970,7 +970,7 @@ function CanvasBoard({ onClose, X }) {
         />
       )}
       {api && panel === "sections" && (
-        <SectionImages api={api} root={root} refs={refs} setRefs={setRefs} picking={picking} setPicking={setPicking} makeImage={makeImage} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => (setPanel(null), setPicking(false))} />
+        <SectionImages root={root} refs={refs} setRefs={setRefs} picking={picking} setPicking={setPicking} makeImage={makeImage} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => (setPanel(null), setPicking(false))} />
       )}
 
       {details && (
@@ -2186,185 +2186,6 @@ async function placeInPage(getPuck, name, sectionId, slotKey, url) {
   if (!res.ok) throw new Error("La page n'a pas pu être enregistrée.");
 }
 
-// Plusieurs images d'un coup (2026-11-30, « Remplir tous les cadres ») :
-// page ouverte = par Puck, une à une (Ctrl+Z) ; autre page = une copie de
-// sécurité puis un seul enregistrement.
-async function placeMany(getPuck, name, items) {
-  if (!items.length) return;
-  if (name === pageName && !canvasSeul) {
-    for (const it of items) await placeInPage(getPuck, name, it.sectionId, it.key, it.url);
-    return;
-  }
-  const lu = await fetch(`/api/pages/${name}`);
-  const rev = lu.headers.get("ETag");
-  const page = await lu.json();
-  await fetch(`/api/pages/${name}/snapshot`, { method: "POST" });
-  for (const it of items) {
-    const index = page.content.findIndex((c) => c.props.id === it.sectionId);
-    if (index >= 0) page.content[index] = applyValues(page.content[index], { [it.key]: { image: it.url } });
-  }
-  const res = await fetch(`/api/pages/${name}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(rev ? { "If-Match": rev } : {}) }, body: JSON.stringify(page) });
-  if (res.status === 409) throw new Error("La page a été modifiée ailleurs entre-temps : recharge-la puis recommence.");
-  if (!res.ok) throw new Error("La page n'a pas pu être enregistrée.");
-}
-
-// ---- « Remplir tous les cadres avec mes photos » (2026-11-30) ----
-// 1. Les vraies photos du projet (médiathèque : ni créées par l'IA, ni pubs
-//    de référence) sont associées aux cadres, la forme la plus proche
-//    d'abord ; chacune une seule fois. Gratuit, modifiable avant de placer.
-// 2. Les cadres restants : l'IA, seulement après un essai sur UN cadre
-//    (comme le Studio), puis les autres sur confirmation, prix affiché.
-const ratioDe = (src) => (src ? sizeOf(src).then(([w, h]) => (w && h ? w / h : 1)).catch(() => 1) : Promise.resolve(1));
-function RemplirCadres({ list, page, getPuck, makeImage, modele, root, project, setFlash, onPlaced }) {
-  const [plan, setPlan] = useState(null); // [{ id, sectionId, label, key, src, ratio, photo, fait }]
-  const [photos, setPhotos] = useState([]);
-  const [aussiCreees, setAussiCreees] = useState(false);
-  const [busy, setBusy] = useState(null);
-  const [essaiFait, setEssaiFait] = useState(false);
-  async function preparer() {
-    setBusy("Je regarde les photos du projet et les cadres de la page…");
-    try {
-      const med = await fetch(`/api/mediatheque/${page}`).then((r) => (r.ok ? r.json() : { items: [] }));
-      const items = (med.items ?? []).filter((i) => i.type === "image" && i.choix !== "corbeille");
-      const vraies = items.filter((i) => i.provenance !== "creee" && i.provenance !== "reference");
-      const creees = aussiCreees ? items.filter((i) => i.provenance === "creee" && i.choix === "selectionnee") : [];
-      const dispo = await Promise.all([...vraies, ...creees].map(async (i) => ({ url: i.url, ratio: await ratioDe(i.url) })));
-      // Cadres à remplir : vides, ou encore avec une image qui ne vient pas du projet (site d'origine).
-      const cadres = [];
-      for (const sec of list)
-        for (const im of sec.images) if (!/^\/medias\/projets\//.test(im.src ?? "")) cadres.push({ id: `${sec.id}|${im.key}`, sectionId: sec.id, label: sec.label, key: im.key, src: im.src, textes: sec.textes });
-      await Promise.all(cadres.map(async (c) => (c.ratio = await ratioDe(c.src))));
-      const libres = [...dispo];
-      for (const c of cadres) {
-        if (!libres.length) break;
-        libres.sort((a, b) => Math.abs(Math.log(a.ratio / c.ratio)) - Math.abs(Math.log(b.ratio / c.ratio)));
-        c.photo = libres.shift().url;
-      }
-      setPhotos(dispo);
-      setPlan(cadres);
-      setEssaiFait(false);
-      if (!cadres.length) setFlash({ ok: "Tous les cadres de cette page ont déjà une image du projet." });
-    } catch (e) {
-      setFlash({ error: e.message });
-    } finally {
-      setBusy(null);
-    }
-  }
-  const avecPhoto = (plan ?? []).filter((c) => c.photo && !c.fait);
-  const sansPhoto = (plan ?? []).filter((c) => !c.photo && !c.fait);
-  const prix = MODELES[modele]?.prix ?? 0.05;
-  async function placerPhotos() {
-    setBusy("Je place tes photos…");
-    try {
-      await placeMany(getPuck, page, avecPhoto.map((c) => ({ sectionId: c.sectionId, key: c.key, url: c.photo })));
-      setPlan((p) => p.map((c) => (c.photo ? { ...c, fait: c.photo } : c)));
-      setFlash({ ok: `${avecPhoto.length} photo(s) placée(s)${page === pageName && !canvasSeul ? " (Ctrl+Z dans la page pour annuler)" : " (copie de sécurité faite)"}.` });
-      onPlaced();
-    } catch (e) {
-      setFlash({ error: e.message });
-    } finally {
-      setBusy(null);
-    }
-  }
-  function consigne(c) {
-    const pr = root ?? {};
-    const produit = pr.produit || project?.produit || project?.nom || "le produit";
-    const ctx = (c.textes ?? []).slice(0, 3).join(" · ").slice(0, 400);
-    return `Realistic e-commerce photo for the section "${c.label}" of a product page. Product: ${produit}. Section text: ${ctx || "—"}. Show the product in a natural, credible scene that matches this section. No text, no logo, no fake badge.`;
-  }
-  async function creer(cadres) {
-    for (const c of cadres) {
-      setBusy(`L'IA crée l'image de « ${c.label} »…`);
-      try {
-        const [W, H] = [c.ratio >= 1 ? 1024 * c.ratio : 1024, c.ratio >= 1 ? 1024 : 1024 / c.ratio];
-        const url = await makeImage({ prompt: consigne(c), type: "image", format: nearestFormat(W, H), modele, source: `Remplir les cadres · ${c.label}`, titre: c.label });
-        await placeInPage(getPuck, page, c.sectionId, c.key, url);
-        setPlan((p) => p.map((x) => (x.id === c.id ? { ...x, photo: url, fait: url, ia: true } : x)));
-      } catch (e) {
-        setFlash({ error: `${c.label} : ${e.message}` });
-        break;
-      }
-    }
-    setBusy(null);
-    onPlaced();
-  }
-  async function essai() {
-    if (!sansPhoto.length) return;
-    if (!confirm(`Essai sur 1 cadre (« ${sansPhoto[0].label} ») avec ${MODELES[modele]?.label} : environ ${prix.toFixed(2)} $.\n\nRegarde le résultat avant de lancer les autres.`)) return;
-    await creer([sansPhoto[0]]);
-    setEssaiFait(true);
-  }
-  async function lesAutres() {
-    if (!confirm(`Créer ${sansPhoto.length} image(s) avec ${MODELES[modele]?.label} : environ ${(prix * sansPhoto.length).toFixed(2)} $ ?`)) return;
-    await creer(sansPhoto);
-  }
-  return (
-    <div className="atl-cv__remplir">
-      {!plan ? (
-        <>
-          <button type="button" className="atl-cv__go" onClick={preparer} disabled={!!busy || !list.length}>
-            🖼 Remplir tous les cadres avec mes photos
-          </button>
-          <label className="atl-cv__muted">
-            <input type="checkbox" checked={aussiCreees} onChange={(e) => setAussiCreees(e.target.checked)} /> aussi mes images créées retenues (★ dans la médiathèque)
-          </label>
-        </>
-      ) : (
-        <>
-          <p className="atl-cv__label">
-            {plan.length} cadre(s) à remplir · {photos.length} photo(s) du projet
-          </p>
-          <ol className="atl-cv__plan">
-            {plan.map((c) => (
-              <li key={c.id} className={c.fait ? "is-done" : ""}>
-                {c.src ? <Media src={c.src} /> : <span className="atl-cv__vide">vide</span>}
-                <span>→</span>
-                {c.photo ? <Media src={c.photo} /> : <span className="atl-cv__vide">IA</span>}
-                <span className="atl-cv__planlabel">{c.label}</span>
-                {!c.fait && (
-                  <select value={c.photo ?? ""} onChange={(e) => setPlan((p) => p.map((x) => (x.id === c.id ? { ...x, photo: e.target.value || null } : x)))} aria-label="Photo pour ce cadre">
-                    <option value="">Créer avec l'IA</option>
-                    {photos.map((ph, i) => (
-                      <option key={ph.url} value={ph.url}>
-                        Photo {i + 1}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {c.fait && <em>{c.ia ? "créée ✓" : "placée ✓"}</em>}
-              </li>
-            ))}
-          </ol>
-          {busy && <p className="atl-cv__muted">{busy}</p>}
-          <div className="atl-cv__actions">
-            <button type="button" className="atl-cv__ghost" onClick={() => setPlan(null)} disabled={!!busy}>
-              Fermer
-            </button>
-            {avecPhoto.length > 0 && (
-              <button type="button" className="atl-cv__go" onClick={placerPhotos} disabled={!!busy}>
-                Placer mes photos ({avecPhoto.length}) · gratuit
-              </button>
-            )}
-          </div>
-          {sansPhoto.length > 0 && (
-            <div className="atl-cv__actions">
-              {!essaiFait ? (
-                <button type="button" className="atl-cv__ghost" onClick={essai} disabled={!!busy}>
-                  Essayer l'IA sur 1 cadre · ~{prix.toFixed(2)} $
-                </button>
-              ) : (
-                <button type="button" className="atl-cv__ghost" onClick={lesAutres} disabled={!!busy}>
-                  Créer les {sansPhoto.length} autres · ~{(prix * sansPhoto.length).toFixed(2)} $
-                </button>
-              )}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
 // ---- Glisser-déposer dans la page (2026-11-16) ----
 // « Glisser dans la page » (fenêtre Exporter) ferme le Studio / le Canvas et
 // laisse les images dans un bandeau à gauche ; on les dépose sur une image de
@@ -2542,7 +2363,7 @@ function closeWorkspaces() {
 
 // ---- Aperçu d'une page, sections cliquables (comme dans Section images) ----
 // /partage/<page>?reperes=1 : un repère avant chaque section (n = rang).
-function PagePicker({ name, selected, onToggle, width = 360, dragRef = null, onDropMedia = null }) {
+function PagePicker({ name, selected, onToggle, width = 360 }) {
   const ref = useRef(null);
   const scale = width / 1440;
   const [h, setH] = useState(2000);
@@ -2596,48 +2417,6 @@ function PagePicker({ name, selected, onToggle, width = 360, dragRef = null, onD
         b.classList.toggle("is-hover", e.clientY >= r.top && e.clientY < r.bottom);
       });
     });
-    if (!onDropMedia || !dragRef) return;
-    // Glisser-déposer (2026-11-30) : image, vidéo posée ou cadre vide sous la souris.
-    const CIBLES = "img, video[data-atl-slot], .atl-vide, .atl-wl-fond, [data-wld-img]";
-    const cibleA = (x, y) => {
-      let best = null;
-      let area = Infinity;
-      for (const el of doc.querySelectorAll(CIBLES)) {
-        const r = el.getBoundingClientRect();
-        if (!r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
-        if (r.width * r.height < area) (best = el), (area = r.width * r.height);
-      }
-      return best;
-    };
-    let lit = null;
-    const light = (el) => {
-      if (lit === el) return;
-      if (lit) lit.style.outline = "";
-      lit = el;
-      if (lit) {
-        lit.style.outline = `${4 / scale}px solid #4f46e5`;
-        lit.style.outlineOffset = `-${4 / scale}px`;
-      }
-    };
-    doc.addEventListener("dragover", (e) => {
-      if (!dragRef.current) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      light(cibleA(e.clientX, e.clientY));
-    });
-    doc.addEventListener("dragleave", () => light(null));
-    doc.addEventListener("drop", (e) => {
-      if (!dragRef.current) return;
-      e.preventDefault();
-      const url = dragRef.current;
-      dragRef.current = null;
-      const el = cibleA(e.clientX, e.clientY);
-      light(null);
-      if (!el) return onDropMedia({ index: -1, url });
-      // Section : dernier repère placé avant l'élément.
-      const m = [...marks].reverse().find((mk) => mk.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-      onDropMedia({ index: m ? Number(m.dataset.atlSec) : -1, slot: el.closest("[data-atl-slot]")?.dataset.atlSlot ?? null, src: el.getAttribute("src") ?? "", url });
-    });
   }
   useEffect(() => {
     ref.current?._paint?.();
@@ -2656,27 +2435,8 @@ function PagePicker({ name, selected, onToggle, width = 360, dragRef = null, onD
 // cliquer les sections dans l'aperçu, Image ou Infographie, « Écrire les
 // consignes » ; puis pour chaque section : format, consigne, Créer, Placer
 // dans la page.
-function SectionImages({ api, root, refs, setRefs, picking, setPicking, makeImage, addImagesAtCenter, setFlash, onClose }) {
+function SectionImages({ root, refs, setRefs, picking, setPicking, makeImage, addImagesAtCenter, setFlash, onClose }) {
   const [vue, setVue] = useState(0);
-  // Glisser une image (ou vidéo) du tableau sur un cadre de l'aperçu (2026-11-30).
-  const [tableau, setTableau] = useState([]);
-  const dragRef = useRef(null);
-  useEffect(() => {
-    if (!api) return;
-    const lire = () => {
-      const files = api.getFiles?.() ?? {};
-      const urls = api
-        .getSceneElements()
-        .filter((e) => !e.isDeleted && (e.type === "image" || (e.type === "embeddable" && estVideo(e.customData?.url))))
-        .map((e) => (e.type === "image" ? e.customData?.url ?? files[e.fileId]?.dataURL : e.customData.url))
-        .filter((u) => u && !/^data:/.test(u));
-      const next = [...new Set(urls)];
-      setTableau((t) => (t.join("|") === next.join("|") ? t : next));
-    };
-    lire();
-    const timer = setInterval(lire, 2000);
-    return () => clearInterval(timer);
-  }, [api]);
   const getPuck = useGetPuck();
   const pages = usePages();
   const [page, setPage] = useState(pageName);
@@ -2774,21 +2534,6 @@ function SectionImages({ api, root, refs, setRefs, picking, setPicking, makeImag
     const els = await addImagesAtCenter(urls, { origine: { source: "Ajoutée à la main" } });
     setRefs((rr) => [...rr, ...els.map((e, i) => ({ fileId: e.fileId, url: urls[i] }))].slice(0, MAX_REFS));
   }
-  async function deposer({ index, slot, src, url }) {
-    const sec = list.find((x) => x.index === index);
-    if (!sec) return setFlash({ error: "Dépose l'image sur une section de l'aperçu." });
-    const key = slot && sec.images.some((im) => im.key === slot) ? slot : sec.images.find((im) => im.src && baseName(im.src) === baseName(src))?.key;
-    if (!key) return setFlash({ error: `« ${sec.label} » : cet emplacement ne se remplit pas par glisser. Dépose sur une image ou un cadre vide.` });
-    try {
-      await placeInPage(getPuck, page, sec.id, key, url);
-      setFlash({ ok: `Placée dans « ${sec.label} »${page === pageName && !canvasSeul ? ". Ctrl+Z dans la page pour annuler" : " (copie de sécurité faite)"}.` });
-      // Aperçu refait : page ouverte, après son enregistrement automatique (≈ 2 s).
-      if (page === pageName && !canvasSeul) setTimeout(() => setVue((v) => v + 1), 2600);
-      else setVue((v) => v + 1);
-    } catch (e) {
-      setFlash({ error: e.message });
-    }
-  }
   const prix = (MODELES[modele]?.prix ?? 0.05) * Math.max(1, withPrompt.length);
 
   return (
@@ -2811,30 +2556,8 @@ function SectionImages({ api, root, refs, setRefs, picking, setPicking, makeImag
           </option>
         ))}
       </select>
-      <RemplirCadres key={page} list={list} page={page} getPuck={getPuck} makeImage={makeImage} modele={modele} root={data?.root?.props ?? root} project={project} setFlash={setFlash} onPlaced={() => (page === pageName && !canvasSeul ? setTimeout(() => setVue((v) => v + 1), 2600) : setVue((v) => v + 1))} />
-      {tableau.length > 0 && (
-        <>
-          <p className="atl-cv__label">Images du tableau · glisse-en une sur un cadre de l'aperçu</p>
-          <div className="atl-cv__dragstrip">
-            {tableau.map((u) => (
-              <Media
-                key={u}
-                src={u}
-                draggable
-                title="Glisse-moi sur une image ou un cadre vide de l'aperçu"
-                onDragStart={(e) => {
-                  dragRef.current = u;
-                  e.dataTransfer.effectAllowed = "copy";
-                  e.dataTransfer.setData("text/uri-list", u);
-                }}
-                onDragEnd={() => setTimeout(() => (dragRef.current = null), 0)}
-              />
-            ))}
-          </div>
-        </>
-      )}
-      {page && <PagePicker key={`${page}-${vue}`} name={page} selected={chosen} onToggle={toggle} dragRef={dragRef} onDropMedia={deposer} />}
-      <small className="atl-cv__muted">Clique les sections qui doivent recevoir une image (reclique pour en retirer une), ou glisse une image du tableau sur un cadre.</small>
+      {page && <PagePicker name={page} selected={chosen} onToggle={toggle} />}
+      <small className="atl-cv__muted">Clique les sections qui doivent recevoir une image. Reclique pour en retirer une.</small>
       <p className="atl-cv__label">Images</p>
       <div className="atl-cv__seg is-full">
         <button type="button" className={type === "image" ? "is-on" : ""} onClick={() => setType("image")}>
