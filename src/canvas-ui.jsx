@@ -2186,6 +2186,185 @@ async function placeInPage(getPuck, name, sectionId, slotKey, url) {
   if (!res.ok) throw new Error("La page n'a pas pu être enregistrée.");
 }
 
+// Plusieurs images d'un coup (2026-11-30, « Remplir tous les cadres ») :
+// page ouverte = par Puck, une à une (Ctrl+Z) ; autre page = une copie de
+// sécurité puis un seul enregistrement.
+async function placeMany(getPuck, name, items) {
+  if (!items.length) return;
+  if (name === pageName && !canvasSeul) {
+    for (const it of items) await placeInPage(getPuck, name, it.sectionId, it.key, it.url);
+    return;
+  }
+  const lu = await fetch(`/api/pages/${name}`);
+  const rev = lu.headers.get("ETag");
+  const page = await lu.json();
+  await fetch(`/api/pages/${name}/snapshot`, { method: "POST" });
+  for (const it of items) {
+    const index = page.content.findIndex((c) => c.props.id === it.sectionId);
+    if (index >= 0) page.content[index] = applyValues(page.content[index], { [it.key]: { image: it.url } });
+  }
+  const res = await fetch(`/api/pages/${name}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(rev ? { "If-Match": rev } : {}) }, body: JSON.stringify(page) });
+  if (res.status === 409) throw new Error("La page a été modifiée ailleurs entre-temps : recharge-la puis recommence.");
+  if (!res.ok) throw new Error("La page n'a pas pu être enregistrée.");
+}
+
+// ---- « Remplir tous les cadres avec mes photos » (2026-11-30) ----
+// 1. Les vraies photos du projet (médiathèque : ni créées par l'IA, ni pubs
+//    de référence) sont associées aux cadres, la forme la plus proche
+//    d'abord ; chacune une seule fois. Gratuit, modifiable avant de placer.
+// 2. Les cadres restants : l'IA, seulement après un essai sur UN cadre
+//    (comme le Studio), puis les autres sur confirmation, prix affiché.
+const ratioDe = (src) => (src ? sizeOf(src).then(([w, h]) => (w && h ? w / h : 1)).catch(() => 1) : Promise.resolve(1));
+function RemplirCadres({ list, page, getPuck, makeImage, modele, root, project, setFlash, onPlaced }) {
+  const [plan, setPlan] = useState(null); // [{ id, sectionId, label, key, src, ratio, photo, fait }]
+  const [photos, setPhotos] = useState([]);
+  const [aussiCreees, setAussiCreees] = useState(false);
+  const [busy, setBusy] = useState(null);
+  const [essaiFait, setEssaiFait] = useState(false);
+  async function preparer() {
+    setBusy("Je regarde les photos du projet et les cadres de la page…");
+    try {
+      const med = await fetch(`/api/mediatheque/${page}`).then((r) => (r.ok ? r.json() : { items: [] }));
+      const items = (med.items ?? []).filter((i) => i.type === "image" && i.choix !== "corbeille");
+      const vraies = items.filter((i) => i.provenance !== "creee" && i.provenance !== "reference");
+      const creees = aussiCreees ? items.filter((i) => i.provenance === "creee" && i.choix === "selectionnee") : [];
+      const dispo = await Promise.all([...vraies, ...creees].map(async (i) => ({ url: i.url, ratio: await ratioDe(i.url) })));
+      // Cadres à remplir : vides, ou encore avec une image qui ne vient pas du projet (site d'origine).
+      const cadres = [];
+      for (const sec of list)
+        for (const im of sec.images) if (!/^\/medias\/projets\//.test(im.src ?? "")) cadres.push({ id: `${sec.id}|${im.key}`, sectionId: sec.id, label: sec.label, key: im.key, src: im.src, textes: sec.textes });
+      await Promise.all(cadres.map(async (c) => (c.ratio = await ratioDe(c.src))));
+      const libres = [...dispo];
+      for (const c of cadres) {
+        if (!libres.length) break;
+        libres.sort((a, b) => Math.abs(Math.log(a.ratio / c.ratio)) - Math.abs(Math.log(b.ratio / c.ratio)));
+        c.photo = libres.shift().url;
+      }
+      setPhotos(dispo);
+      setPlan(cadres);
+      setEssaiFait(false);
+      if (!cadres.length) setFlash({ ok: "Tous les cadres de cette page ont déjà une image du projet." });
+    } catch (e) {
+      setFlash({ error: e.message });
+    } finally {
+      setBusy(null);
+    }
+  }
+  const avecPhoto = (plan ?? []).filter((c) => c.photo && !c.fait);
+  const sansPhoto = (plan ?? []).filter((c) => !c.photo && !c.fait);
+  const prix = MODELES[modele]?.prix ?? 0.05;
+  async function placerPhotos() {
+    setBusy("Je place tes photos…");
+    try {
+      await placeMany(getPuck, page, avecPhoto.map((c) => ({ sectionId: c.sectionId, key: c.key, url: c.photo })));
+      setPlan((p) => p.map((c) => (c.photo ? { ...c, fait: c.photo } : c)));
+      setFlash({ ok: `${avecPhoto.length} photo(s) placée(s)${page === pageName && !canvasSeul ? " (Ctrl+Z dans la page pour annuler)" : " (copie de sécurité faite)"}.` });
+      onPlaced();
+    } catch (e) {
+      setFlash({ error: e.message });
+    } finally {
+      setBusy(null);
+    }
+  }
+  function consigne(c) {
+    const pr = root ?? {};
+    const produit = pr.produit || project?.produit || project?.nom || "le produit";
+    const ctx = (c.textes ?? []).slice(0, 3).join(" · ").slice(0, 400);
+    return `Realistic e-commerce photo for the section "${c.label}" of a product page. Product: ${produit}. Section text: ${ctx || "—"}. Show the product in a natural, credible scene that matches this section. No text, no logo, no fake badge.`;
+  }
+  async function creer(cadres) {
+    for (const c of cadres) {
+      setBusy(`L'IA crée l'image de « ${c.label} »…`);
+      try {
+        const [W, H] = [c.ratio >= 1 ? 1024 * c.ratio : 1024, c.ratio >= 1 ? 1024 : 1024 / c.ratio];
+        const url = await makeImage({ prompt: consigne(c), type: "image", format: nearestFormat(W, H), modele, source: `Remplir les cadres · ${c.label}`, titre: c.label });
+        await placeInPage(getPuck, page, c.sectionId, c.key, url);
+        setPlan((p) => p.map((x) => (x.id === c.id ? { ...x, photo: url, fait: url, ia: true } : x)));
+      } catch (e) {
+        setFlash({ error: `${c.label} : ${e.message}` });
+        break;
+      }
+    }
+    setBusy(null);
+    onPlaced();
+  }
+  async function essai() {
+    if (!sansPhoto.length) return;
+    if (!confirm(`Essai sur 1 cadre (« ${sansPhoto[0].label} ») avec ${MODELES[modele]?.label} : environ ${prix.toFixed(2)} $.\n\nRegarde le résultat avant de lancer les autres.`)) return;
+    await creer([sansPhoto[0]]);
+    setEssaiFait(true);
+  }
+  async function lesAutres() {
+    if (!confirm(`Créer ${sansPhoto.length} image(s) avec ${MODELES[modele]?.label} : environ ${(prix * sansPhoto.length).toFixed(2)} $ ?`)) return;
+    await creer(sansPhoto);
+  }
+  return (
+    <div className="atl-cv__remplir">
+      {!plan ? (
+        <>
+          <button type="button" className="atl-cv__go" onClick={preparer} disabled={!!busy || !list.length}>
+            🖼 Remplir tous les cadres avec mes photos
+          </button>
+          <label className="atl-cv__muted">
+            <input type="checkbox" checked={aussiCreees} onChange={(e) => setAussiCreees(e.target.checked)} /> aussi mes images créées retenues (★ dans la médiathèque)
+          </label>
+        </>
+      ) : (
+        <>
+          <p className="atl-cv__label">
+            {plan.length} cadre(s) à remplir · {photos.length} photo(s) du projet
+          </p>
+          <ol className="atl-cv__plan">
+            {plan.map((c) => (
+              <li key={c.id} className={c.fait ? "is-done" : ""}>
+                {c.src ? <Media src={c.src} /> : <span className="atl-cv__vide">vide</span>}
+                <span>→</span>
+                {c.photo ? <Media src={c.photo} /> : <span className="atl-cv__vide">IA</span>}
+                <span className="atl-cv__planlabel">{c.label}</span>
+                {!c.fait && (
+                  <select value={c.photo ?? ""} onChange={(e) => setPlan((p) => p.map((x) => (x.id === c.id ? { ...x, photo: e.target.value || null } : x)))} aria-label="Photo pour ce cadre">
+                    <option value="">Créer avec l'IA</option>
+                    {photos.map((ph, i) => (
+                      <option key={ph.url} value={ph.url}>
+                        Photo {i + 1}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {c.fait && <em>{c.ia ? "créée ✓" : "placée ✓"}</em>}
+              </li>
+            ))}
+          </ol>
+          {busy && <p className="atl-cv__muted">{busy}</p>}
+          <div className="atl-cv__actions">
+            <button type="button" className="atl-cv__ghost" onClick={() => setPlan(null)} disabled={!!busy}>
+              Fermer
+            </button>
+            {avecPhoto.length > 0 && (
+              <button type="button" className="atl-cv__go" onClick={placerPhotos} disabled={!!busy}>
+                Placer mes photos ({avecPhoto.length}) · gratuit
+              </button>
+            )}
+          </div>
+          {sansPhoto.length > 0 && (
+            <div className="atl-cv__actions">
+              {!essaiFait ? (
+                <button type="button" className="atl-cv__ghost" onClick={essai} disabled={!!busy}>
+                  Essayer l'IA sur 1 cadre · ~{prix.toFixed(2)} $
+                </button>
+              ) : (
+                <button type="button" className="atl-cv__ghost" onClick={lesAutres} disabled={!!busy}>
+                  Créer les {sansPhoto.length} autres · ~{(prix * sansPhoto.length).toFixed(2)} $
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // ---- Glisser-déposer dans la page (2026-11-16) ----
 // « Glisser dans la page » (fenêtre Exporter) ferme le Studio / le Canvas et
 // laisse les images dans un bandeau à gauche ; on les dépose sur une image de
@@ -2632,6 +2811,7 @@ function SectionImages({ api, root, refs, setRefs, picking, setPicking, makeImag
           </option>
         ))}
       </select>
+      <RemplirCadres key={page} list={list} page={page} getPuck={getPuck} makeImage={makeImage} modele={modele} root={data?.root?.props ?? root} project={project} setFlash={setFlash} onPlaced={() => (page === pageName && !canvasSeul ? setTimeout(() => setVue((v) => v + 1), 2600) : setVue((v) => v + 1))} />
       {tableau.length > 0 && (
         <>
           <p className="atl-cv__label">Images du tableau · glisse-en une sur un cadre de l'aperçu</p>

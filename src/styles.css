@@ -10597,3 +10597,13 @@ html.atl-rp-open .atl-phone-pane { right: 200px; }
 .atl-cv__thumbs video.is-next { border-color: #5b5bf0; }
 .atl-droptray__list video { width: 100%; border-radius: 8px; border: 1px solid var(--tk-line); cursor: grab; display: block; }
 .atl-droptray__list video.is-placed { outline: 2px solid #1f7a44; outline-offset: 1px; }
+/* Remplir tous les cadres avec mes photos (2026-11-30) */
+.atl-cv__remplir { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--tk-line, #e5e5ee); }
+.atl-cv__remplir label { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.atl-cv__plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.atl-cv__plan li { display: grid; grid-template-columns: 40px 12px 40px 1fr auto; gap: 6px; align-items: center; font-size: 12px; }
+.atl-cv__plan li.is-done { opacity: .6; }
+.atl-cv__plan img, .atl-cv__plan video, .atl-cv__plan .atl-cv__vide { width: 40px; height: 40px; min-height: 0; object-fit: cover; border-radius: 6px; font-size: 10px; }
+.atl-cv__planlabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-cv__plan select { max-width: 120px; font-size: 12px; }
+.atl-cv__plan em { color: #1f7a44; font-style: normal; }
