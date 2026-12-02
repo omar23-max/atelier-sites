@@ -140,6 +140,22 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   );
 }
 
+// Message prêt à envoyer selon l'agent choisi (2026-12-02) : l'utilisateur le relit
+// et l'envoie lui-même ; la fiche du produit est déjà jointe à la conversation.
+export function messageAgent(slug, x) {
+  const p = [x.nom, x.lien ? `(${x.lien})` : x.boutique ? `(${x.boutique})` : "", x.prix ? `vendu ${x.prix}` : ""].filter(Boolean).join(" ");
+  const teem = x.teemdropInfo ? ` Fournisseur déjà repéré sur Teemdrop : ${x.teemdropInfo}.` : "";
+  const marche = " Marché visé : Canada et États-Unis.";
+  const m = {
+    "whitelabeler-product-validator-v-1": `Valide ce produit : ${p}.${marche}${teem} Fais la validation complète (demande, pubs, recette publicitaire, boutique, concurrence, compatibilité Meta), donne le score sur 10 et le verdict, avec les conditions pour le lancer ou les signaux d'alerte.`,
+    "whitelabeler-niche-analyser-v-1": `Analyse la niche de ce produit : ${p}.${marche} Taille et tendance de la demande, concurrents et leurs prix, pubs actives, angles qui marchent, saturation et risques. Dis-moi si cette niche vaut la peine.`,
+    "shopfunnels-ai-product-research-analyst": `Fais l'analyse complète de ce produit avant lancement : ${p}.${marche}${teem} Marché, concurrents, prix de vente conseillé, coût et marge, angles, préparation du lancement et note sur 10.`,
+    "whitelabeler-ai-supplier-scout-v-2": `Trouve-moi des fournisseurs pour ce produit : ${p}.${teem} Compare AliExpress et Alibaba : coût unitaire, coût livré au Canada et aux États-Unis, délais, qualité, et la marge au prix de vente visé.`,
+    "shopfunnels-winning-hunter-assistant-v-1": `À partir de ce produit : ${p}.${marche} Montre-moi les annonceurs et les boutiques qui le vendent, leurs meilleures pubs, et des produits proches qui gagnent en ce moment.`,
+  };
+  return m[slug] ?? `Analyse ce produit pour moi : ${p}.${marche}${teem} Dis-moi s'il vaut la peine d'être lancé.`;
+}
+
 // « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
 // (ou en choisit un) ; la fiche entière part dans ses Fondations.
 function EnvoyerProjet({ x, onFait, compact = false }) {
@@ -222,13 +238,15 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
   async function validerAvec() {
     let id = x.source?.candidat;
     if (!id) {
-      const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : ""].filter(Boolean).join(" · ") });
+      // Les chiffres relevés partent avec le produit : l'agent les lit dans sa fiche.
+      const chiffres = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
+      const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", chiffres ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${chiffres}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
       if (r.error || !r.id) return setMsg(`⚠ ${r.error ?? "Ajout impossible"}`);
       id = r.id;
       await post({ action: "modifierSauve", sid: x.id, candidat: id });
       onChange();
     }
-    onDiscuter(agent, { id, nom: x.nom });
+    onDiscuter(agent, { id, nom: x.nom }, messageAgent(agent, x));
   }
   async function deplacer() {
     await post({ action: "modifierSauve", sid: x.id, dossier: "lancer" });

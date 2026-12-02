@@ -1,3 +1,4 @@
+import { messageAgent } from "./ProduitsSauvegardes.jsx";
 // Grille des résultats de la Recherche produits (2026-11-25).
 // En haut : les agents (un clic ouvre leurs réglages ou leur chat). Au centre :
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
@@ -673,7 +674,7 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
               </option>
             ))}
           </select>
-          <button type="button" className="cat-btn cat-btn--ghost" disabled={!agentChat} onClick={() => onDiscuter(agentChat, c)} title={c.lance ? `Conversation sur ce produit dans son projet ${c.lance} : l'agent lit tout le projet` : "Conversation sur ce produit : l'agent reçoit sa fiche, tu n'as rien à recopier"}>
+          <button type="button" className="cat-btn cat-btn--ghost" disabled={!agentChat} onClick={() => onDiscuter(agentChat, c, messageAgent(agentChat, c))} title={c.lance ? `Conversation sur ce produit dans son projet ${c.lance} : l'agent lit tout le projet` : "Conversation sur ce produit : l'agent reçoit sa fiche, tu n'as rien à recopier"}>
             💬 Discuter de ce produit
           </button>
         </span>
