@@ -46,22 +46,38 @@ function chercherMiniature(root, cle) {
     try {
       const ua = { "User-Agent": "Mozilla/5.0 (atelier)", Accept: "text/html,*/*" };
       const { fetchPublic } = await import("./commun.mjs"); // anti-SSRF (audit Gemini 3.2)
+      // Shopify d'abord (2026-12-02) : /products/<h>.json ou /collections/<h>/products.json
+      // donnent la vraie photo du produit (les pages bloquent parfois le HTML).
+      let img = null;
+      try {
+        const u0 = new URL(adresse);
+        const mp = u0.pathname.match(/\/products\/([^/?#]+)/);
+        const mc = u0.pathname.match(/\/collections\/([^/?#]+)/);
+        const api = mp ? `${u0.origin}/products/${mp[1]}.json` : mc ? `${u0.origin}/collections/${mc[1]}/products.json?limit=1` : null;
+        if (api) {
+          const j = await fetchPublic(api, { headers: { ...ua, Accept: "application/json" }, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          const p = j?.product ?? j?.products?.[0];
+          img = p?.image?.src ?? p?.images?.[0]?.src ?? null;
+        }
+      } catch {}
       // La page produit d'abord ; si elle a disparu, l'accueil de la boutique.
       let html = "";
       let base = adresse;
-      for (const u of [adresse, new URL(adresse).origin]) {
+      for (const u of img ? [] : [adresse, new URL(adresse).origin]) {
         html = await fetchPublic(u, { headers: ua, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
         base = u;
         if (html) break;
       }
       const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)(?::src)?["'][^>]*>/i);
-      let img = m ? (m[0].match(/content=["']([^"']+)["']/i) ?? [])[1] : null;
+      if (!img) img = m ? (m[0].match(/content=["']([^"']+)["']/i) ?? [])[1] : null;
       // Repli : première image produit Shopify de la page (pas le logo ni l'icône).
       if (!img) img = (html.match(/\/\/[a-z0-9.-]+\/cdn\/shop\/(?:files|products)\/[^"' )?]+\.(?:jpe?g|png|webp)/gi) ?? []).find((u) => !/favicon|logo|icon|badge|payment|flag/i.test(u)) ?? null;
       if (img && img.startsWith("//")) img = "https:" + img;
       if (img) {
         adresse = base;
         img = new URL(img.replace(/&amp;/g, "&"), base).href;
+        // Photos Shopify parfois énormes (4 Mo et plus) : le CDN en sert une version de 800 px.
+        if (/cdn\.shopify\.com|\/cdn\/shop\//.test(img)) { const u = new URL(img); u.searchParams.set("width", "800"); img = u.href; }
         const r = await fetchPublic(img, { headers: ua, signal: AbortSignal.timeout(10000) });
         const type = r.headers.get("content-type") ?? "";
         const buf = Buffer.from(await r.arrayBuffer());
@@ -78,6 +94,19 @@ function chercherMiniature(root, cle) {
     await noterMiniature(root, cle, url).catch(() => {});
     miniEnCours.delete(cle);
   })();
+}
+
+// Une image sur chaque carte des produits sauvegardés (2026-12-02) : celle du
+// produit de la grille, sinon la photo de sa boutique (même cache que la grille).
+async function avecImages(root, sauvegardes, candidats) {
+  const cache = await lireMiniatures(root);
+  const parId = new Map(candidats.map((c) => [c.id, c.image]));
+  return sauvegardes.map((s) => {
+    if (s.image) return s;
+    const image = parId.get(s.source?.candidat) || (s.lien && cache[s.lien]) || null;
+    if (!image && s.lien && !(s.lien in cache)) chercherMiniature(root, s.lien);
+    return image ? { ...s, image } : s;
+  });
 }
 
 const RUBRIQUES = ["Concurrents", "Marché", "Prix du marché", "Mots des clients", "Angles et accroches", "Risques", "Conditions et inconnues", "Autre"];
@@ -239,12 +268,18 @@ export async function listerCandidats(root) {
   }
   const agents = [...par.values()];
   const mes = etat.mes.map((m) => ({ ...m, moi: !m.agent, verdict: "à analyser", sources: m.agent ? [{ agent: m.agent, titre: m.agentTitre ?? m.agent, le: m.le }] : [], mesures: [m.prix && ["Prix visé", m.prix], m.cout && ["Coût d'achat", m.cout]].filter(Boolean) }));
+  for (const m of mes) {
+    if (m.image || !m.lien) continue;
+    if (cacheMin[m.lien]) m.image = cacheMin[m.lien];
+    else if (!(m.lien in cacheMin)) chercherMiniature(root, m.lien);
+  }
   const nbRapports = {};
   const dr = join(root, "agents", "rapports");
   if (existsSync(dr)) for (const d of await readdir(dr)) nbRapports[d] = (await readdir(join(dr, d)).catch(() => [])).filter((x) => FICHIER_RAPPORT.test(x)).length;
   const tous = [...mes, ...agents].filter((c) => !etat.etats[c.id]?.supprime).map((c) => {
     const e = etat.etats[c.id] ?? {};
     const out = { ...c, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])] };
+    if (!out.image && e.image) out.image = e.image;
     // Pas d'image (tes produits) : la première image Amazon sert de vignette.
     if (!out.image && out.imagesAmazon.length) out.image = out.imagesAmazon[0].url;
     out.nbRapports = nbRapports[c.id] ?? 0;
@@ -498,7 +533,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (req.method === "GET") {
     const { agentsEnCours } = await import("./recherche.mjs");
     const titres = await titresAgents(root);
-    return json(res, 200, { candidats: await listerCandidats(root), sauvegardes: (await lireEtat(root)).sauvegardes, enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
+    const candidats = await listerCandidats(root);
+    return json(res, 200, { candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};
