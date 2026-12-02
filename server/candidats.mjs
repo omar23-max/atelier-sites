@@ -104,10 +104,10 @@ async function lireBrut(root) {
   }
 }
 function analyser(brut) {
-  if (brut == null) return { mes: [], etats: {} };
+  if (brut == null) return { mes: [], etats: {}, sauvegardes: [] };
   try {
     const e = JSON.parse(brut);
-    return { mes: e.mes ?? [], etats: e.etats ?? {} };
+    return { mes: e.mes ?? [], etats: e.etats ?? {}, sauvegardes: e.sauvegardes ?? [] };
   } catch {
     throw new Error("Fichier de la grille abîmé (agents/omar-winninghunter/_candidats.json) : rien n'a été enregistré. Une copie de la version précédente est dans _candidats.json.bak.");
   }
@@ -475,13 +475,56 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (req.method === "GET") {
     const { agentsEnCours } = await import("./recherche.mjs");
     const titres = await titresAgents(root);
-    return json(res, 200, { candidats: await listerCandidats(root), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
+    return json(res, 200, { candidats: await listerCandidats(root), sauvegardes: (await lireEtat(root)).sauvegardes, enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};
   const id = String(b.id ?? "");
   const champs = (x) => ({ nom: court(x.nom, 90), lien: court(x.lien, 400), prix: court(x.prix, 30), cout: court(x.cout, 30), notes: court(x.notes, 1500) });
 
+  // Produits sauvegardés (2026-12-01) : sous-dossier de « Recherche produits ».
+  // Une COPIE du produit (il reste même s'il quitte la grille), avec sa source :
+  // grille, agent, WinningHunter, Claude ou autre.
+  if (b.action === "sauver") {
+    const p = b.produit ?? {};
+    const nom = court(p.nom, 140);
+    if (!nom) return json(res, 400, { error: "Donne au moins un nom au produit." });
+    const src = b.source ?? {};
+    const item = {
+      id: `s-${Date.now().toString(36)}`,
+      nom,
+      image: court(p.image, 600),
+      lien: court(p.lien, 400),
+      boutique: court(p.boutique, 120),
+      prix: court(p.prix, 30),
+      verdict: court(p.verdict, 30),
+      mesures: (Array.isArray(p.mesures) ? p.mesures : []).slice(0, 8).filter((m) => Array.isArray(m)).map(([k, v]) => [court(String(k), 40), court(String(v), 40)]),
+      notes: court(p.notes, 1500),
+      source: { type: ["grille", "agent", "winninghunter", "claude", "autre"].includes(src.type) ? src.type : "autre", agent: court(src.agent, 90), candidat: court(src.candidat, 90) },
+      le: new Date().toISOString(),
+    };
+    const r = await muter(root, (e) => {
+      const deja = e.sauvegardes.find((x) => (item.source.candidat && x.source?.candidat === item.source.candidat) || (norm(x.nom) === norm(item.nom) && (x.boutique || "") === (item.boutique || "")));
+      if (deja) return { deja: true, id: deja.id };
+      e.sauvegardes.unshift(item);
+      return { id: item.id };
+    });
+    return json(res, 200, { ok: true, ...r });
+  }
+  if (b.action === "retirerSauve") {
+    await muter(root, (e) => (e.sauvegardes = e.sauvegardes.filter((x) => x.id !== b.sid && (!b.candidat || x.source?.candidat !== b.candidat))));
+    return json(res, 200, { ok: true });
+  }
+  if (b.action === "modifierSauve") {
+    await muter(root, (e) => {
+      const x = e.sauvegardes.find((y) => y.id === b.sid);
+      if (x) {
+        if (typeof b.notes === "string") x.notes = court(b.notes, 1500);
+        if (typeof b.nom === "string" && b.nom.trim()) x.nom = court(b.nom, 140);
+      }
+    });
+    return json(res, 200, { ok: true });
+  }
   if (b.action === "ajouter") {
     const f = champs(b);
     if (!f.nom) return json(res, 400, { error: "Donne au moins un nom au produit." });

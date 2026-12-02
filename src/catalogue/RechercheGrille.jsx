@@ -38,6 +38,19 @@ const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict ==
 
 export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }) {
   const [data, setData] = useState(null);
+  // Produits sauvegardés (2026-12-01) : ids de la grille déjà copiés dans le sous-dossier.
+  const sauves = new Set((data?.sauvegardes ?? []).map((x) => x.source?.candidat).filter(Boolean));
+  async function basculerSauve(c) {
+    const body = sauves.has(c.id)
+      ? { action: "retirerSauve", candidat: c.id }
+      : {
+          action: "sauver",
+          produit: { nom: c.nom, image: c.image, lien: c.lien, verdict: c.verdict, mesures: c.mesures, notes: c.notes },
+          source: { type: "grille", candidat: c.id, agent: c.agentTitre || c.agent || (c.sources ?? []).map((s) => s.titre).filter((x, i, t) => t.indexOf(x) === i).join(" + ") },
+        };
+    await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    await charger();
+  }
   const [err, setErr] = useState(null);
   const [filtre, setFiltre] = useState("tous");
   const [tri, setTri] = useState("verdict");
@@ -212,6 +225,17 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
                 {coches.has(c.id) ? "✓" : ""}
               </span>
             )}
+            <span
+              role="button"
+              tabIndex={0}
+              className={`rg__sauve${sauves.has(c.id) ? " is-on" : ""}`}
+              title={sauves.has(c.id) ? "Sauvegardé dans « Produits sauvegardés » — clic : retirer" : "Sauvegarder dans « Produits sauvegardés »"}
+              aria-label={sauves.has(c.id) ? `Retirer « ${c.nom} » des produits sauvegardés` : `Sauvegarder « ${c.nom} »`}
+              onClick={(e) => (e.stopPropagation(), basculerSauve(c))}
+              onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), e.stopPropagation(), basculerSauve(c))}
+            >
+              {sauves.has(c.id) ? "★" : "☆"}
+            </span>
             <span className="rg__img">{c.image ? <img src={c.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : c.variante ? "💡" : c.id.startsWith("m-") ? "★" : "📦"}</span>
             <b>{c.nom}</b>
             <span className="rg__ligne">

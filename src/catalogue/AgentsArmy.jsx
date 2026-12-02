@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { RechercheGrille, RangerReponse, CollerAvis, televerser } from "./RechercheGrille.jsx";
+import { ProduitsSauvegardes, SauverLigne } from "./ProduitsSauvegardes.jsx";
 
 // Les pages Whitelabeler (cadre isolé) restaient blanches jusqu'au premier
 // redimensionnement du cadre. On le provoque quelques fois après leur arrivée
@@ -188,6 +189,11 @@ export function AgentsArmy({ espace = null }) {
                 ▦ Résultats en grille
               </button>
             ),
+            espace && !q.trim() && (
+              <button key="__sauves" type="button" className={cur === "__sauves" ? "is-on cat-army__grille cat-army__sauves" : "cat-army__grille cat-army__sauves"} onClick={() => choisir("__sauves")}>
+                📁 Produits sauvegardés
+              </button>
+            ),
             ...list.map((a) => (
             <button key={a.slug} type="button" className={a.slug === cur ? "is-on" : ""} onClick={() => choisir(a.slug)} title={a.accroche}>
               {a.titre}
@@ -197,7 +203,9 @@ export function AgentsArmy({ espace = null }) {
         </nav>
       </aside>
       <section className="cat-army__main">
-        {cur === "__grille" && data ? (
+        {cur === "__sauves" ? (
+          <ProduitsSauvegardes />
+        ) : cur === "__grille" && data ? (
           <RechercheGrille agentsOmar={data.agents.filter((a) => a.omar)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : agent?.omar ? (
           <OmarAgent key={`${agent.slug}|${cibleOmar?.fichier ?? ""}|${cibleOmar?.pid ?? cibleOmar?.nom ?? ""}`} a={agent.omar} cible={cibleOmar} />
@@ -1106,7 +1114,13 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
           <span className="om-num">{`${fmt(v)}${c.suffixe ?? ""}`}</span>
         </span>
       );
-    if (c.type === "nom") return <span className="om-nom2">{v ?? "—"}</span>;
+    if (c.type === "nom")
+      return (
+        <span className="om-nomligne">
+          <SauverLigne r={r} l={l} slug={slug} />
+          <span className="om-nom2">{v ?? "—"}</span>
+        </span>
+      );
     if (c.type === "num") return <span className="om-num">{v == null ? "—" : `${fmt(v)}${c.suffixe ?? ""}`}</span>;
     if (c.type === "chip") return v && v !== "—" ? <span className="om-chip">{v}</span> : "—";
     if (c.type === "lien") return v ? <a className="om-lien" href={`https://${v}`} target="_blank" rel="noreferrer">{v}</a> : "—";
