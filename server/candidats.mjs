@@ -362,6 +362,7 @@ export async function collerDansProjet(projet, x) {
 // conversation » et suit le produit dans son projet (Fondations).
 const dossierRapports = (root, id) => join(root, "agents", "rapports", id);
 const FICHIER_RAPPORT = /^[0-9T-]+-[a-z0-9-]+\.md$/;
+const FICHIER_JOINT = /^[a-z0-9][a-z0-9._-]{0,140}\.(html?|pdf|png|jpe?g|webp|txt|csv|md)$/i;
 export async function enregistrerRapport(root, c, { texte, slug, marche, sources = [], moteur = "chatgpt", le = new Date().toISOString() }) {
   if (String(texte ?? "").trim().length < 1500) return null; // simple question ou réponse courte : pas un rapport
   const { mkdir: mk, writeFile: wf } = await import("node:fs/promises");
@@ -465,8 +466,30 @@ export async function candidatsRoute(req, res, parts, ctx) {
 
 async function routeInterne(req, res, parts, { root, readBody, json }) {
   // GET /api/candidats/rapports/<id> → liste ; /api/candidats/rapport/<id>/<fichier> → texte.
-  if (req.method === "GET" && parts[1] === "rapports" && /^[pm]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "")) return json(res, 200, { rapports: await listerRapports(root, parts[2]) });
-  if (req.method === "GET" && parts[1] === "rapport" && /^[pm]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "") && FICHIER_RAPPORT.test(parts[3] ?? "")) {
+  if (req.method === "GET" && parts[1] === "rapports" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "")) {
+    // Autres fichiers joints (2026-12-01) : maquette HTML, PDF, images… du même dossier.
+    const dir = dossierRapports(root, parts[2]);
+    const { stat } = await import("node:fs/promises");
+    const autres = [];
+    if (existsSync(dir))
+      for (const f of (await readdir(dir)).filter((x) => FICHIER_JOINT.test(x) && !FICHIER_RAPPORT.test(x)).sort()) {
+        const st = await stat(join(dir, f)).catch(() => null);
+        autres.push({ fichier: f, taille: st?.size ?? 0 });
+      }
+    return json(res, 200, { rapports: await listerRapports(root, parts[2]), autres });
+  }
+  if (req.method === "GET" && parts[1] === "fichier" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "") && FICHIER_JOINT.test(parts[3] ?? "")) {
+    const f = join(dossierRapports(root, parts[2]), parts[3]);
+    if (!existsSync(f)) return json(res, 404, { error: "Fichier introuvable." });
+    const ext = parts[3].split(".").pop().toLowerCase();
+    const TYPES = { html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", txt: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8", md: "text/markdown; charset=utf-8" };
+    const tel = new URL(req.url, "http://x").searchParams.has("telecharger");
+    // Une maquette HTML s'ouvre sans ses scripts (lecture seule).
+    res.writeHead(200, { "Content-Type": TYPES[ext] ?? "application/octet-stream", ...(ext.startsWith("htm") ? { "Content-Security-Policy": "script-src 'none'" } : {}), ...(tel ? { "Content-Disposition": `attachment; filename="${parts[3]}"` } : {}) });
+    const { createReadStream } = await import("node:fs");
+    return createReadStream(f).pipe(res);
+  }
+  if (req.method === "GET" && parts[1] === "rapport" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "") && FICHIER_RAPPORT.test(parts[3] ?? "")) {
     const f = join(dossierRapports(root, parts[2]), parts[3]);
     if (!existsSync(f)) return json(res, 404, { error: "Rapport introuvable." });
     res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", ...(new URL(req.url, "http://x").searchParams.has("telecharger") ? { "Content-Disposition": `attachment; filename="${parts[3]}"` } : {}) });

@@ -218,6 +218,8 @@ function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
               </table>
             </section>
           )}
+          {/* Fichiers du produit de la grille, sinon ceux rangés avec le produit sauvegardé lui-même (agents/rapports/<s-…>). */}
+          <FichiersJoints id={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : x.id} />
           <section>
             <h4>Tes notes</h4>
             <textarea className="ps__notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
@@ -264,6 +266,75 @@ function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// Fichiers joints au produit (2026-12-01) : comptes rendus complets (Claude,
+// agents) et autres fichiers (maquette HTML…) rangés avec le produit de la grille.
+const nomRapport = (r) =>
+  String(r.agent ?? r.fichier)
+    .replace(/^claude-/, "Claude · ")
+    .replace(/-/g, " ")
+    .replace(/^\w/, (c) => c.toUpperCase());
+function FichiersJoints({ id }) {
+  const [liste, setListe] = useState(null);
+  const [ouvert, setOuvert] = useState({}); // fichier → texte
+  useEffect(() => {
+    fetch(`/api/candidats/rapports/${id}`)
+      .then((r) => r.json())
+      .then(setListe)
+      .catch(() => setListe({ rapports: [], autres: [] }));
+  }, [id]);
+  if (!liste || (!liste.rapports?.length && !liste.autres?.length)) return null;
+  async function lire(f) {
+    if (ouvert[f] != null) return setOuvert((o) => ({ ...o, [f]: undefined }));
+    const t = await fetch(`/api/candidats/rapport/${id}/${encodeURIComponent(f)}`).then((r) => r.text());
+    setOuvert((o) => ({ ...o, [f]: t }));
+  }
+  const ko = (n) => `${Math.max(1, Math.round(n / 1024))} Ko`;
+  return (
+    <section>
+      <h4>Fichiers joints ({(liste.rapports?.length ?? 0) + (liste.autres?.length ?? 0)})</h4>
+      <ul className="ps-fiche__fichiers">
+        {(liste.rapports ?? []).map((r) => (
+          <li key={r.fichier}>
+            <div className="ps-fiche__fichier">
+              <span>📄 <b>{nomRapport(r)}</b> <small className="cat-muted">{r.le ? date(r.le) : ""} · {ko(r.taille)}</small></span>
+              <span>
+                <button type="button" className="cat-linkbtn" onClick={() => lire(r.fichier)}>
+                  {ouvert[r.fichier] != null ? "Replier" : "Lire"}
+                </button>{" "}
+                <a className="cat-linkbtn" href={`/api/candidats/rapport/${id}/${encodeURIComponent(r.fichier)}?telecharger`}>
+                  Télécharger
+                </a>
+              </span>
+            </div>
+            {ouvert[r.fichier] != null && (
+              <div className="ps-fiche__rech">
+                <Markdown text={ouvert[r.fichier]} />
+              </div>
+            )}
+          </li>
+        ))}
+        {(liste.autres ?? []).map((a) => (
+          <li key={a.fichier}>
+            <div className="ps-fiche__fichier">
+              <span>
+                {/\.html?$/i.test(a.fichier) ? "🖥" : "📎"} <b>{a.fichier}</b> <small className="cat-muted">{ko(a.taille)}</small>
+              </span>
+              <span>
+                <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}`} target="_blank" rel="noreferrer">
+                  Ouvrir
+                </a>{" "}
+                <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}?telecharger`}>
+                  Télécharger
+                </a>
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

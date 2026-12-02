@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · Rituel hammam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Photos d'ambiance automatiques (Loremflickr). Remplace par tes vraies photos en production. -->
+<style>
+:root{--bg:#FDF6F2;--accent:#E8572A;--card:#fff;--border:#2C2C2C;--text:#1A1A1A;--muted:#9B9B9B;--ph:#EDE8E3;--dark:#1A1A1A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:Caveat,cursive;line-height:1.1;margin:0 0 .4em}
+h1{font-size:52px}h2{font-size:42px}h3{font-size:28px}
+p{margin:0 0 .8em}
+img{display:block;width:100%;height:100%;object-fit:cover}
+.tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;justify-content:center;padding:10px;background:#fff;border-bottom:2px solid var(--border)}
+.tabs button{font:600 14px Inter;padding:8px 14px;border:2px solid var(--border);border-radius:8px;background:#fff;cursor:pointer}
+.tabs button.on{background:var(--border);color:#fff}
+.note{max-width:1100px;margin:10px auto 0;padding:0 20px;font-size:13px;color:#6b6b6b}
+.bar{background:var(--border);color:#fff;text-align:center;font-weight:600;font-size:14px;padding:8px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+section{padding:56px 0}
+.card{background:var(--card);border:2px solid var(--border);border-radius:12px;box-shadow:3px 3px 0 var(--border)}
+.btn{display:block;width:100%;text-align:center;background:var(--accent);color:#fff;font:700 18px Inter;padding:15px;border:2px solid var(--border);border-radius:8px;box-shadow:3px 3px 0 var(--border);cursor:pointer;text-decoration:none}
+.small{font-size:13px;color:#555}
+.ph{background:var(--ph);border:2px dashed var(--muted);border-radius:12px;overflow:hidden;position:relative}
+.ph span{position:absolute;left:8px;bottom:8px;background:rgba(255,255,255,.92);font:600 12px Inter;padding:3px 8px;border-radius:20px;border:1px solid var(--border)}
+.todo{background:#FFF3C4;border:2px dashed #C9A100;border-radius:10px;padding:12px 14px;font-size:14px}
+.checks{list-style:none;padding:0;margin:0 0 1em}
+.checks li{padding-left:28px;position:relative;margin-bottom:6px}
+.checks li:before{content:"✓";position:absolute;left:0;color:var(--accent);font-weight:700}
+/* Hero */
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:36px;padding:36px 0}
+.gallery .main{aspect-ratio:4/5}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.thumbs .ph{aspect-ratio:1}
+.thumbs .ph span{display:none}
+.buy{padding:24px}
+.stars{color:var(--accent);font-size:14px}
+.pill{display:inline-block;border:1px solid var(--border);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:600;background:#fff}
+.opts{display:grid;gap:10px;margin:14px 0}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--border);border-radius:10px;background:#fff;cursor:pointer}
+.opt.sel{background:#FFE9E0;box-shadow:3px 3px 0 var(--border)}
+.opt b{font-size:17px}
+.len{display:flex;gap:8px;margin:8px 0 4px}
+.len button{flex:1;padding:10px;border:2px solid var(--border);border-radius:8px;background:#fff;font:600 14px Inter;cursor:pointer}
+.len button.sel{background:var(--border);color:#fff}
+details{border-top:1px solid #ddd;padding:10px 0}
+details summary{font-weight:600;cursor:pointer}
+.trust{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;font-weight:600;font-size:15px}
+/* Grids */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}
+.benefit{padding:20px}
+.benefit .ico{font-size:30px}
+.step{padding:20px}
+.step .n{font:700 44px Caveat;color:var(--accent)}
+.packs{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}
+.pack{padding:22px;display:flex;flex-direction:column}
+.pack.pop{background:#FFE9E0;transform:translateY(-8px)}
+.pack .price{font:700 34px Inter}
+.pack .val{color:var(--muted);text-decoration:line-through}
+.pack .save{color:var(--accent);font-weight:700}
+.pack .btn{margin-top:auto}
+table{width:100%;border-collapse:collapse;background:#fff;border:2px solid var(--border);border-radius:12px;overflow:hidden}
+th,td{padding:12px;border-bottom:1px solid #ddd;text-align:center;font-size:15px}
+th:first-child,td:first-child{text-align:left}
+th{background:var(--border);color:#fff}
+td.us{background:#FFE9E0;font-weight:700}
+.rev{padding:18px;min-height:150px}
+.sticky{position:fixed;left:0;right:0;bottom:0;padding:10px 14px;background:#fff;border-top:2px solid var(--border);display:none;z-index:15}
+.center{text-align:center}
+.mt{margin-top:22px}
+
+/* ============ VARIANTE 2 : centrée, style magazine ============ */
+.v2 .wrap{max-width:740px}
+.v2 .hero{grid-template-columns:1fr}
+.v2 .hero .buy{order:-1;text-align:center}
+.v2 .hero .opt{text-align:left}
+.v2 .grid2{grid-template-columns:1fr;text-align:center}
+.v2 .grid3{grid-template-columns:1fr}
+.v2 .benefit{display:grid;grid-template-columns:50px 1fr;gap:12px;text-align:left}
+.v2 .packs{grid-template-columns:1fr}
+.v2 .pack.pop{transform:none}
+.v2 h2{text-align:center}
+.v2 .lead{text-align:center}
+
+/* ============ VARIANTE 3 : contrastée ============ */
+.v3 h1{font-size:72px}
+.v3 h2{font-size:56px}
+.v3 .alt{background:var(--dark);color:#fff}
+.v3 .alt .card{background:#262626;color:#fff;border-color:#fff;box-shadow:3px 3px 0 var(--accent)}
+.v3 .alt .small{color:#bbb}
+.v3 .alt table{color:var(--text)}
+.v3 .benefit .ico{font:700 52px Caveat;color:var(--accent)}
+.v3 .final{background:var(--accent);color:#fff}
+.v3 .final .btn{background:#fff;color:var(--accent)}
+.v3 .final .small{color:#fff}
+
+@media(max-width:800px){
+  h1{font-size:40px}.v3 h1{font-size:48px}h2{font-size:34px}.v3 h2{font-size:40px}
+  .hero,.grid2,.grid3,.packs{grid-template-columns:1fr}
+  .pack.pop{transform:none}
+  .sticky{display:block}
+  body{padding-bottom:80px}
+}
+</style>
+</head>
+<body>
+
+<div class="tabs" role="tablist">
+  <button class="on" data-v="v1">01 Classique</button>
+  <button data-v="v2">02 Centrée</button>
+  <button data-v="v3">03 Contrastée</button>
+</div>
+<p class="note">Maquette. Photos d'ambiance automatiques (pas tes produits). Les zones jaunes sont à remplir avec du vrai contenu. Aucun avis ni chiffre n'est inventé.</p>
+
+<div id="page" class="v1">
+
+<div class="bar">Expédié du Québec · Livré en 2 à 4 jours · Livraison offerte dès 50 $</div>
+
+<!-- 1. HAUT DE PAGE -->
+<div class="wrap">
+  <div class="hero">
+    <div class="gallery">
+      <div class="ph main"><img src="https://loremflickr.com/800/1000/shower,back?lock=11" alt=""><span>Serviette tenue en diagonale dans le dos</span></div>
+      <div class="thumbs">
+        <div class="ph"><img src="https://loremflickr.com/300/300/spa,towel?lock=12" alt=""><span>Rituel complet</span></div>
+        <div class="ph"><img src="https://loremflickr.com/300/300/hammam?lock=13" alt=""><span>3 étapes</span></div>
+        <div class="ph"><img src="https://loremflickr.com/300/300/towel,texture?lock=14" alt=""><span>2 faces</span></div>
+        <div class="ph"><img src="https://loremflickr.com/300/300/soap,spa?lock=15" alt=""><span>Pot scellé</span></div>
+      </div>
+    </div>
+
+    <div class="buy card">
+      <div class="todo small">★★★★★ [note réelle · nombre réel d'avis] : à afficher seulement avec de vrais avis</div>
+      <h1 class="mt">Le Rituel hammam</h1>
+      <p><b>Ton dos au complet, enfin propre. Ta peau, douce au toucher.</b></p>
+      <ul class="checks">
+        <li>Atteint le milieu du dos, sans contorsion</li>
+        <li>Ramollit puis retire les peaux mortes en 10 minutes</li>
+        <li>2 longueurs, choisis selon ta taille</li>
+        <li>Double épaisseur, une face ferme, une face douce</li>
+      </ul>
+
+      <b>Choisis ta longueur</b>
+      <div class="len">
+        <button class="sel">Standard · 90 cm</button>
+        <button>Longue · 120 cm</button>
+      </div>
+      <p class="small">Standard : moins de 1,75 m. Longue : 1,75 m et plus.</p>
+
+      <b>Choisis ton rituel</b>
+      <div class="opts">
+        <label class="opt"><span>L'Essentiel<br><span class="small">1 serviette</span></span><b>34,99 $</b></label>
+        <label class="opt sel"><span><span class="pill">Le plus populaire</span><br>Rituel hammam<br><span class="small">Serviette + gant kessa + savon noir</span></span><span class="center"><b>54,99 $</b><br><span class="small">Tu économises 14,98 $</span></span></label>
+        <label class="opt"><span><span class="pill">Idéal pour offrir</span><br>Rituel duo<br><span class="small">2 serviettes + 2 gants + savon noir</span></span><span class="center"><b>84,99 $</b><br><span class="small">Tu économises 34,96 $</span></span></label>
+      </div>
+
+      <a class="btn" href="#options">Je veux mon rituel</a>
+      <p class="small center mt">Expédié du Québec en 2 à 4 jours · Poignées garanties 90 jours · Pot scellé et pesé</p>
+
+      <details><summary>Ce qui est inclus</summary><p class="small">1 serviette exfoliante, 1 gant kessa, 1 pot de savon noir à l'eucalyptus (250 g).</p></details>
+      <details><summary>Comment l'utiliser</summary><p class="small">Ramollis 5 minutes avec le savon noir, frotte avec le gant et la serviette, rince. Une fois par semaine.</p></details>
+      <details><summary>Livraison et retours</summary><p class="small">Expédié du Québec, 2 à 4 jours ouvrables, suivi par courriel. Pas de douane.</p></details>
+      <details><summary>Garantie</summary><p class="small">Une poignée lâche dans les 90 jours ? Serviette neuve. Un souci avec le pot ? On le remplace, sans retour.</p></details>
+    </div>
+  </div>
+</div>
+
+<!-- 2. RÉASSURANCE (au lancement, à la place des avis) -->
+<section class="alt" style="padding:28px 0">
+  <div class="wrap trust">
+    <span>✓ Pot scellé</span><span>✓ 250 g pesés</span><span>✓ Parfum eucalyptus doux</span><span>✓ Expédié du Québec en 2 à 4 jours</span>
+  </div>
+</section>
+
+<!-- 3. PRÉSENTATION -->
+<section>
+  <div class="wrap grid2">
+    <div>
+      <h2>Tu te laves tous les jours. Mais ton dos, lui ?</h2>
+      <p>Il y a une zone que personne n'atteint comme du monde. Le milieu du dos.</p>
+      <p>Le gant y arrive pas. La fleur de douche non plus. <b>Les peaux mortes s'accumulent là où tu vois rien.</b></p>
+      <p>Le Rituel hammam règle ça en 10 minutes, une fois par semaine. <b>Un savon noir pour ramollir. Une serviette pour atteindre tout ton dos.</b></p>
+    </div>
+    <div class="ph" style="aspect-ratio:4/5"><img src="https://loremflickr.com/700/875/bathroom,woman?lock=21" alt=""><span>Quelqu'un qui n'arrive pas à atteindre son dos</span></div>
+  </div>
+</section>
+
+<!-- 4. MÉCANISME -->
+<section class="alt">
+  <div class="wrap">
+    <h2 class="center">Le secret du hammam : ramollir avant de frotter</h2>
+    <p class="lead center">Frotter une peau sèche, ça marche pas. <b>Tu déplaces les peaux mortes, tu les retires pas.</b> Au hammam, on fait l'inverse.</p>
+    <div class="grid3 mt">
+      <div class="step card"><div class="n">1</div><h3>Ramollir</h3><p>Le savon noir reste 5 minutes sur ta peau mouillée. Il assouplit les peaux mortes.</p></div>
+      <div class="step card"><div class="n">2</div><h3>Frotter</h3><p>Le gant kessa fait les bras, les jambes, le ventre. La serviette fait le dos au complet.</p></div>
+      <div class="step card"><div class="n">3</div><h3>Rincer</h3><p>Les peaux mortes partent. Ta peau est douce au toucher.</p></div>
+    </div>
+    <p class="center mt"><b>Ramollis, frotte, rince. Ton dos aussi.</b></p>
+    <div style="max-width:360px;margin:20px auto 0"><a class="btn" href="#options">Je veux mon rituel</a></div>
+  </div>
+</section>
+
+<!-- 5. BÉNÉFICES -->
+<section>
+  <div class="wrap">
+    <h2 class="center">Ce que ça change sous la douche</h2>
+    <div class="grid3 mt">
+      <div class="benefit card"><div class="ico">🙆</div><div><h3>Atteins tout ton dos</h3><p>Deux poignées, tu tires de gauche à droite. Le milieu du dos y passe aussi.</p></div></div>
+      <div class="benefit card"><div class="ico">✋</div><div><h3>Douce dès la première fois</h3><p>Le savon noir ramollit, la serviette retire. Tu le sens sous tes doigts.</p></div></div>
+      <div class="benefit card"><div class="ico">📏</div><div><h3>Une serviette à ta taille</h3><p>90 cm ou 120 cm. Fini la serviette trop longue ou trop courte.</p></div></div>
+      <div class="benefit card"><div class="ico">🔁</div><div><h3>Deux faces, deux usages</h3><p>La face ferme pour le dos. La face douce pour les zones sensibles.</p></div></div>
+      <div class="benefit card"><div class="ico">💪</div><div><h3>Des poignées qui tiennent</h3><p>Cousues et renforcées, pas collées. Garanties 90 jours.</p></div></div>
+      <div class="benefit card"><div class="ico">🧖</div><div><h3>Ton hammam en 10 minutes</h3><p>Un vrai moment pour toi, une fois par semaine, sans sortir de chez vous.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. CONTENU DU RITUEL -->
+<section class="alt">
+  <div class="wrap">
+    <h2 class="center">Trois pièces. Chacune a un rôle.</h2>
+    <div class="grid3 mt">
+      <div class="card" style="overflow:hidden"><div class="ph" style="aspect-ratio:1;border:0;border-radius:0"><img src="https://loremflickr.com/500/500/towel?lock=31" alt=""><span>La serviette</span></div><div style="padding:18px"><h3>La serviette exfoliante</h3><p class="small">Double épaisseur, tissage plat qui roule pas. Deux faces, deux longueurs, poignées cousues.</p><p><b>Rôle :</b> frotter tout le dos.</p></div></div>
+      <div class="card" style="overflow:hidden"><div class="ph" style="aspect-ratio:1;border:0;border-radius:0"><img src="https://loremflickr.com/500/500/glove,spa?lock=32" alt=""><span>Le gant kessa</span></div><div style="padding:18px"><h3>Le gant kessa</h3><p class="small">Le gant traditionnel du hammam.</p><p><b>Rôle :</b> exfolier bras, jambes et ventre.</p></div></div>
+      <div class="card" style="overflow:hidden"><div class="ph" style="aspect-ratio:1;border:0;border-radius:0"><img src="https://loremflickr.com/500/500/blacksoap,soap?lock=33" alt=""><span>Le savon noir</span></div><div style="padding:18px"><h3>Le savon noir (250 g)</h3><p class="small">Une pâte à l'eucalyptus, pas un gel. Elle mousse peu, c'est normal. Pot pesé, rempli à ras, scellé.</p><p><b>Rôle :</b> ramollir avant de frotter.</p></div></div>
+    </div>
+    <div class="todo mt" style="color:var(--text)">Ingrédients du savon noir : [liste exacte du fournisseur, en français] · Déclaration Santé Canada : [à faire avant la première vente]</div>
+  </div>
+</section>
+
+<!-- 7. MODE D'EMPLOI -->
+<section>
+  <div class="wrap grid2">
+    <div class="ph" style="aspect-ratio:1"><img src="https://loremflickr.com/700/700/shower,relax?lock=41" alt=""><span>Le rituel sous la douche</span></div>
+    <div>
+      <h2>Ton rituel en 3 étapes, 10 minutes</h2>
+      <p><b>1. Ramollis (5 min).</b> Peau mouillée, une noisette de savon noir. Laisse poser.</p>
+      <p><b>2. Frotte (3 min).</b> Le kessa sur les bras et les jambes. La serviette sur le dos, de gauche à droite.</p>
+      <p><b>3. Rince (1 min).</b> À l'eau tiède. Hydrate si tu veux.</p>
+      <p><b>C'est tout. Une fois par semaine suffit.</b></p>
+      <p class="small">Entre deux rituels, la serviette s'utilise seule avec ton gel douche. Elle sèche vite.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8. OPTIONS -->
+<section class="alt" id="options">
+  <div class="wrap">
+    <h2 class="center">Choisis ton rituel</h2>
+    <div class="packs mt">
+      <div class="pack card">
+        <h3>L'Essentiel</h3>
+        <ul class="checks"><li>1 serviette</li></ul>
+        <div class="price">34,99 $</div>
+        <p class="small">&nbsp;</p>
+        <a class="btn" href="#">Choisir</a>
+      </div>
+      <div class="pack card pop">
+        <span class="pill">Le plus populaire</span>
+        <h3 class="mt">Rituel hammam</h3>
+        <ul class="checks"><li>1 serviette</li><li>1 gant kessa</li><li>1 savon noir 250 g</li></ul>
+        <div><span class="val">69,97 $</span></div>
+        <div class="price">54,99 $</div>
+        <p class="save">Tu économises 14,98 $</p>
+        <a class="btn" href="#">Choisir</a>
+      </div>
+      <div class="pack card">
+        <span class="pill">Idéal pour offrir</span>
+        <h3 class="mt">Rituel duo</h3>
+        <ul class="checks"><li>2 serviettes (standard + longue)</li><li>2 gants kessa</li><li>1 savon noir 250 g</li></ul>
+        <div><span class="val">119,95 $</span></div>
+        <div class="price">84,99 $</div>
+        <p class="save">Tu économises 34,96 $</p>
+        <a class="btn" href="#">Choisir</a>
+      </div>
+    </div>
+    <p class="small center mt">Expédié du Québec en 2 à 4 jours · Poignées garanties 90 jours · Pot remplacé sans retour</p>
+    <div class="todo mt" style="color:var(--text)">Coût par rituel : [prix ÷ nombre de rituels par pot, à mesurer] · Prix barrés = somme des vrais prix à l'unité de ta boutique</div>
+  </div>
+</section>
+
+<!-- 9. COMPARAISON -->
+<section>
+  <div class="wrap">
+    <h2 class="center">La différence se sent dès la première douche</h2>
+    <div class="mt" style="overflow-x:auto">
+    <table>
+      <tr><th></th><th>Gant ou fleur</th><th>Serviette à 10 $</th><th>Rituel hammam</th></tr>
+      <tr><td>Atteint le milieu du dos</td><td>✗</td><td>✓</td><td class="us">✓</td></tr>
+      <tr><td>Ramollit avant de frotter</td><td>✗</td><td>✗</td><td class="us">✓</td></tr>
+      <tr><td>Choix de la longueur</td><td>✗</td><td>✗</td><td class="us">90 ou 120 cm</td></tr>
+      <tr><td>Double épaisseur, 2 faces</td><td>✗</td><td>✗</td><td class="us">✓</td></tr>
+      <tr><td>Poignées cousues, garanties</td><td>✗</td><td>✗</td><td class="us">90 jours</td></tr>
+      <tr><td>Expédié du Québec</td><td></td><td>✗</td><td class="us">2 à 4 jours</td></tr>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- 10. AVIS -->
+<section class="alt">
+  <div class="wrap">
+    <h2 class="center">Ce qu'en disent ceux qui l'ont essayé</h2>
+    <div class="grid3 mt">
+      <div class="rev card"><div class="stars">★★★★★</div><p class="small">[Avis réel à insérer : la personne sceptique]</p><span class="pill">Achat vérifié</span></div>
+      <div class="rev card"><div class="stars">★★★★★</div><p class="small">[Avis réel à insérer : résultat dès la première fois]</p><span class="pill">Achat vérifié</span></div>
+      <div class="rev card"><div class="stars">★★★★★</div><p class="small">[Avis réel à insérer : serviette Amazon brisée avant]</p><span class="pill">Achat vérifié</span></div>
+    </div>
+    <p class="small center mt">Section à masquer tant qu'il n'y a pas de vrais avis.</p>
+  </div>
+</section>
+
+<!-- 11. GARANTIE -->
+<section>
+  <div class="wrap">
+    <div class="card" style="padding:30px;max-width:760px;margin:0 auto;text-align:center">
+      <h2>Une poignée qui lâche ? On te l'échange.</h2>
+      <p>Les serviettes bon marché ont un défaut : la poignée casse après deux douches. <b>Les nôtres sont cousues et renforcées.</b></p>
+      <p>Si une poignée lâche dans les <b>90 jours</b>, écris-nous. <b>On t'envoie une serviette neuve.</b></p>
+      <p>Ton pot arrive ouvert, pas plein ou l'odeur te plaît pas ? <b>On le remplace. Aucun retour à faire.</b></p>
+    </div>
+  </div>
+</section>
+
+<!-- 12. FAQ -->
+<section class="alt">
+  <div class="wrap" style="max-width:760px">
+    <h2 class="center">Questions fréquentes</h2>
+    <div class="card mt" style="padding:6px 22px">
+      <details><summary>Je mesure 1,60 m. Quelle longueur je prends ?</summary><p class="small">La standard (90 cm). Tu tiens les deux poignées sans tendre les bras au maximum.</p></details>
+      <details><summary>Ça va me gratter ?</summary><p class="small">Face douce pour les zones sensibles, face ferme pour le dos. La première fois, frotte doucement.</p></details>
+      <details><summary>Combien de temps avant de voir une différence ?</summary><p class="small">La douceur se sent dès le premier rituel. Refais-le une fois par semaine.</p></details>
+      <details><summary>C'est quoi la différence avec une serviette à 10 $ ?</summary><p class="small">Double épaisseur, deux faces, poignées cousues, choix de la longueur. Et le savon noir ramollit avant que tu frottes.</p></details>
+      <details><summary>Le savon noir sent quoi ?</summary><p class="small">Eucalyptus doux. C'est une pâte qui mousse peu : c'est normal.</p></details>
+      <details><summary>Et si ça me convient pas ?</summary><p class="small">Poignée qui lâche dans les 90 jours : serviette neuve. Souci avec le pot : remplacé sans retour. [Ajouter ta politique de retour générale.]</p></details>
+      <details><summary>C'est livré en combien de temps ?</summary><p class="small">Expédié du Québec, 2 à 4 jours ouvrables. Suivi par courriel. Pas de douane.</p></details>
+      <details><summary>Je peux l'utiliser si j'ai une condition de la peau ?</summary><p class="small">Si ta peau est très sensible ou si tu as une condition de la peau, demande d'abord à ton médecin ou à ton pharmacien.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- 13. DERNIER APPEL -->
+<section class="final">
+  <div class="wrap" style="max-width:640px;text-align:center">
+    <h2>Prêt à te laver le dos au complet ?</h2>
+    <ul class="checks" style="text-align:left;display:inline-block">
+      <li><b>L'Essentiel</b> : 1 serviette, 34,99 $</li>
+      <li><b>Rituel hammam</b> : serviette + kessa + savon noir, 54,99 $</li>
+      <li><b>Rituel duo</b> : 2 serviettes + 2 gants + savon, 84,99 $</li>
+    </ul>
+    <a class="btn" href="#options">Je commence mon rituel</a>
+    <p class="small mt">Expédié du Québec · Poignées garanties 90 jours · Paiement sécurisé</p>
+    <h3 class="mt">Ramollis, frotte, rince. Ton dos aussi.</h3>
+  </div>
+</section>
+
+<div class="sticky"><a class="btn" href="#options">Je veux mon rituel · dès 34,99 $</a></div>
+</div>
+
+<script>
+document.querySelectorAll('.tabs button').forEach(function(b){
+  b.addEventListener('click',function(){
+    document.querySelectorAll('.tabs button').forEach(function(x){x.classList.remove('on')});
+    b.classList.add('on');
+    document.getElementById('page').className=b.dataset.v;
+    window.scrollTo(0,0);
+  });
+});
+document.querySelectorAll('.opts .opt').forEach(function(o){
+  o.addEventListener('click',function(){
+    document.querySelectorAll('.opts .opt').forEach(function(x){x.classList.remove('sel')});
+    o.classList.add('sel');
+  });
+});
+document.querySelectorAll('.len button').forEach(function(o){
+  o.addEventListener('click',function(){
+    document.querySelectorAll('.len button').forEach(function(x){x.classList.remove('sel')});
+    o.classList.add('sel');
+  });
+});
+</script>
+</body>
+</html>
