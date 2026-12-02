@@ -4,12 +4,12 @@ import { createPortal } from "react-dom";
 import { useGetPuck } from "@puckeditor/core";
 import { sections, sectionsIndex } from "./engine/sections.js";
 import { FAMILIES, familyOf } from "./engine/families.js";
-import { designs, designById } from "./engine/designs.js";
+import { addDesignLocal, designs, designById } from "./engine/designs.js";
 import { applyDesign, parseDesign } from "./engine/design.js";
 import { normalizeProps } from "./engine/render.js";
 import { brandRoles, contrastIssues, designMarkdown, extractPalette, shiftColor, varyPalette } from "./engine/palette.js";
 import { applyCharte, measureIn, optionsFor, roleLabel } from "./engine/charte.js";
-import { startTrial } from "./trial-ui.jsx";
+import { startTrial, trialOpen } from "./trial-ui.jsx";
 import { FontPicker } from "./font-picker.jsx";
 import { applyDesignToPage } from "./catalogue/Designs.jsx";
 import { ROOT_ZONE, Thumb, insertSection, searchSections, scrollCanvasTo, usePuckSelect } from "./library-ui.jsx";
@@ -677,6 +677,19 @@ function PaletteTool() {
   const [custom, setCustom] = useState(["#ffffff", "#1a1a1a", "#2f7d5b", "#f2efe8", "#0f2e22"]);
   const [level, setLevel] = useState(2); // intensité de la marque, 1 à 4
   const [state, setState] = useState(null);
+  // Rendu en direct (2026-12-01). Un design.md ajouté (ici ou par le serveur)
+  // redessine l'outil. Pendant un essai : trialDesign = le design affiché à
+  // l'écran, baseDesign = celui d'avant l'essai, livePalette = la palette en
+  // essai, refaite dès qu'on bouge l'intensité ou une couleur.
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const on = () => redraw((n) => n + 1);
+    window.addEventListener("atl-designs-changed", on);
+    return () => window.removeEventListener("atl-designs-changed", on);
+  }, []);
+  const trialDesign = useRef(null);
+  const baseDesign = useRef(null);
+  const livePalette = useRef(null);
 
   useEffect(() => {
     if (!root.projet) return;
@@ -726,7 +739,11 @@ function PaletteTool() {
     const doc = [...document.querySelectorAll("iframe")].find((f) => f.contentDocument?.querySelector("[data-atl-id]"))?.contentDocument;
     const before = data.root?.props ?? {};
     let page = { ...data, content: (data.content ?? []).map((it) => (byId[it.type] ? { ...it, props: normalizeProps(byId[it.type], it.props) } : it)) };
-    if (opts.couleurs) page = applyDesign(page, design, byId, currentDesign ?? null).page;
+    const onScreen = currentDesign ?? (trialOpen() ? trialDesign.current : null);
+    if (!trialOpen()) baseDesign.current = currentDesign ?? null;
+    trialDesign.current = design;
+    livePalette.current = null;
+    if (opts.couleurs) page = applyDesign(page, design, byId, onScreen).page;
     const pol = design.tokens?.polices ?? {};
     const rootProps = { ...page.root.props };
     if (opts.familles) {
@@ -832,20 +849,28 @@ function PaletteTool() {
   async function applyPalette(colors, origine, suffix) {
     let id = `${base}-${suffix}`;
     for (let n = 2; designById[id]; n++) id = `${base}-${suffix}-${n}`;
-    const couleurs = brandRoles(colors, currentDesign?.tokens.couleurs ?? {}, level);
+    // Essai déjà ouvert (intensité ou couleur changée) : on repart du design
+    // d'avant l'essai, et la page à l'écran porte les couleurs de l'essai.
+    const open = trialOpen();
+    const onScreen = currentDesign ?? (open ? trialDesign.current : null);
+    if (!open) baseDesign.current = currentDesign ?? null;
+    const startDesign = baseDesign.current;
+    const couleurs = brandRoles(colors, startDesign?.tokens.couleurs ?? {}, level);
     // Contraste réel avant d'appliquer (2026-11-16) : sous 4,5:1 le texte se lit mal.
     const issues = contrastIssues(couleurs);
     // Mode Palette = couleurs seulement : polices et styles du design actuel gardés.
-    const markdown = designMarkdown({ title: `${project?.nom ?? base} — palette ${suffix === "logo" ? "du logo" : "personnalisée"} (intensité ${level})`, origine: `${origine}, intensité ${level}/4`, polices, couleurs, styles: currentDesign?.tokens.styles });
+    const markdown = designMarkdown({ title: `${project?.nom ?? base} — palette ${suffix === "logo" ? "du logo" : "personnalisée"} (intensité ${level})`, origine: `${origine}, intensité ${level}/4`, polices, couleurs, styles: startDesign?.tokens.styles });
     // Essai contrôlé (lot 3) : la palette s'affiche sur la page, rien n'est
     // écrit avant « Appliquer ». Puis la page d'abord, le design.md ensuite :
     // créer le fichier recharge l'atelier.
     const design = parseDesign(id, markdown);
     const data = getPuck().appState.data;
     let page = { ...data, content: (data.content ?? []).map((it) => (byId[it.type] ? { ...it, props: normalizeProps(byId[it.type], it.props) } : it)) };
-    page = applyDesign(page, design, byId, currentDesign ?? null).page;
+    page = applyDesign(page, design, byId, onScreen).page;
     page = { ...page, root: { ...page.root, props: { ...page.root.props, font_heading: data.root?.props?.font_heading ?? "", font_body: data.root?.props?.font_body ?? "" } } };
     page = withCharte(page, design);
+    trialDesign.current = design;
+    livePalette.current = { colors, origine, suffix, custom: colors === custom };
     startTrial({
       title: `Palette ${suffix === "logo" ? "du logo" : "personnalisée"}, intensité ${["", "Discrète", "Marquée", "Forte", "Totale"][level]}`,
       lines: ["• Couleurs des sections : changées.", "• Polices, tailles et formes : gardées.", ...issues.map((i) => `⚠ Contraste faible : ${i.label} ${i.ratio}:1 (il faut 4,5:1).`)],
@@ -855,10 +880,23 @@ function PaletteTool() {
         const res = await fetch(`/api/designs/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ markdown }) });
         if (!res.ok) throw new Error((await res.json()).error);
         await fetch("/api/designs/recents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
-        return { reload: true, delay: 1500 };
+        // Plus de rechargement (2026-12-01) : le design.md entre tout de suite
+        // dans la liste, la page reste ouverte avec ce qui est en cours.
+        addDesignLocal(design);
+        livePalette.current = null;
+        return {};
       },
     });
   }
+
+  // Intensité ou couleur changée pendant l'essai d'une palette : l'essai est
+  // refait aussitôt (rendu en direct, rien n'est écrit avant « Appliquer »).
+  useEffect(() => {
+    const lp = livePalette.current;
+    if (!lp || !trialOpen()) return;
+    const t = setTimeout(() => applyPalette(lp.custom ? custom : lp.colors, lp.origine, lp.suffix), 120);
+    return () => clearTimeout(t);
+  }, [level, custom]);
 
   // ---- Varier les couleurs (2026-11-17) ----
   // Deux curseurs : la teinte tourne, puis plus clair / plus sombre. La page
@@ -920,11 +958,17 @@ function PaletteTool() {
       const page = { ...data, root: { ...data.root, props: { ...data.root.props, design: id } } };
       const save = await fetch(`/api/pages/${pageName}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(page) });
       if (!save.ok) throw new Error((await save.json()).error);
-      // Le design.md en dernier : sa création recharge l'atelier.
       const res = await fetch(`/api/designs/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ markdown }) });
       if (!res.ok) throw new Error((await res.json()).error);
       await fetch("/api/designs/recents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).catch(() => {});
-      setTimeout(() => location.reload(), 1500);
+      // Plus de rechargement (2026-12-01) : la variation devient le design de
+      // la page sur place ; les curseurs repartent de zéro sur elle.
+      addDesignLocal(parseDesign(id, markdown));
+      getPuck().dispatch({ type: "setData", data: page, recordHistory: true });
+      varyStart.current = null;
+      setHue(0);
+      setLight(0);
+      setState({ ok: `Variation gardée : ${id}.md est maintenant le design de la page.` });
     } catch (e) {
       setState({ error: e.message });
     }
@@ -939,8 +983,13 @@ function PaletteTool() {
       r.readAsDataURL(file);
     });
     setLogo(url);
+    let colors = [];
     try {
-      setLogoColors(await extractPalette(url));
+      colors = await extractPalette(url);
+      setLogoColors(colors);
+      // Rendu en direct (2026-12-01) : la page prend tout de suite les couleurs
+      // du logo, en essai (rien n'est écrit avant « Appliquer »).
+      if (colors.length) applyPalette(colors, "à partir du logo", "logo");
     } catch (e) {
       setState({ error: e.message });
     }
@@ -949,8 +998,7 @@ function PaletteTool() {
       try {
         const up = await fetch(`/api/medias/projet-${project.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, dataUrl: url }) });
         const { url: saved } = await up.json();
-        const colors = await extractPalette(url);
-        const marque = { ...(project.marque ?? {}), logos: [...new Set([...(project.marque?.logos ?? []), saved])], palette: colors };
+        const marque = { ...(project.marque ?? {}), logos: [...new Set([...(project.marque?.logos ?? []), saved])], palette: colors.length ? colors : project.marque?.palette ?? [] };
         const next = { ...project, marque };
         await fetch(`/api/projects/${project.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
         setProject(next);

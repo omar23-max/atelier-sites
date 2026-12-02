@@ -18,6 +18,12 @@ export function startTrial(detail) {
   window.dispatchEvent(new CustomEvent("atl-trial", { detail }));
 }
 
+// Rendu en direct (2026-12-01) : un essai est-il ouvert (pas encore appliqué) ?
+// L'outil Palette s'en sert pour mettre l'essai à jour dès qu'on bouge
+// l'intensité ou une couleur, sans rouvrir l'essai à la main.
+let trialState = null; // null | "essai" | "busy" | "done"
+export const trialOpen = () => trialState === "essai";
+
 export function TrialHost() {
   const getPuck = useGetPuck();
   const [trial, setTrial] = useState(null); // { title, lines, page, apply, before, view, state, error }
@@ -27,6 +33,7 @@ export function TrialHost() {
   const show = (data) => getPuck().dispatch({ type: "setData", data, recordHistory: false });
   const end = () => {
     window.__atlTrial = false;
+    trialState = null;
     setTrial(null);
   };
 
@@ -36,6 +43,7 @@ export function TrialHost() {
       // Un essai déjà ouvert : on repart de la page d'avant cet essai.
       const before = cur && cur.state !== "done" ? cur.before : getPuck().appState.data;
       window.__atlTrial = true;
+      trialState = "essai";
       show(e.detail.page);
       setTrial({ ...e.detail, before, view: "apres", state: "essai", error: null });
     };
@@ -44,6 +52,7 @@ export function TrialHost() {
       window.removeEventListener("atl-trial", on);
       // Éditeur fermé pendant un essai : rien n'a été écrit.
       if (trialRef.current?.state === "essai") window.__atlTrial = false;
+      trialState = null;
     };
   }, []);
 
@@ -66,15 +75,22 @@ export function TrialHost() {
     end();
   }
   async function apply() {
+    // Vue « Après » : la page telle qu'elle est à l'écran, avec ce qui a pu
+    // être saisi pendant l'essai (2026-12-01) ; vue « Avant » : la page de l'essai.
+    const page = trial.view === "apres" ? getPuck().appState.data : trial.page;
+    trialState = "busy";
     setTrial({ ...trial, state: "busy", error: null });
     try {
-      const r = (await trial.apply({ page: trial.page, before: trial.before })) ?? {};
+      const r = (await trial.apply({ page, before: trial.before })) ?? {};
       if (r.reload) return setTimeout(() => location.reload(), r.delay ?? 300);
       window.__atlTrial = false;
+      trialState = "done";
       // Une étape d'historique : Ctrl+Z revient à la page d'avant l'essai.
-      getPuck().dispatch({ type: "setData", data: trial.page, recordHistory: true });
-      setTrial({ ...trial, state: "done", view: "apres" });
+      // r.page : la page finale si apply l'a complétée (nouveau design.md).
+      getPuck().dispatch({ type: "setData", data: r.page ?? page, recordHistory: true });
+      setTrial({ ...trial, page: r.page ?? page, state: "done", view: "apres" });
     } catch (e) {
+      trialState = "essai";
       setTrial({ ...trial, state: "essai", error: e.message });
     }
   }

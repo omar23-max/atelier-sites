@@ -23,4 +23,18 @@ onLive("atl-designs", async () => {
   designs.splice(0, designs.length, ...fresh);
   for (const k of Object.keys(designById)) delete designById[k];
   Object.assign(designById, Object.fromEntries(fresh.map((d) => [d.id, d])));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("atl-designs-changed"));
 });
+
+// Rendu en direct (2026-12-01) : un design.md que l'atelier vient d'écrire
+// (palette, logo, variation) entre tout de suite dans la liste, sans attendre
+// le message du serveur ni recharger la page. Les écrans qui écoutent
+// « atl-designs-changed » se redessinent.
+export function addDesignLocal(design) {
+  const i = designs.findIndex((d) => d.id === design.id);
+  if (i >= 0) designs[i] = { ...designs[i], ...design };
+  else designs.push({ thumbnail: null, ...design });
+  designs.sort((a, b) => a.title.localeCompare(b.title, "fr"));
+  designById[design.id] = designs.find((d) => d.id === design.id);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("atl-designs-changed"));
+}
