@@ -621,6 +621,13 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         if (b.dossier === "whitelabeler") x.dossier = "whitelabeler";
         if (typeof b.candidat === "string" && /^[pm]-[a-z0-9-]{1,90}$/.test(b.candidat)) x.source = { ...(x.source ?? {}), candidat: b.candidat };
         if (typeof b.image === "string" && b.image) x.image = court(b.image, 600);
+        // Écarter (2026-12-02) : rangé dans « Écartés » du dossier, et dans la grille s'il en vient.
+        if (typeof b.ecarte === "boolean") {
+          if (b.ecarte) x.ecarte = true;
+          else delete x.ecarte;
+          const cid = x.source?.candidat;
+          if (/^[pm]-[a-z0-9-]{1,90}$/.test(cid ?? "")) e.etats[cid] = { ...(e.etats[cid] ?? {}), statut: b.ecarte ? "écarté" : null };
+        }
       }
     });
     return json(res, 200, { ok: true });
@@ -728,6 +735,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     await muter(root, (e) => {
       garder(e, cp);
       e.etats[id] = { ...(e.etats[id] ?? {}), statut: b.statut === "écarté" ? "écarté" : null };
+      for (const y of e.sauvegardes) if (y.source?.candidat === id) b.statut === "écarté" ? (y.ecarte = true) : delete y.ecarte;
     });
     return json(res, 200, { ok: true });
   }

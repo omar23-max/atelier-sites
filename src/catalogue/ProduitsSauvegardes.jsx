@@ -15,6 +15,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   const [liste, setListe] = useState(null);
   const [ouvert, setOuvert] = useState(null); // id du produit dont la fiche est ouverte
   const [filtre, setFiltre] = useState("tous");
+  const [vueEcartes, setVueEcartes] = useState(false); // « Écartés » du dossier
   const [ajout, setAjout] = useState(false);
   const [erreur, setErreur] = useState(null);
   // Cases à cocher (2026-12-01) : actions en lot sur les produits cochés.
@@ -31,6 +32,14 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     if (!window.confirm(`Supprimer les ${coches.size} produit(s) coché(s) ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
     setOccupe(true);
     for (const sid of coches) await post({ action: "retirerSauve", sid, partout: true });
+    setCoches(new Set());
+    setOccupe(false);
+    setMsg(null);
+    await charger();
+  }
+  async function ecarterCoches(oui) {
+    setOccupe(true);
+    for (const sid of coches) await post({ action: "modifierSauve", sid, ecarte: oui });
     setCoches(new Set());
     setOccupe(false);
     setMsg(null);
@@ -65,8 +74,10 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   useEffect(() => {
     charger();
   }, []);
-  const nb = (f) => (liste ?? []).filter((x) => f === "tous" || x.source?.type === f).length;
-  const vus = (liste ?? []).filter((x) => filtre === "tous" || x.source?.type === filtre);
+  const actifs = (liste ?? []).filter((x) => Boolean(x.ecarte) === vueEcartes);
+  const nbEcartes = (liste ?? []).filter((x) => x.ecarte).length;
+  const nb = (f) => actifs.filter((x) => f === "tous" || x.source?.type === f).length;
+  const vus = actifs.filter((x) => filtre === "tous" || x.source?.type === filtre);
   return (
     <section className="ps">
       <header className="ps__head">
@@ -89,10 +100,15 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
       <div className="ps__filtres" role="group" aria-label="Source">
         {["tous", ...Object.keys(SOURCES)].map((f) =>
           f === "tous" || nb(f) ? (
-            <button key={f} type="button" className={filtre === f ? "is-on" : ""} onClick={() => setFiltre(f)}>
-              {f === "tous" ? "Tous" : SOURCES[f]} <small>{nb(f)}</small>
+            <button key={f} type="button" className={filtre === f && !vueEcartes ? "is-on" : ""} onClick={() => (setFiltre(f), setVueEcartes(false), setCoches(new Set()))}>
+              {f === "tous" ? "Tous" : SOURCES[f]} <small>{vueEcartes ? (liste ?? []).filter((x) => !x.ecarte && (f === "tous" || x.source?.type === f)).length : nb(f)}</small>
             </button>
           ) : null,
+        )}
+        {(nbEcartes > 0 || vueEcartes) && (
+          <button type="button" className={vueEcartes ? "is-on" : ""} onClick={() => (setVueEcartes(!vueEcartes), setFiltre("tous"), setCoches(new Set()))}>
+            Écartés <small>{nbEcartes}</small>
+          </button>
         )}
       </div>
       {vus.length > 0 && (
@@ -103,6 +119,9 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           {coches.size > 0 && (
             <>
               <b>{coches.size} coché(s)</b>
+              <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={() => ecarterCoches(!vueEcartes)} title={vueEcartes ? "Les produits cochés reviennent dans le dossier" : "Les produits cochés vont dans « Écartés » (pas supprimés)"}>
+                {vueEcartes ? "Remettre" : "Écarter"}
+              </button>
               {wl && (
                 <button type="button" className="cat-btn" disabled={occupe} onClick={versLancer} title="Les produits cochés passent dans « Produits à lancer »">
                   → Produits à lancer
@@ -333,6 +352,18 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                     </button>
                   </>
                 )}
+                <button
+                  type="button"
+                  className="cat-btn cat-btn--ghost"
+                  onClick={async () => {
+                    await post({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte });
+                    onFermer();
+                    onChange();
+                  }}
+                  title={x.ecarte ? "Le remettre dans le dossier" : "Le ranger dans « Écartés » (pas supprimé)"}
+                >
+                  {x.ecarte ? "Remettre" : "Écarter"}
+                </button>
                 {!wl && (
                   <>
                     <EnvoyerProjet x={x} onFait={onChange} />
