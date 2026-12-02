@@ -376,6 +376,37 @@ function FormProduit({ c = null, onFini }) {
   const [f, setF] = useState({ nom: c?.nom ?? "", lien: c?.lien ?? "", prix: c?.prix ?? "", cout: c?.cout ?? "", notes: c?.notes ?? "" });
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Image de la miniature (2026-12-02) : choisie par l'utilisateur, réduite à 800 px ici.
+  const [image, setImage] = useState(null); // data:image/… prête à envoyer
+  const [sansImage, setSansImage] = useState(false);
+  const apercu = image ?? (sansImage ? null : c?.image ?? null);
+  async function choisirImage(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) return setErr("Choisis un fichier image (JPG, PNG ou WebP).");
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((ok, ko) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = ko;
+        i.src = url;
+      });
+      const k = Math.min(1, 800 / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.width * k);
+      cv.height = Math.round(img.height * k);
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      setImage(cv.toDataURL("image/jpeg", 0.86));
+      setSansImage(false);
+      setErr(null);
+    } catch {
+      setErr("Impossible de lire cette image.");
+    }
+  }
   const champ = (k, label, ph, long) => (
     <label className={long ? "rg__f rg__f--long" : "rg__f"}>
       {label}
@@ -389,7 +420,7 @@ function FormProduit({ c = null, onFini }) {
   async function ok() {
     if (!f.nom.trim()) return setErr("Donne au moins un nom au produit.");
     setBusy(true);
-    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: c ? "modifier" : "ajouter", id: c?.id, ...f }) }).catch(() => null);
+    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: c ? "modifier" : "ajouter", id: c?.id, ...f, ...(image ? { imageData: image } : {}), ...(sansImage && !image ? { retirerImage: true } : {}) }) }).catch(() => null);
     const b = await r?.json().catch(() => ({}));
     setBusy(false);
     if (!r?.ok) return setErr(b?.error ?? "Échec de l'enregistrement.");
@@ -405,6 +436,24 @@ function FormProduit({ c = null, onFini }) {
         {champ("prix", "Prix de vente visé", "79 $")}
         {champ("cout", "Coût d'achat", "14 $")}
         {champ("notes", "Ce que tu sais déjà", "Pour qui, à quoi il sert, pourquoi il te plaît", true)}
+        <div className="rg__f rg__f--long rg__image">
+          Image du produit (elle apparaîtra sur la miniature)
+          <div className="rg__image-zone">
+            <div className="rg__image-apercu">{apercu ? <img src={apercu} alt="" /> : <span>📦</span>}</div>
+            <div>
+              <label className="cat-btn cat-btn--ghost rg__image-btn">
+                {apercu ? "Changer l'image" : "Téléverser une image"}
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => choisirImage(e.target.files?.[0])} />
+              </label>
+              {apercu && (
+                <button type="button" className="cat-linkbtn" onClick={() => (setImage(null), setSansImage(true))}>
+                  Retirer
+                </button>
+              )}
+              <p className="cat-muted">JPG, PNG ou WebP. Sans image, l'atelier cherche la photo du produit à partir du lien.</p>
+            </div>
+          </div>
+        </div>
       </div>
       {err && <p className="cat-flash is-error" role="alert">⚠ {err}</p>}
       <div className="rg__actions">

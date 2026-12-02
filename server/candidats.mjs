@@ -109,6 +109,21 @@ async function avecImages(root, sauvegardes, candidats) {
   });
 }
 
+// Image téléversée par l'utilisateur pour la miniature d'un de ses produits (2026-12-02).
+// data:image/… réduite par le navigateur → medias/recherche/mes/<id>-<date>.<ext>.
+async function imageTeleversee(root, id, dataUrl) {
+  const m = /^data:image\/(png|jpe?g|webp);base64,(.+)$/.exec(String(dataUrl ?? ""));
+  if (!m) return null;
+  const buf = Buffer.from(m[2], "base64");
+  if (buf.length < 200 || buf.length > 6_000_000) return null;
+  const ext = m[1] === "jpeg" ? "jpg" : m[1];
+  const dir = join(root, "medias", "recherche", "mes");
+  await mkdir(dir, { recursive: true });
+  const nom = `${id}-${Date.now().toString(36)}.${ext}`;
+  await writeFile(join(dir, nom), buf);
+  return `/medias/recherche/mes/${nom}`;
+}
+
 const RUBRIQUES = ["Concurrents", "Marché", "Prix du marché", "Mots des clients", "Angles et accroches", "Risques", "Conditions et inconnues", "Autre"];
 const court = (t, n = 200) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 export const norm = (t) =>
@@ -606,7 +621,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const f = champs(b);
     if (!f.nom) return json(res, 400, { error: "Donne au moins un nom au produit." });
     const nid = `m-${Date.now().toString(36)}`;
-    await muter(root, (e) => e.mes.unshift({ id: nid, ...f, le: new Date().toISOString(), ajouts: [] }));
+    const image = await imageTeleversee(root, nid, b.imageData);
+    await muter(root, (e) => e.mes.unshift({ id: nid, ...f, ...(image ? { image } : {}), le: new Date().toISOString(), ajouts: [] }));
     return json(res, 200, { ok: true, id: nid });
   }
   if (b.action === "ajouterProduits") {
@@ -676,9 +692,14 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (b.action === "modifier") {
     const f = champs(b);
     if (!f.nom) return json(res, 400, { error: "Le nom ne peut pas être vide." });
+    const image = b.imageData ? await imageTeleversee(root, id || "m", b.imageData) : null;
     const ok = await muter(root, (e) => {
       const m = e.mes.find((x) => x.id === id);
-      return m ? (Object.assign(m, f), true) : false;
+      if (!m) return false;
+      Object.assign(m, f);
+      if (image) m.image = image;
+      else if (b.retirerImage) delete m.image;
+      return true;
     });
     return ok ? json(res, 200, { ok: true }) : json(res, 404, { error: "Produit introuvable." });
   }
