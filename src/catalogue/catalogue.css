@@ -5076,3 +5076,11 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 .ps__form-notes, .ps__form .cat-error, .ps__form button { grid-column: 1 / -1; }
 .ps__form button { justify-self: start; }
 .ps__vide { padding: 30px 0; }
+/* Produits sauvegardés : défilement du panneau (comme la grille) et cases à cocher (2026-12-01). */
+.ps { overflow: auto; height: 100%; box-sizing: border-box; align-content: start; }
+.ps__carte { position: relative; }
+.ps__carte.is-coche { border-color: #5b5bd6; box-shadow: 0 0 0 2px rgba(91,91,214,.25); }
+.ps__coche { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; padding: 4px; border-radius: 6px; background: rgba(255,255,255,.9); cursor: pointer; }
+.ps__coche input { width: 17px; height: 17px; margin: 0; cursor: pointer; accent-color: #5b5bd6; }
+.ps__lot { position: sticky; top: -24px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; background: var(--tk-surface, #fff); }
+.ps__lot.is-actif { padding: 8px 12px; border: 1px solid #d8d6ea; border-radius: 10px; background: #f6f5ff; }

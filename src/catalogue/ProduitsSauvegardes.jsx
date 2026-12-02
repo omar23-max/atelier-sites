@@ -14,6 +14,33 @@ export function ProduitsSauvegardes() {
   const [filtre, setFiltre] = useState("tous");
   const [ajout, setAjout] = useState(false);
   const [erreur, setErreur] = useState(null);
+  // Cases à cocher (2026-12-01) : actions en lot sur les produits cochés.
+  const [coches, setCoches] = useState(new Set());
+  const [occupe, setOccupe] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const cocher = (id) => setCoches((c) => {
+    const n = new Set(c);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  });
+  async function retirerCoches() {
+    if (!window.confirm(`Retirer les ${coches.size} produit(s) coché(s) des produits sauvegardés ?`)) return;
+    setOccupe(true);
+    for (const sid of coches) await post({ action: "retirerSauve", sid });
+    setCoches(new Set());
+    setOccupe(false);
+    setMsg(null);
+    await charger();
+  }
+  async function versGrille() {
+    setOccupe(true);
+    const items = (liste ?? []).filter((x) => coches.has(x.id) && x.source?.type !== "grille").map((x) => ({ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }));
+    const deja = coches.size - items.length;
+    const r = items.length ? await post({ action: "ajouterProduits", items, agent: "Produits sauvegardés" }) : { n: 0 };
+    setOccupe(false);
+    setMsg(r.error ? `⚠ ${r.error}` : `✓ ${r.n ?? 0} produit(s) ajouté(s) à la grille (Mes produits)${deja ? ` · ${deja} déjà dans la grille` : ""}.`);
+  }
   async function charger() {
     try {
       const d = await fetch("/api/candidats").then((r) => r.json());
@@ -51,22 +78,44 @@ export function ProduitsSauvegardes() {
           ) : null,
         )}
       </div>
+      {vus.length > 0 && (
+        <div className={`ps__lot${coches.size ? " is-actif" : ""}`}>
+          <button type="button" className="cat-linkbtn" onClick={() => setCoches(coches.size === vus.length ? new Set() : new Set(vus.map((x) => x.id)))}>
+            {coches.size === vus.length ? "Tout décocher" : "Tout cocher"}
+          </button>
+          {coches.size > 0 && (
+            <>
+              <b>{coches.size} coché(s)</b>
+              <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={versGrille} title="Les produits cochés qui ne viennent pas de la grille y sont ajoutés (Mes produits), pour les faire analyser par les agents">
+                ▦ Ajouter à la grille
+              </button>
+              <button type="button" className="cat-btn cat-btn--danger" disabled={occupe} onClick={retirerCoches}>
+                Retirer ({coches.size})
+              </button>
+            </>
+          )}
+          {msg && <span className="cat-muted">{msg}</span>}
+        </div>
+      )}
       {!liste && <p className="cat-muted">Chargement…</p>}
       {liste && !liste.length && <p className="cat-muted ps__vide">Aucun produit sauvegardé pour l'instant. Clique ☆ sur un produit de la grille ou sur une ligne des résultats d'un agent.</p>}
       <div className="ps__grille">
         {vus.map((x) => (
-          <Carte key={x.id} x={x} onChange={charger} />
+          <Carte key={x.id} x={x} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} />
         ))}
       </div>
     </section>
   );
 }
 
-function Carte({ x, onChange }) {
+function Carte({ x, onChange, coche, onCocher }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const lien = lienWeb(x.lien || x.boutique);
   return (
-    <article className="ps__carte">
+    <article className={`ps__carte${coche ? " is-coche" : ""}`}>
+      <label className="ps__coche" title="Cocher pour une action en lot">
+        <input type="checkbox" checked={coche} onChange={onCocher} aria-label={`Cocher « ${x.nom} »`} />
+      </label>
       <div className="ps__img">{x.image ? <img src={x.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : "📦"}</div>
       <div className="ps__corps">
         <b className="ps__nom" title={x.nom}>
