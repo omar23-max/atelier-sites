@@ -186,7 +186,7 @@ export function AgentsArmy({ espace = null }) {
           ) : [
             espace && !q.trim() && (
               <button key="__grille" type="button" className={cur === "__grille" ? "is-on cat-army__grille" : "cat-army__grille"} onClick={() => choisir("__grille")}>
-                ▦ Résultats en grille
+                📁 Résultats en grille
               </button>
             ),
             espace && !q.trim() && (
