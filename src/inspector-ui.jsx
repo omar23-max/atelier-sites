@@ -1,3 +1,4 @@
+import { STYLE_CLIP_KEY, readStyleClipboard } from "./engine/frame.js";
 import { croquisFor, dataUrlOf } from "./stylet-ui.jsx";
 import { resumeFiche } from "./engine/offre-fiche.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -931,8 +932,23 @@ export function Inspector({ children }) {
   function pasteStyle(sectionId, targets, isSection) {
     const clip = readStyleClip();
     if (!clip) return;
-    const decl = isSection ? Object.fromEntries(Object.entries(clip).filter(([k]) => ["background-color", "background-image", "padding-top", "padding-bottom", "color"].includes(k))) : clip;
-    applyStyleDecl(sectionId, targets, decl, isSection);
+    if (isSection) {
+      const base = clip.all?.base ?? {};
+      const decl = Object.fromEntries(Object.entries(base).filter(([k]) => ["background-color", "background-image", "padding-top", "padding-bottom", "color"].includes(k)));
+      return applyStyleDecl(sectionId, targets, decl, isSection);
+    }
+    // Élément : tout le style copié (écrans, survol…), ajouté à ses retouches.
+    const item = itemOf(sectionId);
+    if (!item) return;
+    const styles = structuredClone(item.props.atl_styles ?? {});
+    for (const t of targets) {
+      styles[t] ??= {};
+      for (const [dev, parts] of Object.entries(clip)) {
+        styles[t][dev] ??= {};
+        for (const [part, decl] of Object.entries(parts)) styles[t][dev][part] = { ...(styles[t][dev][part] ?? {}), ...decl };
+      }
+    }
+    updateProps(sectionId, { ...item.props, atl_styles: styles });
   }
 
   const menuItems = (m) => {
@@ -2211,18 +2227,12 @@ const STYLE_COPY_PROPS = [
   "background-color", "border-radius", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-style", "border-color",
   "box-shadow", "padding-top", "padding-right", "padding-bottom", "padding-left",
 ];
-const STYLE_CLIP_KEY = "atl-style-clip";
-function readStyleClip() {
-  try {
-    const v = JSON.parse(localStorage.getItem(STYLE_CLIP_KEY) ?? "null");
-    return v && Object.keys(v).length ? v : null;
-  } catch {
-    return null;
-  }
-}
+// Même presse-papiers que le panneau de style, rangé sous la même forme
+// ({ all: { base: {…} } }) et lu par engine/frame.js (2026-12-01).
+const readStyleClip = readStyleClipboard;
 function writeStyleClip(decl) {
   try {
-    localStorage.setItem(STYLE_CLIP_KEY, JSON.stringify(decl));
+    localStorage.setItem(STYLE_CLIP_KEY, JSON.stringify({ all: { base: decl } }));
   } catch {}
 }
 // Cibles de style d'un nœud : l'élément, le conteneur du groupe, ou chaque

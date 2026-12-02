@@ -5,6 +5,7 @@ import { FAMILIES, familyOf } from "./engine/families.js";
 import { ensureFull, sections, sectionsIndex } from "./engine/sections.js";
 import { applyDesign } from "./engine/design.js";
 import { designById } from "./engine/designs.js";
+import { hasDesignRoles } from "./engine/recolor.js";
 
 const sectionsById = sectionsIndex;
 import { IconCollapse, IconExpand } from "./icons.jsx";
@@ -230,6 +231,23 @@ function groupedSections() {
 
 // Insère une section après la section sélectionnée (ou en fin de page),
 // la sélectionne et fait défiler l'aperçu jusqu'à elle.
+// Section ajoutée sans rôles de couleur (import Kimi, Whitelabeler…) : ses
+// couleurs pas encore connues de la page rejoignent la table de recoloration
+// (root.props.atl_recolor, engine/recolor.js, 2026-12-01). Seulement si la page
+// suit déjà son design de cette façon, ou si cette section est la seule sans
+// rôles : sinon la nouvelle section ne ressemblerait plus aux autres.
+function mergeRecolor(getPuck, page, addedId) {
+  const extra = page?.root?.props?.atl_recolor?.map;
+  if (!extra || !Object.keys(extra).length) return;
+  const { appState, dispatch } = getPuck();
+  const props = appState.data.root?.props ?? {};
+  const current = props.atl_recolor;
+  const autres = appState.data.content.some((it) => it.props?.id !== addedId && sectionsById[it.type] && !hasDesignRoles(sectionsById[it.type]));
+  if (!current && autres) return;
+  const map = { ...extra, ...(current?.map ?? {}) };
+  dispatch({ type: "replaceRoot", root: { ...appState.data.root, props: { ...props, atl_recolor: { design: current?.design ?? props.design ?? null, map } } } });
+}
+
 export async function insertSection(getPuck, type) {
   await ensureFull([type]);
   const { appState, selectedItem, getSelectorForId, dispatch } = getPuck();
@@ -243,6 +261,7 @@ export async function insertSection(getPuck, type) {
   if (design && added) {
     const { page } = applyDesign({ root: {}, content: [added] }, design, sectionsById);
     dispatch({ type: "replace", destinationIndex: index, destinationZone: ROOT_ZONE, data: page.content[0] });
+    mergeRecolor(getPuck, page, added.props.id);
   }
   dispatch({ type: "setUi", ui: { itemSelector: { index, zone: ROOT_ZONE } } });
   setTimeout(() => {
@@ -420,6 +439,7 @@ export function AddSectionButton({ variant = "header" }) {
     if (design && added) {
       const { page } = applyDesign({ root: {}, content: [added] }, design, sectionsById);
       dispatch({ type: "replace", destinationIndex: where.index, destinationZone: ROOT_ZONE, data: page.content[0] });
+    mergeRecolor(getPuck, page, added.props.id);
     }
     dispatch({ type: "setUi", ui: { itemSelector: { index: where.index, zone: ROOT_ZONE } } });
     close();

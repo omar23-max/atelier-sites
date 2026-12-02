@@ -10,6 +10,8 @@
 // recopie les couleurs des rôles dans les réglages de toutes ses sections, et
 // les polices dans les réglages de la page.
 
+import { recolorFor } from "./recolor.js";
+
 export const ROLES = [
   { id: "fond", label: "Fond de page", hint: "Fond des sections claires" },
   { id: "surface", label: "Surface", hint: "Cartes et encadrés clairs" },
@@ -98,5 +100,9 @@ export function applyDesign(page, design, sectionsById, previous = null) {
       font_body: fonts.texte ?? page.root?.props?.font_body ?? "",
     },
   };
+  // Sections sans rôles (imports Kimi, Whitelabeler…) : leurs couleurs en dur
+  // suivent le design par une table de recoloration (engine/recolor.js, 2026-12-01).
+  const recolor = recolorFor({ ...page, content }, design, sectionsById, previous);
+  if (recolor) root.props.atl_recolor = recolor;
   return { page: { ...page, root, content }, changed, offPalette };
 }

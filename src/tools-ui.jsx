@@ -1,3 +1,4 @@
+import { sectionCss } from "./engine/recolor.js";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useGetPuck } from "@puckeditor/core";
@@ -243,7 +244,7 @@ async function buildHtml(data, { zip = false } = {}) {
     setPhotoResolver((p) => p);
   }
   let body = parts.join("\n");
-  let css = [brandCss(data.root?.props, designById[data.root?.props?.design]?.tokens?.styles), ...used.map((s) => s.css)].join("\n");
+  let css = [brandCss(data.root?.props, designById[data.root?.props?.design]?.tokens?.styles), ...used.map((s) => sectionCss(s, data.root?.props))].join("\n");
   // Tes propres images et vidéos (studio, téléversées) intégrées dans le fichier.
   for (const url of [...new Set([...(body.match(/\/medias\/[^"')\s]+/g) ?? []), ...(css.match(/\/medias\/[^"')\s]+/g) ?? [])])]) {
     try {

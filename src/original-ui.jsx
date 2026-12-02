@@ -1,3 +1,4 @@
+import { sectionCss } from "./engine/recolor.js";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sections, sectionsIndex } from "./engine/sections.js";
@@ -402,7 +403,7 @@ function phoneHtml(data) {
       }
     })
     .join("\n");
-  const css = [brandCss(data.root?.props, designById[data.root?.props?.design]?.tokens?.styles), ...used.map((s) => s.css ?? "")].join("\n");
+  const css = [brandCss(data.root?.props, designById[data.root?.props?.design]?.tokens?.styles), ...used.map((s) => sectionCss(s, data.root?.props))].join("\n");
   const imports = [...new Set(css.match(CSS_IMPORT) ?? [])].join("\n");
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${location.origin}/"><style>${imports}\nhtml, body { margin: 0; }\n${css.replace(CSS_IMPORT, "")}</style></head><body>${body}</body></html>`;
 }

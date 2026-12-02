@@ -1,3 +1,4 @@
+import { sectionCss } from "./recolor.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUsePuck } from "@puckeditor/core";
 import { brandCss, rootFields } from "./brand.js";
@@ -183,6 +184,10 @@ function SectionView({ section, props }) {
   }, [section]);
   const html = useMemo(() => (section.leger ? "" : renderSectionHtml(section, props, props.id)), [section, props, section.leger]);
   const selected = usePuckSelect((s) => s.selectedItem?.props?.id === props.id);
+  // Couleurs en dur recolorées selon le design de la page (engine/recolor.js) :
+  // la table change → le CSS change, sans recharger.
+  const recolor = usePuckSelect((s) => s.appState.data.root?.props?.atl_recolor);
+  const css = useMemo(() => sectionCss(section, { atl_recolor: recolor }), [section, section.css, recolor]);
   // Emplacements de sections manquantes (Score de vente) avant la première
   // section et après celle-ci : hors du bloc data-atl-id, pour qu'un clic
   // dessus ne sélectionne pas la section.
@@ -190,7 +195,7 @@ function SectionView({ section, props }) {
     <>
       <MissingSlots sectionId={props.id} where="before" />
       <div className={`atl-shopify-section${selected ? " atl-is-selected" : ""}`} data-atl-id={props.id}>
-        <style>{section.css}</style>
+        <style>{css}</style>
         <div dangerouslySetInnerHTML={{ __html: html }} />
       </div>
       <MissingSlots sectionId={props.id} where="after" />

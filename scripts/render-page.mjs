@@ -7,6 +7,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isOriginalPhoto, renderSectionHtml, setPhotoResolver } from "../src/engine/render.js";
 import { brandCss } from "../src/engine/brand.js";
+import { sectionCss } from "../src/engine/recolor.js";
 import { loadPage, loadSection, photoDataUrl, root } from "./lib/load.mjs";
 
 // Sections de la page qui affichent encore au moins une photo d'origine.
@@ -39,7 +40,7 @@ export async function renderPage(name, { withPhotos = true, reperes = false } = 
     if (!cache.has(item.type)) {
       const section = await loadSection(item.type);
       cache.set(item.type, section);
-      styles.push(section.css);
+      styles.push(sectionCss(section, page.root?.props));
     }
     if (reperes) parts.push(`<template data-atl-sec="${n}"></template>`);
     parts.push(renderSectionHtml(cache.get(item.type), item.props ?? {}, item.props?.id));

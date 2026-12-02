@@ -42,14 +42,48 @@ export const PARTS = ["base", "hover", "before", "after", "kids"];
 const MEDIA = { all: null, d: "@media (min-width: 750px)", m: "@media (max-width: 749px)" };
 const SUFFIX = { base: "", hover: ":hover", before: "::before", after: "::after", kids: ">*" };
 
+// Attribut répété (2026-12-01) : même élément visé, mais une priorité plus
+// forte que le CSS d'origine des sections importées (Kimi, Whitelabeler :
+// « .atl-x .tp-root .tp-hero-headline { … !important } », 3 classes), qui
+// faisait ignorer les retouches de couleur, taille et police.
+const boost = (attr) => attr.repeat(4);
 export function targetSelector(scope, target) {
   if (target === "section") return `${scope}>:not(style)`;
-  if (/^g\d+$/.test(target)) return `${scope} [data-atl-group="${target}"]`;
-  if (/^l\d+$/.test(target)) return `${scope} [data-atl-link="${target}"]`;
+  if (/^g\d+$/.test(target)) return `${scope} ${boost(`[data-atl-group="${target}"]`)}`;
+  if (/^l\d+$/.test(target)) return `${scope} ${boost(`[data-atl-link="${target}"]`)}`;
   // Bouton entier dont seul le texte est un emplacement (charte, 2026-11-17).
-  if (/^btn\d+$/.test(target)) return `${scope} [data-atl-btn="${target.slice(3)}"]`;
-  if (/^[a-z]\d+(_\d+)?$/.test(target)) return `${scope} [data-atl-slot="${target}"]`;
+  if (/^btn\d+$/.test(target)) return `${scope} ${boost(`[data-atl-btn="${target.slice(3)}"]`)}`;
+  if (/^[a-z]\d+(_\d+)?$/.test(target)) return `${scope} ${boost(`[data-atl-slot="${target}"]`)}`;
   return null;
+}
+
+// Presse-papiers de style (« Copier / Coller le style », 2026-12-01) : le
+// panneau de style et le clic droit partagent la clé atl-style-clip. Le clic
+// droit y rangeait { color: … } et le panneau { all: { base: { color: … } } } :
+// coller l'un avec l'autre écrivait un style illisible. Ici, les deux formes
+// sont lues et rendues sous la forme { <écran>: { <partie>: { prop: valeur } } }.
+export const STYLE_CLIP_KEY = "atl-style-clip";
+export function normalizeStyleClip(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const flat = Object.values(raw).every((v) => typeof v === "string" || typeof v === "number");
+  const nested = flat ? { all: { base: raw } } : raw;
+  const out = {};
+  for (const dev of DEVICES) {
+    for (const part of PARTS) {
+      const decl = nested?.[dev]?.[part];
+      if (!decl || typeof decl !== "object") continue;
+      const clean = Object.fromEntries(Object.entries(decl).filter(([p, v]) => safeProp(p) && (typeof v === "string" || typeof v === "number") && String(v).trim() !== ""));
+      if (Object.keys(clean).length) ((out[dev] ??= {})[part] = clean);
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+export function readStyleClipboard() {
+  try {
+    return normalizeStyleClip(JSON.parse(localStorage.getItem(STYLE_CLIP_KEY) ?? "null"));
+  } catch {
+    return null;
+  }
 }
 
 const decls = (obj, imageUrl) =>

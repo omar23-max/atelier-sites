@@ -955,7 +955,8 @@ function PaletteTool() {
       // Copie de sécurité = la page enregistrée avant la variation.
       await fetch(`/api/pages/${pageName}/snapshot`, { method: "POST" });
       const data = getPuck().appState.data;
-      const page = { ...data, root: { ...data.root, props: { ...data.root.props, design: id } } };
+      const rec = data.root.props.atl_recolor;
+      const page = { ...data, root: { ...data.root, props: { ...data.root.props, design: id, ...(rec ? { atl_recolor: { ...rec, design: id } } : {}) } } };
       const save = await fetch(`/api/pages/${pageName}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(page) });
       if (!save.ok) throw new Error((await save.json()).error);
       const res = await fetch(`/api/designs/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ markdown }) });

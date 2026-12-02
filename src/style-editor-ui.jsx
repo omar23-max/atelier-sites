@@ -2,6 +2,7 @@
 // colonne / carte ou une section entière. Chaque réglage est rangé dans
 // props.atl_styles de la section (engine/frame.js), par écran : « Tous »,
 // « Ordinateur » ou « Mobile ». Rendu identique dans l'aperçu et sur Shopify.
+import { readStyleClipboard } from "./engine/frame.js";
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createUsePuck, useGetPuck } from "@puckeditor/core";
 import { ImageSetting } from "./fields-ui.jsx";
@@ -666,11 +667,9 @@ export function StyleEditor({ kind, targets, props, onChangeProps, el, legacy, o
     }
   };
   const pasteStyle = () => {
-    let clip = null;
-    try {
-      clip = JSON.parse(localStorage.getItem(CLIP_KEY) ?? "null");
-    } catch {}
-    if (!clip || !Object.keys(clip).length) return flashMsg("Rien à coller : copie d'abord un style");
+    // Copié ici ou au clic droit : même forme une fois lu (engine/frame.js).
+    const clip = readStyleClipboard();
+    if (!clip) return flashMsg("Rien à coller : copie d'abord un style");
     const next = structuredClone(styles);
     for (const t of targets) {
       next[t] ??= {};

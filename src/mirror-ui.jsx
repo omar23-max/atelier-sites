@@ -1,3 +1,4 @@
+import { sectionCss } from "./engine/recolor.js";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useGetPuck } from "@puckeditor/core";
@@ -44,7 +45,7 @@ async function buildPayload(data, { includeImages }) {
   }
   // Les @import (polices…) et tout le CSS vont dans la première section :
   // chaque section importée porte son HTML, le CSS global ne se répète pas.
-  const css = [brandCss(data.root?.props, designById[data.root?.props?.design]?.tokens?.styles), ...used.map((s) => s.css)].join("\n");
+  const css = [brandCss(data.root?.props, designById[data.root?.props?.design]?.tokens?.styles), ...used.map((s) => sectionCss(s, data.root?.props))].join("\n");
   const imports = [...new Set(css.match(IMPORT) ?? [])].join("\n");
   const plainCss = css.replace(IMPORT, "");
   const sectionsOut = htmlBySection.map(({ item, html }, i) => ({
