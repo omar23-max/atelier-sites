@@ -191,7 +191,12 @@ export function AgentsArmy({ espace = null }) {
             ),
             espace && !q.trim() && (
               <button key="__sauves" type="button" className={cur === "__sauves" ? "is-on cat-army__grille cat-army__sauves" : "cat-army__grille cat-army__sauves"} onClick={() => choisir("__sauves")}>
-                📁 Produits sauvegardés
+                📁 Produits à lancer
+              </button>
+            ),
+            espace && !q.trim() && (
+              <button key="__wl" type="button" className={cur === "__wl" ? "is-on cat-army__grille cat-army__sauves cat-army__wl" : "cat-army__grille cat-army__sauves cat-army__wl"} onClick={() => choisir("__wl")}>
+                📁 Produits Whitelabeler à valider
               </button>
             ),
             ...list.map((a) => (
@@ -203,7 +208,9 @@ export function AgentsArmy({ espace = null }) {
         </nav>
       </aside>
       <section className="cat-army__main">
-        {cur === "__sauves" ? (
+        {cur === "__wl" ? (
+          <ProduitsSauvegardes key="wl" dossier="whitelabeler" onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
+        ) : cur === "__sauves" ? (
           <ProduitsSauvegardes onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__grille" && data ? (
           <RechercheGrille agentsOmar={data.agents.filter((a) => a.omar)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />

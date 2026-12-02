@@ -1,4 +1,4 @@
-// Produits sauvegardés (2026-12-01) : sous-dossier de « Recherche produits ».
+// Produits à lancer (2026-12-01) : sous-dossier de « Recherche produits ».
 // Copies des produits retenus, d'où qu'ils viennent : grille, résultats des
 // agents, WinningHunter, Claude, ou ajoutés à la main. Un produit reste ici
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
@@ -10,7 +10,8 @@ const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Con
 const date = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`);
 
-export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGrille = null }) {
+export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGrille = null, dossier = "lancer" }) {
+  const wl = dossier === "whitelabeler";
   const [liste, setListe] = useState(null);
   const [ouvert, setOuvert] = useState(null); // id du produit dont la fiche est ouverte
   const [filtre, setFiltre] = useState("tous");
@@ -27,9 +28,17 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     return n;
   });
   async function retirerCoches() {
-    if (!window.confirm(`Retirer les ${coches.size} produit(s) coché(s) des produits sauvegardés ?`)) return;
+    if (!window.confirm(wl ? `Supprimer les ${coches.size} produit(s) coché(s) ?` : `Retirer les ${coches.size} produit(s) coché(s) des produits à lancer ?`)) return;
     setOccupe(true);
     for (const sid of coches) await post({ action: "retirerSauve", sid });
+    setCoches(new Set());
+    setOccupe(false);
+    setMsg(null);
+    await charger();
+  }
+  async function versLancer() {
+    setOccupe(true);
+    for (const sid of coches) await post({ action: "modifierSauve", sid, dossier: "lancer" });
     setCoches(new Set());
     setOccupe(false);
     setMsg(null);
@@ -39,14 +48,16 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     setOccupe(true);
     const items = (liste ?? []).filter((x) => coches.has(x.id) && x.source?.type !== "grille").map((x) => ({ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }));
     const deja = coches.size - items.length;
-    const r = items.length ? await post({ action: "ajouterProduits", items, agent: "Produits sauvegardés" }) : { n: 0 };
+    const r = items.length ? await post({ action: "ajouterProduits", items, agent: "Produits à lancer" }) : { n: 0 };
     setOccupe(false);
     setMsg(r.error ? `⚠ ${r.error}` : `✓ ${r.n ?? 0} produit(s) ajouté(s) à la grille (Mes produits)${deja ? ` · ${deja} déjà dans la grille` : ""}.`);
   }
   async function charger() {
     try {
       const d = await fetch("/api/candidats").then((r) => r.json());
-      setListe(d.sauvegardes ?? []);
+      const l = (d.sauvegardes ?? []).filter((x) => (x.dossier === "whitelabeler") === wl);
+      // À valider : les plus prometteurs d'abord (score décroissant).
+      setListe(wl ? [...l].sort((a, b) => (b.prometteur ? 1 : 0) - (a.prometteur ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0)) : l);
     } catch (e) {
       setErreur(e.message);
     }
@@ -60,14 +71,18 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     <section className="ps">
       <header className="ps__head">
         <div>
-          <h2>📁 Produits sauvegardés</h2>
+          <h2>{wl ? "📁 Produits Whitelabeler à valider" : "📁 Produits à lancer"}</h2>
           <p className="cat-muted">
-            Les produits que tu gardes de côté : depuis la grille (☆ sur une carte), les résultats des agents (☆ sur une ligne), ou trouvés avec Claude ou WinningHunter. Une copie est gardée ici, même si le produit quitte la grille.
+            {wl
+              ? "Les produits gagnants repérés par Whitelabeler (hors cosmétiques, soins et compléments), classés du plus prometteur au moins prometteur. Fais-les valider par un agent (💬 dans la fiche), puis supprime-les ou passe-les dans « Produits à lancer »."
+              : "Les produits que tu gardes de côté : depuis la grille (☆ sur une carte), les résultats des agents (☆ sur une ligne), ou trouvés avec Claude ou WinningHunter. Une copie est gardée ici, même si le produit quitte la grille."}
           </p>
         </div>
-        <button type="button" className="cat-btn" onClick={() => setAjout(!ajout)}>
-          {ajout ? "Fermer" : "+ Ajouter un produit"}
-        </button>
+        {!wl && (
+          <button type="button" className="cat-btn" onClick={() => setAjout(!ajout)}>
+            {ajout ? "Fermer" : "+ Ajouter un produit"}
+          </button>
+        )}
       </header>
       {ajout && <FormAjout onFini={async () => (setAjout(false), await charger())} />}
       {erreur && <p className="cat-error">{erreur}</p>}
@@ -88,11 +103,16 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           {coches.size > 0 && (
             <>
               <b>{coches.size} coché(s)</b>
+              {wl && (
+                <button type="button" className="cat-btn" disabled={occupe} onClick={versLancer} title="Les produits cochés passent dans « Produits à lancer »">
+                  → Produits à lancer
+                </button>
+              )}
               <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={versGrille} title="Les produits cochés qui ne viennent pas de la grille y sont ajoutés (Mes produits), pour les faire analyser par les agents">
                 ▦ Ajouter à la grille
               </button>
               <button type="button" className="cat-btn cat-btn--danger" disabled={occupe} onClick={retirerCoches}>
-                Retirer ({coches.size})
+                {wl ? "Supprimer" : "Retirer"} ({coches.size})
               </button>
             </>
           )}
@@ -100,14 +120,21 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
         </div>
       )}
       {!liste && <p className="cat-muted">Chargement…</p>}
-      {liste && !liste.length && <p className="cat-muted ps__vide">Aucun produit sauvegardé pour l'instant. Clique ☆ sur un produit de la grille ou sur une ligne des résultats d'un agent.</p>}
-      <div className="ps__grille">
-        {vus.map((x) => (
-          <Carte key={x.id} x={x} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} />
-        ))}
-      </div>
+      {liste && !liste.length && <p className="cat-muted ps__vide">{wl ? "Aucun produit Whitelabeler à valider pour l'instant." : "Aucun produit pour l'instant. Clique ☆ sur un produit de la grille ou sur une ligne des résultats d'un agent."}</p>}
+      {(wl ? [["⭐ Les plus prometteurs", vus.filter((x) => x.prometteur)], ["Les autres produits", vus.filter((x) => !x.prometteur)]] : [[null, vus]]).map(([titre, l]) =>
+        l.length ? (
+          <div key={titre ?? "tous"}>
+            {titre && <h3 className={`ps__bandeau${titre.startsWith("⭐") ? " is-top" : ""}`}>{titre} <small>{l.length}</small></h3>}
+            <div className="ps__grille">
+              {l.map((x) => (
+                <Carte key={x.id} x={x} wl={wl} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} />
+              ))}
+            </div>
+          </div>
+        ) : null,
+      )}
       {ouvert && liste?.find((x) => x.id === ouvert) && (
-        <Fiche x={liste.find((x) => x.id === ouvert)} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
+        <Fiche x={liste.find((x) => x.id === ouvert)} wl={wl} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
       )}
     </section>
   );
@@ -115,7 +142,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
 
 // Fiche complète d'un produit sauvegardé (2026-12-01) : tout le détail, les
 // recherches faites (Claude, WinningHunter, agents) et les suites possibles.
-function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
+function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const [recherche, setRecherche] = useState(x.recherche ?? "");
   const [editRech, setEditRech] = useState(false);
@@ -127,8 +154,32 @@ function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [onFermer]);
+  // Valider avec un agent (2026-12-02) : le produit entre dans la grille (Mes produits),
+  // relié à cette fiche, puis la discussion s'ouvre ; ses rapports restent joints ici.
+  async function validerAvec() {
+    let id = x.source?.candidat;
+    if (!id) {
+      const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : ""].filter(Boolean).join(" · ") });
+      if (r.error || !r.id) return setMsg(`⚠ ${r.error ?? "Ajout impossible"}`);
+      id = r.id;
+      await post({ action: "modifierSauve", sid: x.id, candidat: id });
+      onChange();
+    }
+    onDiscuter(agent, { id, nom: x.nom });
+  }
+  async function deplacer() {
+    await post({ action: "modifierSauve", sid: x.id, dossier: "lancer" });
+    onFermer();
+    onChange();
+  }
+  async function supprimer() {
+    if (!window.confirm(`Supprimer « ${x.nom} » ?`)) return;
+    await post({ action: "retirerSauve", sid: x.id });
+    onFermer();
+    onChange();
+  }
   async function versGrille() {
-    const r = await post({ action: "ajouterProduits", items: [{ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }], agent: "Produits sauvegardés" });
+    const r = await post({ action: "ajouterProduits", items: [{ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }], agent: "Produits à lancer" });
     setMsg(r.error ? `⚠ ${r.error}` : "✓ Ajouté à la grille (Mes produits) : tu peux l'y faire analyser par les agents.");
   }
   return (
@@ -156,6 +207,19 @@ function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
                   <b>Verdict :</b> {x.verdict}
                 </p>
               )}
+              {typeof x.score === "number" && (
+                <p>
+                  <b>Score :</b> {x.score} / 10{x.prometteur ? " · ⭐ parmi les plus prometteurs" : ""}
+                </p>
+              )}
+              {x.teemdrop && (
+                <p>
+                  <b>Teemdrop :</b> {x.teemdropInfo || "produit disponible"}{" "}
+                  <a className="ps__lien" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
+                    Ouvrir sur Teemdrop ↗
+                  </a>
+                </p>
+              )}
               {x.prix && (
                 <p>
                   <b>Prix :</b> {x.prix}
@@ -174,7 +238,7 @@ function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
                 </p>
               )}
               <div className="ps-fiche__actions">
-                {x.source?.candidat && onDiscuter && agentsChat.length > 0 && (
+                {(x.source?.candidat || wl) && onDiscuter && agentsChat.length > 0 && (
                   <>
                     <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
                       {agentsChat.map((a) => (
@@ -183,8 +247,18 @@ function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
                         </option>
                       ))}
                     </select>
-                    <button type="button" className="cat-btn" onClick={() => onDiscuter(agent, { id: x.source.candidat, nom: x.nom })}>
-                      💬 Discuter de ce produit
+                    <button type="button" className="cat-btn" onClick={validerAvec} title={wl ? "Le produit entre dans la grille, relié à cette fiche, et la discussion avec l'agent s'ouvre" : undefined}>
+                      💬 {wl ? "Valider avec cet agent" : "Discuter de ce produit"}
+                    </button>
+                  </>
+                )}
+                {wl && (
+                  <>
+                    <button type="button" className="cat-btn" onClick={deplacer} title="Le produit passe dans « Produits à lancer »">
+                      → Produits à lancer
+                    </button>
+                    <button type="button" className="cat-btn cat-btn--danger" onClick={supprimer}>
+                      Supprimer
                     </button>
                   </>
                 )}
@@ -219,7 +293,8 @@ function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
             </section>
           )}
           {/* Fichiers du produit de la grille, sinon ceux rangés avec le produit sauvegardé lui-même (agents/rapports/<s-…>). */}
-          <FichiersJoints id={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : x.id} />
+          {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints id={x.source.candidat} />}
+          <FichiersJoints id={x.id} />
           <section>
             <h4>Tes notes</h4>
             <textarea className="ps__notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
@@ -338,7 +413,7 @@ function FichiersJoints({ id }) {
   );
 }
 
-function Carte({ x, onChange, coche, onCocher, onOuvrir }) {
+function Carte({ x, wl = false, onChange, coche, onCocher, onOuvrir }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const lien = lienWeb(x.lien || x.boutique);
   return (
@@ -346,7 +421,11 @@ function Carte({ x, onChange, coche, onCocher, onOuvrir }) {
       <label className="ps__coche" title="Cocher pour une action en lot">
         <input type="checkbox" checked={coche} onChange={onCocher} aria-label={`Cocher « ${x.nom} »`} />
       </label>
-      <div className="ps__img" onClick={onOuvrir} role="button" tabIndex={0} title="Ouvrir la fiche" onKeyDown={(e) => e.key === "Enter" && onOuvrir()}>{x.image ? <img src={x.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : "📦"}</div>
+      <div className="ps__img" onClick={onOuvrir} role="button" tabIndex={0} title="Ouvrir la fiche" onKeyDown={(e) => e.key === "Enter" && onOuvrir()}>
+        {x.image ? <img src={x.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : "📦"}
+        {x.teemdrop && <span className="ps__teem" title={x.teemdropInfo ? `Disponible sur Teemdrop : ${x.teemdropInfo}` : "Disponible sur Teemdrop"}>Teemdrop</span>}
+        {typeof x.score === "number" && <span className={`ps__score${x.prometteur ? " is-top" : ""}`} title="Score « prometteur » sur 10">{x.score}</span>}
+      </div>
       <div className="ps__corps">
         <button type="button" className="ps__nom" title="Ouvrir la fiche" onClick={onOuvrir}>
           {x.nom}
@@ -370,13 +449,25 @@ function Carte({ x, onChange, coche, onCocher, onOuvrir }) {
           type="button"
           className="cat-linkbtn ps__retirer"
           onClick={async () => {
-            if (!window.confirm(`Retirer « ${x.nom} » des produits sauvegardés ?`)) return;
+            if (!window.confirm(wl ? `Supprimer « ${x.nom} » ?` : `Retirer « ${x.nom} » des produits à lancer ?`)) return;
             await post({ action: "retirerSauve", sid: x.id });
             onChange();
           }}
         >
-          Retirer
+          {wl ? "Supprimer" : "Retirer"}
         </button>
+        {wl && (
+          <button
+            type="button"
+            className="cat-linkbtn ps__lancer"
+            onClick={async () => {
+              await post({ action: "modifierSauve", sid: x.id, dossier: "lancer" });
+              onChange();
+            }}
+          >
+            → Produits à lancer
+          </button>
+        )}
       </div>
     </article>
   );
@@ -455,7 +546,7 @@ export function SauverLigne({ r, l, slug }) {
     setEtat("ok");
   }
   return (
-    <button type="button" className={`om-sauve${etat === "ok" ? " is-on" : ""}`} onClick={sauver} title={etat === "ok" ? "Dans « Produits sauvegardés »" : "Sauvegarder ce produit dans « Produits sauvegardés »"} aria-label="Sauvegarder ce produit">
+    <button type="button" className={`om-sauve${etat === "ok" ? " is-on" : ""}`} onClick={sauver} title={etat === "ok" ? "Dans « Produits à lancer »" : "Sauvegarder ce produit dans « Produits à lancer »"} aria-label="Sauvegarder ce produit">
       {etat === "ok" ? "★" : "☆"}
     </button>
   );

@@ -565,6 +565,13 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       source: { type: ["grille", "agent", "winninghunter", "claude", "autre"].includes(src.type) ? src.type : "autre", agent: court(src.agent, 90), candidat: court(src.candidat, 90) },
       le: new Date().toISOString(),
     };
+    // Dossiers (2026-12-02) : sans « dossier » = Produits à lancer ;
+    // "whitelabeler" = Produits Whitelabeler à valider (score, prometteur, lien Teemdrop).
+    if (p.dossier === "whitelabeler") item.dossier = "whitelabeler";
+    if (typeof p.score === "number") item.score = Math.round(p.score * 10) / 10;
+    if (p.prometteur) item.prometteur = true;
+    if (p.teemdrop) item.teemdrop = court(p.teemdrop, 400);
+    if (p.teemdropInfo) item.teemdropInfo = court(p.teemdropInfo, 300);
     const r = await muter(root, (e) => {
       const deja = e.sauvegardes.find((x) => (item.source.candidat && x.source?.candidat === item.source.candidat) || (norm(x.nom) === norm(item.nom) && (x.boutique || "") === (item.boutique || "")));
       if (deja) return { deja: true, id: deja.id };
@@ -586,6 +593,11 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         if (Array.isArray(b.sources)) x.sources = b.sources.slice(0, 30).map((y) => ({ titre: court(y?.titre, 160), url: court(y?.url, 600) })).filter((y) => y.url || y.titre);
         if (Array.isArray(b.mesures)) x.mesures = b.mesures.slice(0, 24).filter((m) => Array.isArray(m)).map(([k, v]) => [court(String(k), 80), court(String(v), 120)]);
         if (typeof b.nom === "string" && b.nom.trim()) x.nom = court(b.nom, 140);
+        // Passer d'un dossier à l'autre (à valider → à lancer) et relier au produit de la grille.
+        if (b.dossier === "lancer") delete x.dossier;
+        if (b.dossier === "whitelabeler") x.dossier = "whitelabeler";
+        if (typeof b.candidat === "string" && /^[pm]-[a-z0-9-]{1,90}$/.test(b.candidat)) x.source = { ...(x.source ?? {}), candidat: b.candidat };
+        if (typeof b.image === "string" && b.image) x.image = court(b.image, 600);
       }
     });
     return json(res, 200, { ok: true });

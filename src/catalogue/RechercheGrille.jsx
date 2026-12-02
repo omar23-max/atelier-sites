@@ -38,7 +38,7 @@ const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict ==
 
 export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }) {
   const [data, setData] = useState(null);
-  // Produits sauvegardés (2026-12-01) : ids de la grille déjà copiés dans le sous-dossier.
+  // Produits à lancer (2026-12-01) : ids de la grille déjà copiés dans le sous-dossier.
   const sauves = new Set((data?.sauvegardes ?? []).map((x) => x.source?.candidat).filter(Boolean));
   async function basculerSauve(c) {
     const body = sauves.has(c.id)
@@ -229,7 +229,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
               role="button"
               tabIndex={0}
               className={`rg__sauve${sauves.has(c.id) ? " is-on" : ""}`}
-              title={sauves.has(c.id) ? "Sauvegardé dans « Produits sauvegardés » — clic : retirer" : "Sauvegarder dans « Produits sauvegardés »"}
+              title={sauves.has(c.id) ? "Sauvegardé dans « Produits à lancer » — clic : retirer" : "Sauvegarder dans « Produits à lancer »"}
               aria-label={sauves.has(c.id) ? `Retirer « ${c.nom} » des produits sauvegardés` : `Sauvegarder « ${c.nom} »`}
               onClick={(e) => (e.stopPropagation(), basculerSauve(c))}
               onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), e.stopPropagation(), basculerSauve(c))}
@@ -844,7 +844,7 @@ export function RangerReponse({ texte, agent, candidat, auto = false }) {
     setMode(m);
     setItems(null);
     setEtat("Rangement de la réponse…");
-    // « sauves » : mêmes produits que pour la grille, rangés dans « Produits sauvegardés ».
+    // « sauves » : mêmes produits que pour la grille, rangés dans « Produits à lancer ».
     const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "extraire", mode: m === "sauves" ? "produits" : m, texte, id: candidat?.id }) }).catch(() => null);
     const b = await r?.json().catch(() => ({}));
     setBusy(false);
@@ -875,7 +875,7 @@ export function RangerReponse({ texte, agent, candidat, auto = false }) {
       }
       setBusy(false);
       setItems(null);
-      return setEtat(`✓ ${n} produit(s) envoyé(s) vers 📁 Produits sauvegardés.`);
+      return setEtat(`✓ ${n} produit(s) envoyé(s) vers 📁 Produits à lancer.`);
     }
     const corps = mode === "produits" ? { action: "ajouterProduits", items: choisis, agent } : { action: "ajouts", id: candidat.id, items: choisis, agent };
     const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }).catch(() => null);
@@ -892,8 +892,8 @@ export function RangerReponse({ texte, agent, candidat, auto = false }) {
           <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("produits")} title="Les produits proposés dans cette réponse deviennent des cellules (≈ 1 centime ChatGPT)">
             ▦ Ajouter à la grille
           </button>
-          <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("sauves")} title="Les produits de cette réponse (et le produit discuté) vont dans « Produits sauvegardés » ; aperçu à cocher (≈ 1 centime ChatGPT). Tu peux aussi écrire « envoie vers produits sauvegardés ».">
-            📁 Produits sauvegardés
+          <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("sauves")} title="Les produits de cette réponse (et le produit discuté) vont dans « Produits à lancer » ; aperçu à cocher (≈ 1 centime ChatGPT). Tu peux aussi écrire « envoie vers produits sauvegardés ».">
+            📁 Produits à lancer
           </button>
           {candidat && (
             <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("piste")} title={candidat.projet ? "Concurrents, prix, mots des clients, risques… rangés dans la cellule et ajoutés aux notes de recherche du projet (≈ 1 centime ChatGPT)" : "Concurrents, prix, mots des clients, risques… rangés dans la cellule de ce produit (≈ 1 centime ChatGPT)"}>
@@ -921,7 +921,7 @@ export function RangerReponse({ texte, agent, candidat, auto = false }) {
           ))}
           <span>
             <button type="button" className="cat-btn" disabled={!coches.length || busy} onClick={valider}>
-              {mode === "sauves" ? "Envoyer vers Produits sauvegardés" : "Ajouter"} ({coches.length})
+              {mode === "sauves" ? "Envoyer vers Produits à lancer" : "Ajouter"} ({coches.length})
             </button>{" "}
             <button type="button" className="cat-link" onClick={() => (setItems(null), setEtat(null))}>
               Annuler
