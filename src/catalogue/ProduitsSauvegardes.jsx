@@ -3,14 +3,16 @@
 // agents, WinningHunter, Claude, ou ajoutés à la main. Un produit reste ici
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
 import { useEffect, useState } from "react";
+import { Markdown } from "../mirror-pub-ui.jsx";
 
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 const date = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`);
 
-export function ProduitsSauvegardes() {
+export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGrille = null }) {
   const [liste, setListe] = useState(null);
+  const [ouvert, setOuvert] = useState(null); // id du produit dont la fiche est ouverte
   const [filtre, setFiltre] = useState("tous");
   const [ajout, setAjout] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -101,14 +103,171 @@ export function ProduitsSauvegardes() {
       {liste && !liste.length && <p className="cat-muted ps__vide">Aucun produit sauvegardé pour l'instant. Clique ☆ sur un produit de la grille ou sur une ligne des résultats d'un agent.</p>}
       <div className="ps__grille">
         {vus.map((x) => (
-          <Carte key={x.id} x={x} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} />
+          <Carte key={x.id} x={x} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} />
         ))}
       </div>
+      {ouvert && liste?.find((x) => x.id === ouvert) && (
+        <Fiche x={liste.find((x) => x.id === ouvert)} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
+      )}
     </section>
   );
 }
 
-function Carte({ x, onChange, coche, onCocher }) {
+// Fiche complète d'un produit sauvegardé (2026-12-01) : tout le détail, les
+// recherches faites (Claude, WinningHunter, agents) et les suites possibles.
+function Fiche({ x, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
+  const [notes, setNotes] = useState(x.notes ?? "");
+  const [recherche, setRecherche] = useState(x.recherche ?? "");
+  const [editRech, setEditRech] = useState(false);
+  const [agent, setAgent] = useState(agentsChat[0]?.slug ?? "");
+  const [msg, setMsg] = useState(null);
+  const lien = lienWeb(x.lien || x.boutique);
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && onFermer();
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, [onFermer]);
+  async function versGrille() {
+    const r = await post({ action: "ajouterProduits", items: [{ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }], agent: "Produits sauvegardés" });
+    setMsg(r.error ? `⚠ ${r.error}` : "✓ Ajouté à la grille (Mes produits) : tu peux l'y faire analyser par les agents.");
+  }
+  return (
+    <div className="ps-fiche" onMouseDown={(e) => e.target === e.currentTarget && onFermer()}>
+      <div className="ps-fiche__panneau" role="dialog" aria-label={`Fiche « ${x.nom} »`}>
+        <header className="ps-fiche__tete">
+          <div>
+            <h3>{x.nom}</h3>
+            <p className="ps__meta">
+              <span className={`ps__src is-${x.source?.type ?? "autre"}`}>{SOURCES[x.source?.type] ?? "Autre"}</span>
+              {x.source?.agent ? <span className="cat-muted"> {x.source.agent}</span> : null}
+              <span className="cat-muted"> · sauvegardé le {date(x.le)}</span>
+            </p>
+          </div>
+          <button type="button" className="cat-close" onClick={onFermer} aria-label="Fermer">
+            ×
+          </button>
+        </header>
+        <div className="ps-fiche__corps">
+          <div className="ps-fiche__haut">
+            <div className="ps-fiche__img">{x.image ? <img src={x.image} alt="" /> : <span>📦</span>}</div>
+            <div className="ps-fiche__infos">
+              {x.verdict && (
+                <p>
+                  <b>Verdict :</b> {x.verdict}
+                </p>
+              )}
+              {x.prix && (
+                <p>
+                  <b>Prix :</b> {x.prix}
+                </p>
+              )}
+              {x.boutique && (
+                <p>
+                  <b>Boutique :</b> {x.boutique}
+                </p>
+              )}
+              {lien && (
+                <p>
+                  <a className="ps__lien" href={lien} target="_blank" rel="noreferrer noopener">
+                    {lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, 90)} ↗
+                  </a>
+                </p>
+              )}
+              <div className="ps-fiche__actions">
+                {x.source?.candidat && onDiscuter && agentsChat.length > 0 && (
+                  <>
+                    <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
+                      {agentsChat.map((a) => (
+                        <option key={a.slug} value={a.slug}>
+                          {a.titre.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "")}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="button" className="cat-btn" onClick={() => onDiscuter(agent, { id: x.source.candidat, nom: x.nom })}>
+                      💬 Discuter de ce produit
+                    </button>
+                  </>
+                )}
+                {x.source?.candidat ? (
+                  onGrille && (
+                    <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGrille(x.source.candidat)} title="Sa fiche dans la grille : avis des agents, Lancer ce produit (projet), variantes…">
+                      ▦ Ouvrir sa fiche dans la grille
+                    </button>
+                  )
+                ) : (
+                  <button type="button" className="cat-btn cat-btn--ghost" onClick={versGrille} title="Pour le faire analyser par les agents, le discuter ou le lancer en projet">
+                    ▦ Ajouter à la grille
+                  </button>
+                )}
+              </div>
+              {msg && <p className="cat-muted">{msg}</p>}
+            </div>
+          </div>
+          {x.mesures?.length > 0 && (
+            <section>
+              <h4>Chiffres relevés</h4>
+              <table className="ps-fiche__mesures">
+                <tbody>
+                  {x.mesures.map(([k, v], i) => (
+                    <tr key={i}>
+                      <th>{k}</th>
+                      <td>{v}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+          <section>
+            <h4>Tes notes</h4>
+            <textarea className="ps__notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
+          </section>
+          <section>
+            <h4>
+              Détails de la recherche
+              <button type="button" className="cat-linkbtn" onClick={() => setEditRech(!editRech)}>
+                {editRech ? "Fermer" : x.recherche ? "Modifier" : "Ajouter des détails"}
+              </button>
+            </h4>
+            {editRech ? (
+              <>
+                <textarea className="ps__notes" rows={12} value={recherche} placeholder="Colle ici le compte rendu complet de la recherche (Claude, WinningHunter, un agent…). Le format Markdown (titres, listes) est accepté." onChange={(e) => setRecherche(e.target.value)} />
+                <button
+                  type="button"
+                  className="cat-btn"
+                  onClick={async () => {
+                    await post({ action: "modifierSauve", sid: x.id, recherche });
+                    setEditRech(false);
+                    onChange();
+                  }}
+                >
+                  Enregistrer
+                </button>
+              </>
+            ) : x.recherche ? (
+              <div className="ps-fiche__rech">
+                <Markdown text={x.recherche} />
+              </div>
+            ) : (
+              <p className="cat-muted">
+                Pas encore de compte rendu détaillé pour ce produit. Les produits que Claude sauvegarde désormais arrivent avec le détail complet de sa recherche ; tu peux aussi coller un compte rendu avec « Ajouter des détails ».
+              </p>
+            )}
+            {x.sources?.length > 0 && (
+              <ul className="ps-fiche__sources">
+                {x.sources.map((s, i) => (
+                  <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.titre || s.url}</a> : s.titre}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Carte({ x, onChange, coche, onCocher, onOuvrir }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const lien = lienWeb(x.lien || x.boutique);
   return (
@@ -116,11 +275,12 @@ function Carte({ x, onChange, coche, onCocher }) {
       <label className="ps__coche" title="Cocher pour une action en lot">
         <input type="checkbox" checked={coche} onChange={onCocher} aria-label={`Cocher « ${x.nom} »`} />
       </label>
-      <div className="ps__img">{x.image ? <img src={x.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : "📦"}</div>
+      <div className="ps__img" onClick={onOuvrir} role="button" tabIndex={0} title="Ouvrir la fiche" onKeyDown={(e) => e.key === "Enter" && onOuvrir()}>{x.image ? <img src={x.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : "📦"}</div>
       <div className="ps__corps">
-        <b className="ps__nom" title={x.nom}>
+        <button type="button" className="ps__nom" title="Ouvrir la fiche" onClick={onOuvrir}>
           {x.nom}
-        </b>
+        </button>
+        {x.recherche ? <small className="ps__arech">📄 recherche détaillée</small> : null}
         <p className="ps__meta">
           <span className={`ps__src is-${x.source?.type ?? "autre"}`}>{SOURCES[x.source?.type] ?? "Autre"}</span>
           {x.source?.agent ? <span className="cat-muted"> {x.source.agent}</span> : null}

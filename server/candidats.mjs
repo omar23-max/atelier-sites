@@ -498,8 +498,11 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       boutique: court(p.boutique, 120),
       prix: court(p.prix, 30),
       verdict: court(p.verdict, 30),
-      mesures: (Array.isArray(p.mesures) ? p.mesures : []).slice(0, 8).filter((m) => Array.isArray(m)).map(([k, v]) => [court(String(k), 40), court(String(v), 40)]),
-      notes: court(p.notes, 1500),
+      mesures: (Array.isArray(p.mesures) ? p.mesures : []).slice(0, 24).filter((m) => Array.isArray(m)).map(([k, v]) => [court(String(k), 80), court(String(v), 120)]),
+      notes: court(p.notes, 3000),
+      // Détails complets d'une recherche (Claude, WinningHunter, agent) : texte libre (Markdown) et sources.
+      recherche: String(p.recherche ?? "").replace(/\r/g, "").slice(0, 40000).trim(), // retours à la ligne gardés (Markdown)
+      sources: (Array.isArray(p.sources) ? p.sources : []).slice(0, 30).map((x) => ({ titre: court(x?.titre, 160), url: court(x?.url, 600) })).filter((x) => x.url || x.titre),
       source: { type: ["grille", "agent", "winninghunter", "claude", "autre"].includes(src.type) ? src.type : "autre", agent: court(src.agent, 90), candidat: court(src.candidat, 90) },
       le: new Date().toISOString(),
     };
@@ -519,7 +522,10 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     await muter(root, (e) => {
       const x = e.sauvegardes.find((y) => y.id === b.sid);
       if (x) {
-        if (typeof b.notes === "string") x.notes = court(b.notes, 1500);
+        if (typeof b.notes === "string") x.notes = court(b.notes, 3000);
+        if (typeof b.recherche === "string") x.recherche = b.recherche.replace(/\r/g, "").slice(0, 40000).trim();
+        if (Array.isArray(b.sources)) x.sources = b.sources.slice(0, 30).map((y) => ({ titre: court(y?.titre, 160), url: court(y?.url, 600) })).filter((y) => y.url || y.titre);
+        if (Array.isArray(b.mesures)) x.mesures = b.mesures.slice(0, 24).filter((m) => Array.isArray(m)).map(([k, v]) => [court(String(k), 80), court(String(v), 120)]);
         if (typeof b.nom === "string" && b.nom.trim()) x.nom = court(b.nom, 140);
       }
     });

@@ -204,7 +204,7 @@ export function AgentsArmy({ espace = null }) {
       </aside>
       <section className="cat-army__main">
         {cur === "__sauves" ? (
-          <ProduitsSauvegardes />
+          <ProduitsSauvegardes onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__grille" && data ? (
           <RechercheGrille agentsOmar={data.agents.filter((a) => a.omar)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : agent?.omar ? (

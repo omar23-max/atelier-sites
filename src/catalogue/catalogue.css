@@ -5084,3 +5084,26 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 .ps__coche input { width: 17px; height: 17px; margin: 0; cursor: pointer; accent-color: #5b5bd6; }
 .ps__lot { position: sticky; top: -24px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; background: var(--tk-surface, #fff); }
 .ps__lot.is-actif { padding: 8px 12px; border: 1px solid #d8d6ea; border-radius: 10px; background: #f6f5ff; }
+/* Fiche d un produit sauvegardé (2026-12-01) */
+.ps__img { cursor: pointer; }
+.ps__nom { border: 0; background: none; padding: 0; text-align: left; font: inherit; font-weight: 700; color: #1d2027; cursor: pointer; }
+.ps__nom:hover { color: #3b2fc0; text-decoration: underline; }
+.ps__arech { color: #3b2fc0; font-size: 11.5px; }
+.ps-fiche { position: fixed; inset: 0; z-index: 60; background: rgba(15, 20, 35, .45); display: flex; justify-content: flex-end; }
+.ps-fiche__panneau { width: min(760px, 100%); height: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,.15); }
+.ps-fiche__tete { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 18px 22px 12px; border-bottom: 1px solid #ececf2; }
+.ps-fiche__tete h3 { margin: 0 0 4px; font-size: 19px; line-height: 1.3; }
+.ps-fiche__corps { overflow: auto; padding: 16px 22px 30px; display: grid; gap: 18px; align-content: start; }
+.ps-fiche__haut { display: grid; grid-template-columns: 200px 1fr; gap: 18px; }
+.ps-fiche__img { height: 200px; border-radius: 12px; background: #f6f7f9; display: flex; align-items: center; justify-content: center; font-size: 46px; overflow: hidden; }
+.ps-fiche__img img { width: 100%; height: 100%; object-fit: contain; }
+.ps-fiche__infos p { margin: 0 0 6px; font-size: 14px; }
+.ps-fiche__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ps-fiche__actions select { font: inherit; padding: 6px 8px; border: 1px solid #d9d6cf; border-radius: 8px; }
+.ps-fiche section h4 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 10px; align-items: baseline; }
+.ps-fiche__mesures { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.ps-fiche__mesures th { text-align: left; font-weight: 500; color: #555b66; padding: 6px 10px 6px 0; width: 45%; border-bottom: 1px solid #f0f1f4; }
+.ps-fiche__mesures td { padding: 6px 0; border-bottom: 1px solid #f0f1f4; font-weight: 600; }
+.ps-fiche__rech { font-size: 14px; line-height: 1.6; padding: 12px 14px; border: 1px solid #ececf2; border-radius: 10px; background: #fbfbfd; }
+.ps-fiche__sources { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; }
+@media (max-width: 700px) { .ps-fiche__haut { grid-template-columns: 1fr; } }
