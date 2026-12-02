@@ -596,7 +596,15 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return json(res, 200, { ok: true, ...r });
   }
   if (b.action === "retirerSauve") {
-    await muter(root, (e) => (e.sauvegardes = e.sauvegardes.filter((x) => x.id !== b.sid && (!b.candidat || x.source?.candidat !== b.candidat))));
+    // partout (2026-12-02) : « Supprimer » dans un dossier supprime aussi le produit de la grille
+    // (et ses autres copies). Sans partout (☆ de la grille re-cliqué) : seulement la copie sauvegardée.
+    await muter(root, (e) => {
+      const x = e.sauvegardes.find((y) => y.id === b.sid);
+      const cid = b.partout ? x?.source?.candidat || "" : "";
+      e.sauvegardes = e.sauvegardes.filter((y) => y.id !== b.sid && (!b.candidat || y.source?.candidat !== b.candidat) && (!cid || y.source?.candidat !== cid));
+      if (/^m-/.test(cid)) (e.mes = e.mes.filter((m) => m.id !== cid)), delete e.etats[cid];
+      else if (/^p-/.test(cid)) e.etats[cid] = { supprime: true, le: new Date().toISOString() };
+    });
     return json(res, 200, { ok: true });
   }
   if (b.action === "modifierSauve") {
@@ -664,14 +672,18 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         if (x.startsWith("m-")) e.mes = e.mes.filter((m) => m.id !== x), delete e.etats[x];
         else e.etats[x] = { supprime: true, le: new Date().toISOString() };
       }
+      // Supprimé partout : ses copies dans Produits à lancer / Whitelabeler à valider aussi.
+      e.sauvegardes = e.sauvegardes.filter((y) => !ids.includes(y.source?.candidat));
     });
     return json(res, 200, { ok: true, n: ids.length });
   }
-  if (!/^[pm]-[a-z0-9-]{1,90}$/.test(id)) return json(res, 400, { error: "Produit invalide." });
+  // lancerSauve travaille sur un produit sauvegardé (sid), pas sur un produit de la grille.
+  if (b.action !== "lancerSauve" && !/^[pm]-[a-z0-9-]{1,90}$/.test(id)) return json(res, 400, { error: "Produit invalide." });
   if (b.action === "supprimer") {
     await muter(root, (e) => {
       if (id.startsWith("m-")) e.mes = e.mes.filter((m) => m.id !== id), delete e.etats[id];
       else e.etats[id] = { supprime: true, le: new Date().toISOString() };
+      e.sauvegardes = e.sauvegardes.filter((y) => y.source?.candidat !== id);
     });
     return json(res, 200, { ok: true });
   }
@@ -707,6 +719,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     await muter(root, (e) => {
       e.mes = e.mes.filter((x) => x.id !== id);
       delete e.etats[id];
+      e.sauvegardes = e.sauvegardes.filter((y) => y.source?.candidat !== id);
     });
     return json(res, 200, { ok: true });
   }
@@ -829,43 +842,119 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     }
     return json(res, 200, { ok: true, n: items.length });
   }
-  if (b.action === "lancer") {
-    // Crée le projet et y emporte tout ce qui a été trouvé (note de recherche
-    // avec son origine), comme « Envoyer cette piste dans un projet ».
-    const c = (await listerCandidats(root)).find((x) => x.id === id);
-    if (!c) return json(res, 404, { error: "Produit introuvable." });
-    const { muterProjet, writeAtomic } = await import("./commun.mjs");
+  // Produits à lancer → projet (2026-12-02) : crée le projet (ou en choisit un) et
+  // y emporte toute la fiche (recherche, chiffres, sources, notes, image) comme note
+  // de recherche des Fondations, avec les fichiers joints (rapportsAgents).
+  if (b.action === "lancerSauve") {
+    const etat = await lireEtat(root);
+    const x = etat.sauvegardes.find((y) => y.id === b.sid);
+    if (!x) return json(res, 404, { error: "Produit introuvable." });
+    const { muterProjet, writeAtomic, fetchPublic } = await import("./commun.mjs");
     let projet = String(b.projet ?? "");
     if (!projet) {
-      const nom = court(b.nouveau || c.nom, 80);
+      const nom = court(b.nouveau || x.nom, 80);
       projet = norm(nom).slice(0, 60);
       if (!nom || !/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet)) return json(res, 400, { error: "Donne un nom au nouveau projet." });
       if (existsSync(join(root, "projets", `${projet}.json`))) return json(res, 409, { error: `Le projet « ${nom} » existe déjà : choisis-le dans la liste.` });
-      await writeAtomic(join(root, "projets", `${projet}.json`), JSON.stringify({ id: projet, nom, produit: court(c.produitConcret || c.nom, 120), description: c.notes ?? "", creeLe: new Date().toISOString() }, null, 2) + "\n");
+      await writeAtomic(join(root, "projets", `${projet}.json`), JSON.stringify({ id: projet, nom, produit: court(x.nom, 120), description: x.notes ?? "", creeLe: new Date().toISOString() }, null, 2) + "\n");
     }
     if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
     const le = new Date().toISOString();
+    const texte = [
+      `Produit envoyé depuis « Produits à lancer » : ${x.nom}`,
+      `Origine : ${x.source?.agent || x.source?.type || "?"} (sauvegardé le ${String(x.le ?? "").slice(0, 10)}).`,
+      x.lien ? `Lien : ${x.lien}` : "",
+      x.boutique ? `Boutique repérée : ${x.boutique}` : "",
+      x.prix ? `Prix : ${x.prix}` : "",
+      x.verdict ? `Verdict : ${x.verdict}` : "",
+      x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}${x.teemdrop ? ` (${x.teemdrop})` : ""}` : "",
+      x.notes ? `Tes notes : ${x.notes}` : "",
+      x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
+      x.recherche ? `\nDétails de la recherche :\n${x.recherche}` : "",
+      x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
+      "\nLimites : relevés et estimations (WinningHunter, Whitelabeler, agents) à leur date ; observations, pas preuves de ton produit.",
+    ].filter(Boolean).join("\n");
     await muterProjet(projet, (pj) => {
       pj.fondations = pj.fondations ?? {};
       pj.fondations.reponses = pj.fondations.reponses ?? {};
-      pj.fondations.reponses.notesAgents = [...(pj.fondations.reponses.notesAgents ?? []), { texte: texteLancement(c), agent: "recherche-grille", le, origine: { candidat: c.id, sources: c.sources, mesures: c.mesures, ajouts: c.ajouts } }];
+      pj.fondations.reponses.notesAgents = [...(pj.fondations.reponses.notesAgents ?? []), { texte, agent: "produits-a-lancer", le, origine: { sauvegarde: x.id, candidat: x.source?.candidat || null, sources: x.sources ?? [], mesures: x.mesures ?? [] } }];
     });
-    // « Adopter dans les Fondations » : les infos déjà rangées deviennent des propositions (sans IA).
-    const { ajouterBrouillons, depuisAjouts } = await import("./brouillons.mjs");
-    const nb = c.ajouts?.length ? await ajouterBrouillons(projet, depuisAjouts(c.ajouts), { type: "cellule", candidat: c.id }) : 0;
-    for (const x of c.collages ?? []) await collerDansProjet(projet, x);
-    if (c.imagesAmazon?.length) await copierImagesProjet(root, projet, c.imagesAmazon.map((x) => x.url));
-    const rapports = await listerRapports(root, c.id);
-    if (rapports.length) await lierRapportsProjet(projet, c.id, rapports);
-    const cp = await copie();
+    // Produit venu de la grille : ses infos rangées deviennent des propositions des
+    // Fondations (sans IA), ses collages Amazon/Reddit et images Amazon suivent.
+    const cGrille = x.source?.candidat ? (await listerCandidats(root)).find((y) => y.id === x.source.candidat) : null;
+    if (cGrille) {
+      if (cGrille.ajouts?.length) {
+        const { ajouterBrouillons, depuisAjouts } = await import("./brouillons.mjs");
+        await ajouterBrouillons(projet, depuisAjouts(cGrille.ajouts), { type: "cellule", candidat: cGrille.id }).catch(() => {});
+      }
+      for (const y of cGrille.collages ?? []) await collerDansProjet(projet, y).catch(() => {});
+      if (cGrille.imagesAmazon?.length) await copierImagesProjet(root, projet, cGrille.imagesAmazon.map((y) => y.url)).catch(() => {});
+    }
+    // Fichiers joints : ceux du produit sauvegardé et ceux de son produit de la grille.
+    for (const dossierId of [x.id, x.source?.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""))) {
+      const rapports = await listerRapports(root, dossierId);
+      if (rapports.length) await lierRapportsProjet(projet, dossierId, rapports);
+    }
+    // Image du produit : copiée dans les médias du projet.
+    if (x.image) {
+      try {
+        const { mkdir: mk, writeFile: wf, copyFile } = await import("node:fs/promises");
+        const dir = join(root, "medias", "projets", projet, "televersees");
+        await mk(dir, { recursive: true });
+        if (x.image.startsWith("/")) {
+          const src = join(root, x.image.replace(/^\//, "").split("?")[0]);
+          if (existsSync(src)) await copyFile(src, join(dir, `produit-${src.split("/").pop()}`));
+        } else {
+          const r = await fetchPublic(x.image, { headers: { "User-Agent": "Mozilla/5.0 (atelier)" }, signal: AbortSignal.timeout(15000) });
+          const type = r.headers.get("content-type") ?? "";
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (r.ok && /^image\//.test(type) && buf.length < 8_000_000) await wf(join(dir, `produit-${x.id}.${/png/.test(type) ? "png" : /webp/.test(type) ? "webp" : "jpg"}`), buf);
+        }
+      } catch {}
+    }
     await muter(root, (e) => {
-      garder(e, cp);
-      const m = e.mes.find((x) => x.id === id);
-      if (m) m.lance = projet;
-      else e.etats[id] = { ...(e.etats[id] ?? {}), lance: projet };
+      const y = e.sauvegardes.find((z) => z.id === x.id);
+      if (y) y.projet = projet;
+      const cid = x.source?.candidat;
+      if (cid) {
+        const m = e.mes.find((z) => z.id === cid);
+        if (m) m.lance = m.lance ?? projet;
+        else if (cid.startsWith("p-")) e.etats[cid] = { ...(e.etats[cid] ?? {}), lance: e.etats[cid]?.lance ?? projet };
+      }
     });
-    (await import("./couts.mjs")).oublierLances(); // plafond : le produit compte tout de suite dans son projet
-    return json(res, 200, { ok: true, projet, brouillons: nb });
+    return json(res, 200, { ok: true, projet });
+  }
+  // « Lancer ce produit » (grille), 2026-12-02 : le produit va dans « Produits à lancer »
+  // (copie avec tout ce qui a été trouvé) ; le projet se crée ensuite depuis là
+  // (« Envoyer vers un projet », action lancerSauve).
+  if (b.action === "lancer") {
+    const c = (await listerCandidats(root)).find((x) => x.id === id);
+    if (!c) return json(res, 404, { error: "Produit introuvable." });
+    const r = await muter(root, (e) => {
+      const deja = e.sauvegardes.find((x) => x.source?.candidat === c.id);
+      if (deja) {
+        delete deja.dossier;
+        return { id: deja.id, deja: true };
+      }
+      const item = {
+        id: `s-${Date.now().toString(36)}`,
+        nom: court(c.nom, 140),
+        image: court(c.image, 600),
+        lien: court(c.lien, 400),
+        boutique: court(c.boutique, 120),
+        prix: court(c.prix, 30),
+        verdict: court(c.verdict, 30),
+        mesures: (c.mesures ?? []).slice(0, 24).filter((m) => Array.isArray(m)).map(([k, v]) => [court(String(k), 80), court(String(v), 120)]),
+        notes: court(c.notes, 3000),
+        recherche: texteLancement(c).slice(0, 40000),
+        sources: [],
+        source: { type: "grille", agent: c.moi ? "Mes produits" : court(c.sources?.[0]?.titre, 90), candidat: c.id },
+        le: new Date().toISOString(),
+      };
+      e.sauvegardes.unshift(item);
+      return { id: item.id };
+    });
+    return json(res, 200, { ok: true, ...r });
   }
   return json(res, 400, { error: "Action inconnue." });
 }

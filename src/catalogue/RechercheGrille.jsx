@@ -688,12 +688,12 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
           </button>
         )}
         {moi ? (
-          <button type="button" className="cat-link" onClick={async () => window.confirm(`Retirer « ${c.nom} » de la grille ?`) && (await action({ action: "retirer" })) && onRetire()}>
+          <button type="button" className="cat-link" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "retirer" })) && onRetire()}>
             Retirer
           </button>
         ) : (
           <>
-          <button type="button" className="cat-link rg__suppr-txt" onClick={async () => window.confirm(`Supprimer « ${c.nom} » de la grille ? Il ne reviendra pas, même si un agent le retrouve. (Les rapports et un projet déjà lancé ne sont pas touchés.)`) && (await action({ action: "supprimer" })) && onRetire()}>
+          <button type="button" className="cat-link rg__suppr-txt" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider) et ne reviendra pas, même si un agent le retrouve. Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "supprimer" })) && onRetire()}>
             Supprimer
           </button>{" "}
           <button type="button" className="cat-link" onClick={async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger()}>
@@ -708,54 +708,30 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
 }
 
 function Lancer({ c, onFait }) {
-  const [ouvert, setOuvert] = useState(false);
-  const [projets, setProjets] = useState([]);
-  const [choix, setChoix] = useState("");
-  const [nom, setNom] = useState(c.nom);
-  const [err, setErr] = useState(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!ouvert) return;
-    fetch("/api/projects")
-      .then((r) => r.json())
-      .then((l) => setProjets(Array.isArray(l) ? l : []))
-      .catch(() => {});
-  }, [ouvert]);
-  if (!ouvert)
-    return (
-      <button type="button" className="cat-btn" onClick={() => setOuvert(true)} title="Crée le projet (ou choisis-en un) et y emporte tout ce qui a été trouvé, comme note de recherche avec son origine">
-        Lancer ce produit
-      </button>
-    );
+  // 2026-12-02 : « Lancer ce produit » le range dans « Produits à lancer » ; c'est de
+  // là qu'on l'envoie vers un projet (existant ou à créer) pour les Fondations.
+  const [etat, setEtat] = useState(null); // null | "…" | "ok" | "deja" | message d'erreur
   async function go() {
-    setErr(null);
-    if (!choix && !nom.trim()) return setErr("Donne un nom au projet.");
-    setBusy(true);
-    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "lancer", id: c.id, ...(choix ? { projet: choix } : { nouveau: nom }) }) }).catch(() => null);
+    setEtat("…");
+    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "lancer", id: c.id }) }).catch(() => null);
     const b = await r?.json().catch(() => ({}));
-    setBusy(false);
-    if (!r?.ok) return setErr(b?.error ?? "Échec");
-    onFait();
+    if (!r?.ok) return setEtat(`⚠ ${b?.error ?? "Échec"}`);
+    setEtat(b.deja ? "deja" : "ok");
+    onFait?.();
   }
+  if (etat === "ok" || etat === "deja")
+    return (
+      <span className="rg__ok">
+        ✓ {etat === "deja" ? "Déjà dans" : "Rangé dans"} <b>📁 Produits à lancer</b> : c'est de là que tu l'envoies vers un projet.
+      </span>
+    );
   return (
-    <span className="rg__lancer">
-      <select value={choix} onChange={(e) => setChoix(e.target.value)} aria-label="Projet">
-        <option value="">+ Nouveau projet</option>
-        {projets.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.nom}
-          </option>
-        ))}
-      </select>
-      {!choix && <input value={nom} onChange={(e) => (setNom(e.target.value), setErr(null))} aria-label="Nom du nouveau projet" />}
-      <button type="button" className="cat-btn" disabled={busy} onClick={go}>
-        {busy ? "…" : "Lancer"}
+    <>
+      <button type="button" className="cat-btn" disabled={etat === "…"} onClick={go} title="Range ce produit dans « Produits à lancer », avec tout ce qui a été trouvé ; tu l'enverras ensuite vers un projet (existant ou à créer)">
+        {etat === "…" ? "…" : "Lancer ce produit"}
       </button>
-      <button type="button" className="cat-link" onClick={() => setOuvert(false)}>
-        Annuler
-      </button>
-      {err && <span className="rg__err" role="alert">⚠ {err}</span>}
-    </span>
+      {etat && etat.startsWith("⚠") && <span className="rg__err" role="alert">{etat}</span>}
+    </>
   );
 }
 

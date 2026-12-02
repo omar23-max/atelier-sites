@@ -28,9 +28,9 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     return n;
   });
   async function retirerCoches() {
-    if (!window.confirm(wl ? `Supprimer les ${coches.size} produit(s) coché(s) ?` : `Retirer les ${coches.size} produit(s) coché(s) des produits à lancer ?`)) return;
+    if (!window.confirm(`Supprimer les ${coches.size} produit(s) coché(s) ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
     setOccupe(true);
-    for (const sid of coches) await post({ action: "retirerSauve", sid });
+    for (const sid of coches) await post({ action: "retirerSauve", sid, partout: true });
     setCoches(new Set());
     setOccupe(false);
     setMsg(null);
@@ -112,7 +112,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
                 ▦ Ajouter à la grille
               </button>
               <button type="button" className="cat-btn cat-btn--danger" disabled={occupe} onClick={retirerCoches}>
-                {wl ? "Supprimer" : "Retirer"} ({coches.size})
+                Supprimer ({coches.size})
               </button>
             </>
           )}
@@ -137,6 +137,69 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
         <Fiche x={liste.find((x) => x.id === ouvert)} wl={wl} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
       )}
     </section>
+  );
+}
+
+// « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
+// (ou en choisit un) ; la fiche entière part dans ses Fondations.
+function EnvoyerProjet({ x, onFait, compact = false }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [projets, setProjets] = useState([]);
+  const [choix, setChoix] = useState("");
+  const [nom, setNom] = useState(x.nom.replace(/[™®©]/g, "").slice(0, 80));
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!ouvert) return;
+    fetch("/api/projects")
+      .then((r) => r.json())
+      .then((l) => setProjets(Array.isArray(l) ? l : []))
+      .catch(() => {});
+  }, [ouvert]);
+  if (x.projet)
+    return (
+      <span className="ps__projet">
+        ✓ Dans le projet <b>{x.projet}</b>{" "}
+        <a className="cat-linkbtn" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`}>
+          Ouvrir le projet ↗
+        </a>
+      </span>
+    );
+  if (!ouvert)
+    return (
+      <button type="button" className={compact ? "cat-linkbtn ps__envoyer" : "cat-btn"} onClick={() => setOuvert(true)} title="Crée le projet (ou choisis-en un) et y envoie toute la fiche : c'est là que tu construis les Fondations">
+        📂 Envoyer vers un projet
+      </button>
+    );
+  async function go() {
+    setErr(null);
+    if (!choix && !nom.trim()) return setErr("Donne un nom au projet.");
+    setBusy(true);
+    const r = await post({ action: "lancerSauve", sid: x.id, ...(choix ? { projet: choix } : { nouveau: nom }) }).catch(() => ({ error: "Échec" }));
+    setBusy(false);
+    if (r.error) return setErr(r.error);
+    setOuvert(false);
+    onFait?.(r.projet);
+  }
+  return (
+    <span className="ps__envoi">
+      <select value={choix} onChange={(e) => setChoix(e.target.value)} aria-label="Projet">
+        <option value="">+ Nouveau projet</option>
+        {projets.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.nom}
+          </option>
+        ))}
+      </select>
+      {!choix && <input value={nom} onChange={(e) => (setNom(e.target.value), setErr(null))} aria-label="Nom du nouveau projet" />}
+      <button type="button" className="cat-btn" disabled={busy} onClick={go}>
+        {busy ? "…" : choix ? "Envoyer" : "Créer et envoyer"}
+      </button>
+      <button type="button" className="cat-linkbtn" onClick={() => setOuvert(false)}>
+        Annuler
+      </button>
+      {err && <span className="cat-error" role="alert">⚠ {err}</span>}
+    </span>
   );
 }
 
@@ -173,8 +236,8 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
     onChange();
   }
   async function supprimer() {
-    if (!window.confirm(`Supprimer « ${x.nom} » ?`)) return;
-    await post({ action: "retirerSauve", sid: x.id });
+    if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
+    await post({ action: "retirerSauve", sid: x.id, partout: true });
     onFermer();
     onChange();
   }
@@ -249,6 +312,14 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                     </select>
                     <button type="button" className="cat-btn" onClick={validerAvec} title={wl ? "Le produit entre dans la grille, relié à cette fiche, et la discussion avec l'agent s'ouvre" : undefined}>
                       💬 {wl ? "Valider avec cet agent" : "Discuter de ce produit"}
+                    </button>
+                  </>
+                )}
+                {!wl && (
+                  <>
+                    <EnvoyerProjet x={x} onFait={onChange} />
+                    <button type="button" className="cat-btn cat-btn--danger" onClick={supprimer}>
+                      Supprimer
                     </button>
                   </>
                 )}
@@ -449,13 +520,18 @@ function Carte({ x, wl = false, onChange, coche, onCocher, onOuvrir }) {
           type="button"
           className="cat-linkbtn ps__retirer"
           onClick={async () => {
-            if (!window.confirm(wl ? `Supprimer « ${x.nom} » ?` : `Retirer « ${x.nom} » des produits à lancer ?`)) return;
-            await post({ action: "retirerSauve", sid: x.id });
+            if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
+            await post({ action: "retirerSauve", sid: x.id, partout: true });
             onChange();
           }}
         >
-          {wl ? "Supprimer" : "Retirer"}
+          Supprimer
         </button>
+        {!wl && (
+          <div className="ps__envoi-carte">
+            <EnvoyerProjet x={x} onFait={onChange} compact />
+          </div>
+        )}
         {wl && (
           <button
             type="button"
