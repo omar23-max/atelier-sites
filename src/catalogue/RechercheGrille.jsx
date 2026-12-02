@@ -231,7 +231,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
               tabIndex={0}
               className={`rg__sauve${sauves.has(c.id) ? " is-on" : ""}`}
               title={sauves.has(c.id) ? "Sauvegardé dans « Produits à lancer » — clic : retirer" : "Sauvegarder dans « Produits à lancer »"}
-              aria-label={sauves.has(c.id) ? `Retirer « ${c.nom} » des produits sauvegardés` : `Sauvegarder « ${c.nom} »`}
+              aria-label={sauves.has(c.id) ? `Retirer « ${c.nom} » des Produits à lancer` : `Sauvegarder « ${c.nom} »`}
               onClick={(e) => (e.stopPropagation(), basculerSauve(c))}
               onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), e.stopPropagation(), basculerSauve(c))}
             >

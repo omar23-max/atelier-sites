@@ -309,6 +309,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
   const [photos, setPhotos] = useState([]);
   const [picker, setPicker] = useState(null);
   const [collerOuvert, setCollerOuvert] = useState(false);
+  const [versionCollages, setVersionCollages] = useState(0); // relit la liste des contenus collés
   const [cle, setCle] = useState("");
   const bas = useRef(null);
   const qs = () => (candidat && !candidat.projet ? `candidat=${encodeURIComponent(candidat.id)}` : `projet=${encodeURIComponent(projet)}`);
@@ -493,6 +494,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
           Nouvelle conversation
         </button>
       </div>
+      {candidat?.id && !candidat.projet && <CollagesProduit id={candidat.id} version={versionCollages} />}
       {collerOuvert && (
         <div className="cat-chat__coller">
           <CollerAvis
@@ -512,7 +514,8 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
               if (candidat && !candidat.projet) {
                 const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "coller", id: candidat.id, ...x }) }).catch(() => null);
                 const b = await r?.json().catch(() => ({}));
-                return r?.ok ? { message: "✓ Ajouté à la fiche du produit : l'agent le lira dès ton prochain message." } : { erreur: b?.error ?? "Échec" };
+                if (r?.ok) setVersionCollages((v) => v + 1);
+                return r?.ok ? { message: "✓ Gardé dans la fiche du produit (liste « Contenus collés » ci-dessus) : l'agent le lira dès ton prochain message." } : { erreur: b?.error ?? "Échec" };
               }
               if (projet) {
                 const r = await fetch(`/api/brouillons/${projet}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "coller", ...x }) }).catch(() => null);
@@ -1314,5 +1317,47 @@ function Vignettes({ urls }) {
         </a>
       ))}
     </span>
+  );
+}
+
+// Contenus collés (Amazon, Reddit) d'un produit, visibles dans sa discussion (2026-12-02) :
+// avant, ils étaient bien gardés dans la fiche mais rien ne les montrait ici.
+function CollagesProduit({ id, version }) {
+  const [liste, setListe] = useState([]);
+  const [vu, setVu] = useState(null);
+  const charger = () =>
+    fetch("/api/candidats")
+      .then((r) => r.json())
+      .then((d) => setListe((d.candidats ?? []).find((c) => c.id === id)?.collages ?? []))
+      .catch(() => {});
+  useEffect(() => {
+    charger();
+  }, [id, version]);
+  if (!liste.length) return null;
+  async function retirer(i, x) {
+    if (!window.confirm("Retirer ce contenu collé de la fiche du produit ?")) return;
+    await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "retirerCollage", id, index: i, debut: x.texte.slice(0, 40) }) }).catch(() => null);
+    setVu(null);
+    charger();
+  }
+  const titre = (x) => (x.type === "descriptif" ? `Descriptif ${x.source}` : x.source === "Amazon" ? "Avis Amazon" : x.source);
+  return (
+    <div className="cat-chat__collages">
+      <b>📋 Contenus collés pour ce produit ({liste.length})</b> <span className="cat-muted">gardés dans sa fiche ; l'agent les lit à chaque message.</span>
+      <ul>
+        {liste.map((x, i) => (
+          <li key={i}>
+            <button type="button" className="cat-linkbtn" onClick={() => setVu(vu === i ? null : i)}>
+              {titre(x)} · {x.texte.length.toLocaleString("fr-FR")} car.
+            </button>{" "}
+            <span className="cat-muted">{new Date(x.le).toLocaleDateString("fr-CA", { day: "numeric", month: "short" })}</span>{" "}
+            <button type="button" className="cat-linkbtn" onClick={() => retirer(i, x)} title="Retirer ce contenu de la fiche">
+              ✕
+            </button>
+            {vu === i && <div className="cat-chat__collagetxt">{x.texte}</div>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
