@@ -826,30 +826,57 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
   );
 }
 
-export function RangerReponse({ texte, agent, candidat }) {
+// auto (2026-12-01) : « envoie vers produits sauvegardés » tapé dans la
+// discussion → l'aperçu à cocher s'ouvre tout seul sur la dernière réponse.
+export function RangerReponse({ texte, agent, candidat, auto = false }) {
   const [mode, setMode] = useState(null);
   const [items, setItems] = useState(null);
   const [coches, setCoches] = useState([]);
   const [etat, setEtat] = useState(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (auto) extraire("sauves");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto]);
   async function extraire(m) {
     if (busy) return;
     setBusy(true);
     setMode(m);
     setItems(null);
     setEtat("Rangement de la réponse…");
-    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "extraire", mode: m, texte, id: candidat?.id }) }).catch(() => null);
+    // « sauves » : mêmes produits que pour la grille, rangés dans « Produits sauvegardés ».
+    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "extraire", mode: m === "sauves" ? "produits" : m, texte, id: candidat?.id }) }).catch(() => null);
     const b = await r?.json().catch(() => ({}));
     setBusy(false);
     if (!r?.ok) return setEtat(`⚠ ${b?.error ?? "Échec"}`);
-    setItems(b.items);
-    setCoches([]);
-    setEtat(b.items.length ? null : m === "produits" ? "Aucun produit précis dans cette réponse." : "Rien d'utilisable sur ce produit dans cette réponse.");
+    // Conversation sur un produit : ce produit lui-même est proposé en premier.
+    const liste = m === "sauves" && candidat ? [{ nom: candidat.nom, notes: "Le produit de cette discussion", lui: true }, ...b.items] : b.items;
+    setItems(liste);
+    setCoches(m === "sauves" && candidat ? [0] : []);
+    setEtat(liste.length ? null : m === "produits" || m === "sauves" ? "Aucun produit précis dans cette réponse." : "Rien d'utilisable sur ce produit dans cette réponse.");
   }
   async function valider() {
     if (busy) return;
     setBusy(true);
     const choisis = items.filter((_, i) => coches.includes(i));
+    if (mode === "sauves") {
+      let n = 0;
+      for (const x of choisis) {
+        const r = await fetch("/api/candidats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            x.lui
+              ? { action: "sauver", produit: { nom: candidat.nom, image: candidat.image, lien: candidat.lien, verdict: candidat.verdict, mesures: candidat.mesures, notes: candidat.notes }, source: { type: "grille", candidat: candidat.id, agent } }
+              : { action: "sauver", produit: { nom: x.nom, notes: x.notes }, source: { type: "agent", agent } },
+          ),
+        }).catch(() => null);
+        if (r?.ok) n++;
+      }
+      setBusy(false);
+      setItems(null);
+      return setEtat(`✓ ${n} produit(s) envoyé(s) vers 📁 Produits sauvegardés.`);
+    }
     const corps = mode === "produits" ? { action: "ajouterProduits", items: choisis, agent } : { action: "ajouts", id: candidat.id, items: choisis, agent };
     const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }).catch(() => null);
     const b = await r?.json().catch(() => ({}));
@@ -865,6 +892,9 @@ export function RangerReponse({ texte, agent, candidat }) {
           <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("produits")} title="Les produits proposés dans cette réponse deviennent des cellules (≈ 1 centime ChatGPT)">
             ▦ Ajouter à la grille
           </button>
+          <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("sauves")} title="Les produits de cette réponse (et le produit discuté) vont dans « Produits sauvegardés » ; aperçu à cocher (≈ 1 centime ChatGPT). Tu peux aussi écrire « envoie vers produits sauvegardés ».">
+            📁 Produits sauvegardés
+          </button>
           {candidat && (
             <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("piste")} title={candidat.projet ? "Concurrents, prix, mots des clients, risques… rangés dans la cellule et ajoutés aux notes de recherche du projet (≈ 1 centime ChatGPT)" : "Concurrents, prix, mots des clients, risques… rangés dans la cellule de ce produit (≈ 1 centime ChatGPT)"}>
               ＋ Ajouter à cette piste
@@ -878,7 +908,7 @@ export function RangerReponse({ texte, agent, candidat }) {
           {items.map((x, i) => (
             <label key={i}>
               <input type="checkbox" checked={coches.includes(i)} onChange={() => setCoches((c) => (c.includes(i) ? c.filter((y) => y !== i) : [...c, i]))} />
-              {mode === "produits" ? (
+              {mode === "produits" || mode === "sauves" ? (
                 <span>
                   <b>{x.nom}</b> {x.notes && <span className="cat-muted">· {x.notes}</span>}
                 </span>
@@ -891,7 +921,7 @@ export function RangerReponse({ texte, agent, candidat }) {
           ))}
           <span>
             <button type="button" className="cat-btn" disabled={!coches.length || busy} onClick={valider}>
-              Ajouter ({coches.length})
+              {mode === "sauves" ? "Envoyer vers Produits sauvegardés" : "Ajouter"} ({coches.length})
             </button>{" "}
             <button type="button" className="cat-link" onClick={() => (setItems(null), setEtat(null))}>
               Annuler

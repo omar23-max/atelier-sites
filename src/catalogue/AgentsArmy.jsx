@@ -363,8 +363,19 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
     bas.current?.scrollIntoView({ block: "end" });
   }, [conv?.messages?.length, enCours]);
 
+  // « Envoie vers produits sauvegardés », « sauvegarde ces produits »… (2026-12-01) :
+  // pas d'appel à l'agent ; l'aperçu à cocher s'ouvre sur sa dernière réponse.
+  const [sauverDernier, setSauverDernier] = useState(0);
+  const veutSauver = (t) => t.length < 160 && (/produits?\s+sauvegard/i.test(t) || /^\s*(sauvegarde|sauvegarder|sauve|garde|mets?\s+de\s+c[ôo]t[ée])\b/i.test(t));
   async function envoyer(extra = {}) {
     setErr(null);
+    if (recherche && !extra.nouvelle && veutSauver(texte)) {
+      const derniere = [...(conv?.messages ?? [])].reverse().find((m) => m.role !== "user" && m.text);
+      if (!derniere && !candidat) return setErr("Aucune réponse de l'agent à ranger pour l'instant.");
+      setSauverDernier(Date.now());
+      setTexte("");
+      return;
+    }
     try {
       const r = await fetch(`/api/agents/${agent.slug}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet, candidat: candidat?.projet ? undefined : candidat?.id, suivi: candidat?.id, marche, message: texte, images: photos, web, wh, moteur, ...extra }) });
       const b = await r.json();
@@ -400,6 +411,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
     setMoteurs((m) => ({ ...m, claude: true }));
   }
   const msgs = conv?.messages ?? [];
+  const dernierAgent = msgs.reduce((d, m, i) => (m.role !== "user" && m.text ? i : d), -1);
   const sansCle = moteur === "claude" && !moteurs.claude;
   const peutEnvoyer = !enCours && !sansCle && (texte.trim() || photos.length);
 
@@ -551,7 +563,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
                 </p>
               )}
               {projet && <Adopter projet={projet} texte={m.text} agent={agent.titre} />}
-              {recherche && <RangerReponse texte={m.text} agent={agent.titre} candidat={candidat} />}
+              {recherche && <RangerReponse key={i === dernierAgent ? `r${sauverDernier}` : "r"} texte={m.text} agent={agent.titre} candidat={candidat} auto={i === dernierAgent && sauverDernier > 0} />}
               {m.sources?.length > 0 && (
                 <div className="cat-chat__sources">
                   Sources :{" "}
