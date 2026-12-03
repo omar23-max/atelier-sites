@@ -46,6 +46,17 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     setMsg(null);
     await charger();
   }
+  async function remettreCoches() {
+    setOccupe(true);
+    for (const sid of coches) {
+      const x = (liste ?? []).find((y) => y.id === sid);
+      if (x && peutRevenirGrille(x)) await remettreGrille(x);
+    }
+    setCoches(new Set());
+    setOccupe(false);
+    setMsg(null);
+    await charger();
+  }
   async function versLancer() {
     setOccupe(true);
     for (const sid of coches) await post({ action: "modifierSauve", sid, dossier: "lancer" });
@@ -123,6 +134,11 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
               <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={() => ecarterCoches(!vueEcartes)} title={vueEcartes ? "Les produits cochés reviennent dans le dossier" : "Les produits cochés vont dans « Écartés » (pas supprimés)"}>
                 {vueEcartes ? "Remettre" : "Écarter"}
               </button>
+              {(!wl || vueEcartes) && (liste ?? []).some((y) => coches.has(y.id) && peutRevenirGrille(y)) && (
+                <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={remettreCoches} title="Les produits cochés qui ont une case dans la grille y reviennent (ceux venus de Whitelabeler retournent dans « Whitelabeler à valider »)">
+                  ↩ Remettre dans la grille
+                </button>
+              )}
               {wl && (
                 <button type="button" className="cat-btn" disabled={occupe} onClick={versLancer} title="Les produits cochés passent dans « Produits à lancer »">
                   → Produits à lancer
@@ -174,6 +190,19 @@ export function messageAgent(slug, x) {
     "shopfunnels-winning-hunter-assistant-v-1": `À partir de ce produit : ${p}.${marche} Montre-moi les annonceurs et les boutiques qui le vendent, leurs meilleures pubs, et des produits proches qui gagnent en ce moment.`,
   };
   return m[slug] ?? `Analyse ce produit pour moi : ${p}.${marche}${teem} Dis-moi s'il vaut la peine d'être lancé.`;
+}
+
+// « Remettre dans la grille » (2026-12-03) : un produit de Produits à lancer qui a une case
+// dans la grille y revient. Venu de Whitelabeler : il retourne dans « Whitelabeler à valider »
+// (sa fiche complète est gardée) ; venu de la grille : sa copie du dossier est retirée.
+const venuDeWhitelabeler = (x) => /whitelabeler/i.test(x.source?.agent ?? "") || typeof x.score === "number" || Boolean(x.teemdropInfo);
+// Aussi pour un produit écarté (des deux dossiers) : il n est plus écarté, dans la grille comme dans son dossier.
+const peutRevenirGrille = (x) => (!x.dossier || x.ecarte) && /^[pm]-/.test(x.source?.candidat ?? "");
+async function remettreGrille(x) {
+  if (x.ecarte) await post({ action: "modifierSauve", sid: x.id, ecarte: false });
+  if (x.dossier) return null; // Whitelabeler à valider : il y reste, et revient dans la grille
+  if (venuDeWhitelabeler(x)) return post({ action: "modifierSauve", sid: x.id, dossier: "whitelabeler" });
+  return post({ action: "retirerSauve", sid: x.id });
 }
 
 // « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
@@ -537,6 +566,20 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
             >
               {x.ecarte ? "Remettre" : "Écarter"}
             </button>
+            {(!wl || x.ecarte) && peutRevenirGrille(x) && (
+              <button
+                type="button"
+                className="psf-btn"
+                onClick={async () => {
+                  await remettreGrille(x);
+                  onFermer();
+                  onChange();
+                }}
+                title={venuDeWhitelabeler(x) ? "Il retourne dans « Whitelabeler à valider » (fiche gardée) et réapparaît dans la grille" : "Il quitte Produits à lancer et réapparaît dans la grille"}
+              >
+                ↩ Remettre dans la grille
+              </button>
+            )}
             {x.source?.candidat ? (
               onGrille && (
                 <button type="button" className="psf-btn" onClick={() => onGrille(x.source.candidat)} title="Sa fiche dans la grille : avis des agents, variantes…">
@@ -791,6 +834,19 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
           <div className="ps__envoi-carte">
             <EnvoyerProjet x={x} onFait={onChange} compact />
           </div>
+        )}
+        {(!wl || x.ecarte) && peutRevenirGrille(x) && (
+          <button
+            type="button"
+            className="cat-linkbtn ps__lancer"
+            onClick={async () => {
+              await remettreGrille(x);
+              onChange();
+            }}
+            title={venuDeWhitelabeler(x) ? "Retourne dans « Whitelabeler à valider » et réapparaît dans la grille" : "Réapparaît dans la grille"}
+          >
+            ↩ Remettre dans la grille
+          </button>
         )}
         {wl && (
           <button
