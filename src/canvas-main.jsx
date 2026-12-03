@@ -2,6 +2,7 @@
 // Agents army ou le catalogue, sans charger ni dessiner la page dans
 // l'éditeur (avant : la page s'affichait d'abord, le Canvas plusieurs
 // secondes après). ?page=<nom> : la page du projet dont le Canvas s'ouvre.
+import "./catalogue/notif-validations.js"; // notification « validation terminée » (2026-12-03)
 import "./catalogue/version-check.js";
 import { createRoot } from "react-dom/client";
 import "./tokens.css";

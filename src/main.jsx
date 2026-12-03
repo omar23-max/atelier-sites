@@ -1,3 +1,4 @@
+import "./catalogue/notif-validations.js"; // notification « validation terminée » (2026-12-03)
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";

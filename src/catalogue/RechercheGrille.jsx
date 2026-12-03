@@ -1,4 +1,4 @@
-import { messageAgent, ValidationAgents } from "./ProduitsSauvegardes.jsx";
+import { messageAgent, ValidationAgents, useValidations, ReperValidation } from "./ProduitsSauvegardes.jsx";
 // Grille des résultats de la Recherche produits (2026-11-25).
 // En haut : les agents (un clic ouvre leurs réglages ou leur chat). Au centre :
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
@@ -41,6 +41,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const [data, setData] = useState(null);
   // Produits à lancer (2026-12-01) : ids de la grille déjà copiés dans le sous-dossier.
   const sauves = new Set((data?.sauvegardes ?? []).map((x) => x.source?.candidat).filter(Boolean));
+  const validations = useValidations();
   // Produits à lancer (2026-12-03) : un produit rangé dans « Produits à lancer » quitte la grille
   // (il n est pas supprimé : sa discussion et ses rapports restent liés à sa fiche du dossier).
   const aLancer = new Set((data?.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
@@ -250,6 +251,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
               {c.desaccord && <small className="rg__desaccord" title="Les agents n'ont pas rendu le même verdict">désaccord</small>}
             </span>
             {c.dernierAvis && <small className="rg__avis">dernier avis : {c.dernierAvis.agent} · {date(c.dernierAvis.le)}</small>}
+            <ReperValidation v={validations[c.id]} />
             <small>{c.variante ? `idée de ${c.agent} · à partir de « ${c.parent.nom} »` : c.id.startsWith("m-") ? (c.parent ? `idée de ${c.agentTitre || c.agent} · à partir de « ${c.parent.nom} »` : c.agent ? `retenu du chat · ${c.agentTitre || c.agent}` : "proposé par toi") : c.mesures.slice(0, 2).map(([k, v]) => `${k} ${v}`).join(" · ") || "pas de mesure relevée"}</small>
             <small className="cat-muted">
               {c.sources.length ? c.sources.map((s) => s.titre).filter((x, i, t) => t.indexOf(x) === i).join(" + ") : ""} {date(c.le)}

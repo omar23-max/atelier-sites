@@ -12,6 +12,7 @@ const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`)
 
 export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGrille = null, dossier = "lancer" }) {
   const wl = dossier === "whitelabeler";
+  const validations = useValidations();
   const [liste, setListe] = useState(null);
   const [ouvert, setOuvert] = useState(null); // id du produit dont la fiche est ouverte
   const [filtre, setFiltre] = useState("tous");
@@ -146,7 +147,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
             {titre && <h3 className={`ps__bandeau${titre.startsWith("⭐") ? " is-top" : ""}`}>{titre} <small>{l.length}</small></h3>}
             <div className="ps__grille">
               {l.map((x) => (
-                <Carte key={x.id} x={x} wl={wl} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} />
+                <Carte key={x.id} x={x} wl={wl} validation={validations[x.source?.candidat]} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} />
               ))}
             </div>
           </div>
@@ -236,6 +237,29 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
       {err && <span className="cat-error" role="alert">⚠ {err}</span>}
     </span>
   );
+}
+
+// Repères de validation (2026-12-03) : état de toutes les validations, relu toutes les
+// 15 s (et à chaque passage de la notification). Clé : identifiant du produit de la grille.
+export function useValidations() {
+  const [m, setM] = useState({});
+  useEffect(() => {
+    let fini = false;
+    const poser = (l) => !fini && Array.isArray(l) && setM(Object.fromEntries(l.map((v) => [v.candidat, v])));
+    const lire = () => fetch("/api/agents/validation").then((r) => r.json()).then(poser).catch(() => {});
+    const ev = (e) => poser(e.detail);
+    lire();
+    const t = setInterval(lire, 15000);
+    window.addEventListener("atl-validations", ev);
+    return () => ((fini = true), clearInterval(t), window.removeEventListener("atl-validations", ev));
+  }, []);
+  return m;
+}
+export function ReperValidation({ v }) {
+  if (!v) return null;
+  if (v.statut === "en cours") return <small className="rep-val is-cours" title="Validation par les agents en cours (tourne sur le serveur)">🔄 Validation {v.faits}/{v.total}</small>;
+  if (v.statut === "interrompue") return <small className="rep-val is-stop" title="Le serveur a redémarré pendant la validation : relance-la pour les agents restants">⏹ Validation interrompue ({v.faits}/{v.total})</small>;
+  return <small className={`rep-val ${v.erreurs ? "is-stop" : "is-ok"}`} title={`Validation terminée${v.fin ? ` le ${new Date(v.fin).toLocaleString("fr-CA")}` : ""}`}>{v.erreurs ? "⚠" : "✅"} Validé ({v.faits} agent{v.faits > 1 ? "s" : ""})</small>;
 }
 
 // Validation par plusieurs agents (2026-12-03) : cases à cocher, coût estimé, file
@@ -719,7 +743,7 @@ function FichiersJoints({ id }) {
   );
 }
 
-function Carte({ x, wl = false, onChange, coche, onCocher, onOuvrir }) {
+function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, onOuvrir }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const lien = lienWeb(x.lien || x.boutique);
   return (
@@ -737,6 +761,7 @@ function Carte({ x, wl = false, onChange, coche, onCocher, onOuvrir }) {
           {x.nom}
         </button>
         {x.recherche ? <small className="ps__arech">📄 recherche détaillée</small> : null}
+        <ReperValidation v={validation} />
         <p className="ps__meta">
           <span className={`ps__src is-${x.source?.type ?? "autre"}`}>{SOURCES[x.source?.type] ?? "Autre"}</span>
           {x.source?.agent ? <span className="cat-muted"> {x.source.agent}</span> : null}

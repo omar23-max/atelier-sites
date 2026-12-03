@@ -37,6 +37,28 @@ async function attendre(base, cand, max = 25 * 60000) {
 }
 
 export async function validationRoute(req, res, parts, { root, readBody, json, port }) {
+  // GET /api/agents/validation → résumé de toutes les validations (repères des cartes,
+  // notification « terminée ») : candidat, statut, faits / total / erreurs, nom, dossier.
+  if (req.method === "GET" && !parts[2]) {
+    const { readdir } = await import("node:fs/promises");
+    let noms = {};
+    let dossiers = {};
+    try {
+      const e = JSON.parse(await readFile(join(root, "agents", "omar-winninghunter", "_candidats.json"), "utf8"));
+      for (const m of e.mes ?? []) noms[m.id] = m.nom;
+      for (const [k, v] of Object.entries(e.etats ?? {})) if (v?.copie?.nom) noms[k] = v.copie.nom;
+      for (const s of e.sauvegardes ?? []) if (s.source?.candidat) (noms[s.source.candidat] ??= s.nom), (dossiers[s.source.candidat] = s.dossier === "whitelabeler" ? "__wl" : "__sauves");
+    } catch {}
+    const out = [];
+    for (const f of (await readdir(dossier(root)).catch(() => [])).filter((x) => /^[pm]-[a-z0-9-]{1,90}\.json$/.test(x))) {
+      const c = f.replace(/\.json$/, "");
+      const e = await lire(root, c);
+      if (!e?.agents?.length) continue;
+      const statut = e.statut === "en cours" && !actives.has(c) ? "interrompue" : e.statut;
+      out.push({ candidat: c, statut, le: e.le, fin: e.fin ?? null, total: e.agents.length, faits: e.agents.filter((a) => a.statut === "fait").length, erreurs: e.agents.filter((a) => a.statut === "erreur" || a.statut === "interrompu").length, nom: noms[c] ?? c, dossier: dossiers[c] ?? "__grille" });
+    }
+    return json(res, 200, out);
+  }
   if (req.method === "GET") {
     const c = String(parts[2] ?? "");
     if (!ID.test(c)) return json(res, 400, { error: "Produit invalide." });
