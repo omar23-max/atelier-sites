@@ -376,6 +376,8 @@ function VarianteDetail({ v, onParent, onFait }) {
   );
 }
 
+// Nombre d agents différents qui ont analysé ce produit (2026-12-03).
+const nbAgentsAnalyse = (c) => new Set((c.analyses ?? []).map((a) => a.agent).filter(Boolean)).size;
 function Verdict({ v }) {
   return <span className={`rg__v rg__v--${{ "feu vert": "ok", "à surveiller": "warn", "écarté": "off", "à analyser": "new" }[v] ?? "warn"}`}>{v}</span>;
 }
@@ -513,7 +515,10 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
             {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"}
           </p>
         </div>
-        <Verdict v={c.verdict} />
+        <span className="rg__dhead-droite">
+          {nbAgentsAnalyse(c) > 0 && <span className="rg__nbagents" title={[...new Set((c.analyses ?? []).map((a) => a.agent))].join(", ")}>Analysé avec {nbAgentsAnalyse(c)} agent{nbAgentsAnalyse(c) > 1 ? "s" : ""}</span>}
+          <Verdict v={c.verdict} />
+        </span>
       </div>
       {c.desaccord && (
         <p className="rg__alerte">
@@ -532,7 +537,7 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
                 {a.resume ? <span> — {a.resume}</span> : null}
               </li>
             ))}
-            {c.verdictTrouve && (
+            {c.verdictTrouve && !c.id.startsWith("m-") && (
               <li>
                 <b>{c.sources?.[0]?.titre ?? "Agent de recherche"}</b> (piste trouvée) · {date(c.sources?.[0]?.le)} : <Verdict v={c.verdictTrouve} />
               </li>
