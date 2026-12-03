@@ -622,6 +622,43 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     });
     return json(res, 200, { ok: true, ...r });
   }
+  // Renvoyer vers la grille (2026-12-03) : un produit des dossiers qui n a pas de case dans la
+  // grille y est DÉPLACÉ (un seul endroit) : nouvelle case « Mes produits » avec nom, lien, prix,
+  // image, notes et chiffres ; ses fichiers joints et sa recherche détaillée suivent (fichiers) ;
+  // sa fiche de dossier est retirée.
+  if (b.action === "renvoyerGrille") {
+    const x = (await lireEtat(root)).sauvegardes.find((y) => y.id === b.sid);
+    if (!x) return json(res, 404, { error: "Produit introuvable." });
+    if (/^[pm]-/.test(x.source?.candidat ?? "")) return json(res, 400, { error: "Ce produit a déjà sa case dans la grille : utilise « Remettre »." });
+    const nid = `m-${Date.now().toString(36)}`;
+    const chiffres = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
+    const item = {
+      id: nid,
+      nom: court(x.nom, 90),
+      lien: court(x.lien || "", 400),
+      prix: court(x.prix || "", 30),
+      cout: "",
+      notes: court([x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", chiffres ? `Chiffres relevés (${x.source?.agent || x.source?.type || "recherche"}) : ${chiffres}` : ""].filter(Boolean).join(" · "), 1500),
+      ...(x.image ? { image: court(x.image, 600) } : {}),
+      le: new Date().toISOString(),
+      ajouts: [],
+    };
+    const { cp, mkdir: mk, writeFile: wf } = await import("node:fs/promises");
+    const src = dossierRapports(root, x.id);
+    const dst = dossierRapports(root, nid);
+    await mk(dst, { recursive: true });
+    if (existsSync(src)) await cp(src, dst, { recursive: true }).catch(() => {});
+    if (x.recherche) {
+      const le = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
+      const sources = (x.sources ?? []).map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n");
+      await wf(join(dst, `${le}-claude-fiche-du-dossier.md`), `# Fiche du dossier — ${x.nom}\n\nDétails de la recherche gardés quand le produit est revenu dans la grille (${le.slice(0, 10)}).\n\n---\n\n${x.recherche}\n${sources ? `\n## Sources\n${sources}\n` : ""}`, "utf8").catch(() => {});
+    }
+    await muter(root, (e) => {
+      e.mes.unshift(item);
+      e.sauvegardes = e.sauvegardes.filter((y) => y.id !== x.id);
+    });
+    return json(res, 200, { ok: true, id: nid });
+  }
   if (b.action === "retirerSauve") {
     // partout (2026-12-02) : « Supprimer » dans un dossier supprime aussi le produit de la grille
     // (et ses autres copies). Sans partout (☆ de la grille re-cliqué) : seulement la copie sauvegardée.

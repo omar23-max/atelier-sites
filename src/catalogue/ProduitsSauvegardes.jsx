@@ -147,9 +147,6 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
                   → Produits à lancer
                 </button>
               )}
-              <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={versGrille} title="Les produits cochés qui ne viennent pas de la grille y sont ajoutés (Mes produits), pour les faire analyser par les agents">
-                ▦ Ajouter à la grille
-              </button>
               <button type="button" className="cat-btn cat-btn--danger" disabled={occupe} onClick={retirerCoches}>
                 Supprimer ({coches.size})
               </button>
@@ -200,11 +197,17 @@ export function messageAgent(slug, x) {
 // (sa fiche complète est gardée) ; venu de la grille : sa copie du dossier est retirée.
 const venuDeWhitelabeler = (x) => /whitelabeler/i.test(x.source?.agent ?? "") || typeof x.score === "number" || Boolean(x.teemdropInfo);
 // Aussi pour un produit écarté (des deux dossiers) : il n est plus écarté, dans la grille comme dans son dossier.
-const peutRevenirGrille = (x) => (!x.dossier || x.ecarte) && /^[pm]-/.test(x.source?.candidat ?? "");
+const aSaCase = (x) => /^[pm]-/.test(x.source?.candidat ?? "");
+// Retour au dossier d origine : la grille (avec sa case existante, ou une nouvelle case si le
+// produit n en avait pas : « Renvoyer vers la grille »), ou « Whitelabeler à valider ».
+const peutRevenirGrille = (x) => (!x.dossier || x.ecarte) && (aSaCase(x) || (!x.dossier && !venuDeWhitelabeler(x)));
+// Un seul libellé pour un retour dans la grille (case existante ou nouvelle) : « Renvoyer vers la grille ».
+const libelleRetour = (x) => (venuDeWhitelabeler(x) && !x.dossier ? "↩ Remettre dans Whitelabeler à valider" : x.dossier ? "↩ Remettre" : "↩ Renvoyer vers la grille");
 async function remettreGrille(x) {
   if (x.ecarte) await post({ action: "modifierSauve", sid: x.id, ecarte: false });
-  if (x.dossier) return null; // Whitelabeler à valider : il y reste, et revient dans la grille
+  if (x.dossier) return null; // Whitelabeler à valider : il y reste
   if (venuDeWhitelabeler(x)) return post({ action: "modifierSauve", sid: x.id, dossier: "whitelabeler" });
+  if (!aSaCase(x)) return post({ action: "renvoyerGrille", sid: x.id });
   return post({ action: "retirerSauve", sid: x.id });
 }
 
@@ -578,9 +581,9 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                   onFermer();
                   onChange();
                 }}
-                title={venuDeWhitelabeler(x) ? "Il retourne dans son dossier d origine : « Whitelabeler à valider » (fiche gardée)" : "Il retourne dans son dossier d origine : la grille"}
+                title={venuDeWhitelabeler(x) ? "Il retourne dans son dossier d origine : « Whitelabeler à valider » (fiche gardée)" : aSaCase(x) ? "Il retourne dans la grille et quitte ce dossier" : "Il est déplacé dans la grille (Mes produits) avec ses infos et ses fichiers, et quitte ce dossier"}
               >
-                {venuDeWhitelabeler(x) ? "↩ Remettre dans Whitelabeler à valider" : x.dossier ? "↩ Remettre" : "↩ Remettre dans la grille"}
+                {libelleRetour(x)}
               </button>
             )}
             {x.source?.candidat ? (
@@ -589,11 +592,7 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                   ▦ Sa fiche dans la grille
                 </button>
               )
-            ) : (
-              <button type="button" className="psf-btn" onClick={versGrille} title="Pour le faire analyser par les agents">
-                ▦ Ajouter à la grille
-              </button>
-            )}
+            ) : null}
             <button type="button" className="psf-btn is-danger" onClick={supprimer}>
               Supprimer
             </button>
@@ -846,9 +845,9 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
               await remettreGrille(x);
               onChange();
             }}
-            title={venuDeWhitelabeler(x) ? "Retourne dans son dossier d origine : « Whitelabeler à valider »" : "Retourne dans son dossier d origine : la grille"}
+            title={venuDeWhitelabeler(x) ? "Retourne dans son dossier d origine : « Whitelabeler à valider »" : aSaCase(x) ? "Retourne dans son dossier d origine : la grille" : "Déplacé dans la grille (Mes produits) avec ses infos et ses fichiers"}
           >
-            {venuDeWhitelabeler(x) ? "↩ Remettre dans Whitelabeler à valider" : x.dossier ? "↩ Remettre" : "↩ Remettre dans la grille"}
+            {libelleRetour(x)}
           </button>
         )}
         {wl && (
