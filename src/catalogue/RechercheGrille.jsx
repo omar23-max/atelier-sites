@@ -1,4 +1,4 @@
-import { messageAgent, ValidationAgents, useValidations, ReperValidation } from "./ProduitsSauvegardes.jsx";
+import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensVariante } from "./ProduitsSauvegardes.jsx";
 // Grille des résultats de la Recherche produits (2026-11-25).
 // En haut : les agents (un clic ouvre leurs réglages ou leur chat). Au centre :
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
@@ -360,27 +360,6 @@ export function RapportsAgents({ id, nb, lance = null, liste = null }) {
         );
       })}
     </div>
-  );
-}
-
-// Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
-function LiensVariante({ v }) {
-  const q = encodeURIComponent(v.nom);
-  const dom = v.lien ? v.lien.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "";
-  return (
-    <span className="rg__varliens">
-      {v.lien && (
-        <a href={v.lien} target="_blank" rel="noopener noreferrer" title={v.lien}>
-          🔗 {dom}
-        </a>
-      )}
-      <a href={`https://www.google.com/search?q=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Google">
-        🔎 Google
-      </a>
-      <a href={`https://www.amazon.com/s?k=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Amazon">
-        Amazon
-      </a>
-    </span>
   );
 }
 

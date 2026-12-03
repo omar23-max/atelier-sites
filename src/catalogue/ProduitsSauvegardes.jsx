@@ -7,6 +7,27 @@ import { Markdown } from "../mirror-pub-ui.jsx";
 
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+// Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
+export function LiensVariante({ v }) {
+  const q = encodeURIComponent(v.nom);
+  const dom = v.lien ? v.lien.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "";
+  return (
+    <span className="rg__varliens">
+      {v.lien && (
+        <a href={v.lien} target="_blank" rel="noopener noreferrer" title={v.lien}>
+          🔗 {dom}
+        </a>
+      )}
+      <a href={`https://www.google.com/search?q=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Google">
+        🔎 Google
+      </a>
+      <a href={`https://www.amazon.com/s?k=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Amazon">
+        Amazon
+      </a>
+    </span>
+  );
+}
+
 const date = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`);
 
@@ -73,9 +94,11 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     setOccupe(false);
     setMsg(r.error ? `⚠ ${r.error}` : `✓ ${r.n ?? 0} produit(s) ajouté(s) à la grille (Mes produits)${deja ? ` · ${deja} déjà dans la grille` : ""}.`);
   }
+  const [cands, setCands] = useState(() => new Map());
   async function charger() {
     try {
       const d = await fetch("/api/candidats").then((r) => r.json());
+      setCands(new Map((d.candidats ?? []).map((c) => [c.id, c])));
       // Un produit, un seul endroit (2026-12-03) : s il a aussi une fiche dans Produits à lancer,
       // sa fiche « à valider » ne s affiche plus (priorité à Produits à lancer).
       const aLancerIds = new Set((d.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
@@ -170,7 +193,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
         ) : null,
       )}
       {ouvert && liste?.find((x) => x.id === ouvert) && (
-        <Fiche x={liste.find((x) => x.id === ouvert)} wl={wl} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
+        <Fiche x={liste.find((x) => x.id === ouvert)} cand={cands.get(liste.find((x) => x.id === ouvert)?.source?.candidat)} wl={wl} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
       )}
     </section>
   );
@@ -220,6 +243,66 @@ export async function candidatPour(x) {
   if (r.error || !r.id) throw new Error(r.error ?? "Ajout impossible");
   await post({ action: "modifierSauve", sid: x.id, candidat: r.id });
   return r.id;
+}
+
+// Avis des agents et variantes suggérées, dans la fiche du dossier (2026-12-03) : le produit
+// n'est plus dans la grille, ses infos de grille s'affichent ici.
+const VERDICTS = { "feu vert": "is-vert", "à surveiller": "is-orange", "écarté": "is-rouge" };
+function AvisEtVariantes({ c, onChange }) {
+  const [err, setErr] = useState(null);
+  const analyses = [...(c.analyses ?? [])].reverse();
+  const variantes = c.variantes ?? [];
+  if (!analyses.length && !variantes.length) return null;
+  async function variante(faire, i, v) {
+    setErr(null);
+    const r = await post({ action: "variante", faire, id: c.id, index: i, nom: v.nom, parentNom: c.nom });
+    if (r.error) return setErr(r.error);
+    onChange();
+  }
+  return (
+    <section className="psf-carte psf-avis">
+      {analyses.length > 0 && (
+        <>
+          <h3>Avis des agents</h3>
+          <ul className="psf-avis__liste">
+            {analyses.map((a, i) => (
+              <li key={i}>
+                <b>{a.agent}</b> <span className="psf-avis__date">{date(a.le)}</span>{" "}
+                {a.verdict ? <span className={`psf-avis__verdict ${VERDICTS[a.verdict] ?? ""}`}>{a.verdict}</span> : <span className="psf-avis__date">pas d'avis tranché</span>}
+                {a.score != null ? <b> {a.score}/10</b> : null}
+                {a.marche ? <span className="psf-avis__date"> · marché {a.marche}</span> : null}
+                {a.resume ? <p>{a.resume}</p> : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {variantes.length > 0 && (
+        <>
+          <h3>Variantes suggérées <small>({variantes.length})</small></h3>
+          <div className="psf-variantes">
+            {variantes.map((v, i) => (
+              <div key={`${v.nom}-${i}`} className="psf-variante">
+                <b>{v.nom}</b>
+                <small>idée de {v.agent} · {date(v.le)}</small>
+                {v.notes && <p>{v.notes}</p>}
+                <LiensVariante v={v} />
+                <span className="psf-variante__btns">
+                  <button type="button" className="psf-lien" onClick={() => variante("produit", i, v)} title="La variante devient un produit de la grille (Mes produits), pour la creuser à son tour">
+                    En faire un produit de la grille
+                  </button>
+                  <button type="button" className="psf-lien psf-lien--gris" onClick={() => variante("retirer", i, v)} title="Retirer cette variante">
+                    Retirer
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {err && <p className="psf-msg">⚠ {err}</p>}
+    </section>
+  );
 }
 
 // « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
@@ -446,7 +529,7 @@ function lireTeemdrop(info) {
 
 // Fiche complète d'un produit sauvegardé (2026-12-01) : tout le détail, les
 // recherches faites (Claude, WinningHunter, agents) et les suites possibles.
-function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
+function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const [recherche, setRecherche] = useState(x.recherche ?? "");
   const [editRech, setEditRech] = useState(false);
@@ -597,13 +680,6 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                 {libelleRetour(x)}
               </button>
             )}
-            {x.source?.candidat ? (
-              onGrille && (
-                <button type="button" className="psf-btn" onClick={() => onGrille(x.source.candidat)} title="Sa fiche dans la grille : avis des agents, variantes…">
-                  ▦ Sa fiche dans la grille
-                </button>
-              )
-            ) : null}
             <button type="button" className="psf-btn is-danger" onClick={supprimer}>
               Supprimer
             </button>
@@ -714,6 +790,8 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
               </div>
             )}
           </section>
+
+          {cand && <AvisEtVariantes c={cand} onChange={onChange} />}
 
           <div className="psf-carte psf-fichiers">
             {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} />}
