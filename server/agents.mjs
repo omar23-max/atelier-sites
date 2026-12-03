@@ -16,6 +16,8 @@ const ORIGIN = "https://app.whitelabeler.ai";
 export async function agentsRoute(req, res, parts, { root, readBody, json }) {
   const dir = join(root, "agents", "whitelabeler");
   const indexFile = join(dir, "index.json");
+  // Validation d'un produit par plusieurs agents, l'un après l'autre (2026-12-03).
+  if (parts[1] === "validation") return (await import("./validation.mjs")).validationRoute(req, res, parts, { root, readBody, json, port: req.socket.localPort });
   const readIndex = async () => {
     try {
       return JSON.parse(await readFile(indexFile, "utf8"));

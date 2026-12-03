@@ -238,6 +238,124 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
   );
 }
 
+// Validation par plusieurs agents (2026-12-03) : cases à cocher, coût estimé, file
+// d'attente sur le serveur (un agent après l'autre), avancement affiché ici.
+const COUT_AGENT = [1, 1.6]; // $ par réponse d'agent (WinningHunter + web), mesuré le 2026-11-25
+const PAR_DEFAUT = ["whitelabeler-product-validator-v-1", "whitelabeler-niche-analyser-v-1"];
+const nomCourt = (t) => t.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "").replace(/\s+V\.?\d+$/, "");
+function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, onFini }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [choix, setChoix] = useState(() => {
+    try {
+      const m = JSON.parse(localStorage.getItem("atl-validation-agents") ?? "null");
+      if (Array.isArray(m) && m.length) return new Set(m);
+    } catch {}
+    return new Set(PAR_DEFAUT.filter((s) => agentsChat.some((a) => a.slug === s)));
+  });
+  const [etat, setEtat] = useState(null);
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const cand = x.source?.candidat;
+  const enCours = etat?.statut === "en cours";
+  const nbFaits = (etat?.agents ?? []).filter((a) => a.statut === "fait").length;
+  // Avancement : relu toutes les 5 s tant que la file tourne.
+  useEffect(() => {
+    if (!cand) return;
+    let fini = false;
+    const lire = () =>
+      fetch(`/api/agents/validation/${cand}`)
+        .then((r) => r.json())
+        .then((e) => !fini && setEtat(e?.agents?.length ? e : null))
+        .catch(() => {});
+    lire();
+    const t = setInterval(lire, 5000);
+    return () => ((fini = true), clearInterval(t));
+  }, [cand]);
+  useEffect(() => {
+    if (nbFaits) onFini?.();
+  }, [nbFaits]);
+  const cocher = (slug) =>
+    setChoix((c) => {
+      const n = new Set(c);
+      n.has(slug) ? n.delete(slug) : n.add(slug);
+      localStorage.setItem("atl-validation-agents", JSON.stringify([...n]));
+      return n;
+    });
+  const n = choix.size;
+  const euros = (v) => v.toLocaleString("fr-CA", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $`;
+  async function lancer() {
+    setErr(null);
+    if (!n) return setErr("Coche au moins un agent.");
+    if (!window.confirm(`Lancer la validation de « ${x.nom} » par ${n} agent(s), l'un après l'autre ?\nCoût estimé : environ ${cout} (ChatGPT + crédits WinningHunter).`)) return;
+    setBusy(true);
+    const id = await assurerCandidat();
+    if (!id) return setBusy(false);
+    const agents = agentsChat.filter((a) => choix.has(a.slug)).map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, x) }));
+    const r = await fetch("/api/agents/validation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: id, marche: "CA+US", agents }) })
+      .then((y) => y.json())
+      .catch(() => ({ error: "Échec" }));
+    setBusy(false);
+    if (r.error) return setErr(r.error);
+    setEtat(r);
+    setOuvert(false);
+    onFini?.();
+  }
+  const ICONE = { "en attente": "⏳", "en cours": "🔄", fait: "✅", erreur: "⚠", interrompu: "⏹" };
+  return (
+    <div className="psf-multi">
+      <div className="psf-multi__ligne">
+        <div className="psf-multi__choix">
+          <button type="button" className="psf-multi__bouton" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert} disabled={enCours}>
+            {n ? `${n} agent${n > 1 ? "s" : ""} : ${agentsChat.filter((a) => choix.has(a.slug)).map((a) => nomCourt(a.titre)).join(", ")}` : "Choisir les agents"} <span aria-hidden="true">▾</span>
+          </button>
+          {ouvert && (
+            <div className="psf-multi__liste" role="group" aria-label="Agents de validation">
+              {agentsChat.map((a) => (
+                <label key={a.slug}>
+                  <input type="checkbox" checked={choix.has(a.slug)} onChange={() => cocher(a.slug)} />
+                  <span>
+                    <b>{nomCourt(a.titre)}</b>
+                    {a.accroche ? <small>{a.accroche}</small> : null}
+                  </span>
+                </label>
+              ))}
+              <p className="psf-multi__note">Chaque agent coûte environ 1 à 1,60 $ (WinningHunter + web). Ils passent l'un après l'autre, 1 à 2 minutes chacun.</p>
+            </div>
+          )}
+        </div>
+        <button type="button" className="psf-btn is-primaire" disabled={busy || enCours || !n} onClick={lancer}>
+          {enCours ? "Validation en cours…" : busy ? "…" : `▶ Lancer la validation (${n})`}
+        </button>
+      </div>
+      {!enCours && n > 0 && <p className="psf-multi__cout">Coût estimé : environ {cout}</p>}
+      {err && <p className="psf-msg">⚠ {err}</p>}
+      {etat?.agents?.length > 0 && (
+        <div className="psf-multi__suivi">
+          <p className="psf-multi__titre">
+            {etat.statut === "en cours" ? "Validation en cours" : etat.statut === "interrompue" ? "Validation interrompue (serveur redémarré)" : "Dernière validation"} · {date(etat.le)}
+            {etat.statut === "en cours" ? <small> : tu peux fermer la fiche, elle continue.</small> : null}
+          </p>
+          <ul>
+            {etat.agents.map((a) => (
+              <li key={a.slug} className={`is-${a.statut.replace(" ", "-")}`}>
+                <span>
+                  {ICONE[a.statut] ?? "•"} <b>{a.titre}</b> <small>{a.statut}{a.erreur ? ` : ${a.erreur}` : ""}</small>
+                </span>
+                {a.statut === "fait" && onDiscuter && (
+                  <button type="button" className="psf-lien" onClick={() => onDiscuter(a.slug, { id: cand, nom: x.nom })}>
+                    Voir la réponse →
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Fiche (2026-12-03) : un chiffre relevé → valeur, précision, tendance.
 function decouperChiffre(v) {
   const t = String(v ?? "").trim();
@@ -272,18 +390,24 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
   }, [onFermer]);
   // Valider avec un agent (2026-12-02) : le produit entre dans la grille (Mes produits),
   // relié à cette fiche, puis la discussion s'ouvre ; ses rapports restent joints ici.
-  async function validerAvec() {
+  const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
+  // Le produit doit exister dans la grille (Mes produits) pour parler aux agents : créé et relié au besoin.
+  async function assurerCandidat() {
     let id = x.source?.candidat;
     if (!id) {
       // Les chiffres relevés partent avec le produit : l'agent les lit dans sa fiche.
       const chiffres = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
       const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", chiffres ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${chiffres}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
-      if (r.error || !r.id) return setMsg(`⚠ ${r.error ?? "Ajout impossible"}`);
+      if (r.error || !r.id) return setMsg(`⚠ ${r.error ?? "Ajout impossible"}`), null;
       id = r.id;
       await post({ action: "modifierSauve", sid: x.id, candidat: id });
       onChange();
     }
-    onDiscuter(agent, { id, nom: x.nom }, messageAgent(agent, x));
+    return id;
+  }
+  async function validerAvec() {
+    const id = await assurerCandidat();
+    if (id) onDiscuter(agent, { id, nom: x.nom }, messageAgent(agent, x));
   }
   async function deplacer() {
     await post({ action: "modifierSauve", sid: x.id, dossier: "lancer" });
@@ -354,8 +478,9 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
         </header>
 
         <div className="psf-actions">
+          {agentsUtiles && <ValidationAgents x={x} agentsChat={agentsChat} assurerCandidat={assurerCandidat} onDiscuter={onDiscuter} onFini={() => (onChange(), setVersionFichiers((v) => v + 1))} />}
           {agentsUtiles && (
-            <div className="psf-valider">
+            <div className="psf-valider psf-valider--un">
               <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
                 {agentsChat.map((a) => (
                   <option key={a.slug} value={a.slug}>
@@ -364,7 +489,7 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                 ))}
               </select>
               <button type="button" className="psf-btn is-primaire" onClick={validerAvec} title={wl ? "Le produit entre dans la grille, relié à cette fiche, et la discussion avec l'agent s'ouvre (message prêt)" : "Discussion avec l'agent, message prêt"}>
-                💬 {wl ? "Valider avec cet agent" : "Discuter de ce produit"}
+                💬 Discuter avec un seul agent
               </button>
             </div>
           )}
@@ -511,7 +636,7 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
           </section>
 
           <div className="psf-carte psf-fichiers">
-            {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints id={x.source.candidat} />}
+            {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} />}
             <FichiersJoints id={x.id} />
           </div>
 
