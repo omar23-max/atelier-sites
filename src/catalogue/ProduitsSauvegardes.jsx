@@ -211,6 +211,17 @@ async function remettreGrille(x) {
   return post({ action: "retirerSauve", sid: x.id });
 }
 
+// Produit d'un dossier choisi dans une discussion (2026-12-03) : il lui faut une case (cachée)
+// dans la grille pour que l'agent reçoive sa fiche ; créée et reliée au besoin.
+export async function candidatPour(x) {
+  if (/^[pm]-/.test(x.source?.candidat ?? "")) return x.source.candidat;
+  const chiffres = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
+  const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", chiffres ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${chiffres}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
+  if (r.error || !r.id) throw new Error(r.error ?? "Ajout impossible");
+  await post({ action: "modifierSauve", sid: x.id, candidat: r.id });
+  return r.id;
+}
+
 // « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
 // (ou en choisit un) ; la fiche entière part dans ses Fondations.
 function EnvoyerProjet({ x, onFait, compact = false }) {

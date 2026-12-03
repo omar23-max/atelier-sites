@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { RechercheGrille, RangerReponse, CollerAvis, televerser } from "./RechercheGrille.jsx";
-import { ProduitsSauvegardes, SauverLigne } from "./ProduitsSauvegardes.jsx";
+import { ProduitsSauvegardes, SauverLigne, candidatPour, messageAgent } from "./ProduitsSauvegardes.jsx";
 
 // Les pages Whitelabeler (cadre isolé) restaient blanches jusqu'au premier
 // redimensionnement du cadre. On le provoque quelques fois après leur arrivée
@@ -121,8 +121,13 @@ export function AgentsArmy({ espace = null }) {
   function choisir(slug, cible = null) {
     setCandidatChat(null);
     setCibleOmar(cible);
+    // Entrée unique (2026-12-03) : dans la Recherche, le menu de gauche ouvre la discussion de
+    // l'agent, comme sa carte en haut de la grille (la présentation reste à un clic).
+    const chat = Boolean(espace) && !/^__/.test(slug ?? "") && Boolean(data?.agents?.find((a) => a.slug === slug && !a.omar && a.consigne));
+    if (chat) vueVoulue.current = "chat";
+    if (chat && slug === cur) setVue("chat");
     setCur(slug);
-    memoriser(slug, null, false, cible);
+    memoriser(slug, null, chat, cible);
   }
   useRelanceCadre(cadre, html && vue === "presentation" ? cur + html.length : null);
   const [consigne, setConsigne] = useState(null);
@@ -242,7 +247,7 @@ export function AgentsArmy({ espace = null }) {
               </div>
             </header>
             {vue === "chat" ? (
-              <AgentChat key={`${agent.slug}|${candidatChat?.id ?? ""}`} agent={agent} recherche={Boolean(espace)} candidat={candidatChat} onGrille={() => choisir("__grille")} />
+              <AgentChat key={`${agent.slug}|${candidatChat?.id ?? ""}`} agent={agent} recherche={Boolean(espace)} candidat={candidatChat} onGrille={() => choisir("__grille")} onProduit={(c, message) => discuter(agent.slug, c, message)} />
             ) : vue === "consigne" ? (
               <div className="cat-army__cons">
                 <div className="cat-army__consbar">
@@ -289,9 +294,10 @@ export function AgentsArmy({ espace = null }) {
 // ---- Lancer l'agent (2026-11-22) : conversation dans l'atelier ----
 // L'IA choisie (ChatGPT ou Claude) suit la consigne de l'agent, avec les
 // Fondations du projet choisi, les photos jointes et la recherche web.
-function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
+function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProduit = null }) {
   const [projets, setProjets] = useState([]);
-  const [projetChoisi, setProjet] = useState(() => localStorage.getItem("atl-agents-projet") ?? "");
+  // 1) Depuis la Recherche, aucun projet d'office (2026-12-03) : on travaille sur un produit.
+  const [projetChoisi, setProjet] = useState(() => (recherche ? "" : localStorage.getItem("atl-agents-projet") ?? ""));
   // Conversation sur un produit de la grille : pas de projet, la fiche du produit à la place.
   const projet = candidat ? candidat.projet ?? "" : projetChoisi;
   const [moteur, setMoteur] = useState(() => localStorage.getItem("atl-agents-moteur") ?? "chatgpt");
@@ -336,11 +342,52 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         const p = d?.root?.props?.projet;
-        if (p && !candidat) setProjet(p);
+        if (p && !candidat && !recherche) setProjet(p);
       })
       .catch(() => {});
   }, []);
-  useEffect(() => localStorage.setItem("atl-agents-projet", projetChoisi), [projetChoisi]);
+  useEffect(() => {
+    if (!recherche) localStorage.setItem("atl-agents-projet", projetChoisi);
+  }, [projetChoisi]);
+  // 3) Choix du produit à étudier (2026-12-03), quand la discussion s'ouvre sans produit.
+  const [produits, setProduits] = useState(null);
+  const [choixProduit, setChoixProduit] = useState("");
+  const [errProduit, setErrProduit] = useState(null);
+  useEffect(() => {
+    if (!recherche || candidat) return;
+    fetch("/api/candidats")
+      .then((r) => r.json())
+      .then((d) => {
+        const S = d.sauvegardes ?? [];
+        const ailleurs = new Set(S.map((x) => x.source?.candidat).filter(Boolean));
+        const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict === "écarté");
+        setProduits({
+          aLancer: S.filter((x) => !x.dossier && !x.ecarte),
+          wl: S.filter((x) => x.dossier === "whitelabeler" && !x.ecarte).sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
+          grille: (d.candidats ?? []).filter((c) => !ailleurs.has(c.id) && !ecarte(c)),
+        });
+      })
+      .catch(() => setProduits({ aLancer: [], wl: [], grille: [] }));
+  }, []);
+  async function choisirProduit(v) {
+    setChoixProduit(v);
+    setErrProduit(null);
+    if (!v || !onProduit || !produits) return;
+    try {
+      const [type, id] = [v.slice(0, 1), v.slice(2)];
+      if (type === "c") {
+        const c = produits.grille.find((y) => y.id === id);
+        if (c) onProduit(c, messageAgent(agent.slug, c));
+      } else {
+        const x = [...produits.aLancer, ...produits.wl].find((y) => y.id === id);
+        if (!x) return;
+        const cid = await candidatPour(x);
+        onProduit({ id: cid, nom: x.nom }, messageAgent(agent.slug, x));
+      }
+    } catch (e) {
+      setErrProduit(e.message);
+    }
+  }
   useEffect(() => localStorage.setItem("atl-agents-moteur", moteur), [moteur]);
   // Audit F21 : une réponse arrivée après un changement d'agent ou de projet est ignorée.
   const selection = useRef("");
@@ -441,6 +488,39 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille }) {
           <button type="button" className="cat-link" onClick={onGrille}>
             ← Retour à la grille
           </button>
+        </div>
+      )}
+      {recherche && !candidat && (
+        <div className="cat-chat__choixproduit">
+          <label>
+            <b>Produit à étudier</b>
+            <select value={choixProduit} onChange={(e) => choisirProduit(e.target.value)} disabled={!produits}>
+              <option value="">{produits ? "— Choisis un produit (l'agent recevra sa fiche, message prêt) —" : "Chargement des produits…"}</option>
+              {produits?.aLancer.length > 0 && (
+                <optgroup label="📁 Produits à lancer">
+                  {produits.aLancer.map((x) => (
+                    <option key={x.id} value={`s:${x.id}`}>{x.nom}</option>
+                  ))}
+                </optgroup>
+              )}
+              {produits?.wl.length > 0 && (
+                <optgroup label="📁 Produits Whitelabeler à valider">
+                  {produits.wl.map((x) => (
+                    <option key={x.id} value={`s:${x.id}`}>{x.nom}{typeof x.score === "number" ? ` · ${x.score}/10` : ""}</option>
+                  ))}
+                </optgroup>
+              )}
+              {produits?.grille.length > 0 && (
+                <optgroup label="📁 Résultats en grille">
+                  {produits.grille.map((c) => (
+                    <option key={c.id} value={`c:${c.id}`}>{c.nom}</option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+          <span className="cat-muted">Ou écris directement à l'agent ci-dessous, sans produit (recherche libre, nouvelles idées…).</span>
+          {errProduit && <span className="cat-error">⚠ {errProduit}</span>}
         </div>
       )}
       <div className="cat-chat__opts">
