@@ -39,21 +39,26 @@ const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict ==
 
 export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }) {
   const [data, setData] = useState(null);
-  // Produits à lancer (2026-12-01) : ids de la grille déjà copiés dans le sous-dossier.
-  const sauves = new Set((data?.sauvegardes ?? []).map((x) => x.source?.candidat).filter(Boolean));
   const validations = useValidations();
   // Produits à lancer (2026-12-03) : un produit rangé dans « Produits à lancer » quitte la grille
   // (il n est pas supprimé : sa discussion et ses rapports restent liés à sa fiche du dossier).
   const aLancer = new Set((data?.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
+  // L étoile n est jaune que pour « Produits à lancer » (un produit « à valider » relié à la grille ne l allume plus).
+  const sauves = aLancer;
   const grille = (data?.candidats ?? []).filter((c) => !aLancer.has(c.id));
   async function basculerSauve(c) {
+    // Étoile = « ranger dans Produits à lancer » : s il a déjà une fiche dans un autre dossier
+    // (Whitelabeler à valider), elle y est déplacée ; sinon une fiche est créée.
+    const autre = (data?.sauvegardes ?? []).find((x) => x.source?.candidat === c.id);
     const body = sauves.has(c.id)
       ? { action: "retirerSauve", candidat: c.id }
-      : {
-          action: "sauver",
-          produit: { nom: c.nom, image: c.image, lien: c.lien, verdict: c.verdict, mesures: c.mesures, notes: c.notes },
-          source: { type: "grille", candidat: c.id, agent: c.agentTitre || c.agent || (c.sources ?? []).map((s) => s.titre).filter((x, i, t) => t.indexOf(x) === i).join(" + ") },
-        };
+      : autre
+        ? { action: "modifierSauve", sid: autre.id, dossier: "lancer" }
+        : {
+            action: "sauver",
+            produit: { nom: c.nom, image: c.image, lien: c.lien, verdict: c.verdict, mesures: c.mesures, notes: c.notes },
+            source: { type: "grille", candidat: c.id, agent: c.agentTitre || c.agent || (c.sources ?? []).map((s) => s.titre).filter((x, i, t) => t.indexOf(x) === i).join(" + ") },
+          };
     await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     await charger();
   }
@@ -61,6 +66,15 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const [filtre, setFiltre] = useState("tous");
   const [tri, setTri] = useState("verdict");
   const [sel, setSel] = useState(() => sessionStorage.getItem("atl-grille-sel"));
+  // Produit passé dans « Produits à lancer » (2026-12-03) : sa fiche se ferme dans la grille, avec un message.
+  const [info, setInfo] = useState(null);
+  useEffect(() => {
+    if (!sel || !aLancer.has(sel)) return;
+    const nom = (data?.candidats ?? []).find((c) => c.id === sel)?.nom ?? "Le produit";
+    setSel(null);
+    sessionStorage.removeItem("atl-grille-sel");
+    setInfo(`✓ « ${nom} » est rangé dans 📁 Produits à lancer : il quitte la grille. Tu le retrouves dans ce dossier (menu de gauche).`);
+  }, [data, sel]);
   // Cases à cocher sur les cartes (2026-11-27) : écarter ou supprimer plusieurs résultats.
   const [coches, setCoches] = useState(() => new Set());
   const [occupe, setOccupe] = useState(false);
@@ -183,6 +197,14 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
         </select>
       </div>
       {err && <p className="cat-flash is-error">⚠ {err}</p>}
+      {info && (
+        <p className="cat-flash rg__info" role="status">
+          {info}{" "}
+          <button type="button" className="cat-link" onClick={() => setInfo(null)}>
+            OK
+          </button>
+        </p>
+      )}
 
       {coches.size > 0 && (
         <div className="rg__lot" role="toolbar" aria-label="Résultats cochés">
