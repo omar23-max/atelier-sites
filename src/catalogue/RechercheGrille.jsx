@@ -286,7 +286,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
           }}
         />
       ) : cur ? (
-        <Detail key={cur.id} c={cur} agentsChat={agentsChat} onDiscuter={onDiscuter} onOuvrir={onOuvrir} recharger={charger} onRetire={() => (setSel(null), charger())} />
+        <Detail key={cur.id} c={cur} origine={(data?.sauvegardes ?? []).find((x) => x.source?.candidat === cur.id && x.source?.type !== "grille") ?? null} agentsChat={agentsChat} onDiscuter={onDiscuter} onOuvrir={onOuvrir} recharger={charger} onRetire={() => (setSel(null), charger())} />
       ) : (
         <p className="cat-muted rg__aide">Clique sur une cellule pour voir son détail.</p>
       )}
@@ -478,7 +478,7 @@ function FormProduit({ c = null, onFini }) {
   );
 }
 
-function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
+function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
   const moi = c.id.startsWith("m-");
   const [edit, setEdit] = useState(false);
   // « Discuter de ce produit » : les 3 agents d'analyse seulement (Winning
@@ -511,8 +511,20 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
         <div>
           <h3>{c.nom}</h3>
           <p className="cat-muted">
-            {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : "Proposé par toi") : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source{" "}
-            {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"}
+            {/* Origine réelle (2026-12-03) : un produit ajouté à la grille pour être validé depuis un dossier
+                garde la source de sa fiche (Whitelabeler, Claude, WinningHunter…), pas « Proposé par toi ». */}
+            {origine && moi && !c.agent ? (
+              <>
+                Venu de {origine.source?.agent || "Whitelabeler"}
+                {origine.dossier === "whitelabeler" ? " · dossier Produits Whitelabeler à valider" : " · dossier Produits à lancer"} · source{" "}
+                {/whitelabeler/i.test(origine.source?.agent ?? "") || origine.dossier === "whitelabeler" ? "[Whitelabeler]" : "[" + (origine.source?.type === "claude" ? "Claude" : origine.source?.type === "winninghunter" ? "WH" : "fiche") + "]"}
+              </>
+            ) : (
+              <>
+                {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : "Proposé par toi") : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source{" "}
+                {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"}
+              </>
+            )}
           </p>
         </div>
         <span className="rg__dhead-droite">
