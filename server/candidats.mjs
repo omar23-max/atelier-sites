@@ -438,6 +438,33 @@ export async function enregistrerRapport(root, c, { texte, slug, marche, sources
   if (c.lance && existsSync(join(root, "projets", `${c.lance}.json`))) await lierRapportsProjet(c.lance, c.id, [{ fichier, agent, le }]);
   return fichier;
 }
+// Discussion d'un agent sur un PROJET (2026-12-02) : chaque réponse complète est gardée
+// en fichier projets-rapports/<projet>/<date>-<agent>.md et rejoint les « Rapports
+// complets des agents » des Fondations (comme les rapports de « Préparer »).
+export async function enregistrerRapportProjet(root, projet, { texte, slug, marche, sources = [], moteur = "chatgpt", le = new Date().toISOString() }) {
+  if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet ?? "") || !existsSync(join(root, "projets", `${projet}.json`))) return null;
+  if (String(texte ?? "").trim().length < 1500) return null;
+  const { mkdir: mk, writeFile: wf } = await import("node:fs/promises");
+  const dir = join(root, "projets-rapports", projet);
+  await mk(dir, { recursive: true });
+  const fichier = `${le.slice(0, 19).replace(/:/g, "-")}-${slug}.md`;
+  if (existsSync(join(dir, fichier))) return fichier;
+  const agent = TITRES_CHAT[slug] ?? slug;
+  await wf(
+    join(dir, fichier),
+    [`# ${agent} — discussion du projet ${projet}`, "", `Rapport complet de l'agent, ${le.slice(0, 10)}${marche ? ` · marché ${marche}` : ""} · ${moteur === "claude" ? "Claude" : "ChatGPT"}`, "Observations et estimations d'un agent : à vérifier, pas des preuves pour le produit.", "", "---", "", String(texte).trim(), ...(sources?.length ? ["", "## Sources", ...sources.map((s) => `- ${s.titre || s.url} : ${s.url}`)] : []), ""].join("\n"),
+    "utf8",
+  );
+  const { muterProjet } = await import("./commun.mjs");
+  await muterProjet(projet, (pj) => {
+    pj.fondations = pj.fondations ?? {};
+    pj.fondations.reponses = pj.fondations.reponses ?? {};
+    const l = pj.fondations.reponses.rapportsAgents ?? [];
+    if (!l.some((x) => x.projet === projet && x.fichier === fichier)) l.push({ id: `r-${projet}-${fichier}`.slice(0, 150), projet, fichier, agent: `${agent} (discussion)`, le });
+    pj.fondations.reponses.rapportsAgents = l;
+  });
+  return fichier;
+}
 export async function listerRapports(root, id) {
   const dir = dossierRapports(root, id);
   if (!existsSync(dir)) return [];

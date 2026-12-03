@@ -314,7 +314,11 @@ async function runAgent(root, slug, consFile, convFile, save, projet, web, moteu
     const instructions = (await readFile(consFile, "utf8")) + ADAPTER + (await projectContext(root, projet)) + fiche + consigneMarche;
     // Après la réponse : la cellule du produit est mise à jour (avis, idées de produits).
     const suivre = async (texte, sources = []) => {
-      if (!opts.suivi) return undefined;
+      if (!opts.suivi) {
+        // Discussion sur un projet : la réponse complète est gardée en fichier (Fondations).
+        if (projet) await (await import("./candidats.mjs")).enregistrerRapportProjet(root, projet, { texte, slug, marche: opts.marche, sources, moteur }).catch(() => {});
+        return undefined;
+      }
       try {
         return await (await import("./candidats.mjs")).suivreAnalyse(root, opts.suivi, texte, slug, opts.marche, { sources, moteur });
       } catch (e) {

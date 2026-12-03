@@ -234,7 +234,7 @@ export async function preparerRoute(req, res, parts, { root, readBody, json }) {
   if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet ?? "") || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
   const dir = join(root, "projets-rapports", projet);
   if (req.method === "GET" && parts[2] === "rapport") {
-    if (!/^[0-9T-]+-[a-z]+\.md$/.test(parts[3] ?? "") || !existsSync(join(dir, parts[3]))) return json(res, 404, { error: "Rapport introuvable." });
+    if (!/^[0-9T-]+-[a-z0-9-]+\.md$/.test(parts[3] ?? "") || !existsSync(join(dir, parts[3]))) return json(res, 404, { error: "Rapport introuvable." });
     res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", ...(new URL(req.url, "http://x").searchParams.has("telecharger") ? { "Content-Disposition": `attachment; filename="${parts[3]}"` } : {}) });
     return res.end(await readFile(join(dir, parts[3]), "utf8"));
   }
