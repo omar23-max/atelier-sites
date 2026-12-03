@@ -238,6 +238,24 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
   );
 }
 
+// Fiche (2026-12-03) : un chiffre relevé → valeur, précision, tendance.
+function decouperChiffre(v) {
+  const t = String(v ?? "").trim();
+  const tm = t.match(/[▲▼]\s*[\d.,]+\s*%\s*\w*/);
+  const tendance = tm ? tm[0].replace(/1mo$/, "sur 1 mois") : "";
+  let reste = tm ? t.replace(tm[0], "").trim() : t;
+  const tp = reste.match(/^([\d.]+\s*\/\s*5)\s*(.*)$/);
+  if (tp) return { val: tp[1], sous: tp[2].replace(/reviews?/, "avis"), tendance };
+  const p = reste.match(/^(.*?)\s*\((.*)\)$/);
+  if (p) return { val: p[1], sous: p[2].replace(" to ", " à "), tendance };
+  if (/^[–-]\s*No reviews yet/i.test(reste)) return { val: "–", sous: "pas encore d'avis", tendance };
+  return { val: reste, sous: "", tendance };
+}
+function lireTeemdrop(info) {
+  const m = String(info ?? "").match(/^(.*?)\s*:\s*([\d.]+)\s*\$ l'unité,\s*([\d.]+)\s*\$ livré aux États-Unis(?:,\s*marge\s*(\d+)\s*%)?/);
+  return m ? { nom: m[1], unite: m[2], livre: m[3], marge: m[4] ?? null } : null;
+}
+
 // Fiche complète d'un produit sauvegardé (2026-12-01) : tout le détail, les
 // recherches faites (Claude, WinningHunter, agents) et les suites possibles.
 function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
@@ -282,156 +300,188 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
     const r = await post({ action: "ajouterProduits", items: [{ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }], agent: "Produits à lancer" });
     setMsg(r.error ? `⚠ ${r.error}` : "✓ Ajouté à la grille (Mes produits) : tu peux l'y faire analyser par les agents.");
   }
+  // Chiffres en cartes (comme la page Whitelabeler) + le reste en tableau.
+  const KPI = [
+    ["Ventes estimées (30 j)", "Ventes estimées · 30 j"],
+    ["Visites / mois", "Visites / mois"],
+    ["Pubs actives", "Pubs actives"],
+    ["Trustpilot", "Trustpilot"],
+  ];
+  const mes = new Map((x.mesures ?? []).map(([k, v]) => [k, v]));
+  const cartes = KPI.filter(([k]) => mes.has(k)).map(([k, l]) => ({ label: l, ...decouperChiffre(mes.get(k)) }));
+  const masques = new Set([...KPI.map(([k]) => k), "Score prometteur", "Prix", "Teemdrop"]);
+  const autres = (x.mesures ?? []).filter(([k]) => !(cartes.length && masques.has(k)));
+  const teem = lireTeemdrop(x.teemdropInfo);
+  const agentsUtiles = (x.source?.candidat || wl) && onDiscuter && agentsChat.length > 0;
   return (
     <div className="ps-fiche" onMouseDown={(e) => e.target === e.currentTarget && onFermer()}>
-      <div className="ps-fiche__panneau" role="dialog" aria-label={`Fiche « ${x.nom} »`}>
-        <header className="ps-fiche__tete">
-          <div>
-            <h3>{x.nom}</h3>
-            <p className="ps__meta">
-              <span className={`ps__src is-${x.source?.type ?? "autre"}`}>{SOURCES[x.source?.type] ?? "Autre"}</span>
-              {x.source?.agent ? <span className="cat-muted"> {x.source.agent}</span> : null}
-              <span className="cat-muted"> · sauvegardé le {date(x.le)}</span>
+      <div className="ps-fiche__panneau psf" role="dialog" aria-label={`Fiche « ${x.nom} »`}>
+        <header className="psf-tete">
+          <div className="psf-img">{x.image ? <img src={x.image} alt="" /> : <span>📦</span>}</div>
+          <div className="psf-titre">
+            <h2>{x.nom}</h2>
+            <p className="psf-boutique">
+              {x.boutique || (lien ? lien.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "")}
+              {mes.get("Niche") ? <span className="psf-chip">{mes.get("Niche")}</span> : null}
+            </p>
+            <div className="psf-prixligne">
+              {x.prix && <span className="psf-prix">{x.prix}</span>}
+              {typeof x.score === "number" && <span className={`psf-score${x.score >= 8.5 ? " is-haut" : x.score >= 7 ? " is-moyen" : ""}`}>Score {x.score} / 10</span>}
+              {x.prometteur && <span className="psf-chip is-top">⭐ Parmi les plus prometteurs</span>}
+              {x.verdict && <span className="psf-chip">{x.verdict}</span>}
+              {x.ecarte && <span className="psf-chip is-off">Écarté</span>}
+            </div>
+            <div className="psf-liens">
+              {lien && (
+                <a href={lien} target="_blank" rel="noreferrer noopener">
+                  Voir la page produit ↗
+                </a>
+              )}
+              {x.boutique && (
+                <a href={`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&media_type=all&q=%22${encodeURIComponent(x.boutique)}%22&search_type=keyword_exact_phrase`} target="_blank" rel="noreferrer noopener">
+                  Pubs des concurrents ↗
+                </a>
+              )}
+            </div>
+            <p className="psf-source">
+              {SOURCES[x.source?.type] ?? "Autre"}
+              {x.source?.agent ? ` · ${x.source.agent}` : ""} · sauvegardé le {date(x.le)}
             </p>
           </div>
-          <button type="button" className="cat-close" onClick={onFermer} aria-label="Fermer">
+          <button type="button" className="psf-fermer" onClick={onFermer} aria-label="Fermer">
             ×
           </button>
         </header>
-        <div className="ps-fiche__corps">
-          <div className="ps-fiche__haut">
-            <div className="ps-fiche__img">{x.image ? <img src={x.image} alt="" /> : <span>📦</span>}</div>
-            <div className="ps-fiche__infos">
-              {x.verdict && (
-                <p>
-                  <b>Verdict :</b> {x.verdict}
-                </p>
-              )}
-              {typeof x.score === "number" && (
-                <p>
-                  <b>Score :</b> {x.score} / 10{x.prometteur ? " · ⭐ parmi les plus prometteurs" : ""}
-                </p>
-              )}
-              {x.teemdrop && (
-                <p>
-                  <b>Teemdrop :</b> {x.teemdropInfo || "produit disponible"}{" "}
-                  <a className="ps__lien" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
-                    Ouvrir sur Teemdrop ↗
-                  </a>
-                </p>
-              )}
-              {x.prix && (
-                <p>
-                  <b>Prix :</b> {x.prix}
-                </p>
-              )}
-              {x.boutique && (
-                <p>
-                  <b>Boutique :</b> {x.boutique}
-                </p>
-              )}
-              {lien && (
-                <p>
-                  <a className="ps__lien" href={lien} target="_blank" rel="noreferrer noopener">
-                    {lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, 90)} ↗
-                  </a>
-                </p>
-              )}
-              <div className="ps-fiche__actions">
-                {(x.source?.candidat || wl) && onDiscuter && agentsChat.length > 0 && (
-                  <>
-                    <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
-                      {agentsChat.map((a) => (
-                        <option key={a.slug} value={a.slug}>
-                          {a.titre.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "")}
-                        </option>
-                      ))}
-                    </select>
-                    <button type="button" className="cat-btn" onClick={validerAvec} title={wl ? "Le produit entre dans la grille, relié à cette fiche, et la discussion avec l'agent s'ouvre" : undefined}>
-                      💬 {wl ? "Valider avec cet agent" : "Discuter de ce produit"}
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  className="cat-btn cat-btn--ghost"
-                  onClick={async () => {
-                    await post({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte });
-                    onFermer();
-                    onChange();
-                  }}
-                  title={x.ecarte ? "Le remettre dans le dossier" : "Le ranger dans « Écartés » (pas supprimé)"}
-                >
-                  {x.ecarte ? "Remettre" : "Écarter"}
-                </button>
-                {!wl && (
-                  <>
-                    <EnvoyerProjet x={x} onFait={onChange} />
-                    <button type="button" className="cat-btn cat-btn--danger" onClick={supprimer}>
-                      Supprimer
-                    </button>
-                  </>
-                )}
-                {wl && (
-                  <>
-                    <button type="button" className="cat-btn" onClick={deplacer} title="Le produit passe dans « Produits à lancer »">
-                      → Produits à lancer
-                    </button>
-                    <button type="button" className="cat-btn cat-btn--danger" onClick={supprimer}>
-                      Supprimer
-                    </button>
-                  </>
-                )}
-                {x.source?.candidat ? (
-                  onGrille && (
-                    <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGrille(x.source.candidat)} title="Sa fiche dans la grille : avis des agents, Lancer ce produit (projet), variantes…">
-                      ▦ Ouvrir sa fiche dans la grille
-                    </button>
-                  )
-                ) : (
-                  <button type="button" className="cat-btn cat-btn--ghost" onClick={versGrille} title="Pour le faire analyser par les agents, le discuter ou le lancer en projet">
-                    ▦ Ajouter à la grille
-                  </button>
-                )}
-              </div>
-              {msg && <p className="cat-muted">{msg}</p>}
+
+        <div className="psf-actions">
+          {agentsUtiles && (
+            <div className="psf-valider">
+              <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
+                {agentsChat.map((a) => (
+                  <option key={a.slug} value={a.slug}>
+                    {a.titre.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "")}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="psf-btn is-primaire" onClick={validerAvec} title={wl ? "Le produit entre dans la grille, relié à cette fiche, et la discussion avec l'agent s'ouvre (message prêt)" : "Discussion avec l'agent, message prêt"}>
+                💬 {wl ? "Valider avec cet agent" : "Discuter de ce produit"}
+              </button>
             </div>
+          )}
+          <div className="psf-boutons">
+            {wl ? (
+              <button type="button" className="psf-btn is-plein" onClick={deplacer} title="Le produit passe dans « Produits à lancer »">
+                → Produits à lancer
+              </button>
+            ) : (
+              <EnvoyerProjet x={x} onFait={onChange} />
+            )}
+            <button
+              type="button"
+              className="psf-btn"
+              onClick={async () => {
+                await post({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte });
+                onFermer();
+                onChange();
+              }}
+              title={x.ecarte ? "Le remettre dans le dossier" : "Le ranger dans « Écartés » (pas supprimé)"}
+            >
+              {x.ecarte ? "Remettre" : "Écarter"}
+            </button>
+            {x.source?.candidat ? (
+              onGrille && (
+                <button type="button" className="psf-btn" onClick={() => onGrille(x.source.candidat)} title="Sa fiche dans la grille : avis des agents, variantes…">
+                  ▦ Sa fiche dans la grille
+                </button>
+              )
+            ) : (
+              <button type="button" className="psf-btn" onClick={versGrille} title="Pour le faire analyser par les agents">
+                ▦ Ajouter à la grille
+              </button>
+            )}
+            <button type="button" className="psf-btn is-danger" onClick={supprimer}>
+              Supprimer
+            </button>
           </div>
-          {x.mesures?.length > 0 && (
-            <section>
-              <h4>Chiffres relevés</h4>
-              <table className="ps-fiche__mesures">
-                <tbody>
-                  {x.mesures.map(([k, v], i) => (
-                    <tr key={i}>
-                      <th>{k}</th>
-                      <td>{v}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {msg && <p className="psf-msg">{msg}</p>}
+        </div>
+
+        <div className="psf-corps">
+          {cartes.length > 0 && (
+            <div className="psf-kpis">
+              {cartes.map((c) => (
+                <div key={c.label} className="psf-kpi">
+                  <span className="psf-kpi__label">{c.label}</span>
+                  <span className="psf-kpi__val">{c.val}</span>
+                  {c.sous && <span className="psf-kpi__sous">{c.sous}</span>}
+                  {c.tendance && <span className={`psf-kpi__tend ${c.tendance.startsWith("▲") ? "is-up" : "is-down"}`}>{c.tendance}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {x.teemdrop && (
+            <section className="psf-carte psf-teem">
+              <div className="psf-teem__tete">
+                <span className="psf-teem__logo">T</span>
+                <span className="psf-surtitre">Fournisseur · Teemdrop</span>
+              </div>
+              {teem?.nom && <p className="psf-teem__nom">{teem.nom}</p>}
+              <div className="psf-teem__ligne">
+                {teem ? (
+                  <div className="psf-teem__chiffres">
+                    <span>
+                      <b>{teem.unite} $</b>
+                      <small>l'unité</small>
+                    </span>
+                    <span>
+                      <b>{teem.livre} $</b>
+                      <small>livré aux États-Unis</small>
+                    </span>
+                    {teem.marge && (
+                      <span className="is-marge">
+                        <b>{teem.marge} %</b>
+                        <small>de marge au prix de vente</small>
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p>{x.teemdropInfo || "Produit disponible sur Teemdrop."}</p>
+                )}
+                <a className="psf-btn is-plein" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
+                  Ouvrir sur Teemdrop ↗
+                </a>
+              </div>
             </section>
           )}
-          {/* Fichiers du produit de la grille, sinon ceux rangés avec le produit sauvegardé lui-même (agents/rapports/<s-…>). */}
-          {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints id={x.source.candidat} />}
-          <FichiersJoints id={x.id} />
-          <section>
-            <h4>Tes notes</h4>
-            <textarea className="ps__notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
-          </section>
-          <section>
-            <h4>
+
+          {autres.length > 0 && (
+            <section className="psf-carte">
+              <h3>{cartes.length ? "Autres chiffres" : "Chiffres relevés"}</h3>
+              <dl className="psf-tableau">
+                {autres.map(([k, v], i) => (
+                  <div key={i}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          <section className="psf-carte">
+            <h3>
               Détails de la recherche
-              <button type="button" className="cat-linkbtn" onClick={() => setEditRech(!editRech)}>
+              <button type="button" className="psf-lien" onClick={() => setEditRech(!editRech)}>
                 {editRech ? "Fermer" : x.recherche ? "Modifier" : "Ajouter des détails"}
               </button>
-            </h4>
+            </h3>
             {editRech ? (
               <>
-                <textarea className="ps__notes" rows={12} value={recherche} placeholder="Colle ici le compte rendu complet de la recherche (Claude, WinningHunter, un agent…). Le format Markdown (titres, listes) est accepté." onChange={(e) => setRecherche(e.target.value)} />
+                <textarea className="psf-zone" rows={12} value={recherche} placeholder="Colle ici le compte rendu complet de la recherche (Claude, WinningHunter, un agent…). Le format Markdown (titres, listes) est accepté." onChange={(e) => setRecherche(e.target.value)} />
                 <button
                   type="button"
-                  className="cat-btn"
+                  className="psf-btn is-plein"
                   onClick={async () => {
                     await post({ action: "modifierSauve", sid: x.id, recherche });
                     setEditRech(false);
@@ -442,21 +492,32 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                 </button>
               </>
             ) : x.recherche ? (
-              <div className="ps-fiche__rech">
+              <div className="psf-rech">
                 <Markdown text={x.recherche} />
               </div>
             ) : (
-              <p className="cat-muted">
-                Pas encore de compte rendu détaillé pour ce produit. Les produits que Claude sauvegarde désormais arrivent avec le détail complet de sa recherche ; tu peux aussi coller un compte rendu avec « Ajouter des détails ».
-              </p>
+              <p className="psf-vide">Pas encore de compte rendu détaillé pour ce produit. Tu peux en coller un avec « Ajouter des détails ».</p>
             )}
             {x.sources?.length > 0 && (
-              <ul className="ps-fiche__sources">
-                {x.sources.map((s, i) => (
-                  <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.titre || s.url}</a> : s.titre}</li>
-                ))}
-              </ul>
+              <div className="psf-sources">
+                <h4>Sources</h4>
+                <ul>
+                  {x.sources.map((s, i) => (
+                    <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.titre || s.url}</a> : s.titre}</li>
+                  ))}
+                </ul>
+              </div>
             )}
+          </section>
+
+          <div className="psf-carte psf-fichiers">
+            {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints id={x.source.candidat} />}
+            <FichiersJoints id={x.id} />
+          </div>
+
+          <section className="psf-carte">
+            <h3>Tes notes</h3>
+            <textarea className="psf-zone" rows={4} value={notes} placeholder="Idée, fournisseur, prix visé…" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
           </section>
         </div>
       </div>
