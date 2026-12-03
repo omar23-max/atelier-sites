@@ -243,7 +243,7 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
 const COUT_AGENT = [1, 1.6]; // $ par réponse d'agent (WinningHunter + web), mesuré le 2026-11-25
 const PAR_DEFAUT = ["whitelabeler-product-validator-v-1", "whitelabeler-niche-analyser-v-1"];
 const nomCourt = (t) => t.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "").replace(/\s+V\.?\d+$/, "");
-function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, onFini }) {
+export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, onFini, candidat = null }) {
   const [ouvert, setOuvert] = useState(false);
   const [choix, setChoix] = useState(() => {
     try {
@@ -255,7 +255,7 @@ function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, onFini }
   const [etat, setEtat] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
-  const cand = x.source?.candidat;
+  const cand = candidat ?? x.source?.candidat;
   const enCours = etat?.statut === "en cours";
   const nbFaits = (etat?.agents ?? []).filter((a) => a.statut === "fait").length;
   // Avancement : relu toutes les 5 s tant que la file tourne.

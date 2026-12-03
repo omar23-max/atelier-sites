@@ -1,4 +1,4 @@
-import { messageAgent } from "./ProduitsSauvegardes.jsx";
+import { messageAgent, ValidationAgents } from "./ProduitsSauvegardes.jsx";
 // Grille des résultats de la Recherche produits (2026-11-25).
 // En haut : les agents (un clic ouvre leurs réglages ou leur chat). Au centre :
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
@@ -660,6 +660,12 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
         </div>
       )}
 
+      {/* Validation par plusieurs agents (2026-12-03), comme dans les dossiers. */}
+      {analyse.length > 0 && (
+        <div className="rg__multi">
+          <ValidationAgents x={c} candidat={c.id} agentsChat={analyse.concat(agentsChat.filter((a) => !analyse.includes(a)))} assurerCandidat={async () => c.id} onDiscuter={onDiscuter} onFini={recharger} />
+        </div>
+      )}
       <div className="rg__actions">
         {c.lance ? (
           <span className="rg__ok">✓ Lancé dans le projet <b>{c.lance}</b> (Projets → ce projet)</span>
