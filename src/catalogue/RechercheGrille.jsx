@@ -674,12 +674,7 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
         ) : (
           <Lancer c={c} onFait={recharger} />
         )}
-        {moi && niche && (
-          <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onDiscuter(niche, c, `Analyse ce produit pour moi : ${c.nom}. Concurrents, prix du marché, tendance, pubs actives, risques. Dis-moi si ça vaut la peine de le lancer.`)} title="Ouvre le chat de Niche Analyzer avec la fiche du produit et un message prêt (tu l'envoies toi-même) : quelques centimes ChatGPT + crédits WinningHunter si la case est cochée">
-            Analyser avec Niche Analyzer
-          </button>
-        )}
-        <span className="rg__discuter">
+        <span className="rg__discuter rg__discuter--un">
           <select value={agentChat} onChange={(e) => setAgentChat(e.target.value)} aria-label="Agent pour discuter">
             {analyse.map((a) => (
               <option key={a.slug} value={a.slug}>
@@ -688,7 +683,7 @@ function Detail({ c, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
             ))}
           </select>
           <button type="button" className="cat-btn cat-btn--ghost" disabled={!agentChat} onClick={() => onDiscuter(agentChat, c, messageAgent(agentChat, c))} title={c.lance ? `Conversation sur ce produit dans son projet ${c.lance} : l'agent lit tout le projet` : "Conversation sur ce produit : l'agent reçoit sa fiche, tu n'as rien à recopier"}>
-            💬 Discuter de ce produit
+            💬 Discuter avec un seul agent
           </button>
         </span>
         {!moi && c.sources[0] && (
