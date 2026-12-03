@@ -45,7 +45,11 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const aLancer = new Set((data?.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
   // L étoile n est jaune que pour « Produits à lancer » (un produit « à valider » relié à la grille ne l allume plus).
   const sauves = aLancer;
-  const grille = (data?.candidats ?? []).filter((c) => !aLancer.has(c.id));
+  // Un produit, un seul endroit (2026-12-03) : tout produit qui a une fiche dans un dossier
+  // (Produits à lancer en priorité, sinon son dossier d origine, ex. Whitelabeler à valider)
+  // n apparaît plus dans la grille.
+  const ailleurs = new Set((data?.sauvegardes ?? []).map((x) => x.source?.candidat).filter(Boolean));
+  const grille = (data?.candidats ?? []).filter((c) => !ailleurs.has(c.id));
   async function basculerSauve(c) {
     // Étoile = « ranger dans Produits à lancer » : s il a déjà une fiche dans un autre dossier
     // (Whitelabeler à valider), elle y est déplacée ; sinon une fiche est créée.
@@ -167,7 +171,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
 
       <div className="rg__bar">
         <b>Résultats</b>
-        {aLancer.size > 0 && <span className="rg__alancer" title="Retirés de la grille : ils sont dans le dossier « Produits à lancer »">📁 {aLancer.size} dans Produits à lancer</span>}
+        {ailleurs.size > 0 && <span className="rg__alancer" title="Retirés de la grille : chacun est dans son dossier (Produits à lancer en priorité, sinon Whitelabeler à valider)">📁 {aLancer.size} dans Produits à lancer{ailleurs.size > aLancer.size ? ` · ${ailleurs.size - aLancer.size} dans Whitelabeler à valider` : ""}</span>}
         <span className="rg__filtres" role="group" aria-label="Filtrer">
           {FILTRES.map(([k, l]) => (
             <button key={k} type="button" className={filtre === k ? "is-on" : ""} onClick={() => setFiltre(k)}>

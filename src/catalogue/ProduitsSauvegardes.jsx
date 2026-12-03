@@ -76,7 +76,10 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   async function charger() {
     try {
       const d = await fetch("/api/candidats").then((r) => r.json());
-      const l = (d.sauvegardes ?? []).filter((x) => (x.dossier === "whitelabeler") === wl);
+      // Un produit, un seul endroit (2026-12-03) : s il a aussi une fiche dans Produits à lancer,
+      // sa fiche « à valider » ne s affiche plus (priorité à Produits à lancer).
+      const aLancerIds = new Set((d.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
+      const l = (d.sauvegardes ?? []).filter((x) => (x.dossier === "whitelabeler") === wl && !(wl && aLancerIds.has(x.source?.candidat)));
       // À valider : les plus prometteurs d'abord (score décroissant).
       setListe(wl ? [...l].sort((a, b) => (b.prometteur ? 1 : 0) - (a.prometteur ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0)) : l);
     } catch (e) {
@@ -135,8 +138,8 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
                 {vueEcartes ? "Remettre" : "Écarter"}
               </button>
               {(!wl || vueEcartes) && (liste ?? []).some((y) => coches.has(y.id) && peutRevenirGrille(y)) && (
-                <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={remettreCoches} title="Les produits cochés qui ont une case dans la grille y reviennent (ceux venus de Whitelabeler retournent dans « Whitelabeler à valider »)">
-                  ↩ Remettre dans la grille
+                <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={remettreCoches} title="Les produits cochés retournent dans leur dossier d origine : la grille, ou « Whitelabeler à valider » pour ceux venus de Whitelabeler">
+                  ↩ Remettre dans leur dossier d origine
                 </button>
               )}
               {wl && (
@@ -575,9 +578,9 @@ function Fiche({ x, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGr
                   onFermer();
                   onChange();
                 }}
-                title={venuDeWhitelabeler(x) ? "Il retourne dans « Whitelabeler à valider » (fiche gardée) et réapparaît dans la grille" : "Il quitte Produits à lancer et réapparaît dans la grille"}
+                title={venuDeWhitelabeler(x) ? "Il retourne dans son dossier d origine : « Whitelabeler à valider » (fiche gardée)" : "Il retourne dans son dossier d origine : la grille"}
               >
-                ↩ Remettre dans la grille
+                {venuDeWhitelabeler(x) ? "↩ Remettre dans Whitelabeler à valider" : x.dossier ? "↩ Remettre" : "↩ Remettre dans la grille"}
               </button>
             )}
             {x.source?.candidat ? (
@@ -843,9 +846,9 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
               await remettreGrille(x);
               onChange();
             }}
-            title={venuDeWhitelabeler(x) ? "Retourne dans « Whitelabeler à valider » et réapparaît dans la grille" : "Réapparaît dans la grille"}
+            title={venuDeWhitelabeler(x) ? "Retourne dans son dossier d origine : « Whitelabeler à valider »" : "Retourne dans son dossier d origine : la grille"}
           >
-            ↩ Remettre dans la grille
+            {venuDeWhitelabeler(x) ? "↩ Remettre dans Whitelabeler à valider" : x.dossier ? "↩ Remettre" : "↩ Remettre dans la grille"}
           </button>
         )}
         {wl && (
