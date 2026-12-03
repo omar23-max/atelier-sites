@@ -333,7 +333,7 @@ export async function suivreAnalyse(root, id, texte, slug, marche, extra = {}) {
   const r = await ia(
     env,
     `Voici la réponse d'un agent d'analyse sur le produit « ${c.nom} ». Réponds en JSON :
-{"verdict": "feu vert" | "à surveiller" | "écarté" | null, "score": nombre sur 10 ou null, "resume": "une phrase : l'avis de l'agent et sa raison principale", "produits": [{"nom": "nom court", "notes": "une phrase : pourquoi l'agent le suggère"}]}
+{"verdict": "feu vert" | "à surveiller" | "écarté" | null, "score": nombre sur 10 ou null, "resume": "une phrase : l'avis de l'agent et sa raison principale", "produits": [{"nom": "nom court", "notes": "une phrase : pourquoi l'agent le suggère", "lien": "adresse https://… du produit ou du site qui le vend, CITÉE dans la réponse, sinon \"\""}]}
 - verdict : "feu vert" = l'agent conseille d'y aller (GO, même avec conditions) ; "à surveiller" = attendre, tester prudemment, avis mitigé ; "écarté" = ne pas y aller (NO GO) ; null si la réponse ne donne pas d'avis (simple question, demande de précision).
 - produits : les AUTRES produits, déclinaisons ou variantes que l'agent suggère comme produits à part (pack, version pour un autre public, alternative), pas « ${c.nom} » lui-même ni ses simples options de couleur/taille. Au plus 6. [] s'il n'y en a pas.
 N'invente rien.
@@ -349,7 +349,16 @@ ${String(texte).slice(0, 20000)}`,
   // cellule, la grille ne se surcharge pas), sans doublon.
   const existants = new Set([norm(c.nom), ...(c.variantes ?? []).map((v) => norm(v.nom))]);
   // Supplier Scout : ses annonces fournisseurs ne sont pas des variantes du produit.
-  const idees = (Array.isArray(r.produits) && !/supplier-scout/.test(slug) ? r.produits : []).map((x) => ({ nom: court(x.nom, 90), notes: court(x.notes, 600) })).filter((x) => x.nom && !existants.has(norm(x.nom))).slice(0, 6);
+  // Lien (2026-12-03) : gardé seulement s'il figure vraiment dans la réponse ou ses sources (pas d'adresse inventée).
+  const cite = `${texte} ${(extra.sources ?? []).map((s) => s?.url ?? s).join(" ")}`;
+  const lienCite = (u) => {
+    const l = String(u ?? "").trim();
+    if (!/^https?:\/\/[^\s]+$/.test(l)) return "";
+    const sans = l.replace(/[).,;]+$/, "").replace(/[?&]utm_source=openai$/, "");
+    const dom = sans.replace(/^https?:\/\/(www\.)?/, "").split("/")[0];
+    return cite.includes(sans) || (dom && cite.includes(dom)) ? court(sans, 400) : "";
+  };
+  const idees = (Array.isArray(r.produits) && !/supplier-scout/.test(slug) ? r.produits : []).map((x) => ({ nom: court(x.nom, 90), notes: court(x.notes, 600), lien: lienCite(x.lien) })).filter((x) => x.nom && !existants.has(norm(x.nom))).slice(0, 6);
   const copieP = id.startsWith("p-") ? (({ statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, ...reste }) => ({ ...reste, verdict: verdictTrouve ?? reste.verdict }))(c) : null;
   await muter(root, (e) => {
     if (analyse) {
@@ -865,7 +874,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       const [v] = l.splice(n, 1);
       if (b.faire === "produit") {
         cree = `m-${Date.now().toString(36)}`;
-        e.mes.unshift({ id: cree, nom: v.nom, notes: v.notes, agent: v.agent, agentTitre: v.agent, parent: { id, nom: b.parentNom || id }, le: new Date().toISOString(), ajouts: [] });
+        e.mes.unshift({ id: cree, nom: v.nom, notes: v.notes, ...(v.lien ? { lien: v.lien } : {}), agent: v.agent, agentTitre: v.agent, parent: { id, nom: b.parentNom || id }, le: new Date().toISOString(), ajouts: [] });
       }
       return true;
     });

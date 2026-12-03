@@ -133,7 +133,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const variantes = useMemo(
     () =>
       grille
-        .flatMap((c) => (c.variantes ?? []).map((v, i) => ({ id: `v:${c.id}:${i}`, nom: v.nom, notes: v.notes, agent: v.agent, le: v.le, verdict: "à analyser", variante: true, index: i, parent: { id: c.id, nom: c.nom }, sources: [], mesures: [], ajouts: [] })))
+        .flatMap((c) => (c.variantes ?? []).map((v, i) => ({ id: `v:${c.id}:${i}`, nom: v.nom, notes: v.notes, lien: v.lien, agent: v.agent, le: v.le, verdict: "à analyser", variante: true, index: i, parent: { id: c.id, nom: c.nom }, sources: [], mesures: [], ajouts: [] })))
         .sort((a, b) => String(b.le ?? "").localeCompare(String(a.le ?? ""))),
     [data],
   );
@@ -363,6 +363,27 @@ export function RapportsAgents({ id, nb, lance = null, liste = null }) {
   );
 }
 
+// Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
+function LiensVariante({ v }) {
+  const q = encodeURIComponent(v.nom);
+  const dom = v.lien ? v.lien.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "";
+  return (
+    <span className="rg__varliens">
+      {v.lien && (
+        <a href={v.lien} target="_blank" rel="noopener noreferrer" title={v.lien}>
+          🔗 {dom}
+        </a>
+      )}
+      <a href={`https://www.google.com/search?q=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Google">
+        🔎 Google
+      </a>
+      <a href={`https://www.amazon.com/s?k=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Amazon">
+        Amazon
+      </a>
+    </span>
+  );
+}
+
 // Détail d'une variante (filtre « Variantes à analyser »).
 function VarianteDetail({ v, onParent, onFait }) {
   const [msg, setMsg] = useState(null);
@@ -386,6 +407,7 @@ function VarianteDetail({ v, onParent, onFait }) {
         <Verdict v="à analyser" />
       </div>
       {v.notes && <p className="rg__texte">{v.notes}</p>}
+      <LiensVariante v={v} />
       <div className="rg__actions">
         <button type="button" className="cat-btn" onClick={() => faire("produit")} title="La variante devient un produit de la grille (Mes produits) : tu peux la discuter avec un agent, la lancer…">
           En faire un produit de la grille
@@ -672,6 +694,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
                 idée de {v.agent} · à partir de « {c.nom} » · {date(v.le)}
               </small>
               {v.notes && <small>{v.notes}</small>}
+              <LiensVariante v={v} />
               <span className="rg__varbtns">
                 <button type="button" className="cat-link" title="La variante devient un produit de la grille (filtre Mes produits), pour la creuser à son tour" onClick={async () => (await action({ action: "variante", faire: "produit", index: i, nom: v.nom, parentNom: c.nom })) && recharger()}>
                   En faire un produit de la grille
