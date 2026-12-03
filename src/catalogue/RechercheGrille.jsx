@@ -41,6 +41,10 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const [data, setData] = useState(null);
   // Produits à lancer (2026-12-01) : ids de la grille déjà copiés dans le sous-dossier.
   const sauves = new Set((data?.sauvegardes ?? []).map((x) => x.source?.candidat).filter(Boolean));
+  // Produits à lancer (2026-12-03) : un produit rangé dans « Produits à lancer » quitte la grille
+  // (il n est pas supprimé : sa discussion et ses rapports restent liés à sa fiche du dossier).
+  const aLancer = new Set((data?.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
+  const grille = (data?.candidats ?? []).filter((c) => !aLancer.has(c.id));
   async function basculerSauve(c) {
     const body = sauves.has(c.id)
       ? { action: "retirerSauve", candidat: c.id }
@@ -109,19 +113,19 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   // visibles seulement dans le filtre « Variantes à analyser ».
   const variantes = useMemo(
     () =>
-      (data?.candidats ?? [])
+      grille
         .flatMap((c) => (c.variantes ?? []).map((v, i) => ({ id: `v:${c.id}:${i}`, nom: v.nom, notes: v.notes, agent: v.agent, le: v.le, verdict: "à analyser", variante: true, index: i, parent: { id: c.id, nom: c.nom }, sources: [], mesures: [], ajouts: [] })))
         .sort((a, b) => String(b.le ?? "").localeCompare(String(a.le ?? ""))),
     [data],
   );
   const liste = useMemo(() => {
     if (filtre === "variantes") return variantes;
-    const l = (data?.candidats ?? []).filter((c) => (filtre === "écartés" ? ecarte(c) : !ecarte(c) && (filtre === "tous" || (filtre === "moi" ? c.id.startsWith("m-") : c.verdict === filtre))));
+    const l = grille.filter((c) => (filtre === "écartés" ? ecarte(c) : !ecarte(c) && (filtre === "tous" || (filtre === "moi" ? c.id.startsWith("m-") : c.verdict === filtre))));
     const cle = { verdict: (c) => ORDRE[c.verdict] ?? 9, recent: (c) => -new Date(c.le ?? 0), nom: (c) => c.nom.toLowerCase() }[tri];
     return l.sort((a, b) => (a.id.startsWith("m-") === b.id.startsWith("m-") ? 0 : a.id.startsWith("m-") ? -1 : 1) || (cle(a) < cle(b) ? -1 : cle(a) > cle(b) ? 1 : 0));
   }, [data, filtre, tri, variantes]);
   const cur = sel === "new" ? null : String(sel ?? "").startsWith("v:") ? variantes.find((v) => v.id === sel) : (data?.candidats ?? []).find((c) => c.id === sel);
-  const nb = (f) => f === "variantes" ? variantes.length : (data?.candidats ?? []).filter((c) => (f === "écartés" ? ecarte(c) : !ecarte(c) && (f === "tous" || (f === "moi" ? c.id.startsWith("m-") : c.verdict === f)))).length;
+  const nb = (f) => f === "variantes" ? variantes.length : grille.filter((c) => (f === "écartés" ? ecarte(c) : !ecarte(c) && (f === "tous" || (f === "moi" ? c.id.startsWith("m-") : c.verdict === f)))).length;
 
   return (
     <div className="rg">
@@ -148,6 +152,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
 
       <div className="rg__bar">
         <b>Résultats</b>
+        {aLancer.size > 0 && <span className="rg__alancer" title="Retirés de la grille : ils sont dans le dossier « Produits à lancer »">📁 {aLancer.size} dans Produits à lancer</span>}
         <span className="rg__filtres" role="group" aria-label="Filtrer">
           {FILTRES.map(([k, l]) => (
             <button key={k} type="button" className={filtre === k ? "is-on" : ""} onClick={() => setFiltre(k)}>
@@ -160,7 +165,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
             type="button"
             className="cat-link rg__suppr-txt"
             onClick={async () => {
-              const ids = (data?.candidats ?? []).filter(ecarte).map((c) => c.id);
+              const ids = grille.filter(ecarte).map((c) => c.id);
               if (!window.confirm(`Supprimer définitivement les ${ids.length} résultat(s) écarté(s) de la grille ?`)) return;
               await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "supprimerPlusieurs", ids }) }).catch(() => null);
               setSel(null);
