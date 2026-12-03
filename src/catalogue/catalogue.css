@@ -5292,3 +5292,32 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 .rg__varliens { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13.5px; margin: 2px 0; }
 .rg__varliens a { color: #4338ca; text-decoration: none; font-weight: 600; }
 .rg__varliens a:hover { text-decoration: underline; }
+
+/* Fiche produit plus équilibrée (2026-12-03) : tout le panneau défile (les fichiers et la lecture
+   ont la hauteur de l écran), en-tête compact collé en haut (nom + fermer toujours visibles),
+   actions resserrées. */
+.ps-fiche__panneau.psf { display: block; overflow-y: auto; }
+.psf .psf-corps { overflow: visible; padding-top: 16px; }
+.psf .psf-tete { position: sticky; top: 0; z-index: 4; grid-template-columns: 72px 1fr auto; gap: 14px; padding: 12px 22px; align-items: center; box-shadow: 0 1px 0 #e8eaf0; }
+.psf .psf-img { width: 72px; height: 72px; border-radius: 10px; font-size: 26px; }
+.psf .psf-titre h2 { font-size: 20px; margin: 0 0 2px; }
+.psf .psf-boutique { margin: 0 0 4px; font-size: 13px; display: inline-flex; margin-right: 10px; }
+.psf .psf-prixligne { display: inline-flex; margin: 0 0 4px; gap: 6px; }
+.psf .psf-prix { font-size: 18px; }
+.psf .psf-chip, .psf .psf-score { padding: 2px 8px; font-size: 12px; }
+.psf .psf-liens { display: inline-flex; gap: 14px; margin: 0 12px 0 0; font-size: 13.5px; }
+.psf .psf-source { display: inline; font-size: 12px; }
+.psf .psf-fermer { width: 34px; height: 34px; font-size: 20px; }
+.psf .psf-actions { padding: 10px 22px; gap: 8px; }
+.psf .psf-btn, .psf .psf-boutons .ps__envoi .cat-btn, .psf .psf-boutons > .cat-btn { padding: 6px 12px; font-size: 13.5px; border-radius: 9px; }
+.psf .psf-boutons { gap: 6px; }
+.psf .psf-boutons select, .psf .psf-boutons input { font-size: 13.5px; padding: 6px 9px; }
+.psf .psf-multi { gap: 6px; }
+.psf .psf-multi__bouton { padding: 6px 11px; font-size: 13.5px; }
+.psf .psf-multi__cout { font-size: 12px; }
+.psf .psf-multi__suivi { padding: 6px 12px; }
+.psf .psf-multi__titre { display: inline; margin: 0 10px 0 0; font-size: 13px; }
+.psf .psf-multi__suivi ul { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; }
+.psf .psf-multi__suivi li { font-size: 13px; justify-content: flex-start; }
+.psf .psf-valider--un select { padding: 6px 9px; }
+.psf .psf-valider--un .psf-btn { padding: 6px 11px; }
