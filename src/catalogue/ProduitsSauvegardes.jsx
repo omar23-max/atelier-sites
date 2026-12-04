@@ -305,6 +305,51 @@ function AvisEtVariantes({ c, onChange }) {
   );
 }
 
+// Bilan de l'envoi (correctif 2026-12-03) : ce que la fiche a apporté au projet,
+// et l'avancement de « Tout préparer par l'IA » (relu toutes les 8 s pendant qu'il tourne).
+function BilanEnvoi({ projet, envoi }) {
+  const [run, setRun] = useState(null);
+  useEffect(() => {
+    let fini = false;
+    let t = null;
+    const lire = () =>
+      fetch(`/api/coordinateur/${encodeURIComponent(projet)}`)
+        .then((r) => r.json())
+        .then((e) => {
+          if (fini) return;
+          const r = e?.run?.phase === "tout" ? e.run : null;
+          setRun(r);
+          if (r?.statut === "en cours") t = setTimeout(lire, 8000);
+        })
+        .catch(() => {});
+    lire();
+    return () => ((fini = true), clearTimeout(t));
+  }, [projet]);
+  const etapes = run?.etapes ?? [];
+  const faites = etapes.filter((e) => e.statut === "fait").length;
+  const morceaux = [];
+  if (envoi?.le) {
+    const n = (envoi.rempli ?? 0) + (envoi.complete ?? 0);
+    morceaux.push(n ? `${n} question(s) remplie(s) depuis la fiche` : "fiche reprise (aucune question vide à remplir)");
+    if (envoi.rattache?.verdicts) morceaux.push(`${envoi.rattache.verdicts} avis d'agents`);
+    if (envoi.conflits) morceaux.push(`⚠ ${envoi.conflits} conflit(s) à regarder`);
+    if (envoi.echecs) morceaux.push(`⚠ ${envoi.echecs} élément(s) non repris`);
+  }
+  let prep = null;
+  if (run?.statut === "en cours") prep = `🔄 Préparation par l'IA : ${faites}/${etapes.length} étapes`;
+  else if (run?.statut === "a-trier") prep = `✓ Préparation par l'IA terminée${envoi?.aValider ? ` : ${envoi.aValider} case(s) à valider dans Fondations` : ""}`;
+  else if (run?.statut === "interrompu") prep = `⏹ Préparation interrompue (${faites}/${etapes.length}) : relance-la depuis le projet`;
+  else if (run?.statut === "erreur") prep = `⚠ Préparation en erreur (${faites}/${etapes.length})${run.erreur ? ` : ${run.erreur}` : ""}`;
+  else if (envoi?.aValider) prep = `${envoi.aValider} case(s) préremplie(s) par l'IA à valider dans Fondations`;
+  if (!morceaux.length && !prep) return null;
+  return (
+    <small className="ps__bilan">
+      {morceaux.length > 0 && <span>Repris : {morceaux.join(" · ")}</span>}
+      {prep && <span className={run?.statut === "erreur" || run?.statut === "interrompu" ? "is-manque" : ""}>{prep}</span>}
+    </small>
+  );
+}
+
 // « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
 // (ou en choisit un) ; la fiche entière part dans ses Fondations.
 function EnvoyerProjet({ x, onFait, compact = false }) {
@@ -331,6 +376,7 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
         <a className="cat-linkbtn" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`}>
           Ouvrir le projet ↗
         </a>
+        <BilanEnvoi projet={x.projet} envoi={x.envoi} />
       </span>
     );
   if (!ouvert)

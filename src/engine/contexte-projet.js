@@ -138,13 +138,24 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
   const data = Object.fromEntries(rubriques);
   let json = JSON.stringify(data, null, 1);
   const retirees = [];
-  for (const nom of ["recherche", "client", "rechercheRetenue", "dossierProduit", "marque", "brief", "aVerifier"]) {
+  // Correctif 2026-12-03 : la cible client (qui, usage, douleur…) n'est plus la
+  // 2e rubrique retirée. Elle est d'abord raccourcie (250 caractères par réponse),
+  // et retirée en tout dernier : un agent qui écrit doit savoir à qui il parle.
+  const reduites = [];
+  for (const nom of ["recherche", "client:court", "rechercheRetenue", "dossierProduit", "marque", "brief", "aVerifier", "client"]) {
     if (json.length <= limite) break;
-    if (data[nom] === undefined) continue;
-    delete data[nom];
-    retirees.push(nom);
+    if (nom === "client:court") {
+      if (!data.client) continue;
+      data.client = Object.fromEntries(Object.entries(data.client).map(([k, v]) => [k, court(v, 250)]));
+      reduites.push("client");
+    } else {
+      if (data[nom] === undefined) continue;
+      delete data[nom];
+      retirees.push(nom);
+    }
     json = JSON.stringify(data, null, 1);
   }
   const entete = "PROJET DE L'UTILISATEUR (contexte de l'atelier : sers-t'en au lieu de redemander ; « aVerifier » = encore inconnu, ne pas le présenter comme un fait ; « recherche » = concurrents, ne prouve rien pour ce produit)";
-  return { data, texte: `${entete}${retirees.length ? `\n(rubriques omises faute de place : ${retirees.join(", ")})` : ""}\n${json}`, retirees };
+  const notesPlace = [retirees.length ? `rubriques omises faute de place : ${retirees.join(", ")}` : "", reduites.length && !retirees.includes("client") ? `rubriques raccourcies faute de place : ${reduites.join(", ")}` : ""].filter(Boolean);
+  return { data, texte: `${entete}${notesPlace.length ? `\n(${notesPlace.join(" ; ")})` : ""}\n${json}`, retirees, reduites };
 }

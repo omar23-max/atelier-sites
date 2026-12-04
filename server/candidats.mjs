@@ -96,6 +96,32 @@ function chercherMiniature(root, cle) {
   })();
 }
 
+// Bilan du dernier envoi vers un projet (correctif 2026-12-03), affiché dans
+// « Produits à lancer » : ce qui a été repris, les conflits, les cases préremplies
+// par l'IA encore à valider. Lecture seule, cache selon la date du fichier.
+const cacheEnvoi = new Map();
+async function resumeEnvoi(root, projet) {
+  if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet ?? "")) return null;
+  const f = join(root, "projets", `${projet}.json`);
+  try {
+    const { mtimeMs } = await (await import("node:fs/promises")).stat(f);
+    const c = cacheEnvoi.get(f);
+    if (c && c.mtimeMs === mtimeMs) return c.fn;
+    const pj = JSON.parse(await readFile(f, "utf8"));
+    const transferts = pj.dossier?.transferts ?? [];
+    const aValider = (pj.fondations?.reponses?.brouillonsAgents ?? []).filter((b) => b.statut === "prérempli").length;
+    const fn = (sid) => {
+      const t = [...transferts].reverse().find((x) => x.sauvegarde === sid);
+      if (!t) return aValider ? { aValider } : null;
+      return { le: t.le, rempli: (t.rempli ?? []).length, complete: (t.complete ?? []).length, conflits: (t.conflits ?? []).length, echecs: (t.echecs ?? []).length, rattache: t.rattache ?? {}, aValider };
+    };
+    cacheEnvoi.set(f, { mtimeMs, fn });
+    return fn;
+  } catch {
+    return null;
+  }
+}
+
 // Une image sur chaque carte des produits sauvegardés (2026-12-02) : celle du
 // produit de la grille, sinon la photo de sa boutique (même cache que la grille).
 async function avecImages(root, sauvegardes, candidats) {
@@ -104,7 +130,11 @@ async function avecImages(root, sauvegardes, candidats) {
   const cand = new Map(candidats.map((c) => [c.id, c]));
   // « Prêt pour un projet ? » (refonte, 2026-12-03) : ce qui manque, dès la fiche.
   const { pretPourProjet } = await import("../src/engine/remplissage-auto.js");
-  return sauvegardes.map((s) => {
+  const envois = new Map();
+  for (const s of sauvegardes) if (s.projet && !envois.has(s.projet)) envois.set(s.projet, await resumeEnvoi(root, s.projet));
+  return sauvegardes.map((s0) => {
+    const envoi = s0.projet ? envois.get(s0.projet)?.(s0.id) : null;
+    const s = envoi ? { ...s0, envoi } : s0;
     const pret = pretPourProjet(s, cand.get(s.source?.candidat) ?? null);
     if (s.image) return { ...s, pret };
     const image = parId.get(s.source?.candidat) || (s.lien && cache[s.lien]) || null;

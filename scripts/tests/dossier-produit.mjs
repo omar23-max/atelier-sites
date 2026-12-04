@@ -100,5 +100,15 @@ check("Contexte : coût fournisseur visible", true, ctx.data.dossierProduit.info
 check("Contexte : règle « pas ton prix »", true, /PAS le prix de vente/.test(ctx.data.dossierProduit.regle));
 check("Contexte sans dossier : rien", undefined, dossierPourContexte(null));
 
+// Correctif 2026-12-03 : la cible client reste dans le contexte quand c'est trop long.
+const long = (n) => "mot ".repeat(n);
+const gros = { nom: "Essai", fondations: { reponses: { qui: "Mères de 30 à 45 ans " + long(300), usage: long(300), douleur: long(300), videosConcurrents: Array.from({ length: 12 }, (_, i) => ({ nom: `v${i}`, analyse: long(400) })) } } };
+const c1 = contexteProjet(gros, { limite: 1500 });
+check("Contexte trop long : recherche retirée d'abord", true, c1.retirees.includes("recherche"));
+check("Contexte trop long : cible client gardée, raccourcie", [true, true], [Boolean(c1.data.client?.qui?.startsWith("Mères de 30 à 45 ans")), c1.data.client.qui.length <= 250]);
+check("Contexte trop long : signalé comme raccourci", true, /raccourcies faute de place : client/.test(c1.texte));
+const c2 = contexteProjet(gros);
+check("Contexte qui tient : client entier", [false, 0], [c2.data.client.qui.length <= 250, c2.reduites.length]);
+
 console.log(`\n${ok} / ${ok + ko} vérifications réussies`);
 process.exit(ko ? 1 : 0);
