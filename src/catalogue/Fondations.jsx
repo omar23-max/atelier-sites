@@ -415,7 +415,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage }) {
           {dernier.rempli?.length ? `rempli : ${dernier.rempli.map((k) => NOMS_CHAMPS_BILAN[k] ?? k).join(", ")}. ` : ""}
           {dernier.complete?.length ? `complété : ${dernier.complete.map((k) => NOMS_CHAMPS_BILAN[k] ?? k).join(", ")}. ` : ""}
           {!dernier.rempli?.length && !dernier.complete?.length ? `rien de nouveau à remplir${deja.length ? ` (déjà repris avant : ${deja.map((k) => NOMS_CHAMPS_BILAN[k] ?? k).join(", ")})` : ""}. ` : ""}
-          {dernier.rangees ? `${dernier.rangees} proposition(s) en attente rangée(s) dans la recherche (« Annuler » possible dans l'historique). ` : ""}
+          {dernier.rangees ? `${dernier.rangees} proposition(s) en attente sont déjà dans la recherche : tu peux les rejeter comme doublons. ` : ""}
           rattaché : {dernier.rattache?.rapports ?? 0} rapport(s), {dernier.rattache?.images ?? 0} image(s), {dernier.rattache?.collages ?? 0} collage(s), {dernier.rattache?.verdicts ?? 0} avis d'agents.
           {dernier.echecs?.length > 0 && <span className="cat-fd__echec"> Échecs : {dernier.echecs.join(" ")} Relance « Mettre à jour depuis la fiche » : rien ne sera copié deux fois.</span>}
         </div>

@@ -32,10 +32,15 @@ export function lireTeemdrop(info) {
 // « $34.95 », « 39,95 $ », « 31,99 à 89 £ » → premier montant + devise devinée (ou null).
 export function lirePrix(p) {
   const t = String(p ?? "");
-  const m = /(\d+(?:[.,]\d{1,2})?)/.exec(t.replace(/\s/g, ""));
+  const m = /\d[\d\s.,]*/.exec(t);
   if (!m) return null;
-  const devise = /€|eur/i.test(t) ? "EUR" : /£|gbp/i.test(t) ? "GBP" : /cad|\$\s*ca|ca\s*\$/i.test(t) ? "CAD" : /\$|usd/i.test(t) ? "USD" : null;
-  return { montant: nombre(m[1]), devise, texte: txt(t, 60) };
+  // Séparateurs : le DERNIER « . » ou « , » suivi de 1-2 chiffres est la décimale ; les autres sont des milliers.
+  let brut = m[0].replace(/\s/g, "").replace(/[.,]$/, "");
+  const dec = /[.,](\d{1,2})$/.exec(brut);
+  brut = dec ? `${brut.slice(0, dec.index).replace(/[.,]/g, "")}.${dec[1]}` : brut.replace(/[.,]/g, "");
+  // « $ » seul est ambigu ($ US ou $ CA) : devise inconnue plutôt que devinée.
+  const devise = /€|eur/i.test(t) ? "EUR" : /£|gbp/i.test(t) ? "GBP" : /cad|\$\s*ca|ca\s*\$/i.test(t) ? "CAD" : /usd|us\s*\$|\$\s*us/i.test(t) ? "USD" : null;
+  return { montant: nombre(brut), devise, texte: txt(t, 60) };
 }
 const PAYS_MARCHE = { CA: "Canada", US: "États-Unis", QC: "Québec", FR: "France", EU: "Europe" };
 export const paysDuMarche = (marche) => [...new Set(String(marche ?? "").toUpperCase().split(/[^A-Z]+/).map((c) => PAYS_MARCHE[c]).filter(Boolean))];
@@ -137,6 +142,8 @@ const vide = (v) => v == null || (Array.isArray(v) ? !v.length : typeof v === "o
 // transfert précédent : jamais redéposées (l'utilisateur a pu les effacer).
 export function preRemplissage(d, reponses = {}, deposes = []) {
   const deja = new Set(deposes);
+  // Un champ déjà rempli une fois par un transfert, puis vidé par toi, reste vide.
+  const champsTouches = new Set(deposes.map((k) => k.split("|")[0]));
   const patch = {};
   const rempli = [];
   const complete = [];
@@ -153,7 +160,7 @@ export function preRemplissage(d, reponses = {}, deposes = []) {
   // Lien de TON produit ou du fournisseur (pas un concurrent) : le lien Teemdrop.
   const fournisseur = d.infos.find((i) => i.cle === "lienFournisseur")?.valeur;
   if (fournisseur) {
-    if (vide(reponses.lien)) {
+    if (vide(reponses.lien) && !champsTouches.has("lien")) {
       if (depose("lien", fournisseur)) (patch.lien = fournisseur), rempli.push("lien");
     } else if (String(reponses.lien).trim() !== fournisseur && !deja.has(`lien|${fournisseur.slice(0, 300)}`)) conflits.push({ cle: "lien", texte: `Le lien de ton produit (${txt(reponses.lien, 80)}) n'est pas celui du fournisseur Teemdrop de la fiche : rien n'a été changé.` });
   }
@@ -161,14 +168,14 @@ export function preRemplissage(d, reponses = {}, deposes = []) {
   const conc = d.infos.find((i) => i.cle === "pageConcurrent")?.valeur;
   if (conc) {
     const actuels = lignes(reponses.sites);
-    if (!actuels.includes(conc) && depose("sites", conc)) {
+    if (!actuels.includes(conc) && !(actuels.length === 0 && champsTouches.has("sites")) && depose("sites", conc)) {
       patch.sites = [...actuels, conc].join("\n");
       (actuels.length ? complete : rempli).push("sites");
     }
   }
   // Où vivent les clients : le marché choisi pour la validation.
   const pays = paysDuMarche(d.marche);
-  if (pays.length && vide(reponses.pays) && depose("pays", pays.join(","))) (patch.pays = pays), rempli.push("pays");
+  if (pays.length && vide(reponses.pays) && !champsTouches.has("pays") && depose("pays", pays.join(","))) (patch.pays = pays), rempli.push("pays");
   // Chiffres et avis d'agents : dans « Autres » (recherche), une seule fois.
   const bloc = blocRecherche(d);
   const cleBloc = `collecteAutres|fiche:${d.produit.sauvegarde}`;
@@ -204,7 +211,8 @@ export function appliquerTransfert(pj, d, { sauvegarde = null, rattache = {}, ec
       if (!a) continue;
       const ligne = `- [${a.rubrique}] ${a.texte}${a.source ? ` [${a.source}]` : ""}${a.agent ? ` · ${a.agent}` : ""}`;
       if (!String(rep.collecteAutres ?? "").includes(ligne)) continue;
-      Object.assign(b, { statut: "accepté", ajoute: ligne, decideLe: le, parTransfert: true });
+      // Signalé seulement : c'est à toi de la rejeter (doublon) ou de la garder.
+      b.dejaDansRecherche = true;
       rangees++;
     }
   }
@@ -221,7 +229,7 @@ export function appliquerTransfert(pj, d, { sauvegarde = null, rattache = {}, ec
   };
   pj.dossier = {
     ...d,
-    deposes: [...(avant.deposes ?? []), ...pr.deposes].slice(-200),
+    deposes: [...(avant.deposes ?? []), ...pr.deposes],
     transferts: [...(avant.transferts ?? []), bilan].slice(-10),
   };
   return bilan;
@@ -243,7 +251,7 @@ export function ceQuilManque(p) {
   for (const k of ["usage", "echec", "pays", "lien"]) if (!plein(rep[k])) t(0, k, NOMS[k], "utile");
   const preuves = Object.values(rep.preuves ?? {}).filter((x) => x?.oui).length;
   if (!preuves) t(1, "preuves", "Au moins une preuve réelle (avis, photos, tests…) — ou rien : l'atelier n'en inventera pas", "utile");
-  const packs = p?.offreFiche?.packs?.length ?? 0;
+  const packs = (p?.offreFiche?.packs ?? []).filter((k) => Number(String(k?.prix ?? "").replace(",", ".")) > 0).length;
   if (!packs) {
     const vu = d?.infos?.find((i) => i.cle === "prixVu")?.valeur;
     const livre = d?.infos?.find((i) => i.cle === "coutLivre")?.valeur;

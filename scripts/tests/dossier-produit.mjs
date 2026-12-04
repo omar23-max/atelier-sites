@@ -15,7 +15,9 @@ const check = (n, attendu, obtenu) => {
 };
 
 check("Teemdrop lu", { article: "Oreiller zz", coutUnite: 3.84, coutLivre: 14.91, marge: 57 }, lireTeemdrop("Oreiller zz : 3.84 $ l'unité, 14.91 $ livré aux États-Unis, marge 57 %"));
-check("Prix lu ($)", { montant: 34.95, devise: "USD", texte: "$34.95" }, lirePrix("$34.95"));
+check("Prix lu ($ seul : devise inconnue)", { montant: 34.95, devise: null, texte: "$34.95" }, lirePrix("$34.95"));
+check("Prix à milliers (US)", [1299.95, "USD"], [lirePrix("1,299.95 USD").montant, lirePrix("1,299.95 USD").devise]);
+check("Prix à milliers (FR)", 1299.95, lirePrix("1 299,95 €").montant);
 check("Prix lu (€ virgule)", 39.9, lirePrix("39,90 €").montant);
 check("Marché → pays", ["Canada", "États-Unis"], paysDuMarche("CA+US"));
 
@@ -57,6 +59,13 @@ pj.fondations.reponses.lien = "https://mon-fournisseur.example";
 const b3 = appliquerTransfert(pj, d, { sauvegarde: x });
 check("Lien effacé/corrigé pas remis", ["", "https://mon-fournisseur.example", []], [pj.fondations.reponses.sites, pj.fondations.reponses.lien, b3.rempli]);
 
+// Champ vidé par toi : une autre fiche (autre lien) ne le remplit pas non plus.
+const dB = dossierDepuisFiche({ sauvegarde: { ...x, id: "s-zz2", teemdrop: "https://autre-fournisseur.example" }, candidat: c });
+pj.fondations.reponses.lien = "";
+appliquerTransfert(pj, dB, { sauvegarde: x });
+check("Champ vidé jamais rempli par une autre fiche", "", pj.fondations.reponses.lien);
+check("Pack sans prix : le prix manque toujours", true, ceQuilManque({ offreFiche: { packs: [{ nom: "Solo" }] } }).trous.some((t) => t.cle === "prix"));
+
 // Lien déjà rempli AVANT tout transfert, différent du fournisseur : conflit signalé, rien changé.
 const pj2 = { fondations: { reponses: { lien: "https://autre.example" } } };
 const b4 = appliquerTransfert(pj2, d, { sauvegarde: x });
@@ -74,7 +83,7 @@ const pj3 = { fondations: { reponses: { brouillonsAgents: [
 ] } } };
 const b6 = appliquerTransfert(pj3, d, { sauvegarde: x });
 const [p1, p2] = pj3.fondations.reponses.brouillonsAgents;
-check("Doublon en attente rangé, avec la ligne exacte", ["accepté", true, "proposé"], [p1.statut, pj3.fondations.reponses.collecteAutres.includes(p1.ajoute), p2.statut]);
+check("Doublon en attente signalé, jamais accepté à ta place", ["proposé", true, "proposé", undefined], [p1.statut, p1.dejaDansRecherche, p2.statut, p2.dejaDansRecherche]);
 check("Bilan : 1 proposition rangée", 1, b6.rangees);
 
 // Ce qu'il manque : vrais trous, repères de prix sans décider à ta place.
