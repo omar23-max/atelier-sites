@@ -15,6 +15,11 @@ export const PHASES = [
   { id: "offre", titre: "Offre et mécanisme", etapes: ["offre", "mecanisme"], prefixes: ["offre", "offreFiche"], arret: "Vérifie la fiche d'offre (prix, packs, garantie), trie les propositions, puis choisis une piste de mécanisme ou « Pas de mécanisme pour ce produit »." },
   { id: "discours", titre: "Message, angles et brief", etapes: ["message", "angles", "brief"], prefixes: ["message.", "brief."], arret: "Trie les propositions du message et du brief, puis coche les angles à tester." },
 ];
+// « Tout préparer » (refonte des projets, 2026-12-03) : les 7 passes à la suite,
+// sans arrêt ; après chaque passe, la meilleure option va dans chaque case VIDE
+// (état « prérempli », à valider : src/engine/remplissage-auto.js). Le mécanisme
+// et les angles ne sont jamais choisis à la place de l'utilisateur.
+export const TOUT = { id: "tout", titre: "Tout préparer", etapes: ["produit", "recherche", "offre", "mecanisme", "message", "angles", "brief"], arret: "Tout est prérempli : relis les cases « à valider », choisis une piste de mécanisme et coche les angles à tester." };
 const COUT_ETAPE = 0.35; // estimation prudente par préparation (sans recherche web)
 const actifs = new Set(); // projets dont une phase tourne dans CE serveur
 // Audit F10 (2026-11-30) : projet réservé dès la réception de la demande,
@@ -93,6 +98,18 @@ async function derouler(root, projet, ph, reprise) {
         r.etapes = r.etapes.map((x) => (x.etape === e ? { etape: e, statut: res.erreur ? "erreur" : "fait", fin: new Date().toISOString(), n: res.n ?? 0, erreur: res.erreur ?? undefined, fichier: res.fichier ?? undefined } : x));
       });
       if (res.erreur) throw new Error(res.erreur);
+      if (ph.id === TOUT.id) {
+        const { muterProjet } = await import("./commun.mjs");
+        const { remplirAuto } = await import("../src/engine/remplissage-auto.js");
+        let r = null;
+        await muterProjet(projet, (pj) => {
+          r = remplirAuto(pj);
+        });
+        await noter(root, projet, (j) => {
+          const x = j.runs.find((y) => y.id === id);
+          x.etapes = x.etapes.map((y) => (y.etape === e ? { ...y, preremplis: r?.rempli ?? [] } : y));
+        });
+      }
     }
     await noter(root, projet, (j) => {
       const r = j.runs.find((x) => x.id === id);
@@ -114,7 +131,7 @@ export async function coordinateurRoute(req, res, parts, { root, readBody, json 
   if (req.method === "GET") return json(res, 200, await etat(root, projet));
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};
-  const ph = PHASES.find((x) => x.id === b.phase);
+  const ph = b.phase === TOUT.id ? TOUT : PHASES.find((x) => x.id === b.phase);
   if (!ph) return json(res, 400, { error: "Phase inconnue." });
   if (actifs.has(projet) || reserves.has(projet)) return json(res, 409, { error: "Le chef de projet travaille déjà sur ce projet." });
   reserves.add(projet);
@@ -125,19 +142,33 @@ export async function coordinateurRoute(req, res, parts, { root, readBody, json 
   }
 }
 async function lancer(req, res, { root, json, projet, ph }) {
+  const r = await demarrer(root, projet, ph);
+  return json(res, r.error ? 409 : 202, r);
+}
+// Démarre une phase (route ou « Envoyer vers un projet » avec « Tout préparer »).
+export async function lancerTout(root, projet) {
+  if (actifs.has(projet) || reserves.has(projet)) return { error: "Le chef de projet travaille déjà sur ce projet." };
+  reserves.add(projet);
+  try {
+    return await demarrer(root, projet, TOUT);
+  } finally {
+    reserves.delete(projet);
+  }
+}
+async function demarrer(root, projet, ph) {
   const { phases, run } = await etat(root, projet);
   const cur = phases.find((x) => x.id === ph.id);
-  if (cur.bloque) return json(res, 409, { error: cur.bloque });
+  if (cur?.bloque) return { error: cur.bloque };
   const { preparationEnCours } = await import("./preparer.mjs");
-  if (preparationEnCours(projet)) return json(res, 409, { error: "Une préparation tourne déjà sur ce projet : attends qu'elle finisse." });
+  if (preparationEnCours(projet)) return { error: "Une préparation tourne déjà sur ce projet : attends qu'elle finisse." };
   // Budget : il doit rester de quoi faire les étapes restantes (estimation prudente).
   const reprise = run && run.phase === ph.id && ["interrompu", "erreur"].includes(run.statut) ? run : null;
   const restantes = ph.etapes.filter((e) => !(reprise?.etapes ?? []).some((x) => x.etape === e && x.statut === "fait")).length;
   // Audit F01 (2026-11-30) : dépense connue + estimation des appels sans tarif.
   const { depensePlafond } = await import("./couts.mjs");
   const r = await depensePlafond(root, `projet-${projet}`);
-  if (r.budget != null && r.compte + restantes * COUT_ETAPE > r.budget) return json(res, 409, { error: `Plafond trop proche : ≈ ${r.compte.toFixed(2)} $ comptés sur ${r.budget} $${r.total.estime ? ` (dont ≈ ${r.total.estime.toFixed(2)} $ estimés pour des appels sans tarif)` : ""}, et cette phase peut coûter environ ${(restantes * COUT_ETAPE).toFixed(2)} $. Augmente le plafond ou saisis les tarifs manquants (panneau « Dépense IA ») pour continuer.` });
+  if (r.budget != null && r.compte + restantes * COUT_ETAPE > r.budget) return { error: `Plafond trop proche : ≈ ${r.compte.toFixed(2)} $ comptés sur ${r.budget} $${r.total.estime ? ` (dont ≈ ${r.total.estime.toFixed(2)} $ estimés pour des appels sans tarif)` : ""}, et cette phase peut coûter environ ${(restantes * COUT_ETAPE).toFixed(2)} $. Augmente le plafond ou saisis les tarifs manquants (panneau « Dépense IA ») pour continuer.` };
   actifs.add(projet);
   derouler(root, projet, ph, reprise).catch(() => {});
-  return json(res, 202, { ok: true, reprise: Boolean(reprise) });
+  return { ok: true, reprise: Boolean(reprise), cout: Math.round(restantes * COUT_ETAPE * 100) / 100 };
 }

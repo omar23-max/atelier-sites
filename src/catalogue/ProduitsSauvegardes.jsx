@@ -314,6 +314,9 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
   const [nom, setNom] = useState(x.nom.replace(/[™®©]/g, "").slice(0, 80));
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Refonte (2026-12-03) : tout préparer par l'IA à l'envoi (7 passes, ≈ 2,45 $ au plus).
+  const [preparer, setPreparer] = useState(true);
+  const pret = x.pret;
   useEffect(() => {
     if (!ouvert) return;
     fetch("/api/projects")
@@ -332,22 +335,42 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
     );
   if (!ouvert)
     return (
-      <button type="button" className={compact ? "cat-linkbtn ps__envoyer" : "cat-btn"} onClick={() => setOuvert(true)} title="Crée le projet (ou choisis-en un) et y envoie toute la fiche : c'est là que tu construis les Fondations">
-        📂 Envoyer vers un projet
-      </button>
+      <span className="ps__envoyer-l">
+        <button type="button" className={compact ? "cat-linkbtn ps__envoyer" : "cat-btn"} onClick={() => setOuvert(true)} title="Crée le projet (ou choisis-en un) et y envoie toute la fiche, déjà préparée par l'IA si tu le veux">
+          📂 Envoyer vers un projet
+        </button>
+        {pret && (
+          <small className={`ps__pret ${pret.pret ? "is-ok" : "is-manque"}`} title={pret.points.map((p) => `${p.ok ? "✓" : "✗"} ${p.texte}`).join(" · ")}>
+            {pret.pret ? "✓ Prêt pour un projet" : `${pret.manque} point(s) manquent`}
+          </small>
+        )}
+      </span>
     );
   async function go() {
     setErr(null);
     if (!choix && !nom.trim()) return setErr("Donne un nom au projet.");
     setBusy(true);
-    const r = await post({ action: "lancerSauve", sid: x.id, ...(choix ? { projet: choix } : { nouveau: nom }) }).catch(() => ({ error: "Échec" }));
+    const r = await post({ action: "lancerSauve", sid: x.id, preparer, ...(choix ? { projet: choix } : { nouveau: nom }) }).catch(() => ({ error: "Échec" }));
     setBusy(false);
     if (r.error) return setErr(r.error);
+    // Fiche envoyée mais préparation refusée (plafond, déjà en cours) : on le dit.
+    if (r.preparation?.error) window.alert(`La fiche est dans le projet, mais la préparation par l'IA n'a pas démarré : ${r.preparation.error}`);
     setOuvert(false);
     onFait?.(r.projet);
   }
   return (
     <span className="ps__envoi">
+      {pret && (
+        <span className="ps__pretl">
+          <b>Prêt pour un projet ?</b>{" "}
+          {pret.points.map((p) => (
+            <span key={p.cle} className={p.ok ? "is-ok" : "is-manque"}>
+              {p.ok ? "✓" : "✗"} {p.texte}
+            </span>
+          ))}
+          {pret.manque > 0 && <small className="cat-muted">Ce qui manque peut être complété avant l'envoi (bouton de validation par les agents sur la fiche, avis à coller), ou laissé : la préparation travaillera avec ce qu'il y a et marquera [MANQUE].</small>}
+        </span>
+      )}
       <select value={choix} onChange={(e) => setChoix(e.target.value)} aria-label="Projet">
         <option value="">+ Nouveau projet</option>
         {projets.map((p) => (
@@ -357,6 +380,9 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
         ))}
       </select>
       {!choix && <input value={nom} onChange={(e) => (setNom(e.target.value), setErr(null))} aria-label="Nom du nouveau projet" />}
+      <label className="ps__preparer">
+        <input type="checkbox" checked={preparer} onChange={(e) => setPreparer(e.target.checked)} /> Tout préparer par l'IA (≈ 2,45 $ au plus) : produit, clients, offre, mécanisme, message, angles, brief, avec plusieurs options ; tu valides ensuite
+      </label>
       <button type="button" className="cat-btn" disabled={busy} onClick={go}>
         {busy ? "…" : choix ? "Envoyer" : "Créer et envoyer"}
       </button>

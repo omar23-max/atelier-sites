@@ -10,6 +10,7 @@ import { BriefCampagne, Mecanismes } from "./DecisionsMessage.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { RegistreFaits } from "./Registre.jsx";
 import { ceQuilManque } from "../engine/dossier-produit.js";
+import { CHOIX_BRIEF_AUTO, aValider, fusionVides, validerSelection } from "../engine/remplissage-auto.js";
 
 // Fondations d'un projet (phase 0, une seule fois par produit) : un
 // questionnaire de faits que seul l'utilisateur connaît (surtout des cases),
@@ -479,6 +480,180 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage }) {
           </ul>
         </details>
       )}
+    </section>
+  );
+}
+
+// « Préremplies par l'IA, à valider » (refonte des projets, 2026-12-03).
+// « Tout préparer » écrit la meilleure option dans chaque case vide (état
+// « prérempli ») ; ici tu coches ce qui te va puis « Valider la sélection »,
+// tu prends une autre option, ou tu retires (jamais si tu as corrigé la case).
+const ETAPES_TOUT = { produit: "Produit", recherche: "Clients", offre: "Offre", mecanisme: "Mécanisme", message: "Message", angles: "Angles", brief: "Brief" };
+function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage }) {
+  const l = rep.brouillonsAgents ?? [];
+  const pre = aValider(l);
+  const [sel, setSel] = useState([]);
+  const [err, setErr] = useState(null);
+  const [run, setRun] = useState(null);
+  // Suivi de « Tout préparer » : relu toutes les 8 s tant qu'il tourne ; rechargement à la fin.
+  useEffect(() => {
+    let fini = false;
+    let etaitEnCours = false;
+    let t = null;
+    const lire = () =>
+      fetch(`/api/coordinateur/${projet}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (fini) return;
+          const r = d.run?.phase === "tout" ? d.run : null;
+          setRun(r);
+          const enCours = r?.statut === "en cours";
+          if (etaitEnCours && !enCours) recharger?.();
+          else if (enCours && r.etapes?.some((e) => e.statut === "fait" && e.preremplis?.length) && r.etapes.filter((e) => e.statut === "fait").length !== (lire.vu ?? 0)) recharger?.();
+          lire.vu = r?.etapes?.filter((e) => e.statut === "fait").length ?? 0;
+          etaitEnCours = enCours;
+          if (enCours) t = setTimeout(lire, 8000);
+        })
+        .catch(() => {});
+    lire();
+    return () => {
+      fini = true;
+      clearTimeout(t);
+    };
+  }, [projet]);
+  const maj = (id, patch) => set("brouillonsAgents", l.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+  const lire = (champ) => {
+    const [zone, k] = champ.includes(".") ? champ.split(".") : ["reponses", champ];
+    if (zone === "reponses") return rep[k];
+    if (zone === "offre") return offre?.[k];
+    if (zone === "brief") return brief?.[k];
+    if (zone === "message") return normalizeMessage(msg)[k];
+    return undefined;
+  };
+  // Écrit / enlève une valeur. Retourne false si la case a été corrigée depuis.
+  async function ecrire(champ, texte, enlever, remplace = null) {
+    const [zone, k] = champ.includes(".") ? champ.split(".") : ["reponses", champ];
+    const v = String(texte ?? "").trim();
+    const egal = (cur) => String(cur ?? "").trim() === (zone === "brief" && CHOIX_BRIEF_AUTO[k] ? CHOIX_BRIEF_AUTO[k].find((x) => v.toLowerCase().includes(x)) ?? v : v);
+    if (zone === "resultats") {
+      const r = await fetch(`/api/brouillons/${projet}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "resultat", champ, texte: v, annuler: enlever }) }).catch(() => null);
+      return Boolean(r?.ok);
+    }
+    if (zone === "message" && k === "objection") {
+      const m = normalizeMessage(msg);
+      const [o, r] = v.replace(/^\s*objection\s*:\s*/i, "").split(/\s*(?:→|->|\bR[ée]ponse\s*:)\s*/i);
+      const i = m.objections.findIndex((x) => String(x.objection).trim() === String(o ?? v).trim());
+      if (i < 0) return true;
+      if (String(m.objections[i].reponse ?? "").trim() !== String(r ?? "").trim()) return false;
+      setMsg({ ...m, objections: m.objections.map((x, j) => (j === i ? { objection: "", reponse: "" } : x)) });
+      return true;
+    }
+    if (zone === "message" && k === "promesse" && enlever && normalizeMessage(msg).variantes.includes(v)) {
+      const m = normalizeMessage(msg);
+      setMsg({ ...m, variantes: m.variantes.filter((x) => x !== v) });
+      return true;
+    }
+    const cur = lire(champ);
+    if (enlever && !egal(cur)) return false;
+    // Remplacement (autre option) : seulement si la case contient encore l'option préremplie.
+    if (!enlever && String(cur ?? "").trim() && String(cur).trim() !== String(remplace ?? "").trim()) return false;
+    const nv = enlever ? "" : zone === "brief" && CHOIX_BRIEF_AUTO[k] ? CHOIX_BRIEF_AUTO[k].find((x) => v.toLowerCase().includes(x)) : v;
+    if (zone === "reponses") set(k, nv);
+    else if (zone === "offre") setOffre({ ...(offre ?? {}), [k]: nv });
+    else if (zone === "brief") setBrief({ ...(brief ?? {}), [k]: nv });
+    else if (zone === "message") setMsg({ ...normalizeMessage(msg), [k]: nv });
+    else return false;
+    return true;
+  }
+  const corrige = () => setErr("Tu as modifié cette case depuis : je n'y touche pas, pour ne pas effacer ta correction.");
+  async function retirer(b) {
+    setErr(null);
+    if (b.champ === "offreFiche") {
+      if (JSON.stringify(fiche ?? null) !== JSON.stringify(fusionVides(b.ficheAvant ?? null, b.valeur))) return corrige();
+      setFiche(b.ficheAvant ?? null);
+    } else if (!(await ecrire(b.champ, b.ajoute, true))) return corrige();
+    maj(b.id, { statut: "proposé", ajoute: undefined, auto: undefined, prerempliLe: undefined, ficheAvant: undefined, briefAvant: undefined });
+    if (String(b.champ).startsWith("resultats.")) recharger?.();
+  }
+  async function choisir(cur, alt) {
+    setErr(null);
+    const liste = String(cur.champ).startsWith("resultats.");
+    if (liste) {
+      if (!(await ecrire(cur.champ, cur.ajoute, true))) return corrige();
+      await ecrire(alt.champ, alt.texte, false);
+      recharger?.();
+    } else if (!(await ecrire(alt.champ, alt.texte, false, cur.ajoute))) return corrige();
+    const le = new Date().toISOString();
+    set("brouillonsAgents", l.map((b) => (b.id === cur.id ? { ...b, statut: "proposé", ajoute: undefined, auto: undefined, prerempliLe: undefined } : b.id === alt.id ? { ...b, statut: "accepté", ajoute: String(alt.texte).trim(), decideLe: le, valideLe: le } : b)));
+  }
+  function valider() {
+    if (!sel.length) return;
+    set("brouillonsAgents", validerSelection(l, sel));
+    onMessage?.({ text: `${sel.length} case(s) validée(s). Pense à enregistrer.` });
+    setSel([]);
+  }
+  const enCours = run?.statut === "en cours";
+  if (!pre.length && !run) return null;
+  const parChamp = [...new Set(pre.map((b) => b.champ))];
+  const alts = (champ) => l.filter((b) => b.statut === "proposé" && b.champ === champ && b.origine?.type === "preparer");
+  const coche = (ids, on) => setSel((s) => (on ? [...new Set([...s, ...ids])] : s.filter((x) => !ids.includes(x))));
+  return (
+    <section className="cat-panel cat-fd__auto">
+      <h3>Préremplies par l'IA, à valider {pre.length > 0 && <span className="cat-fd__propsnb">{pre.length}</span>}</h3>
+      {run && (
+        <p className="cat-muted">
+          « Tout préparer » {enCours ? "en cours" : run.statut === "a-trier" ? "terminé" : run.statut === "erreur" ? `arrêté : ${run.erreur ?? "erreur"} (relance depuis le Chef de projet)` : run.statut} :{" "}
+          {(run.etapes ?? []).map((e) => `${e.statut === "fait" ? "✓" : e.statut === "en cours" ? "…" : e.statut === "erreur" ? "✗" : "○"} ${ETAPES_TOUT[e.etape] ?? e.etape}`).join("  ")}
+        </p>
+      )}
+      {pre.length > 0 && (
+        <>
+          <p className="cat-muted">
+            Dossier complet ne veut pas dire projet validé : ces cases sont des propositions de l'IA, tirées de la fiche et des rapports ([MANQUE] = rien de connu). Coche ce qui te va puis « Valider la sélection » ; prends une autre option ; ou retire. Le mécanisme et les angles restent à choisir par toi (étapes Offre et message, Angles).
+          </p>
+          <label>
+            <input type="checkbox" checked={sel.length === pre.length} onChange={(e) => coche(pre.map((b) => b.id), e.target.checked)} /> Tout cocher
+          </label>
+          <ul>
+            {parChamp.map((champ) => {
+              const items = pre.filter((b) => b.champ === champ);
+              const a = alts(champ);
+              return (
+                <li key={champ}>
+                  <b>{CHAMPS_BROUILLON[champ] ?? champ}</b>
+                  {items.map((b) => (
+                    <div key={b.id}>
+                      <label>
+                        <input type="checkbox" checked={sel.includes(b.id)} onChange={(e) => coche([b.id], e.target.checked)} /> {champ === "offreFiche" ? "Fiche d'offre chiffrée proposée (packs, prix, garantie, leviers) : à relire dans l'étape Offre" : String(b.ajoute ?? b.texte).slice(0, 400)}
+                      </label>{" "}
+                      <button type="button" className="cat-link" onClick={() => retirer(b)}>
+                        Retirer
+                      </button>
+                    </div>
+                  ))}
+                  {items.length === 1 && a.length > 0 && (
+                    <details className="cat-fd__alt">
+                      <summary>{a.length} autre(s) option(s)</summary>
+                      {a.map((o) => (
+                        <div key={o.id}>
+                          {String(o.texte).slice(0, 400)}{" "}
+                          <button type="button" className="cat-link" onClick={() => choisir(items[0], o)}>
+                            Prendre celle-ci
+                          </button>
+                        </div>
+                      ))}
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className="cat-btn" disabled={!sel.length} onClick={valider}>
+            Valider la sélection ({sel.length})
+          </button>
+        </>
+      )}
+      {err && <p className="cat-flash is-error">⚠ {err}</p>}
     </section>
   );
 }
@@ -1026,7 +1201,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
     const le = new Date().toISOString();
     set("brouillonsAgents", l.map((b) => (b.statut === "proposé" && b.champ === champ ? { ...b, statut: "rejeté", decideLe: le } : b)));
   }
-  const faits = l.filter((b) => b.statut !== "proposé");
+  const faits = l.filter((b) => b.statut !== "proposé" && b.statut !== "prérempli");
   const date = (s) => (s ? new Date(s).toLocaleDateString("fr-CA") : "");
   // Retour anticipé seulement ici, après tous les hooks (avis ChatGPT, 2026-11-26).
   if (!l.length) return null;
@@ -1486,6 +1661,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       <CoutsPanneau cle={`projet-${project.id}`} titre="Dépense IA de ce projet" />
       <ChefDeProjet projet={project.id} onFini={recharger} />
+      <PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />
       <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} />
       {restaure && !conflit && (
         <div className="cat-fd__brouillon" role="status">

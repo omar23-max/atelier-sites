@@ -101,11 +101,15 @@ function chercherMiniature(root, cle) {
 async function avecImages(root, sauvegardes, candidats) {
   const cache = await lireMiniatures(root);
   const parId = new Map(candidats.map((c) => [c.id, c.image]));
+  const cand = new Map(candidats.map((c) => [c.id, c]));
+  // « Prêt pour un projet ? » (refonte, 2026-12-03) : ce qui manque, dès la fiche.
+  const { pretPourProjet } = await import("../src/engine/remplissage-auto.js");
   return sauvegardes.map((s) => {
-    if (s.image) return s;
+    const pret = pretPourProjet(s, cand.get(s.source?.candidat) ?? null);
+    if (s.image) return { ...s, pret };
     const image = parId.get(s.source?.candidat) || (s.lien && cache[s.lien]) || null;
     if (!image && s.lien && !(s.lien in cache)) chercherMiniature(root, s.lien);
-    return image ? { ...s, image } : s;
+    return image ? { ...s, image, pret } : { ...s, pret };
   });
 }
 
@@ -1036,6 +1040,12 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     }
     if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
     const bilan = await transfererFiche(root, projet, x);
+    // « Tout préparer par l'IA » coché : les 7 passes démarrent tout de suite (plafond vérifié).
+    let preparation = null;
+    if (b.preparer === true) {
+      const { lancerTout } = await import("./coordinateur.mjs");
+      preparation = await lancerTout(root, projet).catch((e) => ({ error: e.message }));
+    }
     await muter(root, (e) => {
       const y = e.sauvegardes.find((z) => z.id === x.id);
       if (y) y.projet = projet;
@@ -1046,7 +1056,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         else if (cid.startsWith("p-")) e.etats[cid] = { ...(e.etats[cid] ?? {}), lance: e.etats[cid]?.lance ?? projet };
       }
     });
-    return json(res, 200, { ok: true, projet, bilan });
+    return json(res, 200, { ok: true, projet, bilan, preparation });
   }
   // Projet déjà créé (refonte lot 1, 2026-12-03) : « Reprendre la fiche » refait le
   // transfert sans doublon (cases vides seulement, rien de ce que tu as corrigé n'est remis).
