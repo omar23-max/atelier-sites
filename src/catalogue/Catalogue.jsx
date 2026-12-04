@@ -28,6 +28,19 @@ const stampDate = (s) => {
   return new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" });
 };
 
+// Résultat d'une demande (correctif 2026-12-04) : une phrase, ou un bloc de détails
+// (template, fidélité, réserves…) écrit au traitement. Un bloc affiché tel quel
+// faisait planter toute la vue Demandes (page blanche).
+const LIBELLES_RESULTAT = { template: "template", page: "page", methode: "méthode", fidelite: "fidélité", sectionsCatalogue: "sections au catalogue", sectionsTemplate: "sections du template", anatomie: "anatomie", reserves: "réserves" };
+function texteResultat(v) {
+  if (v == null) return "";
+  if (typeof v !== "object") return String(v);
+  if (Array.isArray(v)) return v.map(texteResultat).join(" ; ");
+  return Object.entries(v)
+    .filter(([, x]) => x != null && x !== "")
+    .map(([k, x]) => `${LIBELLES_RESULTAT[k] ?? k} : ${typeof x === "object" ? texteResultat(x) : x}`)
+    .join(" · ");
+}
 const BIN_KINDS = { pages: "Page", projets: "Projet", templates: "Template", designs: "Design", demandes: "Demande" };
 
 // Ouvert depuis l'atelier avec ?page=<nom> : la page à laquelle appliquer un design.
@@ -940,7 +953,7 @@ export default function Catalogue() {
                           {r.sections && <span>Sections : {r.sections}</span>}
                           {r.consignes && <span>{r.consignes}</span>}
                           {r.images?.length > 0 && <span className="cat-muted">{r.images.length} capture(s) jointe(s)</span>}
-                          {r.resultat && <span className="cat-muted">Résultat : {r.resultat}</span>}
+                          {r.resultat && <span className="cat-muted">Résultat : {texteResultat(r.resultat)}</span>}
                           {/* État et prochaine étape (2026-11-17). */}
                           {r.statut === "en cours" && r.progression && (
                             <span className="cat-request__step">
