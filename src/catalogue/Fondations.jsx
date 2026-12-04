@@ -9,6 +9,7 @@ import { controlesFiche } from "../engine/offre-fiche.js";
 import { BriefCampagne, Mecanismes } from "./DecisionsMessage.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { RegistreFaits } from "./Registre.jsx";
+import { ceQuilManque } from "../engine/dossier-produit.js";
 
 // Fondations d'un projet (phase 0, une seule fois par produit) : un
 // questionnaire de faits que seul l'utilisateur connaît (surtout des cases),
@@ -361,6 +362,124 @@ export function MessageRecap({ project, onEdit, open = true }) {
         </button>
       )}
     </details>
+  );
+}
+
+// « Ce qu'il manque » (refonte des projets, lot 1, 2026-12-03) : ce que la fiche
+// produit a apporté (dossier, bilan du dernier transfert) et SEULEMENT les vrais
+// trous et les contradictions, rangés par étape. « Reprendre la fiche » refait le
+// transfert sans doublon : cases vides seulement, rien de ce que tu as corrigé.
+const NOMS_ETAPES = ["Produit et faisabilité", "Clients et preuves", "Offre et message", "Angles et campagne"];
+const NOMS_CHAMPS_BILAN = { lien: "Lien du fournisseur", sites: "Concurrents", pays: "Où vivent les clients", collecteAutres: "Recherche : chiffres et avis des agents" };
+const NATURES_DOSSIER = { observation: "relevé", estimation: "estimation", suggestion: "avis d'agent", decision: "ta décision", inconnu: "inconnu" };
+function CeQuilManque({ project, local, onGo, onFini, onMessage }) {
+  const [busy, setBusy] = useState(false);
+  const [bilanLocal, setBilanLocal] = useState(null);
+  const p = { ...project, ...local, fondations: { ...(project.fondations ?? {}), ...local.fondations } };
+  const m = ceQuilManque(p);
+  const d = project.dossier ?? null;
+  const dernier = bilanLocal ?? m.dernier;
+  const deja = [...new Set((d?.transferts ?? []).flatMap((t) => [...(t.rempli ?? []), ...(t.complete ?? [])]))];
+  const lie = Boolean(d) || (local.fondations.reponses?.notesAgents ?? []).some((n) => n.origine?.sauvegarde);
+  async function reprendre() {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/candidats/fiche", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reprendreFiche", projet: project.id }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
+      setBilanLocal(j.bilan);
+      const n = (j.bilan?.rempli?.length ?? 0) + (j.bilan?.complete?.length ?? 0);
+      onMessage?.({ text: n ? `Fiche reprise : ${n} case(s) remplie(s) ou complétée(s), rien d'écrasé.` : "Fiche reprise : rien de nouveau à remplir (aucun doublon créé)." });
+      onFini?.();
+    } catch (e) {
+      onMessage?.({ error: true, text: `Reprendre la fiche : ${e.message}` });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const parEtape = [0, 1, 2, 3].map((i) => m.trous.filter((t) => t.etape === i)).map((l, i) => [i, l]).filter(([, l]) => l.length);
+  return (
+    <section className="cat-panel cat-fd__manque">
+      <h3>Ce qu'il manque</h3>
+      {d ? (
+        <p className="cat-muted">
+          Dossier produit repris de « {d.origine?.agent} » : {m.connu} information(s) (chiffres, coût fournisseur, avis d'agents). Elles sont <b>relevées, pas validées</b> : elles
+          servent de repères, aucune ne devient une preuve ni ton prix.
+        </p>
+      ) : (
+        <p className="cat-muted">Pas encore de dossier produit pour ce projet.{lie ? " Le produit vient de « Produits à lancer » : reprends sa fiche pour remplir les cases vides sans tout ressaisir." : ""}</p>
+      )}
+      {dernier && (
+        <div className="cat-fd__bilan">
+          <b>Dernier transfert ({new Date(dernier.le).toLocaleDateString("fr-CA")}) :</b>{" "}
+          {dernier.rempli?.length ? `rempli : ${dernier.rempli.map((k) => NOMS_CHAMPS_BILAN[k] ?? k).join(", ")}. ` : ""}
+          {dernier.complete?.length ? `complété : ${dernier.complete.map((k) => NOMS_CHAMPS_BILAN[k] ?? k).join(", ")}. ` : ""}
+          {!dernier.rempli?.length && !dernier.complete?.length ? `rien de nouveau à remplir${deja.length ? ` (déjà repris avant : ${deja.map((k) => NOMS_CHAMPS_BILAN[k] ?? k).join(", ")})` : ""}. ` : ""}
+          {dernier.rangees ? `${dernier.rangees} proposition(s) en attente rangée(s) dans la recherche (« Annuler » possible dans l'historique). ` : ""}
+          rattaché : {dernier.rattache?.rapports ?? 0} rapport(s), {dernier.rattache?.images ?? 0} image(s), {dernier.rattache?.collages ?? 0} collage(s), {dernier.rattache?.verdicts ?? 0} avis d'agents.
+          {dernier.echecs?.length > 0 && <span className="cat-fd__echec"> Échecs : {dernier.echecs.join(" ")} Relance « Mettre à jour depuis la fiche » : rien ne sera copié deux fois.</span>}
+        </div>
+      )}
+      {m.conflits.length > 0 && (
+        <div className="cat-fd__conflits" role="note">
+          <b>À trancher par toi :</b>
+          <ul>{m.conflits.map((c, i) => <li key={i}>{c.texte}</li>)}</ul>
+        </div>
+      )}
+      {parEtape.length ? (
+        parEtape.map(([i, l]) => (
+          <div key={i} className="cat-fd__trous">
+            <b>{NOMS_ETAPES[i]}</b>
+            {i === 0 && l.some((t) => t.niveau === "obligatoire") && <span className="cat-muted"> — le bouton « Préparer » au-dessus peut te les proposer à partir des rapports (l'IA propose, tu choisis).</span>}
+            <ul>
+              {l.map((t) => (
+                <li key={t.cle}>
+                  {t.niveau === "obligatoire" ? <b>{t.texte}</b> : t.texte}
+                  {t.repere ? <span className="cat-muted"> — repères : {t.repere}</span> : null}
+                  {i !== 0 && (
+                    <button type="button" className="cat-link" onClick={() => onGo(i)}>
+                      Y aller
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <p>Rien d'essentiel ne manque.</p>
+      )}
+      {m.enAttente > 0 && <p className="cat-muted">{m.enAttente} proposition(s) d'agents attendent ta décision plus bas (bouton « Préparer » et listes des étapes).</p>}
+      <div className="cat-fd__manque-actions">
+        {lie && (
+          <button type="button" className="cat-btn cat-btn--ghost" disabled={busy} onClick={reprendre}>
+            {busy ? "Reprise…" : d ? "Mettre à jour depuis la fiche" : "Reprendre la fiche"}
+          </button>
+        )}
+      </div>
+      {d && (
+        <details className="cat-fdv__analyse">
+          <summary>Voir le dossier produit ({d.infos.length} info(s), {d.verdicts.length} avis d'agents)</summary>
+          <ul>
+            {d.infos.map((x, i) => (
+              <li key={i}>
+                {x.libelle} : {typeof x.valeur === "object" ? x.valeur.texte : String(x.valeur)}{" "}
+                <span className="cat-muted">
+                  ({NATURES_DOSSIER[x.nature] ?? x.nature}, {x.source}{x.le ? `, ${String(x.le).slice(0, 10)}` : ""})
+                </span>
+              </li>
+            ))}
+            {d.verdicts.map((a, i) => (
+              <li key={`v${i}`}>
+                Avis de {a.agent} : {a.verdict}
+                {a.score != null ? ` (${a.score}/10)` : ""}
+                {a.resume ? ` — ${a.resume}` : ""} <span className="cat-muted">(avis d'agent, pas une décision)</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -1407,6 +1526,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {step === 0 && !STEPS[0].ok && <p className="cat-fd__min">Minimum pour demander à Claude : ce que fait le produit, le problème principal et qui achète.</p>}
 
       <div className="cat-fd__step" hidden={step !== 0}>
+      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} />
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="produit" onFini={recharger} />
       <section className="cat-panel">
         <h3>1. Le produit</h3>

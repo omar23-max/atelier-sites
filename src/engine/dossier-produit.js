@@ -1,0 +1,279 @@
+// Dossier produit commun (refonte des projets, lot 1, 2026-12-03).
+// La fiche d'un produit (Produits à lancer + son produit de la grille + ses
+// validations) devient un DOSSIER rangé dans le projet (projet.dossier), au lieu
+// d'un seul bloc de texte. Sans dépendance du navigateur ni appel IA.
+//
+// Règles (l'IA propose, l'utilisateur valide ; rien d'inventé) :
+//   - chaque information garde sa source, sa date et sa nature :
+//       observation (relevé chez un concurrent ou par WinningHunter/Whitelabeler),
+//       estimation (ventes, marge calculée par l'outil), suggestion (avis d'agent),
+//       decision (choix fait par l'utilisateur : marché, notes), inconnu ;
+//   - tout ce qui vient de la fiche arrive à l'état « relevé », jamais « validé » ;
+//   - un prix vu chez un concurrent ne devient jamais le prix de vente du projet ;
+//   - le pré-remplissage ne touche que les cases VIDES, une seule fois par valeur
+//     (ce que l'utilisateur a effacé ou corrigé n'est jamais remis).
+
+const txt = (v, n = 600) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const nombre = (s) => {
+  const n = Number(String(s ?? "").replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
+
+// « Memory foam knee pillow with strap : 3.84 $ l'unité, 14.91 $ livré aux États-Unis, marge 57 % »
+export function lireTeemdrop(info) {
+  const t = String(info ?? "");
+  if (!t.trim()) return null;
+  const unite = /([\d.,]+)\s*\$\s*l['’]unit/i.exec(t);
+  const livre = /([\d.,]+)\s*\$\s*livr/i.exec(t);
+  const marge = /marge\s*([\d.,]+)\s*%/i.exec(t);
+  const article = t.includes(" : ") ? t.split(" : ")[0].trim() : "";
+  return { article: txt(article, 160), coutUnite: unite ? nombre(unite[1]) : null, coutLivre: livre ? nombre(livre[1]) : null, marge: marge ? nombre(marge[1]) : null };
+}
+// « $34.95 », « 39,95 $ », « 31,99 à 89 £ » → premier montant + devise devinée (ou null).
+export function lirePrix(p) {
+  const t = String(p ?? "");
+  const m = /(\d+(?:[.,]\d{1,2})?)/.exec(t.replace(/\s/g, ""));
+  if (!m) return null;
+  const devise = /€|eur/i.test(t) ? "EUR" : /£|gbp/i.test(t) ? "GBP" : /cad|\$\s*ca|ca\s*\$/i.test(t) ? "CAD" : /\$|usd/i.test(t) ? "USD" : null;
+  return { montant: nombre(m[1]), devise, texte: txt(t, 60) };
+}
+const PAYS_MARCHE = { CA: "Canada", US: "États-Unis", QC: "Québec", FR: "France", EU: "Europe" };
+export const paysDuMarche = (marche) => [...new Set(String(marche ?? "").toUpperCase().split(/[^A-Z]+/).map((c) => PAYS_MARCHE[c]).filter(Boolean))];
+const domaine = (u) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+// Construit le dossier à partir de ce que l'atelier sait du produit.
+//   sauvegarde : l'entrée de « Produits à lancer » ; candidat : son produit de la
+//   grille (peut manquer) ; validation : agents/validations/<candidat>.json ;
+//   rapports : fichiers joints [{ fichier, agent, le }].
+export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validation: v = null, rapports = [] } = {}) {
+  if (!x) return null;
+  const le = x.le || null;
+  const origine = txt(x.source?.agent || x.source?.type || "fiche", 90);
+  const infos = [];
+  const ajoute = (cle, libelle, valeur, nature, source = origine, date = le) => {
+    if (valeur == null || (typeof valeur === "string" && !valeur.trim())) return;
+    infos.push({ cle, libelle, valeur, nature, etat: "relevé", source, le: date });
+  };
+  const prix = lirePrix(x.prix);
+  if (prix) ajoute("prixVu", `Prix vu chez ${x.boutique || "le concurrent"}`, prix, "observation");
+  const td = lireTeemdrop(x.teemdropInfo);
+  if (td) {
+    ajoute("coutFournisseur", "Coût fournisseur (Teemdrop, l'unité)", td.coutUnite, "observation", "Teemdrop");
+    ajoute("coutLivre", "Coût livré (Teemdrop)", td.coutLivre, "observation", "Teemdrop");
+    ajoute("margeEstimee", "Marge estimée par Teemdrop", td.marge, "estimation", "Teemdrop");
+    ajoute("articleFournisseur", "Article chez le fournisseur", td.article, "observation", "Teemdrop");
+  }
+  if (x.teemdrop) ajoute("lienFournisseur", "Lien fournisseur", x.teemdrop, "observation", "Teemdrop");
+  if (x.lien) ajoute("pageConcurrent", "Page du produit repéré", x.lien, "observation");
+  if (x.boutique) ajoute("boutique", "Boutique repérée", x.boutique, "observation");
+  if (x.notes) ajoute("notes", "Tes notes", txt(x.notes, 3000), "decision", "Moi");
+  // Chiffres relevés (le prix et Teemdrop sont déjà rangés au-dessus).
+  for (const m of x.mesures ?? []) {
+    if (!Array.isArray(m) || !m[0]) continue;
+    const [k, val] = m;
+    if (/^prix$/i.test(k) || /^teemdrop$/i.test(k)) continue;
+    ajoute("chiffre", txt(k, 80), txt(val, 160), /estim|ventes|score|march/i.test(k) ? "estimation" : "observation");
+  }
+  // Avis des agents (verdicts) : des suggestions, jamais des décisions.
+  const verdicts = [];
+  for (const a of c?.analyses ?? []) if (a?.agent || a?.verdict) verdicts.push({ agent: txt(a.agent, 90), verdict: txt(a.verdict, 40), score: a.score ?? null, resume: txt(a.resume, 500), le: a.le || null, marche: a.marche || null });
+  if (!verdicts.length && x.verdict) verdicts.push({ agent: origine, verdict: txt(x.verdict, 40), score: x.score ?? null, resume: "", le, marche: null });
+  // Infos rangées dans la grille (rubrique + source) : observations d'agents.
+  const ajouts = (c?.ajouts ?? []).filter((a) => a?.texte).map((a) => ({ rubrique: txt(a.rubrique || "Autre", 60), texte: txt(a.texte, 600), source: txt(a.source, 20), agent: txt(a.agent, 90), le: a.le || null }));
+  const marche = v?.marche || verdicts.find((a) => a.marche)?.marche || null;
+  return {
+    version: 1,
+    produit: { nom: txt(x.nom, 140), lien: x.lien || "", boutique: x.boutique || domaine(x.lien), image: x.image || "", sauvegarde: x.id, candidat: x.source?.candidat || null },
+    origine: { agent: origine, sauvegardeLe: le },
+    marche,
+    infos,
+    verdicts,
+    ajouts,
+    sources: (x.sources ?? []).filter((s) => s?.url).map((s) => ({ titre: txt(s.titre, 120), url: s.url })),
+    rapports: rapports.length,
+    collages: (c?.collages ?? []).length,
+  };
+}
+
+// Conflits entre deux relevés (ex. deux coûts fournisseur différents) : signalés, jamais tranchés.
+function conflitsInternes(x, d) {
+  const out = [];
+  const mesure = (re) => (x?.mesures ?? []).find((m) => Array.isArray(m) && re.test(m[0]))?.[1];
+  const prixM = lirePrix(mesure(/^prix$/i));
+  const prixF = d.infos.find((i) => i.cle === "prixVu")?.valeur;
+  if (prixM && prixF && prixM.montant !== prixF.montant) out.push({ cle: "prixVu", texte: `Deux prix différents dans la fiche : ${prixF.texte} et ${prixM.texte}.` });
+  const tdM = lireTeemdrop(mesure(/^teemdrop$/i));
+  const tdF = lireTeemdrop(x?.teemdropInfo);
+  if (tdM && tdF && tdM.coutUnite != null && tdF.coutUnite != null && tdM.coutUnite !== tdF.coutUnite) out.push({ cle: "coutFournisseur", texte: `Deux coûts fournisseur différents : ${tdF.coutUnite} $ et ${tdM.coutUnite} $.` });
+  return out;
+}
+
+// Bloc de recherche (champ « Autres » des Fondations) : chiffres et avis d'agents,
+// avec leurs réserves. C'est de la recherche : ça ne compte pas comme preuve.
+export function blocRecherche(d) {
+  if (!d) return "";
+  const l = [`Fiche produit « ${d.produit.nom} » (${d.origine.agent}, relevés du ${String(d.origine.sauvegardeLe ?? "").slice(0, 10)} : observations et estimations, pas des preuves de ton produit)`];
+  for (const i of d.infos) {
+    if (["notes", "lienFournisseur", "pageConcurrent"].includes(i.cle)) continue;
+    const val = typeof i.valeur === "object" ? i.valeur.texte : i.valeur;
+    l.push(`- ${i.libelle} : ${val}${i.cle === "coutFournisseur" || i.cle === "coutLivre" ? " $" : i.cle === "margeEstimee" ? " %" : ""} [${i.nature}]`);
+  }
+  for (const a of d.verdicts) l.push(`- Avis de ${a.agent} : ${a.verdict}${a.score != null ? ` (${a.score}/10)` : ""}${a.resume ? ` — ${a.resume}` : ""} [suggestion]`);
+  for (const a of d.ajouts) l.push(`- [${a.rubrique}] ${a.texte}${a.source ? ` [${a.source}]` : ""}${a.agent ? ` · ${a.agent}` : ""}`);
+  return l.join("\n");
+}
+
+const lignes = (t) => String(t ?? "").split(/\n+/).map((s) => s.trim()).filter(Boolean);
+const vide = (v) => v == null || (Array.isArray(v) ? !v.length : typeof v === "object" ? !Object.keys(v).length : !String(v).trim());
+
+// Pré-remplissage des Fondations (cases vides seulement). Retourne ce qu'il faut
+// écrire et le bilan. `deposes` = clés « champ|valeur » déjà déposées par un
+// transfert précédent : jamais redéposées (l'utilisateur a pu les effacer).
+export function preRemplissage(d, reponses = {}, deposes = []) {
+  const deja = new Set(deposes);
+  const patch = {};
+  const rempli = [];
+  const complete = [];
+  const conflits = [];
+  const nouveaux = [];
+  const depose = (champ, valeur) => {
+    const k = `${champ}|${String(valeur).slice(0, 300)}`;
+    if (deja.has(k)) return false;
+    deja.add(k);
+    nouveaux.push(k);
+    return true;
+  };
+  if (!d) return { patch, rempli, complete, conflits, deposes: nouveaux };
+  // Lien de TON produit ou du fournisseur (pas un concurrent) : le lien Teemdrop.
+  const fournisseur = d.infos.find((i) => i.cle === "lienFournisseur")?.valeur;
+  if (fournisseur) {
+    if (vide(reponses.lien)) {
+      if (depose("lien", fournisseur)) (patch.lien = fournisseur), rempli.push("lien");
+    } else if (String(reponses.lien).trim() !== fournisseur && !deja.has(`lien|${fournisseur.slice(0, 300)}`)) conflits.push({ cle: "lien", texte: `Le lien de ton produit (${txt(reponses.lien, 80)}) n'est pas celui du fournisseur Teemdrop de la fiche : rien n'a été changé.` });
+  }
+  // Concurrents : la page repérée (un lien par ligne, ajouté s'il manque).
+  const conc = d.infos.find((i) => i.cle === "pageConcurrent")?.valeur;
+  if (conc) {
+    const actuels = lignes(reponses.sites);
+    if (!actuels.includes(conc) && depose("sites", conc)) {
+      patch.sites = [...actuels, conc].join("\n");
+      (actuels.length ? complete : rempli).push("sites");
+    }
+  }
+  // Où vivent les clients : le marché choisi pour la validation.
+  const pays = paysDuMarche(d.marche);
+  if (pays.length && vide(reponses.pays) && depose("pays", pays.join(","))) (patch.pays = pays), rempli.push("pays");
+  // Chiffres et avis d'agents : dans « Autres » (recherche), une seule fois.
+  const bloc = blocRecherche(d);
+  const cleBloc = `collecteAutres|fiche:${d.produit.sauvegarde}`;
+  if (bloc && !deja.has(cleBloc)) {
+    deja.add(cleBloc);
+    nouveaux.push(cleBloc);
+    const cur = String(reponses.collecteAutres ?? "").replace(/\s+$/, "");
+    patch.collecteAutres = cur ? `${cur}\n\n${bloc}` : bloc;
+    (cur ? complete : rempli).push("collecteAutres");
+  }
+  return { patch, rempli, complete, conflits, deposes: nouveaux };
+}
+
+// Fusionne un transfert dans le projet (mutation en place, appelée dans muterProjet).
+// Retourne le bilan. Idempotent : relancer ne crée aucun doublon.
+export function appliquerTransfert(pj, d, { sauvegarde = null, rattache = {}, echecs = [], le = new Date().toISOString() } = {}) {
+  pj.fondations = pj.fondations ?? {};
+  const rep = (pj.fondations.reponses = pj.fondations.reponses ?? {});
+  const avant = pj.dossier ?? {};
+  const pr = preRemplissage(d, rep, avant.deposes ?? []);
+  Object.assign(rep, pr.patch);
+  // Ancien transfert : les infos de la grille attendaient en propositions une par
+  // une. Maintenant rangées dans « Autres », celles encore en attente passent en
+  // « ajoutées » (avec la ligne exacte : « Annuler » la retire du champ et remet
+  // la proposition à trier). Rien n'est effacé.
+  let rangees = 0;
+  const cleBloc = `collecteAutres|fiche:${d.produit.sauvegarde}`;
+  if ([...(avant.deposes ?? []), ...pr.deposes].includes(cleBloc)) {
+    const norm = (t) => String(t ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+    for (const b of rep.brouillonsAgents ?? []) {
+      if (b.statut !== "proposé" || b.champ !== "collecteAutres" || b.origine?.type !== "cellule" || (d.produit.candidat && b.origine?.candidat !== d.produit.candidat)) continue;
+      const a = d.ajouts.find((y) => norm(`${y.rubrique} : ${y.texte}`) === norm(b.texte).slice(0, norm(`${y.rubrique} : ${y.texte}`).length));
+      if (!a) continue;
+      const ligne = `- [${a.rubrique}] ${a.texte}${a.source ? ` [${a.source}]` : ""}${a.agent ? ` · ${a.agent}` : ""}`;
+      if (!String(rep.collecteAutres ?? "").includes(ligne)) continue;
+      Object.assign(b, { statut: "accepté", ajoute: ligne, decideLe: le, parTransfert: true });
+      rangees++;
+    }
+  }
+  const conflits = [...conflitsInternes(sauvegarde, d), ...pr.conflits];
+  const bilan = {
+    le,
+    sauvegarde: d.produit.sauvegarde,
+    rattache: { infos: d.infos.length, verdicts: d.verdicts.length, ajouts: d.ajouts.length, ...rattache },
+    rempli: pr.rempli,
+    complete: pr.complete,
+    rangees,
+    conflits,
+    echecs,
+  };
+  pj.dossier = {
+    ...d,
+    deposes: [...(avant.deposes ?? []), ...pr.deposes].slice(-200),
+    transferts: [...(avant.transferts ?? []), bilan].slice(-10),
+  };
+  return bilan;
+}
+
+// Ce qu'il manque : seulement les vrais trous et les contradictions, rangés par
+// étape des Fondations (0 Produit, 1 Clients et preuves, 2 Offre et message, 3 Angles).
+const NOMS = { role: "Ce que fait le produit, en une phrase", douleur: "Le problème principal qu'il règle", qui: "Qui achète (en quelques mots, ou le genre)", usage: "Comment on l'utilise", echec: "Pourquoi ce qu'ils ont essayé n'a pas marché", pays: "Où vivent les clients", lien: "Lien de ton produit ou du fournisseur" };
+const plein = (v) => !vide(v) && !/^\s*\[(MANQUE|À VALIDER|A VALIDER)[^\]]*\]\s*$/i.test(String(v));
+export function ceQuilManque(p) {
+  const rep = p?.fondations?.reponses ?? {};
+  const f = p?.fondations ?? {};
+  const d = p?.dossier ?? null;
+  const trous = [];
+  const t = (etape, cle, texte, niveau = "obligatoire", repere = "") => trous.push({ etape, cle, texte, niveau, repere });
+  if (!plein(rep.role)) t(0, "role", NOMS.role);
+  if (!plein(rep.douleur)) t(0, "douleur", NOMS.douleur);
+  if (!plein(rep.qui) && vide(rep.genre)) t(0, "qui", NOMS.qui);
+  for (const k of ["usage", "echec", "pays", "lien"]) if (!plein(rep[k])) t(0, k, NOMS[k], "utile");
+  const preuves = Object.values(rep.preuves ?? {}).filter((x) => x?.oui).length;
+  if (!preuves) t(1, "preuves", "Au moins une preuve réelle (avis, photos, tests…) — ou rien : l'atelier n'en inventera pas", "utile");
+  const packs = p?.offreFiche?.packs?.length ?? 0;
+  if (!packs) {
+    const vu = d?.infos?.find((i) => i.cle === "prixVu")?.valeur;
+    const livre = d?.infos?.find((i) => i.cle === "coutLivre")?.valeur;
+    const repere = [vu ? `prix vu chez le concurrent : ${vu.texte}` : "", livre != null ? `coût livré : ${livre} $` : ""].filter(Boolean).join(" · ");
+    t(2, "prix", "Ton prix de vente (à décider : le prix d'un concurrent n'est pas le tien)", "obligatoire", repere);
+  }
+  if (!plein(f.message?.promesse)) t(2, "promesse", "La promesse centrale", "obligatoire");
+  if (!f.brief?.typePage && !f.brief?.promessePub) t(3, "brief", "Le brief de campagne (type de page, promesse de la pub)", "utile");
+  const dernier = d?.transferts?.[d.transferts.length - 1] ?? null;
+  return {
+    dossier: Boolean(d),
+    connu: d ? d.infos.length + d.verdicts.length + d.ajouts.length : 0,
+    trous,
+    obligatoires: trous.filter((x) => x.niveau === "obligatoire").length,
+    conflits: dernier?.conflits ?? [],
+    dernier,
+    enAttente: (rep.brouillonsAgents ?? []).filter((b) => b.statut === "proposé").length,
+  };
+}
+
+// Version courte du dossier pour le contexte des agents (contexte-projet.js).
+export function dossierPourContexte(d, max = 2500) {
+  if (!d) return undefined;
+  const infos = d.infos.filter((i) => i.cle !== "notes").map((i) => `${i.libelle} : ${typeof i.valeur === "object" ? i.valeur.texte : i.valeur} [${i.nature}, ${i.source}, ${String(i.le ?? "").slice(0, 10)}]`);
+  const verdicts = d.verdicts.map((a) => `${a.agent} : ${a.verdict}${a.score != null ? ` ${a.score}/10` : ""}${a.resume ? ` — ${a.resume}` : ""}`);
+  const out = { produitRepere: d.produit.nom, marche: d.marche || undefined, infos, avisAgents: verdicts.length ? verdicts : undefined, regle: "Dossier produit transféré depuis la Recherche : relevés et estimations à leur date, avis d'agents = suggestions. Aucun n'est validé par l'utilisateur ; un prix vu chez un concurrent n'est PAS le prix de vente du projet. Ne les présente jamais comme des preuves." };
+  let s = JSON.stringify(out);
+  while (s.length > max && out.infos.length > 4) {
+    out.infos.pop();
+    s = JSON.stringify(out);
+  }
+  return out;
+}

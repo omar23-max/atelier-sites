@@ -11,6 +11,7 @@
 //     signalée comme ne prouvant rien pour notre produit.
 import { MARQUEUR, realText, withoutResearch } from "./fondations-etat.js";
 import { packsCalcules } from "./offre-fiche.js";
+import { dossierPourContexte } from "./dossier-produit.js";
 
 const court = (v, n = 1200) => {
   const s = typeof v === "string" ? v : v == null ? "" : JSON.stringify(v);
@@ -123,6 +124,9 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
     ["offreCommerciale", commerciale ? { ...commerciale, regle: "Prix, devise, packs, garantie, retours et bonus de référence : à reprendre tels quels. En cas de contradiction avec le texte de l'offre, CETTE fiche fait foi ; signale le conflit." } : undefined],
     ["decide", { promesseRetenue: realText(f.message?.promesse) ? court(f.message.promesse, 400) : undefined, variantesPromesse: Array.isArray(f.message?.variantes) && f.message.variantes.some((v) => String(v).trim()) ? { liste: f.message.variantes.filter((v) => String(v).trim()).slice(0, 8).map((v) => court(v, 200)), note: "Variantes à tester (accroches de pubs, tests) : jamais présentées comme la promesse officielle du projet." } : undefined, offre: offreTexte ? court(offreTexte, 3000) : undefined, messageCentral: f.message ? court((({ variantes, ...reste }) => reste)(typeof f.message === "object" ? f.message : { texte: f.message }), 1800) : undefined, mecanismeChoisi: mecanisme, anglesChoisis: anglesChoisis.length ? anglesChoisis.slice(0, 6) : undefined }],
     ["faitsAutorises", { preuves: pr.ok, faitsApprouves: faitsApprouves.length ? faitsApprouves : undefined, interdits: interdits ? court(interdits, 800) : undefined, regle: "N'utilise que ces preuves et ces faits approuvés (avec leur valeur exacte). Aucun chiffre, avis, étude, certification ou résultat inventé." }],
+    // Refonte lot 1 (2026-12-03) : le dossier produit transféré depuis la Recherche
+    // (chiffres, coût fournisseur, avis d'agents), en entier au lieu de 700 caractères de note.
+    ["dossierProduit", dossierPourContexte(p.dossier)],
     ["brief", brief && Object.keys(brief).length ? { ...brief, note: "Brief de campagne enregistré : cadre par défaut, qu'une campagne précise peut spécialiser." } : undefined],
     ["marque", p.marque ? { nom: p.marque.nom, couleurs: p.marque.couleurs, polices: p.marque.polices, ton: p.marque.ton ?? rep.ton, logos: (p.marque.logos ?? []).length || undefined } : rep.ton ? { ton: rep.ton } : undefined],
     ["client", Object.keys(client).length ? client : undefined],
@@ -134,7 +138,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
   const data = Object.fromEntries(rubriques);
   let json = JSON.stringify(data, null, 1);
   const retirees = [];
-  for (const nom of ["recherche", "client", "rechercheRetenue", "marque", "brief", "aVerifier"]) {
+  for (const nom of ["recherche", "client", "rechercheRetenue", "dossierProduit", "marque", "brief", "aVerifier"]) {
     if (json.length <= limite) break;
     if (data[nom] === undefined) continue;
     delete data[nom];

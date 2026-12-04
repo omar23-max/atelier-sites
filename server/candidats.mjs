@@ -523,6 +523,99 @@ export async function ficheCandidat(root, id) {
   return `\n---\n${l.filter(Boolean).join("\n")}`;
 }
 
+// Transfert d'une fiche de « Produits à lancer » vers un projet (refonte lot 1,
+// 2026-12-03). Avant : un seul bloc de texte + les infos de la grille en
+// propositions à accepter une par une. Maintenant : un dossier produit rangé
+// (projet.dossier, src/engine/dossier-produit.js), les cases vides des Fondations
+// pré-remplies sans IA (lien fournisseur, concurrent, pays, recherche), un bilan.
+// Relançable sans doublon (« Reprendre la fiche »).
+async function transfererFiche(root, projet, x) {
+  const { muterProjet, fetchPublic } = await import("./commun.mjs");
+  const { dossierDepuisFiche, appliquerTransfert } = await import("../src/engine/dossier-produit.js");
+  const le = new Date().toISOString();
+  const echecs = [];
+  const cGrille = x.source?.candidat ? (await listerCandidats(root)).find((y) => y.id === x.source.candidat) : null;
+  let validation = null;
+  if (cGrille && existsSync(join(root, "agents", "validations", `${cGrille.id}.json`))) {
+    try {
+      validation = JSON.parse(await readFile(join(root, "agents", "validations", `${cGrille.id}.json`), "utf8"));
+    } catch {
+      echecs.push("Validation des agents illisible : le marché visé n'a pas été repris.");
+    }
+  }
+  // Fichiers joints : ceux du produit sauvegardé et ceux de son produit de la grille.
+  let nbRapports = 0;
+  for (const dossierId of [x.id, x.source?.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""))) {
+    const rapports = await listerRapports(root, dossierId);
+    nbRapports += rapports.length;
+    if (rapports.length) await lierRapportsProjet(projet, dossierId, rapports).catch(() => echecs.push(`Fichiers joints de ${dossierId} non rattachés.`));
+  }
+  const d = dossierDepuisFiche({ sauvegarde: x, candidat: cGrille, validation, rapports: Array(nbRapports).fill(0) });
+  // Note complète (détails de la recherche, sources) : gardée une seule fois, pour la lecture.
+  const texte = [
+    `Produit envoyé depuis « Produits à lancer » : ${x.nom}`,
+    `Origine : ${x.source?.agent || x.source?.type || "?"} (sauvegardé le ${String(x.le ?? "").slice(0, 10)}).`,
+    x.lien ? `Lien : ${x.lien}` : "",
+    x.boutique ? `Boutique repérée : ${x.boutique}` : "",
+    x.prix ? `Prix vu : ${x.prix}` : "",
+    x.verdict ? `Verdict : ${x.verdict}` : "",
+    x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}${x.teemdrop ? ` (${x.teemdrop})` : ""}` : "",
+    x.notes ? `Tes notes : ${x.notes}` : "",
+    x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
+    x.recherche ? `\nDétails de la recherche :\n${x.recherche}` : "",
+    x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
+    "\nLimites : relevés et estimations (WinningHunter, Whitelabeler, agents) à leur date ; observations, pas preuves de ton produit.",
+  ].filter(Boolean).join("\n");
+  // Collages Amazon/Reddit et images Amazon de la grille (sans doublon : collerDansProjet vérifie).
+  let nbCollages = 0;
+  for (const y of cGrille?.collages ?? []) {
+    try {
+      await collerDansProjet(projet, y);
+      nbCollages++;
+    } catch {
+      echecs.push(`Un collage (${y.source ?? "?"}) n'a pas été copié.`);
+    }
+  }
+  let nbImages = 0;
+  if (cGrille?.imagesAmazon?.length) {
+    await copierImagesProjet(root, projet, cGrille.imagesAmazon.map((y) => y.url)).then(() => (nbImages += cGrille.imagesAmazon.length)).catch(() => echecs.push("Images Amazon non copiées."));
+  }
+  // Image du produit : copiée dans les médias du projet (une seule fois).
+  if (x.image) {
+    try {
+      const { mkdir: mk, writeFile: wf, copyFile } = await import("node:fs/promises");
+      const dir = join(root, "medias", "projets", projet, "televersees");
+      await mk(dir, { recursive: true });
+      const deja = existsSync(dir) ? (await readdir(dir)).some((f) => f.startsWith(`produit-${x.id}.`) || (x.image.startsWith("/") && f === `produit-${x.image.split("?")[0].split("/").pop()}`)) : false;
+      if (deja) nbImages++;
+      else if (x.image.startsWith("/")) {
+        const src = join(root, x.image.replace(/^\//, "").split("?")[0]);
+        if (existsSync(src)) await copyFile(src, join(dir, `produit-${src.split("/").pop()}`)), nbImages++;
+        else echecs.push("Image du produit introuvable sur le serveur.");
+      } else {
+        const r = await fetchPublic(x.image, { headers: { "User-Agent": "Mozilla/5.0 (atelier)" }, signal: AbortSignal.timeout(15000) });
+        const type = r.headers.get("content-type") ?? "";
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (r.ok && /^image\//.test(type) && buf.length < 8_000_000) await wf(join(dir, `produit-${x.id}.${/png/.test(type) ? "png" : /webp/.test(type) ? "webp" : "jpg"}`), buf), nbImages++;
+        else echecs.push("Image du produit non téléchargée (lien refusé ou trop lourd).");
+      }
+    } catch {
+      echecs.push("Image du produit non téléchargée.");
+    }
+  }
+  let bilan = null;
+  await muterProjet(projet, (pj) => {
+    pj.fondations = pj.fondations ?? {};
+    pj.fondations.reponses = pj.fondations.reponses ?? {};
+    const notes = pj.fondations.reponses.notesAgents ?? [];
+    if (!notes.some((n) => n.origine?.sauvegarde === x.id)) notes.push({ texte, agent: "produits-a-lancer", le, origine: { sauvegarde: x.id, candidat: x.source?.candidat || null, sources: x.sources ?? [], mesures: x.mesures ?? [] } });
+    pj.fondations.reponses.notesAgents = notes;
+    if (!pj.produit) pj.produit = String(x.nom ?? "").slice(0, 120);
+    bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: nbRapports, collages: nbCollages, images: nbImages }, echecs, le });
+  });
+  return bilan;
+}
+
 function texteLancement(c) {
   return [
     `Produit lancé depuis la Recherche : ${c.nom}${c.moi ? " (proposé par toi)" : ` (verdict de l'agent : ${c.verdict})`}`,
@@ -535,6 +628,8 @@ function texteLancement(c) {
     c.pourquoi ? `Pourquoi (IA) : ${c.pourquoi}` : "",
     c.angle ? `Angle (IA) : ${c.angle}` : "",
     c.risques?.length ? `Risques : ${c.risques.join(" · ")}` : "",
+    // Avis des agents (2026-12-03) : ils se perdaient dans la copie vers « Produits à lancer ».
+    ...(c.analyses ?? []).filter((a) => a.verdict).map((a) => `Avis de ${a.agent} (${String(a.le ?? "").slice(0, 10)}) : ${a.verdict}${a.score != null ? ` ${a.score}/10` : ""}${a.resume ? ` — ${a.resume}` : ""}`),
     ...(c.ajouts ?? []).map((a) => `[${a.rubrique}] ${a.texte}${a.source ? ` (${a.source})` : ""}${a.agent ? ` · ${a.agent}` : ""}`),
     "Limites : relevés WinningHunter et réponses d'agents à leur date, sur des échantillons ; interprétations de l'IA à vérifier. Observation, pas preuve de ton produit.",
   ]
@@ -758,7 +853,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return json(res, 200, { ok: true, n: ids.length });
   }
   // lancerSauve travaille sur un produit sauvegardé (sid), pas sur un produit de la grille.
-  if (b.action !== "lancerSauve" && !/^[pm]-[a-z0-9-]{1,90}$/.test(id)) return json(res, 400, { error: "Produit invalide." });
+  if (b.action !== "lancerSauve" && b.action !== "reprendreFiche" && !/^[pm]-[a-z0-9-]{1,90}$/.test(id)) return json(res, 400, { error: "Produit invalide." });
   if (b.action === "supprimer") {
     await muter(root, (e) => {
       if (id.startsWith("m-")) e.mes = e.mes.filter((m) => m.id !== id), delete e.etats[id];
@@ -940,59 +1035,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       await writeAtomic(join(root, "projets", `${projet}.json`), JSON.stringify({ id: projet, nom, produit: court(x.nom, 120), description: x.notes ?? "", creeLe: new Date().toISOString() }, null, 2) + "\n");
     }
     if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
-    const le = new Date().toISOString();
-    const texte = [
-      `Produit envoyé depuis « Produits à lancer » : ${x.nom}`,
-      `Origine : ${x.source?.agent || x.source?.type || "?"} (sauvegardé le ${String(x.le ?? "").slice(0, 10)}).`,
-      x.lien ? `Lien : ${x.lien}` : "",
-      x.boutique ? `Boutique repérée : ${x.boutique}` : "",
-      x.prix ? `Prix : ${x.prix}` : "",
-      x.verdict ? `Verdict : ${x.verdict}` : "",
-      x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}${x.teemdrop ? ` (${x.teemdrop})` : ""}` : "",
-      x.notes ? `Tes notes : ${x.notes}` : "",
-      x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
-      x.recherche ? `\nDétails de la recherche :\n${x.recherche}` : "",
-      x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
-      "\nLimites : relevés et estimations (WinningHunter, Whitelabeler, agents) à leur date ; observations, pas preuves de ton produit.",
-    ].filter(Boolean).join("\n");
-    await muterProjet(projet, (pj) => {
-      pj.fondations = pj.fondations ?? {};
-      pj.fondations.reponses = pj.fondations.reponses ?? {};
-      pj.fondations.reponses.notesAgents = [...(pj.fondations.reponses.notesAgents ?? []), { texte, agent: "produits-a-lancer", le, origine: { sauvegarde: x.id, candidat: x.source?.candidat || null, sources: x.sources ?? [], mesures: x.mesures ?? [] } }];
-    });
-    // Produit venu de la grille : ses infos rangées deviennent des propositions des
-    // Fondations (sans IA), ses collages Amazon/Reddit et images Amazon suivent.
-    const cGrille = x.source?.candidat ? (await listerCandidats(root)).find((y) => y.id === x.source.candidat) : null;
-    if (cGrille) {
-      if (cGrille.ajouts?.length) {
-        const { ajouterBrouillons, depuisAjouts } = await import("./brouillons.mjs");
-        await ajouterBrouillons(projet, depuisAjouts(cGrille.ajouts), { type: "cellule", candidat: cGrille.id }).catch(() => {});
-      }
-      for (const y of cGrille.collages ?? []) await collerDansProjet(projet, y).catch(() => {});
-      if (cGrille.imagesAmazon?.length) await copierImagesProjet(root, projet, cGrille.imagesAmazon.map((y) => y.url)).catch(() => {});
-    }
-    // Fichiers joints : ceux du produit sauvegardé et ceux de son produit de la grille.
-    for (const dossierId of [x.id, x.source?.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""))) {
-      const rapports = await listerRapports(root, dossierId);
-      if (rapports.length) await lierRapportsProjet(projet, dossierId, rapports);
-    }
-    // Image du produit : copiée dans les médias du projet.
-    if (x.image) {
-      try {
-        const { mkdir: mk, writeFile: wf, copyFile } = await import("node:fs/promises");
-        const dir = join(root, "medias", "projets", projet, "televersees");
-        await mk(dir, { recursive: true });
-        if (x.image.startsWith("/")) {
-          const src = join(root, x.image.replace(/^\//, "").split("?")[0]);
-          if (existsSync(src)) await copyFile(src, join(dir, `produit-${src.split("/").pop()}`));
-        } else {
-          const r = await fetchPublic(x.image, { headers: { "User-Agent": "Mozilla/5.0 (atelier)" }, signal: AbortSignal.timeout(15000) });
-          const type = r.headers.get("content-type") ?? "";
-          const buf = Buffer.from(await r.arrayBuffer());
-          if (r.ok && /^image\//.test(type) && buf.length < 8_000_000) await wf(join(dir, `produit-${x.id}.${/png/.test(type) ? "png" : /webp/.test(type) ? "webp" : "jpg"}`), buf);
-        }
-      } catch {}
-    }
+    const bilan = await transfererFiche(root, projet, x);
     await muter(root, (e) => {
       const y = e.sauvegardes.find((z) => z.id === x.id);
       if (y) y.projet = projet;
@@ -1003,7 +1046,27 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         else if (cid.startsWith("p-")) e.etats[cid] = { ...(e.etats[cid] ?? {}), lance: e.etats[cid]?.lance ?? projet };
       }
     });
-    return json(res, 200, { ok: true, projet });
+    return json(res, 200, { ok: true, projet, bilan });
+  }
+  // Projet déjà créé (refonte lot 1, 2026-12-03) : « Reprendre la fiche » refait le
+  // transfert sans doublon (cases vides seulement, rien de ce que tu as corrigé n'est remis).
+  if (b.action === "reprendreFiche") {
+    const projet = String(b.projet ?? "");
+    if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
+    const etat = await lireEtat(root);
+    let x = b.sid ? etat.sauvegardes.find((y) => y.id === b.sid) : etat.sauvegardes.find((y) => y.projet === projet);
+    if (!x) {
+      const pj = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
+      const sid = (pj.fondations?.reponses?.notesAgents ?? []).map((n) => n.origine?.sauvegarde).find(Boolean) || pj.dossier?.produit?.sauvegarde;
+      x = sid ? etat.sauvegardes.find((y) => y.id === sid) : null;
+    }
+    if (!x) return json(res, 404, { error: "Aucune fiche de « Produits à lancer » n'est liée à ce projet. Envoie le produit vers ce projet depuis « Produits à lancer »." });
+    const bilan = await transfererFiche(root, projet, x);
+    await muter(root, (e) => {
+      const y = e.sauvegardes.find((z) => z.id === x.id);
+      if (y && !y.projet) y.projet = projet;
+    });
+    return json(res, 200, { ok: true, projet, bilan });
   }
   // « Lancer ce produit » (grille), 2026-12-02 : le produit va dans « Produits à lancer »
   // (copie avec tout ce qui a été trouvé) ; le projet se crée ensuite depuis là
