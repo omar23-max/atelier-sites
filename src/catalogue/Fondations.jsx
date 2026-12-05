@@ -2190,27 +2190,43 @@ export function ProjectMenu({ project, pages, onGo, current }) {
           Prochaine étape : <b>{prochaine.label}</b> →
         </button>
       )}
-      <nav className="cat-menu__phases" aria-label="Étapes du projet">
-        {PROJECT_PHASES.map(([ph, nom, sous], pi) => (
-          <div key={ph} className="cat-menu__phase">
-            <p className="cat-menu__phaseTitle">
-              <span>{String(pi + 1).padStart(2, "0")}</span> {nom} <em>{sous}</em>
-            </p>
-            <div className="cat-menu__phaseItems">
+      {/* Menu en barre (2026-12-04, croquis de l'utilisateur) : les 4 phases
+          sur une ligne, leurs étapes en segments dessous ; figé en haut au
+          défilement (sticky, .cat-menu en display: contents). */}
+      <nav className="cat-menu__phases is-rail" aria-label="Étapes du projet">
+        <div className="cat-menu__rail">
+          {PROJECT_PHASES.map(([ph, nom, sous], pi) => {
+            const items = PROJECT_MENU.filter((m) => m.phase === ph);
+            const ici = items.some((m) => m.id === current);
+            const faits = items.filter((m) => (st[m.id] ?? ["none"])[0] === "done").length;
+            return (
+              <button key={ph} type="button" className={`cat-menu__ph${ici ? " is-current" : ""}`} onClick={() => onGo(items[0].id)} title={`${nom} : ${sous}`}>
+                <span>{String(pi + 1).padStart(2, "0")}</span>
+                <b>{nom}</b>
+                <em>{sous}</em>
+                <small>
+                  {faits} / {items.length}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="cat-menu__subs">
+          {PROJECT_PHASES.map(([ph]) => (
+            <div key={ph} className="cat-menu__seg">
               {PROJECT_MENU.filter((m) => m.phase === ph).map((m) => {
                 const i = PROJECT_MENU.indexOf(m);
                 const [state, detail] = st[m.id] ?? ["none", ""];
                 return (
-                  <button key={m.id} type="button" className={`cat-menu__item is-${state}${current === m.id ? " is-current" : ""}${m.final ? " is-final" : ""}${prochaine?.id === m.id ? " is-next" : ""}`} aria-current={current === m.id ? "step" : undefined} onClick={() => onGo(m.id)}>
+                  <button key={m.id} type="button" className={`cat-menu__step is-${state}${current === m.id ? " is-current" : ""}${prochaine?.id === m.id ? " is-next" : ""}`} aria-current={current === m.id ? "step" : undefined} onClick={() => onGo(m.id)} title={`${m.label}${detail ? ` : ${detail}` : ""}`}>
                     <i>{m.final ? "⤓" : state === "done" ? "✓" : i + 1}</i>
                     <b>{m.label}</b>
-                    <small>{detail}</small>
                   </button>
                 );
               })}
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </nav>
       <p className="cat-menu__fd">
         Fondations : {fd === "validée" ? "validées" : fd === "modifiée" ? "à revalider" : fd === "demandée" ? libelleDemandee(fdTraitee) : "brouillon"} (étapes {PROJECT_MENU.map((m, i) => (m.fd != null ? i + 1 : null)).filter(Boolean).join(", ").replace(/, (\d+)$/, " et $1")})
