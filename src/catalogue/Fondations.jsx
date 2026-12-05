@@ -1778,9 +1778,15 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       <div className="cat-fd__step" hidden={step !== 0}>
       <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} />
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="produit" onFini={recharger} />
-      {/* « 1. Le produit » retiré (2026-12-04) : le produit est déjà validé dans la fiche produit ; role, usage et lien restent dans les données (préremplis). */}
       <section className="cat-panel">
-        <h3>1. Qui achète</h3>
+        <h3>1. Le produit</h3>
+        {TEXTES.produit.map(([k, l, p, r]) => (
+          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+        ))}
+      </section>
+
+      <section className="cat-panel">
+        <h3>2. Qui achète</h3>
         <span className="cat-fd__label">Genre</span>
         <Cases options={CHOIX.genre} value={rep.genre} onChange={(v) => set("genre", v)} />
         <span className="cat-fd__label">Âge</span>
@@ -1793,7 +1799,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </section>
 
       <section className="cat-panel">
-        <h3>2. Le problème</h3>
+        <h3>3. Le problème</h3>
         {TEXTES.probleme.slice(0, 1).map(([k, l, p, r]) => (
           <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
         ))}
@@ -1817,7 +1823,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {/* 2. Clients et preuves : recherche client, puis ce qu'on peut prouver. */}
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="recherche" onFini={recharger} />
       <section className="cat-panel">
-        <h3>3. Ce que tu as trouvé toi-même</h3>
+        <h3>4. Ce que tu as trouvé toi-même</h3>
         <p className="cat-muted">
           Les vrais mots des clients, source par source. Amazon et Reddit refusent l'accès aux agents IA : ce que tu colles ici est la
           seule façon d'en profiter. Claude le lit en premier, puis complète avec ce qu'il peut consulter lui-même (sites, Trustpilot,
@@ -1904,7 +1910,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {/* Lot 1 (2026-11-25) : registre calculé sur le brouillon en cours. */}
       <RegistreFaits project={{ ...project, offre, offreFiche: fiche, fondations: { ...f, reponses: rep, faits, message: msg } }} />
 <section className="cat-panel">
-        <h3>4. Les preuves que tu as vraiment</h3>
+        <h3>5. Les preuves que tu as vraiment</h3>
         <div className="cat-fd__preuves">
           {PREUVES.map(([k, l, p]) => (
             <div key={k} className={preuves[k]?.oui ? "is-on" : ""}>
@@ -1936,7 +1942,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </section>
 
 <section className="cat-panel">
-        <h3>5. Concurrents et ton</h3>
+        <h3>6. Concurrents et ton</h3>
         {TEXTES.concurrents.map(([k, l, p, r]) => (
           <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
         ))}
@@ -1952,7 +1958,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {/* 5. L'offre : un seul formulaire (OfferTab), avec son propre bouton
           Enregistrer — plus de doublon avec un onglet Offre séparé (2026-11-08). */}
       <section className="cat-panel">
-        <h3>6. L'offre</h3>
+        <h3>7. L'offre</h3>
         <h4 className="cat-fd__sub">Fiche d'offre (packs, prix, conditions)</h4>
         <p className="cat-muted">
           Les données commerciales : les prix par unité et les remises se calculent seuls, et les pages reprennent ces chiffres. Les champs en dessous restent le
@@ -1982,7 +1988,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         />
       </section>
 <section className="cat-panel cat-fd__mc">
-        <h3>7. Message central</h3>
+        <h3>8. Message central</h3>
         <p className="cat-muted">
           Le discours unique du projet : toutes les pages (listicle, advertorial, landing, page produit, homepage) le reprennent, avec les
           mots de leur angle autour. « ✨ Préparer » (ou le Chef de projet IA) le propose ; tu le corriges ici. Aucune preuve qui ne soit cochée
@@ -2019,7 +2025,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </div>
       <div className="cat-fd__step" hidden={step !== 4}>
       <section className="cat-panel">
-        <h3>8. Contenu par type de page</h3>
+        <h3>9. Contenu par type de page</h3>
         <p className="cat-muted">
           Ce que chaque page doit dire, section par section, pour ce produit. Les sections sont celles que la couverture de structure attend sur ce type de
           page, dans l'ordre. Écris seulement ce qui est vrai : une preuve ou un chiffre que tu n'as pas se note [MANQUE]. Les cartes des
