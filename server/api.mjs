@@ -817,6 +817,37 @@ export function atelierApi() {
                 await noterFiche(root, b.page, out.url, { type: "image", provenance: "creee", sous: "ia", choix: "brouillon", origine: { source: "Canvas · Créer", consigne: String(b.prompt ?? "").slice(0, 2000), modele: out.modele ?? b.modele, references } });
                 return json(res, 200, { ...out, consigne: prompt });
               }
+              // Outils vidéo du Canvas (2026-12-04, façon Whitelabeler), gratuits (ffmpeg) :
+              // { page, url, outil: "infos" | "couper" | "scenes" | "texte" | "image", … }.
+              if (parts[1] === "canvas-outil" && NAME.test(b.page ?? "")) {
+                const o = await import("./canvas-outils.mjs");
+                const src = o.fichierVideo(root, b.url);
+                if (b.outil === "infos") return json(res, 200, await o.infos(src));
+                const folder = await mediaPlace(b.page, b.outil === "image" ? "images-creees" : "videos-creees");
+                const { noterFiche } = await import("./mediatheque.mjs");
+                const noter = (url, extra) => noterFiche(root, b.page, url, { type: b.outil === "image" ? "image" : "video", provenance: "creee", sous: "montage", choix: "brouillon", origine: { source: extra, depuis: String(b.url).split("?")[0] } });
+                if (b.outil === "couper") {
+                  const r = await o.couper(src, folder, { debut: b.debut, fin: b.fin });
+                  await noter(r.url, `Canvas · Couper (${r.debut} s à ${r.fin} s)`);
+                  return json(res, 200, r);
+                }
+                if (b.outil === "scenes") {
+                  const r = await o.scenes(src, folder, { seuil: b.seuil });
+                  for (const x of r.scenes) await noter(x.url, `Canvas · Scène ${x.n} (${x.debut} s à ${x.fin} s)`);
+                  return json(res, 200, r);
+                }
+                if (b.outil === "texte") {
+                  const r = await o.retirerTexte(src, folder, { zones: b.zones });
+                  await noter(r.url, "Canvas · Texte retiré");
+                  return json(res, 200, r);
+                }
+                if (b.outil === "image") {
+                  const r = await o.image(src, folder, { t: b.t });
+                  await noter(r.url, "Canvas · Image tirée d'une vidéo");
+                  return json(res, 200, r);
+                }
+                throw new Error("Outil inconnu.");
+              }
               // Canvas (2026-11-24) : créer une vidéo avec Gemini Omni (bouton Vidéo).
               if (parts[1] === "canvas-video" && NAME.test(b.page ?? "")) {
                 const { omniVideo } = await import("../scripts/lib/ia.mjs");

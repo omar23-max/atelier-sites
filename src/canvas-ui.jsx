@@ -303,6 +303,7 @@ function CanvasBoard({ onClose, X }) {
   const [whOpen, setWhOpen] = useState(false);
   const [selVid, setSelVid] = useState(null); // vidéo sélectionnée : { id, url, poster, left, top }
   const [mirror, setMirror] = useState(null); // { url, poster } : panneau Mirror ouvert
+  const [vidOutil, setVidOutil] = useState(null); // { outil: "couper" | "texte", v } : fenêtre d'un outil vidéo
   const [mirrorImg, setMirrorImg] = useState(null); // adresse de la pub image : panneau Mirror image
   const lastVid = useRef("");
   const videoRef = useRef(null);
@@ -719,6 +720,61 @@ function CanvasBoard({ onClose, X }) {
     setFlash({ ok: `${list.length} vidéo(s) posée(s) sur le tableau.` });
   }
 
+  // Outils vidéo du Canvas (2026-12-04, façon Whitelabeler) : ffmpeg sur le
+  // serveur, gratuit. L'original n'est jamais modifié : chaque résultat est un
+  // nouveau fichier du projet, posé à côté de la vidéo de départ.
+  async function outilVideo(v, outil, extra = {}) {
+    const res = await fetch("/api/ia/canvas-outil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: pageName, url: v.url, outil, ...extra }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.error) throw new Error(body.error || `Erreur ${res.status}`);
+    return body;
+  }
+  function poserACote(v, list, source) {
+    const src = api.getSceneElements().find((e) => e.id === v.id && !e.isDeleted);
+    const w = src?.width ?? 240;
+    const h = src?.height ?? 427;
+    const gap = 24;
+    const total = list.length * (w + gap) - gap;
+    const [cx, cy] = viewCenter();
+    const start = src ? freeSpot(src.x + w + 40, src.y, total, h) : freeSpot(cx - total / 2, cy - h / 2, total, h);
+    const els = restoreElements(
+      list.map((it, i) => ({ type: "embeddable", id: `v${Date.now().toString(36)}${i}`, x: start.x + i * (w + gap), y: start.y, width: w, height: h, link: lecteurLink(it.url, it.poster), customData: { url: it.url, poster: it.poster ?? null, origine: { source, depuis: v.url, ...(it.detail ? { format: it.detail } : {}) } } })),
+      null,
+    );
+    api.updateScene({ elements: [...api.getSceneElements(), ...els], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+  }
+  async function decouperScenes(v) {
+    setBusy((b) => ({ ...b, [v.id]: "Découpe en cours…" }));
+    try {
+      const r = await outilVideo(v, "scenes");
+      if (!r.scenes?.length) return setFlash({ ok: r.note || "Aucun changement de plan net : la vidéo est un seul plan." });
+      poserACote(v, r.scenes.map((x) => ({ url: x.url, poster: x.poster, detail: `Scène ${x.n} · de ${x.debut} s à ${x.fin} s` })), "Découpée en scènes");
+      setFlash({ ok: `${r.scenes.length} scène(s) posée(s) à côté de la vidéo. L'original n'a pas changé.${r.note ? ` ${r.note}` : ""}` });
+    } catch (e) {
+      setFlash({ error: e.message });
+    } finally {
+      setBusy((b) => ({ ...b, [v.id]: undefined }));
+    }
+  }
+  async function videoEnReference(v) {
+    setBusy((b) => ({ ...b, [v.id]: "Image en cours…" }));
+    try {
+      const r = await outilVideo(v, "image", { t: 1 });
+      setRefs((rr) => (rr.some((x) => x.fileId === `vid-${v.id}`) ? rr : [...rr, { fileId: `vid-${v.id}`, url: r.url }].slice(-MAX_REFS)));
+      setPanel((p) => p || "video");
+      setFlash({ ok: "Une image de la vidéo est ajoutée aux références." });
+    } catch (e) {
+      setFlash({ error: e.message });
+    } finally {
+      setBusy((b) => ({ ...b, [v.id]: undefined }));
+    }
+  }
+  function retirerVideo(v) {
+    api.updateScene({ elements: api.getSceneElements().filter((e) => e.id !== v.id), appState: { selectedElementIds: {} }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    setSelVid(null);
+    setFlash({ ok: "Vidéo retirée du tableau (le fichier reste dans le projet). Ctrl+Z pour annuler." });
+  }
+
   // Import WinningHunter (2026-11-20) : images et vidéos posées en grille
   // (4 colonnes) près du centre de l'écran, comme Whitelabeler.
   async function placeGrid(items) {
@@ -895,7 +951,7 @@ function CanvasBoard({ onClose, X }) {
       )}
 
       {selVid && api && !picking && !mirror && (
-        <div className="atl-cv__bar" style={{ left: Math.min(Math.max(selVid.left, 300), window.innerWidth - 300), top: Math.max(70, selVid.top - 50) }}>
+        <div className="atl-cv__bar is-video" style={{ left: Math.min(Math.max(selVid.left, Math.min(570, window.innerWidth / 2)), window.innerWidth - Math.min(570, window.innerWidth / 2)), top: Math.max(70, selVid.top - 50) }}>
           <button type="button" className="is-main" onClick={() => setMirror({ url: selVid.url, poster: selVid.poster })}>
             Mirror : adapter à mon produit
           </button>
@@ -913,14 +969,32 @@ function CanvasBoard({ onClose, X }) {
           >
             Prolonger
           </button>
+          <button type="button" onClick={() => setVidOutil({ outil: "couper", v: selVid })} title="Garder seulement un passage (gratuit, l'original reste)">
+            Couper
+          </button>
+          <button type="button" onClick={() => decouperScenes(selVid)} disabled={!!busy[selVid.id]} title="Une vidéo par plan, posées à côté (gratuit)">
+            {busy[selVid.id] === "Découpe en cours…" ? busy[selVid.id] : "Découper en scènes"}
+          </button>
+          <button type="button" onClick={() => setVidOutil({ outil: "texte", v: selVid })} title="Encadre le texte incrusté : il est flouté (gratuit)">
+            Retirer le texte
+          </button>
+          <button type="button" onClick={() => videoEnReference(selVid)} disabled={!!busy[selVid.id]} title="Prend une image de la vidéo comme référence pour une nouvelle vidéo">
+            {busy[selVid.id] === "Image en cours…" ? busy[selVid.id] : "Utiliser comme référence"}
+          </button>
           <button type="button" onClick={() => setDetails(selVid)}>
             Détails
           </button>
           <button type="button" onClick={() => download(selVid.url, selVid.url.split("/").pop())} title="Télécharger" aria-label="Télécharger">
             ⤓
           </button>
+          <button type="button" className="is-danger" onClick={() => retirerVideo(selVid)} title="Retirer du tableau (le fichier reste dans le projet)" aria-label="Retirer du tableau">
+            🗑
+          </button>
         </div>
       )}
+
+      {api && vidOutil?.outil === "couper" && <CouperVideo v={vidOutil.v} outilVideo={outilVideo} poserACote={poserACote} setFlash={setFlash} onClose={() => setVidOutil(null)} />}
+      {api && vidOutil?.outil === "texte" && <TexteVideo v={vidOutil.v} outilVideo={outilVideo} poserACote={poserACote} setFlash={setFlash} onClose={() => setVidOutil(null)} />}
 
       {api && mirrorImg && (
         <MirrorImagePanel
@@ -1071,6 +1145,191 @@ function AddImageMenu({ onUpload, onPick, label = "Ajouter une image" }) {
         </div>
       )}
       <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => (onUpload([...e.target.files]), (e.target.value = ""))} />
+    </div>
+  );
+}
+
+// Outil « Couper » : garder un passage de la vidéo (nouveau fichier).
+function CouperVideo({ v, outilVideo, poserACote, setFlash, onClose }) {
+  const ref = useRef(null);
+  const [duree, setDuree] = useState(0);
+  const [debut, setDebut] = useState(0);
+  const [fin, setFin] = useState(0);
+  const [enCours, setEnCours] = useState(false);
+  const r1 = (n) => Math.round(n * 10) / 10;
+  // La durée vient aussi du serveur : la vidéo peut mettre du temps à charger.
+  useEffect(() => {
+    outilVideo(v, "infos")
+      .then((i) => i.duree && (setDuree((d) => d || r1(i.duree)), setFin((f) => f || r1(i.duree))))
+      .catch(() => {});
+  }, []);
+  async function go() {
+    setEnCours(true);
+    try {
+      const r = await outilVideo(v, "couper", { debut, fin });
+      poserACote(v, [{ url: r.url, poster: r.poster, detail: `Passage de ${r.debut} s à ${r.fin} s` }], "Coupée");
+      setFlash({ ok: `Passage de ${r.debut} s à ${r.fin} s posé à côté de la vidéo. L'original n'a pas changé.` });
+      onClose();
+    } catch (e) {
+      setFlash({ error: e.message });
+      setEnCours(false);
+    }
+  }
+  const ok = fin - debut >= 0.3;
+  return (
+    <div className="atl-cv__modal" onPointerDown={onClose}>
+      <div className="atl-cv__vtool" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="atl-cv__head">
+          <h3>Couper la vidéo</h3>
+          <button type="button" onClick={onClose} aria-label="Fermer">
+            ×
+          </button>
+        </div>
+        <video
+          ref={ref}
+          src={v.url}
+          poster={v.poster ?? undefined}
+          controls
+          preload="metadata"
+          className="atl-cv__detailimg"
+          onLoadedMetadata={(e) => {
+            const d = r1(e.currentTarget.duration || 0);
+            setDuree(d);
+            setFin(d);
+          }}
+        />
+        <p className="atl-cv__muted">Lis la vidéo, mets-la en pause au bon moment, puis clique « Début ici » ou « Fin ici ». Tu peux aussi taper les secondes. Gratuit : l'original reste tel quel.</p>
+        <div className="atl-cv__opts">
+          <label>
+            Début (s)
+            <input type="number" min="0" max={duree} step="0.1" value={debut} onChange={(e) => setDebut(Math.max(0, Number(e.target.value) || 0))} className="atl-cv__select" />
+          </label>
+          <button type="button" className="atl-cv__ghost" onClick={() => setDebut(r1(ref.current?.currentTime ?? 0))}>
+            Début ici
+          </button>
+          <label>
+            Fin (s)
+            <input type="number" min="0" max={duree} step="0.1" value={fin} onChange={(e) => setFin(Math.min(duree || 1e9, Number(e.target.value) || 0))} className="atl-cv__select" />
+          </label>
+          <button type="button" className="atl-cv__ghost" onClick={() => setFin(r1(ref.current?.currentTime ?? 0))}>
+            Fin ici
+          </button>
+          <span className="atl-cv__muted">{ok ? `Passage gardé : ${r1(fin - debut)} s sur ${duree} s` : "La fin doit venir après le début."}</span>
+        </div>
+        <div className="atl-cv__actions">
+          <button type="button" className="atl-cv__ghost" onClick={onClose}>
+            Annuler
+          </button>
+          <button type="button" className="atl-cv__go" disabled={!ok || enCours} onClick={go}>
+            {enCours ? "Découpe en cours…" : "Couper"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Outil « Retirer le texte » : on encadre le texte incrusté, il est flouté
+// sur toute la vidéo (nouveau fichier). Jusqu'à 4 cadres.
+function TexteVideo({ v, outilVideo, poserACote, setFlash, onClose }) {
+  const ref = useRef(null);
+  const boite = useRef(null);
+  const [zones, setZones] = useState([]);
+  const [trace, setTrace] = useState(null);
+  const [duree, setDuree] = useState(0);
+  const [t, setT] = useState(0);
+  const [enCours, setEnCours] = useState(false);
+  const pos = (e) => {
+    const b = boite.current.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))];
+  };
+  const rect = (d) => ({ x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) });
+  async function go() {
+    setEnCours(true);
+    try {
+      const r = await outilVideo(v, "texte", { zones });
+      poserACote(v, [{ url: r.url, poster: r.poster, detail: `${zones.length} zone(s) floutée(s)` }], "Texte retiré");
+      setFlash({ ok: "Vidéo sans le texte posée à côté. L'original n'a pas changé." });
+      onClose();
+    } catch (e) {
+      setFlash({ error: e.message });
+      setEnCours(false);
+    }
+  }
+  const cadre = (z, i) => <span key={i} className="atl-cv__zone" style={{ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%` }} />;
+  return (
+    <div className="atl-cv__modal" onPointerDown={onClose}>
+      <div className="atl-cv__vtool" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="atl-cv__head">
+          <h3>Retirer le texte</h3>
+          <button type="button" onClick={onClose} aria-label="Fermer">
+            ×
+          </button>
+        </div>
+        <p className="atl-cv__muted">Trace un cadre autour du texte incrusté (jusqu'à 4 cadres). La zone sera floutée sur toute la vidéo. Fais glisser le curseur pour voir d'autres moments. Gratuit : l'original reste tel quel.</p>
+        <div
+          ref={boite}
+          className="atl-cv__zones"
+          onPointerDown={(e) => {
+            if (zones.length >= 4) return setFlash({ error: "4 cadres au plus : efface-en un pour en tracer un autre." });
+            e.currentTarget.setPointerCapture(e.pointerId);
+            const [x, y] = pos(e);
+            setTrace({ x0: x, y0: y, x1: x, y1: y });
+          }}
+          onPointerMove={(e) => trace && setTrace((d) => ({ ...d, x1: pos(e)[0], y1: pos(e)[1] }))}
+          onPointerUp={() => {
+            if (!trace) return;
+            const z = rect(trace);
+            setTrace(null);
+            if (z.w > 0.02 && z.h > 0.01) setZones((l) => [...l, z]);
+          }}
+        >
+          <video
+            ref={ref}
+            src={v.url}
+            poster={v.poster ?? undefined}
+            preload="auto"
+            muted
+            playsInline
+            onLoadedMetadata={(e) => {
+              setDuree(e.currentTarget.duration || 0);
+              e.currentTarget.currentTime = Math.min(1, e.currentTarget.duration || 0);
+            }}
+          />
+          {zones.map(cadre)}
+          {trace && cadre(rect(trace), "t")}
+        </div>
+        <input
+          type="range"
+          min="0"
+          max={duree || 1}
+          step="0.1"
+          value={t}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            setT(n);
+            if (ref.current) ref.current.currentTime = n;
+          }}
+          aria-label="Moment de la vidéo"
+          style={{ width: "100%" }}
+        />
+        <div className="atl-cv__actions">
+          <span className="atl-cv__muted" style={{ marginRight: "auto" }}>
+            {zones.length ? `${zones.length} cadre(s) tracé(s)` : "Aucun cadre tracé"}
+          </span>
+          {zones.length > 0 && (
+            <button type="button" className="atl-cv__ghost" onClick={() => setZones((l) => l.slice(0, -1))}>
+              Effacer le dernier cadre
+            </button>
+          )}
+          <button type="button" className="atl-cv__ghost" onClick={onClose}>
+            Annuler
+          </button>
+          <button type="button" className="atl-cv__go" disabled={!zones.length || enCours} onClick={go}>
+            {enCours ? "Floutage en cours…" : "Retirer le texte"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1751,7 +2010,7 @@ function NewVideo({ refs, setRefs, makeVideo, setFlash, onClose, bar = null, mod
 // (Projet, Créées, Références), filtres destination / style / choix, fiche de
 // chaque média (origine, où il est utilisé) modifiable. Données :
 // GET/PATCH /api/mediatheque/<page> (server/mediatheque.mjs).
-const MT_SOUS = { produit: "Photo produit", marque: "Marque", "a-classer": "À classer", ajoutee: "Ajoutée", origine: "Site d'origine", wh: "WinningHunter", site: "Autre site ou marque", concurrent: "Pub concurrente", ia: "IA directe", agent: "Agent", studio: "Studio", mirror: "Mirror" };
+const MT_SOUS = { produit: "Photo produit", marque: "Marque", "a-classer": "À classer", ajoutee: "Ajoutée", origine: "Site d'origine", wh: "WinningHunter", site: "Autre site ou marque", concurrent: "Pub concurrente", ia: "IA directe", agent: "Agent", studio: "Studio", mirror: "Mirror", montage: "Montage" };
 const MT_DEST = { produit: "Page produit", landing: "Landing", homepage: "Homepage", advertorial: "Advertorial", pub: "Pub", marque: "Marque" };
 const MT_STYLE = { mockup: "Mise en scène", ugc: "UGC", "avant-apres": "Avant / après", lifestyle: "Lifestyle", "fond-blanc": "Fond blanc", infographie: "Infographie", autre: "Autre" };
 const MT_CHOIX = { brouillon: "Brouillon", selectionnee: "Sélectionnée", ecartee: "Écartée" };
