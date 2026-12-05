@@ -404,8 +404,11 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
   if (step !== 0) {
     if (!parEtape.length) return null;
     return (
-      <section className="cat-panel cat-fd__manque">
+      <section className="cat-panel cat-fd__manque cat-fd__boite">
+        <div className="cat-fd__boite-g">
         <h3>Ce qu'il manque · {NOMS_ETAPES[step]}</h3>
+        </div>
+        <div className="cat-fd__boite-d">
         {parEtape.map(([i, l]) => (
           <div key={i} className="cat-fd__trous">
             <ul>
@@ -418,11 +421,13 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
             </ul>
           </div>
         ))}
+        </div>
       </section>
     );
   }
   return (
-    <section className="cat-panel cat-fd__manque">
+    <section className="cat-panel cat-fd__manque cat-fd__boite">
+      <div className="cat-fd__boite-g">
       <h3>Ce qu'il manque · {NOMS_ETAPES[0]}</h3>
       {d ? (
         <p className="cat-muted">
@@ -449,6 +454,8 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
           <ul>{m.conflits.map((c, i) => <li key={i}>{c.texte}</li>)}</ul>
         </div>
       )}
+      </div>
+      <div className="cat-fd__boite-d">
       {parEtape.length ? (
         parEtape.map(([i, l]) => (
           <div key={i} className="cat-fd__trous">
@@ -501,6 +508,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
           </ul>
         </details>
       )}
+      </div>
     </section>
   );
 }
@@ -619,7 +627,8 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
   const alts = (champ) => l.filter((b) => b.statut === "proposé" && b.champ === champ && b.origine?.type === "preparer");
   const coche = (ids, on) => setSel((s) => (on ? [...new Set([...s, ...ids])] : s.filter((x) => !ids.includes(x))));
   return (
-    <section className="cat-panel cat-fd__auto">
+    <section className="cat-panel cat-fd__auto cat-fd__boite is-ref">
+      <div className="cat-fd__boite-g">
       <h3>Préremplies par l'IA, à valider {pre.length > 0 && <span className="cat-fd__propsnb">{pre.length}</span>}</h3>
       {run && (
         <p className="cat-muted">
@@ -627,6 +636,8 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
           {(run.etapes ?? []).map((e) => `${e.statut === "fait" ? "✓" : e.statut === "en cours" ? "…" : e.statut === "erreur" ? "✗" : "○"} ${ETAPES_TOUT[e.etape] ?? e.etape}`).join("  ")}
         </p>
       )}
+      </div>
+      <div className="cat-fd__boite-d">
       {pre.length > 0 && (
         <>
           <p className="cat-muted">
@@ -675,6 +686,7 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
         </>
       )}
       {err && <p className="cat-flash is-error">⚠ {err}</p>}
+      </div>
     </section>
   );
 }
@@ -1012,16 +1024,18 @@ function ChefDeProjet({ projet, onFini }) {
   const run = d.run;
   const prochaine = d.phases.find((ph) => !ph.faite || ph.aTrier) ?? null;
   return (
-    <section className="cat-panel cat-chef">
+    <section className={`cat-panel cat-chef${ouvert ? " cat-fd__boite" : ""}`}>
+      <div className="cat-fd__boite-g">
       <div className="cat-chef__head">
         <h3>🧭 Chef de projet IA</h3>
         <button type="button" className="cat-link" onClick={() => setOuvert((o) => !o)}>
           {ouvert ? "Replier" : "Déplier"}
         </button>
       </div>
+      {ouvert && <p className="cat-muted">Il prépare les Fondations à ta place, phase par phase, avec les agents « Préparer », et s'arrête à chaque décision : tout arrive en propositions à trier, rien n'est validé sans toi. Le plafond de dépense du projet s'applique.</p>}
+      </div>
       {ouvert && (
-        <>
-          <p className="cat-muted">Il prépare les Fondations à ta place, phase par phase, avec les agents « Préparer », et s'arrête à chaque décision : tout arrive en propositions à trier, rien n'est validé sans toi. Le plafond de dépense du projet s'applique.</p>
+        <div className="cat-fd__boite-d">
           <ol className="cat-chef__phases">
             {d.phases.map((ph) => {
               const actif = run?.phase === ph.id ? run : null;
@@ -1055,7 +1069,7 @@ function ChefDeProjet({ projet, onFini }) {
             })}
           </ol>
           {err && <p className="cat-flash is-error">⚠ {err}</p>}
-        </>
+        </div>
       )}
     </section>
   );
@@ -1245,7 +1259,8 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
   if (!l.length) return null;
   if (!attente.length && !nbDeja && !Object.keys(ailleurs).length && step === 4) return null;
   return (
-    <section className="cat-panel cat-fd__props">
+    <section className="cat-panel cat-fd__props cat-fd__boite">
+      <div className="cat-fd__boite-g">
       <h3>
         Propositions des agents{step != null ? ` · ${NOMS_ETAPES_FD[step]}` : ""} {attente.length > 0 && <span className="cat-fd__propsnb">{attente.length} à trier</span>}
       </h3>
@@ -1258,6 +1273,8 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
       <p className="cat-muted">
         Trouvées par les agents de recherche (chat ou grille de la Recherche). « Ajouter au champ » met le texte à la fin du champ choisi, sans rien remplacer, et veut dire « je veux m'en servir » : ce n'est pas une preuve. Une accroche de concurrent ne décrit pas ton produit. Pense à enregistrer.
       </p>
+      </div>
+      <div className="cat-fd__boite-d">
       {attente.map((b, i) => (
         <div key={b.id}>
         {(i === 0 || attente[i - 1].champ !== b.champ) && (
@@ -1334,6 +1351,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
           </ul>
         </details>
       )}
+      </div>
     </section>
   );
 }
@@ -1441,6 +1459,29 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
   // (stepProp) ; sans lui, sommaire interne comme avant.
   const [stepLocal, setStepLocal] = useState(0);
   const step = stepProp ?? stepLocal;
+  // Encadrés du haut à la même hauteur (2026-12-04) : celle de « Préremplies
+  // par l'IA » (sinon 108 px), surplus en colonne de droite.
+  const boitesRef = useRef(null);
+  useEffect(() => {
+    const racine = boitesRef.current;
+    if (!racine) return;
+    const regler = () => {
+      const ref = racine.querySelector(".cat-fd__boite.is-ref");
+      racine.style.setProperty("--fd-boite-h", `${Math.max(108, ref ? Math.round(ref.getBoundingClientRect().height) : 108)}px`);
+    };
+    regler();
+    const ro = new ResizeObserver(regler);
+    const mo = new MutationObserver(() => {
+      ro.disconnect();
+      const ref = racine.querySelector(".cat-fd__boite.is-ref");
+      if (ref) ro.observe(ref);
+      regler();
+    });
+    mo.observe(racine, { childList: true, subtree: true });
+    const ref0 = racine.querySelector(".cat-fd__boite.is-ref");
+    if (ref0) ro.observe(ref0);
+    return () => (ro.disconnect(), mo.disconnect());
+  }, []);
   const setStep = onStep ?? setStepLocal;
   const embedded = stepProp != null;
   const countOf = (keys) => [keys.filter((k) => filled(rep[k])).length, keys.length];
@@ -1684,7 +1725,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
   }
 
   return (
-    <div className="cat-fd">
+    <div className="cat-fd" ref={boitesRef}>
       <p className="cat-muted">
         Les faits que toi seul connais : les agents s'appuient sur ce qui est coché ici, et les chiffres sans preuve sont signalés. Remplis ce que tu sais, puis
         laisse les agents préparer le reste : le « 🧭 Chef de projet IA » enchaîne les étapes, ou « ✨ Préparer » en lance une seule. Tout arrive en propositions à
