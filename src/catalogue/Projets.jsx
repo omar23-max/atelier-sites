@@ -465,11 +465,6 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           ) : (
             <span />
           )}
-          {navSuiv && (
-            <button type="button" className="cat-btn" onClick={navSuiv.go}>
-              Suivant : {navSuiv.label} →
-            </button>
-          )}
         </nav>
       )}
     </>

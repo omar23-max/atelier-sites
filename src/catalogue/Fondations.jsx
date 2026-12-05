@@ -2089,17 +2089,11 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
             <button type="button" className="cat-btn cat-btn--ghost" disabled={!nav.prev} onClick={() => nav.prev?.go()}>
               ← {nav.prev?.label ?? "Précédent"}
             </button>
-            <button type="button" className="cat-btn" disabled={!nav.next} onClick={() => nav.next?.go()}>
-              Suivant : {nav.next?.label ?? "étape suivante"} →
-            </button>
           </>
         ) : (
           <>
             <button type="button" className="cat-btn cat-btn--ghost" disabled={step === 0} onClick={() => go(step - 1)}>
               ← {step > 0 ? STEPS[step - 1].label : "Précédent"}
-            </button>
-            <button type="button" className="cat-btn cat-btn--ghost" disabled={step === STEPS.length - 1} onClick={() => go(step + 1)}>
-              {step < STEPS.length - 1 ? STEPS[step + 1].label : "Suivant"} →
             </button>
           </>
         )}
