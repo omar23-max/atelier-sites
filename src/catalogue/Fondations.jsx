@@ -1218,7 +1218,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
     const le = new Date().toISOString();
     set("brouillonsAgents", l.map((b) => (b.statut === "proposé" && b.champ === champ ? { ...b, statut: "rejeté", decideLe: le } : b)));
   }
-  const faits = l.filter((b) => b.statut !== "proposé" && b.statut !== "prérempli");
+  const faits = l.filter((b) => b.statut !== "proposé" && b.statut !== "prérempli").filter(ici); // historique de l étape ouverte (2026-12-04)
   const date = (s) => (s ? new Date(s).toLocaleDateString("fr-CA") : "");
   // Retour anticipé seulement ici, après tous les hooks (avis ChatGPT, 2026-11-26).
   if (!l.length) return null;
