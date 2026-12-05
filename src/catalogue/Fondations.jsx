@@ -2185,11 +2185,7 @@ export function ProjectMenu({ project, pages, onGo, current }) {
   const prochaine = PROJECT_MENU.find((m) => ["todo", "doing"].includes((st[m.id] ?? ["none"])[0]));
   return (
     <div className="cat-menu">
-      {prochaine && prochaine.id !== current && (
-        <button type="button" className="cat-menu__next" onClick={() => onGo(prochaine.id)}>
-          Prochaine étape : <b>{prochaine.label}</b> →
-        </button>
-      )}
+      {/* « Prochaine étape » retiré (2026-12-04) : la prochaine est entourée dans la barre. */}
       {/* Menu en barre (2026-12-04, croquis de l'utilisateur) : les 4 phases
           sur une ligne, leurs étapes en segments dessous ; figé en haut au
           défilement (sticky, .cat-menu en display: contents). */}
