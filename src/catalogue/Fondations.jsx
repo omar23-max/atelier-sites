@@ -1,4 +1,5 @@
 import { cloneElement, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { anglesProgress } from "./Angles.jsx";
 import { TYPES_CONTENU, FICHES, blueprintOf, contenuProgress } from "../engine/page-blueprints.js";
 import { pageTypeById } from "../engine/page-types.js";
@@ -1356,7 +1357,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
   );
 }
 
-export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null }) {
+export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null }) {
   const f = project.fondations ?? {};
   const [rep, setRep] = useState(f.reponses ?? {});
   const [msg, setMsg] = useState(f.message ?? null);
@@ -1726,27 +1727,34 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
   return (
     <div className="cat-fd" ref={boitesRef}>
-      <p className="cat-muted">
-        Les faits que toi seul connais : les agents s'appuient sur ce qui est coché ici, et les chiffres sans preuve sont signalés. Remplis ce que tu sais, puis
-        laisse les agents préparer le reste : le « 🧭 Chef de projet IA » enchaîne les étapes, ou « ✨ Préparer » en lance une seule. Tout arrive en propositions à
-        trier plus bas ; rien n'entre dans tes Fondations sans toi.
-      </p>
-      <div className={`cat-fd__statut is-${statut === "modifiée" ? "modifiee" : statut}`}>
-        {statut === "validée"
-          ? `Fondations validées le ${new Date(f.valideLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}${f.version ? ` (version ${f.version})` : ""}.`
-          : statut === "modifiée"
-            ? `Modifiées depuis la validation du ${new Date(f.valideLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}${(() => {
-                const ch = partiesModifiees({ ...project, fondations: f }) ?? [];
-                return ch.length ? ` : ${ch.map((k) => `${PARTIES_A_RELIRE[k][0]} a changé → à relire : ${PARTIES_A_RELIRE[k][1]}`).join(" ; ")}. Rien n'a été réécrit` : " : relis les changements";
-              })()}, puis valide à nouveau.`
-            : statut === "demandée"
-            ? res
-              ? "Claude a complété les fondations : relis ses résultats plus bas, corrige si besoin, puis valide."
-              : "Demande envoyée à Claude : dis-lui « traite les demandes »."
-            : "Brouillon : remplis le questionnaire."}
-      </div>
+      {(() => {
+        const haut = (
+          <>
+            <p className="cat-muted">
+              Les faits que toi seul connais : les agents s'appuient sur ce qui est coché ici, et les chiffres sans preuve sont signalés. Remplis ce que tu sais, puis
+              laisse les agents préparer le reste : le « 🧭 Chef de projet IA » enchaîne les étapes, ou « ✨ Préparer » en lance une seule. Tout arrive en propositions à
+              trier plus bas ; rien n'entre dans tes Fondations sans toi.
+            </p>
+            <div className={`cat-fd__statut is-${statut === "modifiée" ? "modifiee" : statut}`}>
+              {statut === "validée"
+                ? `Fondations validées le ${new Date(f.valideLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}${f.version ? ` (version ${f.version})` : ""}.`
+                : statut === "modifiée"
+                  ? `Modifiées depuis la validation du ${new Date(f.valideLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}${(() => {
+                      const ch = partiesModifiees({ ...project, fondations: f }) ?? [];
+                      return ch.length ? ` : ${ch.map((k) => `${PARTIES_A_RELIRE[k][0]} a changé → à relire : ${PARTIES_A_RELIRE[k][1]}`).join(" ; ")}. Rien n'a été réécrit` : " : relis les changements";
+                    })()}, puis valide à nouveau.`
+                  : statut === "demandée"
+                  ? res
+                    ? "Claude a complété les fondations : relis ses résultats plus bas, corrige si besoin, puis valide."
+                    : "Demande envoyée à Claude : dis-lui « traite les demandes »."
+                  : "Brouillon : remplis le questionnaire."}
+            </div>
 
-      <CoutsPanneau cle={`projet-${project.id}`} titre="Dépense IA de ce projet" />
+            <CoutsPanneau cle={`projet-${project.id}`} titre="Dépense IA de ce projet" />
+          </>
+        );
+        return entete ? createPortal(haut, entete) : haut;
+      })()}
       <ChefDeProjet projet={project.id} onFini={recharger} />
       <PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />
       <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />

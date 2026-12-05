@@ -238,6 +238,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   const [templates, setTemplates] = useState([]);
   // Étape ouverte gardée dans l'adresse (?etape=…, 2026-11-25) : un
   // rafraîchissement ramène sur la même étape du projet.
+  const [enteteFd, setEnteteFd] = useState(null); // place de l'en-tête des Fondations, au-dessus du menu
   const [tab, setTabBrut] = useState(() => {
     // Anciennes étapes (avant les 5 étapes, 2026-11-27) → leur nouvelle place.
     const e = ANCIENNES_ETAPES[new URLSearchParams(location.search).get("etape")] ?? new URLSearchParams(location.search).get("etape");
@@ -416,6 +417,8 @@ export function ProjectDetail({ id, onBack, onMessage }) {
         {project.description ? ` · ${project.description}` : ""} · créé le{" "}
         {new Date(project.creeLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}
       </div>
+      {/* En-tête des Fondations (explication, statut, dépense) : au-dessus du menu (2026-12-04). */}
+      <div ref={setEnteteFd} className="cat-fd-entete" hidden={FD_STEP[currentTab] == null} />
       <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />
 
       {/* Toujours monté (caché hors de ses étapes) : ce qui est tapé et pas
@@ -432,6 +435,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           step={FD_STEP[currentTab] ?? 0}
           onStep={(i) => setTab(PROJECT_MENU.find((m) => m.fd === i)?.id ?? "produit")}
           nav={{ prev: navOf(menuIndex - 1), next: navOf(menuIndex + 1) }}
+          entete={enteteFd}
         />
       </div>
       {(currentTab === "validation" || currentTab === "produit") && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
