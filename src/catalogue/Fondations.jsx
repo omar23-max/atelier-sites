@@ -1025,7 +1025,7 @@ function ChefDeProjet({ projet, onFini }) {
   const run = d.run;
   const prochaine = d.phases.find((ph) => !ph.faite || ph.aTrier) ?? null;
   return (
-    <section className={`cat-panel cat-chef${ouvert ? " cat-fd__boite" : ""}`}>
+    <section className="cat-panel cat-chef cat-fd__boite">
       <div className="cat-fd__boite-g">
       <div className="cat-chef__head">
         <h3>🧭 Chef de projet IA</h3>
@@ -1460,29 +1460,8 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
   // (stepProp) ; sans lui, sommaire interne comme avant.
   const [stepLocal, setStepLocal] = useState(0);
   const step = stepProp ?? stepLocal;
-  // Encadrés du haut à la même hauteur (2026-12-04) : celle de « Préremplies
-  // par l'IA » (sinon 108 px), surplus en colonne de droite.
+  // Encadrés du haut : 170 px chacun, même style (2026-12-04, catalogue.css .cat-fd__boite).
   const boitesRef = useRef(null);
-  useEffect(() => {
-    const racine = boitesRef.current;
-    if (!racine) return;
-    const regler = () => {
-      const ref = racine.querySelector(".cat-fd__boite.is-ref");
-      racine.style.setProperty("--fd-boite-h", `${Math.max(108, ref ? Math.round(ref.getBoundingClientRect().height) : 108)}px`);
-    };
-    regler();
-    const ro = new ResizeObserver(regler);
-    const mo = new MutationObserver(() => {
-      ro.disconnect();
-      const ref = racine.querySelector(".cat-fd__boite.is-ref");
-      if (ref) ro.observe(ref);
-      regler();
-    });
-    mo.observe(racine, { childList: true, subtree: true });
-    const ref0 = racine.querySelector(".cat-fd__boite.is-ref");
-    if (ref0) ro.observe(ref0);
-    return () => (ro.disconnect(), mo.disconnect());
-  }, []);
   const setStep = onStep ?? setStepLocal;
   const embedded = stepProp != null;
   const countOf = (keys) => [keys.filter((k) => filled(rep[k])).length, keys.length];
