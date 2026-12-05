@@ -2084,19 +2084,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </div>
 
       <div className="cat-actions cat-fd__bar">
-        {embedded && nav ? (
-          <>
-            <button type="button" className="cat-btn cat-btn--ghost" disabled={!nav.prev} onClick={() => nav.prev?.go()}>
-              ← {nav.prev?.label ?? "Précédent"}
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="cat-btn cat-btn--ghost" disabled={step === 0} onClick={() => go(step - 1)}>
-              ← {step > 0 ? STEPS[step - 1].label : "Précédent"}
-            </button>
-          </>
-        )}
+        {/* Précédent / Suivant retirés (2026-12-04) : le menu du haut suffit. */}
         <span className="cat-fd__barsep" />
         <span className={`cat-fd__etat${dirty ? " is-dirty" : ""}`} role="status" aria-live="polite">
           {dirty ? "● Modifications non enregistrées" : "✓ Tout est enregistré"}

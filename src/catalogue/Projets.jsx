@@ -456,17 +456,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
             {currentTab === "publication" && <PublicationTab project={project} pages={pages} onSave={saveProjectPatch} />}
       {currentTab === "resultats" && <ResultsTab project={project} pages={pages} onMessage={onMessage} />}
       {/* Bas de chaque étape hors Fondations (qui ont leur propre barre) : flèche vers l'étape suivante, avec son nom (2026-11-25). */}
-      {FD_STEP[currentTab] == null && menuIndex >= 0 && (
-        <nav className="cat-etape-nav" aria-label="Étapes du projet">
-          {navPrec ? (
-            <button type="button" className="cat-btn cat-btn--ghost" onClick={navPrec.go}>
-              ← {navPrec.label}
-            </button>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      {/* Boutons Précédent / Suivant du bas retirés (2026-12-04) : le menu du haut suffit. */}
     </>
   );
 }
