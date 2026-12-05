@@ -5418,3 +5418,14 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 /* Chef de projet IA et Préremplies : plus bas, même hauteur (2026-12-04) */
 .cat-panel.cat-chef.cat-fd__boite, .cat-panel.cat-fd__auto.cat-fd__boite.is-ref { height: 110px; }
 @media (max-width: 900px) { .cat-panel.cat-chef.cat-fd__boite, .cat-panel.cat-fd__auto.cat-fd__boite.is-ref { height: auto; } }
+/* Vidéos et images des concurrents (2026-12-04) */
+.cat-fdv__picker img { width: 100%; aspect-ratio: 9 / 12; object-fit: cover; border-radius: 6px; background: #f1f1f5; }
+.cat-fdv__item img { width: 180px; max-height: 320px; object-fit: contain; border-radius: 8px; background: #f1f1f5; display: block; }
+.cat-fdv__groupe { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: #0f172a; }
+.cat-fdv__site { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed #d8d8e2; border-radius: 10px; }
+.cat-fdv__siteform { display: flex; gap: 8px; }
+.cat-fdv__siteform .cat-input { flex: 1; min-width: 0; }
+.cat-fdv__site .cat-fdv__picker { margin: 0; border: 0; padding: 0; max-height: 420px; overflow: auto; }
+.cat-fdv__onglets { display: flex; gap: 0; border-bottom: 1px solid #e3e6ee; }
+.cat-fdv__onglets button { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 14px; font: inherit; font-size: 14px; font-weight: 600; color: #64748b; cursor: pointer; }
+.cat-fdv__onglets button.is-on { color: #0f172a; border-bottom-color: #0f172a; }

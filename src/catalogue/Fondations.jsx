@@ -1,4 +1,4 @@
-import { cloneElement, useEffect, useRef, useState } from "react";
+import { Fragment, cloneElement, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { anglesProgress } from "./Angles.jsx";
 import { TYPES_CONTENU, FICHES, blueprintOf, contenuProgress } from "../engine/page-blueprints.js";
@@ -2307,8 +2307,46 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
   const list = Array.isArray(value) ? value : [];
   const [busy, setBusy] = useState(null);
   const [picker, setPicker] = useState(null);
+  // Site du concurrent (2026-12-04) : adresse, puis liste des médias trouvés à cocher.
+  const [site, setSite] = useState(null); // { adresse, medias, choix, busy }
+  // Deux onglets (2026-12-04) : Vidéos et Images ; listes et choix filtrés par onglet.
+  const [onglet, setOnglet] = useState("video");
+  const vidOnglet = onglet === "video";
   const fileRef = useRef(null);
   const page = `projet-${project.id}`;
+  const estVideo = (u) => /\.(mp4|webm|mov)(\?|$)/i.test(String(u));
+  async function chercherSite() {
+    const adresse = String(site?.adresse ?? "").trim();
+    if (!adresse) return;
+    setSite((x) => ({ ...x, busy: "cherche", medias: null, choix: [] }));
+    try {
+      const res = await fetch("/api/fondations-site", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: /^https?:\/\//i.test(adresse) ? adresse : `https://${adresse}` }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `erreur ${res.status}`);
+      setSite((x) => ({ ...x, busy: null, medias: body.medias ?? [], choix: [] }));
+    } catch (e) {
+      setSite((x) => ({ ...x, busy: null, medias: null }));
+      onMessage?.({ error: true, text: `Site non lu : ${e.message}` });
+    }
+  }
+  async function importerSite() {
+    setSite((x) => ({ ...x, busy: "importe" }));
+    try {
+      const res = await fetch("/api/fondations-site/importer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet: project.id, urls: site.choix }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `erreur ${res.status}`);
+      let hote = "";
+      try {
+        hote = new URL(/^https?:\/\//i.test(site.adresse) ? site.adresse : `https://${site.adresse}`).hostname.replace(/^www\./, "");
+      } catch {}
+      if (body.ok?.length) add(body.ok.map((m) => ({ url: m.url, nom: m.nom, source: `site ${hote}`.trim(), origine: m.origine })));
+      onMessage?.({ error: !body.ok?.length, text: `${body.ok?.length ?? 0} média(s) ajouté(s)${body.ko?.length ? `, ${body.ko.length} refusé(s) (${body.ko[0].error})` : ""}. Pense à enregistrer.` });
+      setSite(null);
+    } catch (e) {
+      setSite((x) => ({ ...x, busy: null }));
+      onMessage?.({ error: true, text: `Import impossible : ${e.message}` });
+    }
+  }
   const add = (items) => onChange([...list, ...items.filter((it) => !list.some((x) => x.url === it.url))]);
   async function upload(files) {
     setBusy("upload");
@@ -2332,7 +2370,7 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
       }
       if (added.length) add(added);
     } catch (e) {
-      onMessage?.({ error: true, text: `Vidéo non envoyée : ${e.message}` });
+      onMessage?.({ error: true, text: `Fichier non envoyé : ${e.message}` });
     } finally {
       setBusy(null);
     }
@@ -2340,7 +2378,9 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
   async function openPicker() {
     try {
       const all = await fetch(`/api/medias/${page}?detail=1`).then((r) => r.json());
-      setPicker((Array.isArray(all) ? all : []).filter((m) => m.kind === "video"));
+      // Vidéos d'abord, puis images (2026-12-04).
+      const l = Array.isArray(all) ? all : [];
+      setPicker([...l.filter((m) => m.kind === "video"), ...l.filter((m) => m.kind !== "video")]);
     } catch {
       setPicker([]);
     }
@@ -2369,49 +2409,103 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
   const nameOf = (u) => decodeURIComponent(String(u).split("/").pop());
   return (
     <section className="cat-panel cat-fdv">
-      <h3>Vidéos des concurrents (facultatif)</h3>
-      <p className="cat-muted">Des pubs vidéo qui marchent chez tes concurrents (téléchargées de WinningHunter, par exemple). « Analyser les angles » en tire l'accroche, l'angle, la promesse, les preuves et le script ; Claude s'en sert pour la recherche client et les angles.</p>
+      <h3>Vidéos et images des concurrents (facultatif)</h3>
+      <div className="cat-fdv__onglets" role="tablist">
+        {[["video", "Vidéos"], ["image", "Images"]].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={onglet === k} className={onglet === k ? "is-on" : ""} onClick={() => setOnglet(k)}>
+            {l} ({list.filter((v) => estVideo(v.url) === (k === "video")).length})
+          </button>
+        ))}
+      </div>
+      <p className="cat-muted">Des pubs vidéo et des images qui marchent chez tes concurrents (WinningHunter, ou directement sur leur site). « Analyser les angles » en tire l'accroche, l'angle, la promesse, les preuves et le script ; Claude s'en sert pour la recherche client et les angles.</p>
       <div className="cat-actions">
         <button type="button" className="cat-btn cat-btn--ghost" disabled={busy === "upload"} onClick={() => fileRef.current?.click()}>
           {busy === "upload" ? "Envoi…" : "+ Depuis le PC"}
         </button>
         <button type="button" className="cat-btn cat-btn--ghost" onClick={openPicker}>
-          Choisir dans les vidéos du projet
+          Choisir dans les médias du projet
         </button>
-        <input ref={fileRef} type="file" accept="video/mp4,video/webm,video/quicktime" multiple hidden onChange={(e) => (upload([...e.target.files]), (e.target.value = ""))} />
+        <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setSite(site ? null : { adresse: "", medias: null, choix: [] })}>
+          Depuis le site du concurrent
+        </button>
+        <button type="button" className="cat-btn cat-btn--ghost" onClick={() => window.dispatchEvent(new Event("atl-ouvrir-canvas"))} title="Ouvrir le Canvas du projet (imports WinningHunter, montage, images)">
+          Aller vers le Canvas
+        </button>
+        <input ref={fileRef} type="file" accept={vidOnglet ? "video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/webp,image/gif"} multiple hidden onChange={(e) => (upload([...e.target.files]), (e.target.value = ""))} />
       </div>
+      {site && (
+        <div className="cat-fdv__site">
+          <form className="cat-fdv__siteform" onSubmit={(e) => (e.preventDefault(), chercherSite())}>
+            <input type="text" className="cat-input" placeholder="Adresse de la page du concurrent (page produit, accueil…)" value={site.adresse} onChange={(e) => setSite({ ...site, adresse: e.target.value })} autoFocus />
+            <button type="submit" className="cat-btn" disabled={!site.adresse.trim() || site.busy != null}>
+              {site.busy === "cherche" ? "Lecture du site…" : "Chercher les images et vidéos"}
+            </button>
+          </form>
+          {site.medias && (
+            site.medias.length ? (
+              <>
+                <p className="cat-muted">{site.medias.filter((m) => (m.kind === "video") === vidOnglet).length} {vidOnglet ? "vidéo(s)" : "image(s)"} trouvée(s) sur la page{site.medias.some((m) => (m.kind === "video") !== vidOnglet) ? ` (et ${site.medias.filter((m) => (m.kind === "video") !== vidOnglet).length} dans l'onglet ${vidOnglet ? "Images" : "Vidéos"})` : ""}. Coche celles à garder : elles sont copiées dans les médias du projet.</p>
+                <div className="cat-fdv__picker">
+                  {site.medias.filter((m) => (m.kind === "video") === vidOnglet).map((m) => {
+                    const on = site.choix.includes(m.url);
+                    return (
+                      <label key={m.url} className={on ? "is-on" : ""}>
+                        <input type="checkbox" checked={on} onChange={() => setSite({ ...site, choix: on ? site.choix.filter((x) => x !== m.url) : [...site.choix, m.url] })} />
+                        {m.kind === "video" ? <video src={`${m.url}#t=0.5`} preload="metadata" muted playsInline /> : <img src={m.url} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+                        <span>{m.kind === "video" ? "Vidéo · " : ""}{decodeURIComponent(m.url.split("?")[0].split("/").pop())}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="cat-actions">
+                  <button type="button" className="cat-btn" disabled={!site.choix.length || site.busy != null} onClick={importerSite}>
+                    {site.busy === "importe" ? "Copie…" : `Ajouter la sélection (${site.choix.length})`}
+                  </button>
+                  <button type="button" className="cat-link" onClick={() => setSite(null)}>
+                    Fermer
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="cat-muted">Aucune image ni vidéo trouvée sur cette page (certains sites les chargent après coup : essaie la page d'un produit).</p>
+            )
+          )}
+        </div>
+      )}
       {picker && (
         <div className="cat-fdv__picker">
-          {picker.length ? (
-            picker.map((m) => {
+          {picker.filter((m) => (m.kind === "video") === vidOnglet).length ? (
+            picker.filter((m) => (m.kind === "video") === vidOnglet).map((m) => {
               const on = list.some((x) => x.url === m.url);
               return (
                 <label key={m.url} className={on ? "is-on" : ""}>
-                  <input type="checkbox" checked={on} onChange={() => (on ? onChange(list.filter((x) => x.url !== m.url)) : add([{ url: m.url, nom: nameOf(m.url), source: /\/wh-/.test(m.url) ? "WinningHunter" : "projet" }]))} />
-                  <video src={`${m.url}#t=0.5`} preload="metadata" muted playsInline />
+                  <input type="checkbox" checked={on} onChange={() => (on ? onChange(list.filter((x) => x.url !== m.url)) : add([{ url: m.url, nom: nameOf(m.url), source: /\/wh-/.test(m.url) ? "WinningHunter" : /\/site-/.test(m.url) ? "site du concurrent" : "projet" }]))} />
+                  {m.kind === "video" ? <video src={`${m.url}#t=0.5`} preload="metadata" muted playsInline /> : <img src={m.url} alt="" loading="lazy" />}
                   <span>{nameOf(m.url)}</span>
                 </label>
               );
             })
           ) : (
-            <p className="cat-muted">Aucune vidéo dans le projet pour l'instant (importe-en avec WinningHunter dans le Canvas, ou envoie-les depuis le PC).</p>
+            <p className="cat-muted">Aucun{vidOnglet ? "e vidéo" : "e image"} dans le projet pour l'instant (importe-en avec WinningHunter dans le Canvas, depuis le site du concurrent, ou envoie-les depuis le PC).</p>
           )}
           <button type="button" className="cat-link" onClick={() => setPicker(null)}>
             Fermer la liste
           </button>
         </div>
       )}
-      {list.length > 0 && (
+      {list.some((v) => estVideo(v.url) === vidOnglet) && (
         <div className="cat-fdv__list">
-          {list.map((v, i) => (
+          {[vidOnglet].map((vid) => (
+          <Fragment key={onglet}>
+          {list.map((v, i) => estVideo(v.url) !== vid ? null : (
             <div key={v.url} className="cat-fdv__item">
-              <video src={v.url} controls preload="metadata" playsInline />
+              {vid ? <video src={v.url} controls preload="metadata" playsInline /> : <a href={v.url} target="_blank" rel="noreferrer"><img src={v.url} alt="" loading="lazy" /></a>}
               <div className="cat-fdv__info">
                 <b>{v.nom || nameOf(v.url)}</b>
                 <small className="cat-muted">{v.source ?? ""}{v.analyseLe ? ` · analysée le ${new Date(v.analyseLe).toLocaleDateString("fr-CA")}` : ""}</small>
                 <div className="cat-actions">
                   <button type="button" className="cat-btn" disabled={busy != null} onClick={() => analyse(i)}>
-                    {busy === i ? "Gemini regarde la vidéo…" : v.analyse ? "Refaire l'analyse" : "Analyser les angles"}
+                    {busy === i ? (vid ? "Gemini regarde la vidéo…" : "Gemini regarde l'image…") : v.analyse ? "Refaire l'analyse" : "Analyser les angles"}
                   </button>
                   {v.analyse && onAdopt && (
                     <button type="button" className="cat-btn cat-btn--ghost" onClick={() => (setDeparts([]), setAdopte(adopte === i ? null : i))} title="Une promesse de cette vidéo est aussi vraie pour ton produit : l'ajouter à tes preuves, avec sa source">
@@ -2475,6 +2569,8 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
                 )}
               </div>
             </div>
+          ))}
+          </Fragment>
           ))}
         </div>
       )}

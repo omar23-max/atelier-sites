@@ -326,7 +326,7 @@ function StudioDialog({ onClose }) {
     const index = targets.findIndex((x) => x.key === t.key);
     setTargets((list) => list.filter((x) => x.key !== t.key));
     setChosen((c) => new Set([...c].filter((x) => x !== t.key)));
-    if (t.sectionId) setRetirees((s) => new Set([...s, t.key]));
+    if (t.sectionId || t.concurrent) setRetirees((s) => new Set([...s, t.key]));
     if (current === t.key) setCurrent(null);
     setDernierRetrait({ target: t, index });
   }
@@ -405,6 +405,14 @@ function StudioDialog({ onClose }) {
         if (!project) return;
         const fd = project.fondations?.reponses ?? {};
         setForm((f) => ({ ...f, produit: f.produit || project.produit || project.nom || "", description: f.description || project.description || fd.role || "" }));
+        // Images du site du concurrent (Fondations, 2026-12-04) : dans « Images à
+        // refaire » par défaut, après les photos de la page. Retirées : gardées retirées.
+        const conc = (Array.isArray(fd.videosConcurrents) ? fd.videosConcurrents : []).filter((v) => /\.(jpe?g|png|webp|gif)$/i.test(String(v?.url ?? "")) && (/^site/.test(v.source ?? "") || /\/site-/.test(v.url)));
+        if (conc.length) {
+          const ajout = conc.map((v) => ({ key: `concurrent:${v.url}`, sectionId: null, concurrent: true, sectionLabel: "Image du concurrent", settingLabel: v.source || "site du concurrent", source: v.url, brief: "" }));
+          setTargets((t) => [...t, ...ajout.filter((a) => !t.some((x) => x.key === a.key) && !retirees.has(a.key))]);
+          setChosen((c) => new Set([...c, ...ajout.filter((a) => !retirees.has(a.key)).map((a) => a.key)]));
+        }
         const brand = project.marque ?? {};
         const list = [...(brand.logos ?? []).map((u) => [u, "Logo"]), ...(brand.brandBoard ? [[brand.brandBoard, "Brand board"]] : [])].slice(0, 4);
         const auto = await Promise.all(list.map(([u, tag]) => urlToDataUrl(u).then((dataUrl) => ({ groupe: "marque", tag, name: u.split("/").pop(), dataUrl, auto: true })).catch(() => null)));
@@ -633,7 +641,7 @@ function StudioDialog({ onClose }) {
               </span>
             </h3>
             <p className="atl-mirror__sub">
-              Les photos d'origine de la page, dans l'ordre. Décoche celles à garder telles quelles. Les images de moins de {MIN_PX} px (icônes, logos) ne sont pas cochées.
+              Les photos d'origine de la page, dans l'ordre, puis les images prises sur le site du concurrent (Fondations). Décoche celles à garder telles quelles. Les images de moins de {MIN_PX} px (icônes, logos) ne sont pas cochées.
             </p>
             {targets.length === 0 ? (
               <div className="atl-mirror__empty">Rien ici : la page n'affiche plus de photo d'origine. Ajoute des images pour les refaire.</div>

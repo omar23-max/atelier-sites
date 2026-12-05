@@ -13,7 +13,9 @@ const API = "https://generativelanguage.googleapis.com";
 export async function fondationsVideo(req, res, { root, readBody, json }) {
   const b = await readBody(req);
   const url = String(b.url ?? "").split("?")[0];
-  if (!/^\/medias\/[\w./-]+\.(mp4|webm|mov)$/i.test(url) || url.includes("..")) return json(res, 400, { error: "Vidéo invalide." });
+  // Images aussi depuis le 2026-12-04 (pubs image des concurrents).
+  if (!/^\/medias\/[\w./-]+\.(mp4|webm|mov|jpe?g|png|webp|gif)$/i.test(url) || url.includes("..")) return json(res, 400, { error: "Fichier invalide." });
+  const image = /\.(jpe?g|png|webp|gif)$/i.test(url);
   const file = join(root, normalize(url));
   if (!existsSync(file)) return json(res, 404, { error: "Vidéo introuvable." });
   const env = loadEnv("development", root, "");
@@ -27,7 +29,7 @@ export async function fondationsVideo(req, res, { root, readBody, json }) {
   }
   const r = projet.fondations?.reponses ?? {};
   const produit = (projet.produit && typeof projet.produit === "object" ? projet.produit.nom : projet.produit) || projet.nom || "ton produit";
-  const mime = /\.webm$/i.test(file) ? "video/webm" : /\.mov$/i.test(file) ? "video/quicktime" : "video/mp4";
+  const mime = image ? `image/${/\.png$/i.test(file) ? "png" : /\.webp$/i.test(file) ? "webp" : /\.gif$/i.test(file) ? "gif" : "jpeg"}` : /\.webm$/i.test(file) ? "video/webm" : /\.mov$/i.test(file) ? "video/quicktime" : "video/mp4";
   try {
     const size = (await stat(file)).size;
     let part;
@@ -37,7 +39,7 @@ export async function fondationsVideo(req, res, { root, readBody, json }) {
       part = { file_data: { mime_type: mime, file_uri: await uploadFile(key, file, size, mime) } };
     }
     const prompt = [
-      "Tu analyses une publicité vidéo d'un concurrent pour en tirer les angles marketing.",
+      image ? "Tu analyses une publicité image (visuel fixe) d'un concurrent pour en tirer les angles marketing. Pour une image, l'accroche est le texte et le visuel qu'on voit d'abord ; le script est le texte de l'image mot pour mot." : "Tu analyses une publicité vidéo d'un concurrent pour en tirer les angles marketing.",
       `Le produit de l'utilisateur : ${produit}${r.role ? ` (${r.role})` : ""}.${r.qui ? ` Ses clients : ${r.qui}.` : ""}`,
       "Réponds en français (Québec), en texte simple avec ces rubriques, chacune sur une ligne qui commence par son nom suivi de deux-points :",
       "Accroche (les 3 premières secondes : ce qu'on voit, ce qu'on entend, le texte à l'écran mot pour mot)",

@@ -1022,6 +1022,12 @@ ${contexteProjet(pj, { limite: 12000 }).texte}`;
             return fondationsVideo(req, res, { root, readBody, json });
           }
 
+          // ---- Fondations : images et vidéos du site d'un concurrent (2026-12-04) ----
+          if (parts[0] === "fondations-site" && req.method === "POST") {
+            const { fondationsSite } = await import("./fondations-site.mjs");
+            return fondationsSite(req, res, parts, { readBody, json });
+          }
+
           // ---- Mirror (2026-11-20) : adapter une pub vidéo à ton produit ----
           if (parts[0] === "mirror") {
             const { mirrorRoute } = await import("./mirror.mjs");

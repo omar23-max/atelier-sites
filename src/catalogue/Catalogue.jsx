@@ -361,6 +361,12 @@ export default function Catalogue() {
       alert(`Impossible de préparer la page de travail du projet : ${e.message}`);
     }
   }
+  // « Aller vers le Canvas » depuis les Fondations (2026-12-04) : même chemin que le bouton Canvas du haut.
+  useEffect(() => {
+    const aller = () => (pageCourante ? (location.href = `/canvas.html?page=${encodeURIComponent(pageCourante)}`) : ouvrirPageDeTravail("canvas"));
+    window.addEventListener("atl-ouvrir-canvas", aller);
+    return () => window.removeEventListener("atl-ouvrir-canvas", aller);
+  });
   const [query, setQuery] = useState("");
   // Menu replié sur écran étroit ; refermé à chaque changement de vue.
   const [navOpen, setNavOpen] = useState(false);
