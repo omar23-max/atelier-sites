@@ -1040,7 +1040,19 @@ function ChefDeProjet({ projet, onFini }) {
   );
 }
 
-function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null, setMsg = null, fiche = null, setFiche = null, brief = {}, setBrief = null, projet = null, rafraichir = null }) {
+// Étape des Fondations où se range chaque champ (2026-12-04) : l'encadré
+// « Propositions des agents » ne montre que celles de l'étape ouverte.
+// null = champ inconnu : montré partout.
+const NOMS_ETAPES_FD = ["Produit et faisabilité", "Clients et preuves", "Offre et message", "Angles et campagne", "Contenu des pages"];
+function etapeDuChamp(champ) {
+  const c = String(champ ?? "");
+  if (/^(role|usage|lien|qui|douleur|echec|curiosite|aggravation)$/.test(c)) return 0;
+  if (c === "sites" || c.startsWith("collecte") || c.startsWith("resultats.")) return 1;
+  if (c.startsWith("brief.") || c === "offre.angles") return 3;
+  if (c.startsWith("offre.") || c.startsWith("message.") || c === "offreFiche") return 2;
+  return null;
+}
+function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null, setMsg = null, fiche = null, setFiche = null, brief = {}, setBrief = null, projet = null, rafraichir = null, step = null }) {
   const l = rep.brouillonsAgents ?? [];
   const [edits, setEdits] = useState({});
   const [voirHisto, setVoirHisto] = useState(false);
@@ -1191,9 +1203,14 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
     if (!t || !v) return false;
     return String(b.champ).startsWith("brief.") ? v === t : v.includes(t);
   };
-  const proposes = l.filter((b) => b.statut === "proposé");
+  const ici = (b) => step == null || etapeDuChamp(b.champ) == null || etapeDuChamp(b.champ) === step;
+  const tousProposes = l.filter((b) => b.statut === "proposé");
+  const proposes = tousProposes.filter(ici);
   const nbDeja = proposes.filter(dejaDedans).length;
   const attente = proposes.filter((b) => !dejaDedans(b)).sort((a, b) => ordre.indexOf(a.champ) - ordre.indexOf(b.champ));
+  // Ce qui attend dans les autres étapes : rappelé en une ligne.
+  const ailleurs = {};
+  for (const b of tousProposes) if (!ici(b) && !dejaDedans(b)) ailleurs[etapeDuChamp(b.champ)] = (ailleurs[etapeDuChamp(b.champ)] ?? 0) + 1;
   const actuelBrief = (champ) => (String(champ).startsWith("brief.") ? String(brief?.[String(champ).slice(6)] ?? "").trim() : "");
   const nbDe = (champ) => attente.filter((b) => b.champ === champ).length;
   function rejeterGroupe(champ) {
@@ -1205,9 +1222,17 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
   const date = (s) => (s ? new Date(s).toLocaleDateString("fr-CA") : "");
   // Retour anticipé seulement ici, après tous les hooks (avis ChatGPT, 2026-11-26).
   if (!l.length) return null;
+  if (!attente.length && !nbDeja && !Object.keys(ailleurs).length && step === 4) return null;
   return (
     <section className="cat-panel cat-fd__props">
-      <h3>Propositions des agents {attente.length > 0 && <span className="cat-fd__propsnb">{attente.length} à trier</span>}</h3>
+      <h3>
+        Propositions des agents{step != null ? ` · ${NOMS_ETAPES_FD[step]}` : ""} {attente.length > 0 && <span className="cat-fd__propsnb">{attente.length} à trier</span>}
+      </h3>
+      {Object.keys(ailleurs).length > 0 && (
+        <p className="cat-muted">
+          Dans les autres étapes : {Object.entries(ailleurs).sort(([a], [b]) => a - b).map(([e, n]) => `${NOMS_ETAPES_FD[e]} (${n})`).join(" · ")}. Elles s'affichent dans leur étape.
+        </p>
+      )}
       {nbDeja > 0 && <p className="cat-muted">{nbDeja} proposition(s) masquée(s) : leur texte est déjà dans tes champs.</p>}
       <p className="cat-muted">
         Trouvées par les agents de recherche (chat ou grille de la Recherche). « Ajouter au champ » met le texte à la fin du champ choisi, sans rien remplacer, et veut dire « je veux m'en servir » : ce n'est pas une preuve. Une accroche de concurrent ne décrit pas ton produit. Pense à enregistrer.
@@ -1662,7 +1687,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       <CoutsPanneau cle={`projet-${project.id}`} titre="Dépense IA de ce projet" />
       <ChefDeProjet projet={project.id} onFini={recharger} />
       <PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />
-      <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} />
+      <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />
       {restaure && !conflit && (
         <div className="cat-fd__brouillon" role="status">
           <b>Brouillon repris</b> : tu avais quitté les Fondations sans enregistrer{restaure.at ? ` (le ${new Date(restaure.at).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" })})` : ""}.
