@@ -245,10 +245,13 @@ export function ceQuilManque(p) {
   const d = p?.dossier ?? null;
   const trous = [];
   const t = (etape, cle, texte, niveau = "obligatoire", repere = "") => trous.push({ etape, cle, texte, niveau, repere });
-  if (!plein(rep.role)) t(0, "role", NOMS.role);
+  // Produit déjà validé dans la fiche produit (2026-12-04) : ce que fait le produit,
+  // son usage et son lien ne sont plus demandés dans les Fondations.
+  const fiche = Boolean(d?.produit?.nom || d?.produit?.lien);
+  if (!fiche && !plein(rep.role)) t(0, "role", NOMS.role);
   if (!plein(rep.douleur)) t(0, "douleur", NOMS.douleur);
   if (!plein(rep.qui) && vide(rep.genre)) t(0, "qui", NOMS.qui);
-  for (const k of ["usage", "echec", "pays", "lien"]) if (!plein(rep[k])) t(0, k, NOMS[k], "utile");
+  for (const k of fiche ? ["echec", "pays"] : ["usage", "echec", "pays", "lien"]) if (!plein(rep[k])) t(0, k, NOMS[k], "utile");
   const preuves = Object.values(rep.preuves ?? {}).filter((x) => x?.oui).length;
   if (!preuves) t(1, "preuves", "Au moins une preuve réelle (avis, photos, tests…) — ou rien : l'atelier n'en inventera pas", "utile");
   const packs = (p?.offreFiche?.packs ?? []).filter((k) => Number(String(k?.prix ?? "").replace(",", ".")) > 0).length;
