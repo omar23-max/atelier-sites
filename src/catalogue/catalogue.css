@@ -5437,3 +5437,7 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 .cat-menu__seg:nth-child(even) { background: #e2e5eb; }
 .cat-menu__step:hover { background: rgba(255,255,255,.55); }
 .cat-menu__step.is-current { background: #fff; }
+/* Chaque phase prend le gris de ses sous-phases (2026-12-04) ; la phase ouverte reste bleu foncé */
+.cat-menu__ph:nth-child(odd):not(.is-current) { background: #f3f4f7; }
+.cat-menu__ph:nth-child(even):not(.is-current) { background: #e2e5eb; }
+.cat-menu__ph:not(.is-current):hover { filter: brightness(1.03); }
