@@ -34,7 +34,7 @@ Explique tes choix en quelques lignes (rapport), puis rends le JSON.`;
 
 const ETAPES = {
   produit: {
-    titre: "Produit et clients",
+    titre: "Produit et faisabilité",
     agent: "shopfunnels-ai-product-research-analyst",
     agentNom: "AI Product Research Analyst",
     schema: `{"propositions":[{"champ":"role|usage|qui|douleur|echec","texte":"…","source":"fiche|rapport|Amazon|Reddit|[WH]|[Web]|déduction"}]}`,
