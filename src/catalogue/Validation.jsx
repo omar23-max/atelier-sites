@@ -191,6 +191,20 @@ function Bloc({ titre, niveau, sous, items }) {
 }
 
 // Calcul de marge (tes vrais chiffres), comme le tableau « Sourcing Strategy & Margins ».
+// Calcul de marge seul (2026-12-04) : remis dans « Produit et faisabilité »
+// sans le bloc Product Validator.
+export function MargeTab({ project, pages = [], onSave }) {
+  const [etat, setEtat] = useState(null);
+  useEffect(() => {
+    fetch(`/api/validation/${project.id}`).then((r) => r.json()).then(setEtat).catch(() => setEtat(null));
+  }, [project.id]);
+  return (
+    <section className="cat-card cat-val">
+      <Marge project={project} onSave={onSave} recherche={etat?.recherche ?? null} page={pages[0]?.info?.name ?? null} />
+    </section>
+  );
+}
+
 function Marge({ project, onSave, recherche = null, page = null }) {
   const [m, setM] = useState(() => ({ prix: "", cout: "", livraison: "", paiement: "3", cpa: "", ...(project.validationMarge ?? {}) }));
   // Supplier Scout (2026-11-26) : ses chiffres remplissent le calcul, que tu corriges ensuite.
