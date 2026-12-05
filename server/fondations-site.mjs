@@ -140,6 +140,8 @@ export async function fondationsSite(req, res, parts, { readBody, json }) {
         }
       } catch {}
     }
+    // Onglet ouvert (2026-12-04) : seulement les images, ou seulement les vidéos.
+    if (b.genre === "image" || b.genre === "video") medias = medias.filter((m) => m.kind === b.genre);
     return json(res, 200, { medias, page: url.href });
   } catch (e) {
     return json(res, 400, { error: e.message });

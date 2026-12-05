@@ -1814,7 +1814,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         ))}
       </section>
 
-      <VideosConcurrents value={rep.videosConcurrents} onChange={(v) => set("videosConcurrents", v)} project={project} onMessage={onMessage} preuves={preuves} onAdopt={(k, detail) => setPreuve(k, { oui: true, detail })} />
+      <VideosConcurrents siteDefaut={(String(rep.sites ?? "").match(/https?:\/\/[^\s,;]+/) ?? [])[0] || (/^https?:\/\//.test(project.dossier?.produit?.lien ?? "") ? project.dossier.produit.lien : "")} value={rep.videosConcurrents} onChange={(v) => set("videosConcurrents", v)} project={project} onMessage={onMessage} preuves={preuves} onAdopt={(k, detail) => setPreuve(k, { oui: true, detail })} />
 
       </div>
       <div className="cat-fd__step" hidden={step !== 1}>
@@ -2295,7 +2295,7 @@ export function ProjectMenu({ project, pages, onGo, current }) {
 // déjà dans le projet : imports WinningHunter, Canvas). « Analyser les
 // angles » : Gemini regarde la vidéo et en tire accroche, angle, promesse,
 // preuves, script. Claude lit ces analyses avec le reste des Fondations.
-function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, onAdopt }) {
+function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, onAdopt, siteDefaut = "" }) {
   const [adopte, setAdopte] = useState(null); // index de la vidéo dont le formulaire est ouvert
   // Phrases choisies dans les boutons : un formulaire chacune.
   const [departs, setDeparts] = useState([]);
@@ -2312,15 +2312,21 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
   // Deux onglets (2026-12-04) : Vidéos et Images ; listes et choix filtrés par onglet.
   const [onglet, setOnglet] = useState("video");
   const vidOnglet = onglet === "video";
+  const ongletPrec = useRef(onglet);
+  useEffect(() => {
+    if (ongletPrec.current === onglet) return;
+    ongletPrec.current = onglet;
+    if (site?.medias && site.adresse?.trim()) chercherSite(onglet);
+  }, [onglet]);
   const fileRef = useRef(null);
   const page = `projet-${project.id}`;
   const estVideo = (u) => /\.(mp4|webm|mov)(\?|$)/i.test(String(u));
-  async function chercherSite() {
+  async function chercherSite(genre = onglet) {
     const adresse = String(site?.adresse ?? "").trim();
     if (!adresse) return;
     setSite((x) => ({ ...x, busy: "cherche", medias: null, choix: [] }));
     try {
-      const res = await fetch("/api/fondations-site", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: /^https?:\/\//i.test(adresse) ? adresse : `https://${adresse}` }) });
+      const res = await fetch("/api/fondations-site", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ genre, url: /^https?:\/\//i.test(adresse) ? adresse : `https://${adresse}` }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `erreur ${res.status}`);
       setSite((x) => ({ ...x, busy: null, medias: body.medias ?? [], choix: [] }));
@@ -2425,7 +2431,7 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
         <button type="button" className="cat-btn cat-btn--ghost" onClick={openPicker}>
           Choisir dans les médias du projet
         </button>
-        <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setSite(site ? null : { adresse: "", medias: null, choix: [] })}>
+        <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setSite(site ? null : { adresse: siteDefaut, medias: null, choix: [] })}>
           Depuis le site du concurrent
         </button>
         <button type="button" className="cat-btn cat-btn--ghost" onClick={() => window.dispatchEvent(new Event("atl-ouvrir-canvas"))} title="Ouvrir le Canvas du projet (imports WinningHunter, montage, images)">
@@ -2438,13 +2444,13 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
           <form className="cat-fdv__siteform" onSubmit={(e) => (e.preventDefault(), chercherSite())}>
             <input type="text" className="cat-input" placeholder="Adresse de la page du concurrent (page produit, accueil…)" value={site.adresse} onChange={(e) => setSite({ ...site, adresse: e.target.value })} autoFocus />
             <button type="submit" className="cat-btn" disabled={!site.adresse.trim() || site.busy != null}>
-              {site.busy === "cherche" ? "Lecture du site…" : "Chercher les images et vidéos"}
+              {site.busy === "cherche" ? "Lecture du site…" : vidOnglet ? "Chercher les vidéos" : "Chercher les images"}
             </button>
           </form>
           {site.medias && (
-            site.medias.length ? (
+            site.medias.some((m) => (m.kind === "video") === vidOnglet) ? (
               <>
-                <p className="cat-muted">{site.medias.filter((m) => (m.kind === "video") === vidOnglet).length} {vidOnglet ? "vidéo(s)" : "image(s)"} trouvée(s) sur la page{site.medias.some((m) => (m.kind === "video") !== vidOnglet) ? ` (et ${site.medias.filter((m) => (m.kind === "video") !== vidOnglet).length} dans l'onglet ${vidOnglet ? "Images" : "Vidéos"})` : ""}. Coche celles à garder : elles sont copiées dans les médias du projet.</p>
+                <p className="cat-muted">{site.medias.filter((m) => (m.kind === "video") === vidOnglet).length} {vidOnglet ? "vidéo(s)" : "image(s)"} trouvée(s) sur la page. Coche celles à garder : elles sont copiées dans les médias du projet.</p>
                 <div className="cat-fdv__picker">
                   {site.medias.filter((m) => (m.kind === "video") === vidOnglet).map((m) => {
                     const on = site.choix.includes(m.url);
@@ -2467,7 +2473,7 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
                 </div>
               </>
             ) : (
-              <p className="cat-muted">Aucune image ni vidéo trouvée sur cette page (certains sites les chargent après coup : essaie la page d'un produit).</p>
+              <p className="cat-muted">{vidOnglet ? "Aucune vidéo trouvée" : "Aucune image trouvée"} sur cette page (certains sites les chargent après coup : essaie la page d'un produit).</p>
             )
           )}
         </div>
