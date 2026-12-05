@@ -373,7 +373,9 @@ export function MessageRecap({ project, onEdit, open = true }) {
 const NOMS_ETAPES = ["Produit et faisabilité", "Clients et preuves", "Offre et message", "Angles et campagne"];
 const NOMS_CHAMPS_BILAN = { lien: "Lien du fournisseur", sites: "Concurrents", pays: "Où vivent les clients", collecteAutres: "Recherche : chiffres et avis des agents" };
 const NATURES_DOSSIER = { observation: "relevé", estimation: "estimation", suggestion: "avis d'agent", decision: "ta décision", inconnu: "inconnu" };
-function CeQuilManque({ project, local, onGo, onFini, onMessage }) {
+// « Ce qu'il manque » par étape (2026-12-04) : chaque étape montre ses manques ;
+// le dossier produit, les transferts et les conflits restent dans « Produit et faisabilité ».
+function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
   const [busy, setBusy] = useState(false);
   const [bilanLocal, setBilanLocal] = useState(null);
   const p = { ...project, ...local, fondations: { ...(project.fondations ?? {}), ...local.fondations } };
@@ -398,10 +400,30 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage }) {
       setBusy(false);
     }
   }
-  const parEtape = [0, 1, 2, 3].map((i) => m.trous.filter((t) => t.etape === i)).map((l, i) => [i, l]).filter(([, l]) => l.length);
+  const parEtape = [0, 1, 2, 3].map((i) => m.trous.filter((t) => t.etape === i)).map((l, i) => [i, l]).filter(([i, l]) => l.length && i === step);
+  if (step !== 0) {
+    if (!parEtape.length) return null;
+    return (
+      <section className="cat-panel cat-fd__manque">
+        <h3>Ce qu'il manque · {NOMS_ETAPES[step]}</h3>
+        {parEtape.map(([i, l]) => (
+          <div key={i} className="cat-fd__trous">
+            <ul>
+              {l.map((t) => (
+                <li key={t.cle}>
+                  {t.niveau === "obligatoire" ? <b>{t.texte}</b> : t.texte}
+                  {t.repere ? <span className="cat-muted"> — repères : {t.repere}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+    );
+  }
   return (
     <section className="cat-panel cat-fd__manque">
-      <h3>Ce qu'il manque</h3>
+      <h3>Ce qu'il manque · {NOMS_ETAPES[0]}</h3>
       {d ? (
         <p className="cat-muted">
           Dossier produit repris de « {d.origine?.agent} » : {m.connu} information(s) (chiffres, coût fournisseur, avis d'agents). Elles sont <b>relevées, pas validées</b> : elles
@@ -430,7 +452,6 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage }) {
       {parEtape.length ? (
         parEtape.map(([i, l]) => (
           <div key={i} className="cat-fd__trous">
-            <b>{NOMS_ETAPES[i]}</b>
             {i === 0 && l.some((t) => t.niveau === "obligatoire") && <span className="cat-muted"> — le bouton « Préparer » au-dessus peut te les proposer à partir des rapports (l'IA propose, tu choisis).</span>}
             <ul>
               {l.map((t) => (
@@ -448,7 +469,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage }) {
           </div>
         ))
       ) : (
-        <p>Rien d'essentiel ne manque.</p>
+        <p>Rien d'essentiel ne manque à cette étape.</p>
       )}
       {m.enAttente > 0 && <p className="cat-muted">{m.enAttente} proposition(s) d'agents attendent ta décision plus bas (bouton « Préparer » et listes des étapes).</p>}
       <div className="cat-fd__manque-actions">
@@ -1769,6 +1790,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       </div>
       <div className="cat-fd__step" hidden={step !== 1}>
+      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={1} />
       {/* Étapes regroupées (2026-11-27, avis ChatGPT) : 5 étapes au lieu de 7. */}
       {/* 2. Clients et preuves : recherche client, puis ce qu'on peut prouver. */}
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="recherche" onFini={recharger} />
@@ -1902,6 +1924,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       </div>
       <div className="cat-fd__step" hidden={step !== 2}>
+      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={2} />
       {/* 3. Offre et message : l'offre chiffrée, puis le mécanisme (facultatif) et le message central. */}
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="offre" onFini={recharger} />
       {/* 5. L'offre : un seul formulaire (OfferTab), avec son propre bouton
@@ -1949,6 +1972,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </div>
 
       <div className="cat-fd__step" hidden={step !== 3}>
+      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={3} />
       {/* 4. Angles et campagne : le brief ici, les angles en dessous (onglet Angles). */}
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="angles" onFini={recharger} />
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="brief" onFini={recharger} />
