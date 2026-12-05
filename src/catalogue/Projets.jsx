@@ -438,7 +438,8 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           entete={enteteFd}
         />
       </div>
-      {(currentTab === "validation" || currentTab === "produit") && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
+      {/* « Validation produit » (Product Validator) retirée de « Produit et faisabilité » (2026-12-04) : le produit est déjà validé dans la fiche produit. */}
+      {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
       {currentTab === "angles" && <AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} />}
       {currentTab === "pages" && <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />}
