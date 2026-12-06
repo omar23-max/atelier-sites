@@ -2030,6 +2030,17 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   const [flashMt, setFlashMt] = useState("");
   const fileRef = useRef(null);
   const first = useRef(true);
+  // Supprimer des médias (2026-12-06) : les fichiers du projet partent dans la
+  // corbeille (récupérables) ; ceux repris de la page d'origine, qu'on ne peut
+  // pas effacer sans casser la page, sont seulement masqués ici.
+  const LS_MASQUES = `atl-mt-masques-${pageName}`;
+  const [masques, setMasques] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(LS_MASQUES) ?? "[]");
+    } catch {
+      return [];
+    }
+  });
   function load() {
     fetch(`/api/mediatheque/${pageName}`)
       .then((r) => r.json())
@@ -2053,8 +2064,8 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   const all = useMemo(() => {
     const known = new Set((items ?? []).map((x) => x.url));
     const orig = origine.filter((u) => !known.has(u)).map((url) => ({ url, type: "image", provenance: "reference", sous: "origine", choix: "selectionnee", destination: [], style: "", origine: { source: "Site d'origine" }, utiliseeDans: [], lectureSeule: true }));
-    return [...(items ?? []), ...orig];
-  }, [items, origine]);
+    return [...(items ?? []), ...orig].filter((x) => !masques.includes(x.url));
+  }, [items, origine, masques]);
   const ofType = all.filter((x) => x.type === type);
   const count = (t) => ofType.filter((x) => x.provenance === t && x.choix !== "ecartee").length;
   const list = ofType.filter((x) => x.provenance === tab && (f.choix ? x.choix === f.choix : x.choix !== "ecartee") && (!f.dest || (x.destination ?? []).includes(f.dest)) && (!f.style || x.style === f.style));
@@ -2071,6 +2082,36 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
       setErr("Le classement n'a pas été enregistré : affichage remis à l'état réel.");
       load();
     }
+  }
+  async function supprimer(urls) {
+    const fichiers = urls.filter((u) => !byUrl.get(u)?.lectureSeule && /^\/medias\//.test(u));
+    const aMasquer = urls.filter((u) => !fichiers.includes(u));
+    if (!confirm(`Supprimer ${urls.length} média(s) ?${fichiers.length ? `\n${fichiers.length} fichier(s) du projet iront dans la corbeille (récupérables depuis Projets).` : ""}${aMasquer.length ? `\n${aMasquer.length} image(s) de la page d'origine seront retirées de cette liste (le fichier reste, la page s'en sert).` : ""}`)) return;
+    let gardes = [];
+    if (fichiers.length) {
+      const r = await fetch("/api/medias-corbeille", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: fichiers }) })
+        .then((x) => x.json())
+        .catch(() => null);
+      if (!r) return setErr("Suppression impossible : le serveur n'a pas répondu.");
+      if (r.utilisees?.length) {
+        // Encore dans une page ou un tableau : on ne casse rien, on supprime le reste.
+        gardes = r.utilisees.map((x) => x.url);
+        const reste = fichiers.filter((u) => !gardes.includes(u));
+        if (reste.length) await fetch("/api/medias-corbeille", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: reste }) }).catch(() => null);
+      }
+    }
+    if (aMasquer.length) {
+      const next = [...new Set([...masques, ...aMasquer])];
+      setMasques(next);
+      try {
+        localStorage.setItem(LS_MASQUES, JSON.stringify(next));
+      } catch {}
+    }
+    setTicked((t) => t.filter((u) => gardes.includes(u)));
+    setFiche((fi) => (fi && urls.includes(fi.url) && !gardes.includes(fi.url) ? null : fi));
+    load();
+    const n = urls.length - gardes.length;
+    setFlashMt(gardes.length ? `${n} supprimé(s). ${gardes.length} gardé(s) : encore utilisé(s) dans une page ou un tableau du Canvas (retire-les d'abord de là, ou écarte-les).` : `${n} média(s) supprimé(s).`);
   }
   function toggleDest(urls, d) {
     const on = urls.every((u) => (byUrl.get(u)?.destination ?? []).includes(d));
@@ -2270,6 +2311,9 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
               <span>{ticked.length} cochée(s) :</span>
               <button type="button" onClick={() => patch(ticked, { choix: "selectionnee" })}>Sélectionner</button>
               <button type="button" onClick={() => patch(ticked, { choix: "ecartee" })}>Écarter</button>
+              <button type="button" className="atl-mt__suppr" onClick={() => supprimer([...ticked])} title="Les fichiers du projet vont dans la corbeille (récupérables) ; ceux de la page d'origine sont retirés de la liste">
+                Supprimer
+              </button>
               {type === "image" && <button type="button" onClick={() => setExporter([...ticked])}>Mettre dans une page</button>}
               <select value="" onChange={(e) => e.target.value && toggleDest(ticked, e.target.value)}>
                 <option value="">Destination…</option>
