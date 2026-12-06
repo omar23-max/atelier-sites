@@ -451,7 +451,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           <TwoViews labels={["D'origine", "Modifiées"]} views={[<OriginalImagesTab key="o" pages={pages} />, <EditedImagesTab key="m" pages={pages} project={project} onMessage={onMessage} />]} />
         </details>
       )}
-      {currentTab === "textes" && <TwoViews labels={["D'origine", "Corrigés"]} views={[<OriginalTextsTab key="o" pages={pages} />, <EditedTextsTab key="c" pages={pages} />]} />}
+      {currentTab === "textes" && <TwoViews labels={["Tes textes", "Textes du template (référence)"]} views={[<EditedTextsTab key="c" pages={pages} />, <OriginalTextsTab key="o" pages={pages} />]} />}
       {currentTab === "marque" && <ProjectSummary project={project} pages={pages} />}
       {currentTab === "marque" && <BrandTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "creatives" && <CreativesTab key={project.id} project={project} onSave={saveProjectPatch} onMessage={onMessage} />}
@@ -1274,9 +1274,30 @@ function EditedImagesTab({ pages, project, onMessage }) {
 }
 
 // Textes d'une page rangés par section ({ clé: [textes] }).
+// Textes lisibles (2026-12-06) : sans balises HTML, sans identifiants internes
+// (s276, i274), sans « Image 0×0 », noms de fichiers ni libellés « Texte · … ».
+function textesLisibles(data) {
+  const out = [];
+  for (const t of pageTexts(data)) {
+    const brut = String(t.text ?? "");
+    if (/^(Texte|Lien) ·/.test(brut)) continue; // libellés en double du texte qui suit
+    const text = brut
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!text || /^[a-z]{1,3}\d+$/i.test(text) || /^Image \d+\s*[×x]\s*\d+$/i.test(text) || /^\S+\.(webp|png|jpe?g|gif|svg|avif|mp4|webm)$/i.test(text)) continue;
+    out.push({ ...t, text });
+  }
+  return out;
+}
 function textsBySection(data) {
   const bySection = new Map();
-  for (const t of pageTexts(data)) {
+  for (const t of textesLisibles(data)) {
     const key = t.path.split(".")[0];
     if (!bySection.has(key)) bySection.set(key, []);
     bySection.get(key).push(t);
@@ -1294,8 +1315,7 @@ function OriginalTextsTab({ pages }) {
   return (
     <>
       <p className="cat-muted">
-        Les textes du site d'inspiration, tels qu'ils ont été copiés à l'import, section par section. Référence seulement : à réécrire pour ton
-        produit.
+        Les textes du template, tels qu'ils ont été copiés à l'import : ils parlent du produit du site d'inspiration, pas du tien. Référence de structure seulement, rien n'est repris dans tes pages depuis ici.
       </p>
       {withOrigin.length === 0 && withTemplate.length === 0 && <div className="cat-empty">Aucune page de ce projet ne vient d'un template importé.</div>}
       {withTemplate.map(({ info, originData }) => (
@@ -1363,7 +1383,7 @@ function EditedTextsTab({ pages }) {
       {pages.map(({ info, data, originData }) => {
         const bySection = textsBySection(data);
         // Textes encore identiques à ceux du template d'origine.
-        const originSet = new Set(originData ? pageTexts(originData).map((t) => t.text.trim()) : []);
+        const originSet = new Set(originData ? textesLisibles(originData).map((t) => t.text.trim()) : []);
         const isOrigin = (t) => originSet.has(t.text.trim());
         const all = [...bySection.values()].flat();
         const left = all.filter(isOrigin).length;
@@ -1378,9 +1398,9 @@ function EditedTextsTab({ pages }) {
             {originData && (
               <p className={left ? "cat-texts__note is-todo" : "cat-texts__note is-done"}>
                 {left === all.length
-                  ? "Pas encore réécrite : tous les textes sont encore ceux du site d'origine."
+                  ? "Pas encore réécrite : tous les textes sont encore ceux du template, qui parle d'un autre produit. Pour les remplacer : ouvre la page, puis ✨ IA → Textes → « Remplir depuis les Fondations »."
                   : left
-                    ? `${all.length - left} texte(s) réécrit(s), ${left} encore d'origine.`
+                    ? `${all.length - left} texte(s) réécrit(s), ${left} encore ceux du template (un autre produit) : à remplacer avec ✨ IA → Textes → « Remplir depuis les Fondations ».`
                     : "Tous les textes ont été réécrits."}
               </p>
             )}
