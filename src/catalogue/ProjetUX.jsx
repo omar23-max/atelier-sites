@@ -3,7 +3,7 @@
 // Produire / Livrer, Vue d'ensemble et Décisions IA. Les écrans eux-mêmes ne
 // changent pas : chaque entrée ouvre l'étape existante (mêmes identifiants
 // ?etape=…). Actif avec le nouvel habillage ; ?v=ancien revient à l'ancien menu.
-import { useEffect, useState } from "react";
+import { cloneElement, useEffect, useState } from "react";
 import { etatsEtapes } from "./Fondations.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
@@ -564,6 +564,7 @@ function PageContenu({ project, page, pages, onOpen, onChanged }) {
 export function EspacePages({ project, pages, allPages = [], onGo, onChanged, onSave, onMessage, gestion = null }) {
   const [ou, setOu] = useState({ niveau: "familles" });
   const [ajout, setAjout] = useState(false); // formulaire « Ajouter une page » ouvert
+  useEffect(() => setAjout(false), [ou.niveau, ou.type]); // on referme en changeant de niveau ou de famille
   const types = [...new Set([...FAMILLES_DE_BASE, ...pages.map((p) => p.info.pageType)])];
   const de = (ty) => pages.filter((p) => p.info.pageType === ty);
   const page = ou.niveau === "page" ? pages.find((p) => p.info.name === ou.name) : null;
@@ -613,7 +614,21 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
           </div>
         </>
       )}
-      {ou.niveau === "famille" && <FamillePages project={project} type={ou.type} pages={pages} allPages={allPages} onOpen={(name) => setOu({ niveau: "page", type: ou.type, name })} onSave={onSave} onMessage={onMessage} onChanged={onChanged} />}
+      {ou.niveau === "famille" && (
+        <FamillePages
+          project={project}
+          type={ou.type}
+          pages={pages}
+          allPages={allPages}
+          onOpen={(name) => setOu({ niveau: "page", type: ou.type, name })}
+          onSave={onSave}
+          onMessage={onMessage}
+          onChanged={onChanged}
+          ajoutOuvert={ajout}
+          onAjout={ajouter}
+          ajout={gestion ? cloneElement(gestion, { key: `ajout-${ou.type}`, typeInitial: ou.type }) : null}
+        />
+      )}
       {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
       {ou.niveau === "page" && !page && <p className="cat-muted">Cette page n'existe plus.</p>}
     </div>
@@ -624,7 +639,7 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
 // Reprend le fonctionnement existant : la mère d'un type est meresParType[type]
 // (sinon l'angle marqué « mère ») ; la page d'un angle est une copie de la mère
 // rattachée à l'angle (angle.page). Rien de nouveau dans les données.
-function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessage, onChanged }) {
+function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessage, onChanged, ajout = null, ajoutOuvert = false, onAjout = null }) {
   const [busy, setBusy] = useState(null);
   const [rattache, setRattache] = useState({}); // page → angle choisi
   const liste = pages.filter((p) => p.info.pageType === type);
@@ -705,13 +720,21 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
   const ordonnees = [...liste].sort((x, y) => (x.info.name === mere ? -1 : y.info.name === mere ? 1 : 0));
   return (
     <>
-      <h2 className="rp-espace__titre">{label}</h2>
+      <div className="rp-famtete">
+        <h2 className="rp-espace__titre">{label}</h2>
+        {ajout && (
+          <button type="button" className={ajoutOuvert ? "cat-btn" : "cat-btn cat-btn--ghost"} onClick={onAjout} aria-expanded={ajoutOuvert}>
+            {ajoutOuvert ? "Fermer l'ajout" : `Ajouter une page « ${label} »`}
+          </button>
+        )}
+      </div>
       <p className="cat-muted">
         {pageTypeById[type]?.hint}{" "}
         {parAngle
           ? "La page mère porte la structure commune ; la page de chaque angle en est une copie, adaptée à cet angle."
           : "Ce type de page ne se décline pas par angle : une seule page sert tous les angles."}
       </p>
+      {ajoutOuvert && ajout && <div className="rp-ajout">{ajout}</div>}
       {parAngle && !mere && liste.length > 0 && (
         <p className="rp-info">Pas encore de page mère pour ce type : choisis-en une avec « Définir comme page mère » sous la page qui servira de base.</p>
       )}

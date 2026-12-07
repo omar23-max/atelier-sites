@@ -716,7 +716,7 @@ function Repli({ actif, titre, children }) {
   );
 }
 
-function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, onSave, compact = false }) {
+function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, onSave, compact = false, typeInitial = null }) {
   // role : "mere:<id angle>" (page mère de ce type, pour cet angle), "mere"
   // (page mère sans angle), id d'un angle choisi dans l'onglet Angles (copie de
   // la mère), ou "" (page simple, profil libre). Le type de page et la page
@@ -726,7 +726,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
   // ou "vide" (page vide). Une page d'angle part par défaut d'une copie de la
   // page mère de son type. L'origine est enregistrée (root.props.origine) et
   // peut être changée ensuite (bouton « Changer » de la colonne Origine).
-  const [form, setForm] = useState({ pageType: "produit", role: "mere", profil: "", source: "", depuis: "page", url: "", vierge: false });
+  const [form, setForm] = useState({ pageType: typeInitial || "produit", role: "mere", profil: "", source: "", depuis: "page", url: "", vierge: false });
   const [busy, setBusy] = useState(false);
   const [requests, setRequests] = useState([]);
   const [originFor, setOriginFor] = useState(null); // page dont on change l'origine
