@@ -563,10 +563,11 @@ function PageContenu({ project, page, pages, onOpen, onChanged }) {
 
 export function EspacePages({ project, pages, allPages = [], onGo, onChanged, onSave, onMessage, gestion = null }) {
   const [ou, setOu] = useState({ niveau: "familles" });
+  const [ajout, setAjout] = useState(false); // formulaire « Ajouter une page » ouvert
   const types = [...new Set([...FAMILLES_DE_BASE, ...pages.map((p) => p.info.pageType)])];
   const de = (ty) => pages.filter((p) => p.info.pageType === ty);
   const page = ou.niveau === "page" ? pages.find((p) => p.info.name === ou.name) : null;
-  const ajouter = () => document.getElementById("rp-ajout-page")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const ajouter = () => setAjout((x) => !x);
   return (
     <div className="rp-espace">
       <div className="rp-espace__fil">
@@ -590,13 +591,14 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
               <h2>Vos pages, famille par famille.</h2>
               <p className="cat-muted">{pages.length} page(s) dans ce projet. Ouvre une famille pour voir ses pages, puis une page pour relire et corriger ses textes.</p>
             </div>
-            <button type="button" className="cat-btn cat-btn--ghost" onClick={ajouter}>
-              Ajouter une page
+            <button type="button" className={ajout ? "cat-btn" : "cat-btn cat-btn--ghost"} onClick={ajouter} aria-expanded={ajout}>
+              {ajout ? "Fermer l'ajout" : "Ajouter une page"}
             </button>
             <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo("contenus")}>
               Contenus préparés
             </button>
           </div>
+          {ajout && <div className="rp-ajout">{gestion}</div>}
           <div className="rp-familles">
             {types.map((ty) => (
               <section key={ty} className="cat-panel rp-famille">
@@ -614,12 +616,6 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
       {ou.niveau === "famille" && <FamillePages project={project} type={ou.type} pages={pages} allPages={allPages} onOpen={(name) => setOu({ niveau: "page", type: ou.type, name })} onSave={onSave} onMessage={onMessage} onChanged={onChanged} />}
       {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
       {ou.niveau === "page" && !page && <p className="cat-muted">Cette page n'existe plus.</p>}
-      {ou.niveau === "familles" && (
-        <>
-          <h2 className="rp-espace__titre">Gérer les pages : ajout, origine, page mère</h2>
-          {gestion}
-        </>
-      )}
     </div>
   );
 }

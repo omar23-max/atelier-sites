@@ -465,7 +465,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
       {currentTab === "angles" && <div data-og="angles"><AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} /></div>}
-      {currentTab === "pages" && (ux ? <EspacePages project={project} pages={pages} allPages={allPages} onGo={setTab} onChanged={load} onSave={saveProjectPatch} onMessage={onMessage} gestion={<PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />} /> : <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />)}
+      {currentTab === "pages" && (ux ? <EspacePages project={project} pages={pages} allPages={allPages} onGo={setTab} onChanged={load} onSave={saveProjectPatch} onMessage={onMessage} gestion={<PagesTab compact project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />} /> : <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />)}
       {currentTab === "images" && <MediathequeProjet key={project.id} project={project} origine={[...new Set(pages.flatMap(({ data }) => originalPhotoTargets(data?.content ?? []).map((t) => t.source)))]} />}
       {currentTab === "images" && (
         <details className="cat-mt__old">
@@ -702,7 +702,21 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
   );
 }
 
-function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, onSave }) {
+// Repli (refonte, 2026-12-07) : dans le nouvel espace Pages & textes, la liste
+// par type fait doublon avec les familles ; elle reste là, repliée, pour
+// « Changer » l'origine d'une page.
+function Repli({ actif, titre, children }) {
+  return actif ? (
+    <details className="rp-repli">
+      <summary>{titre}</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
+  );
+}
+
+function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, onSave, compact = false }) {
   // role : "mere:<id angle>" (page mère de ce type, pour cet angle), "mere"
   // (page mère sans angle), id d'un angle choisi dans l'onglet Angles (copie de
   // la mère), ou "" (page simple, profil libre). Le type de page et la page
@@ -821,6 +835,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
   return (
     <>
       <PageMereAuto project={project} pages={pages} allPages={allPages} templates={templates} onSave={onSave} onMessage={onMessage} />
+      <Repli actif={compact} titre="Origine des pages (pour la changer)">
       <p className="cat-muted cat-pages__intro">
         Une page peut partir de trois origines : <b>un template</b> (ou une de tes pages, recopiée), <b>un lien</b> (la page d'un site,
         reproduite par Claude) ou <b>une page vide</b>. L'origine de chaque page est indiquée dans la colonne « Origine » ; « Changer » la
@@ -937,6 +952,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
         })}
         </>
       )}
+      </Repli>
 
       <section className="cat-panel" id="rp-ajout-page">
         <div className="cat-panel__head">
