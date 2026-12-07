@@ -363,6 +363,10 @@ export const ONGLETS_FD = {
     ["concurrents", "Images & vidéos concurrentes"],
     ["marge", "Marge"],
   ],
+  angles: [
+    ["angles", "Les angles"],
+    ["brief", "Brief de campagne"],
+  ],
   message: [
     ["offre", "Offre commerciale"],
     ["vente", "Texte de vente"],

@@ -464,7 +464,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {(currentTab === "validation" || currentTab === "produit") && <div data-og="marge"><MargeTab key={`marge-${project.id}`} project={project} pages={pages} onSave={saveProjectPatch} /></div>}
       {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
-      {currentTab === "angles" && <AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} />}
+      {currentTab === "angles" && <div data-og="angles"><AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} /></div>}
       {currentTab === "pages" && <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />}
       {currentTab === "images" && <MediathequeProjet key={project.id} project={project} origine={[...new Set(pages.flatMap(({ data }) => originalPhotoTargets(data?.content ?? []).map((t) => t.source)))]} />}
       {currentTab === "images" && (

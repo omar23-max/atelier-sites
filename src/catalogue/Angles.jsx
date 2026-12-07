@@ -75,7 +75,9 @@ export function anglesProgress(project, pageNames) {
 
 export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
   const [angles, setAngles] = useState(() => anglesOf(project));
-  const [vue, setVue] = useState("cartes");
+  const ux = typeof document !== "undefined" && document.documentElement.classList.contains("atl-skin");
+  const [vue, setVue] = useState(ux ? "liste" : "cartes");
+  const [selId, setSelId] = useState(null); // angle ouvert dans la vue « Liste et fiche » (refonte, lot 3)
   // Choix proposés pour l'objection et la preuve : ceux du message central
   // et les preuves cochées dans les Fondations (saisie libre possible).
   const msg = project.fondations?.message ? normalizeMessage(project.fondations.message) : null;
@@ -164,6 +166,7 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
         </span>
         <span className="cat-angles__vue" role="radiogroup" aria-label="Affichage">
           {[
+            ...(ux ? [["liste", "Liste et fiche"]] : []),
             ["cartes", "Cartes"],
             ["tableau", "Tableau comparatif"],
           ].map(([id, label]) => (
@@ -172,7 +175,87 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
             </button>
           ))}
         </span>
+        {ux && (
+          <button type="button" className="cat-btn cat-btn--ghost" onClick={() => save()}>
+            Enregistrer les angles
+          </button>
+        )}
       </div>
+      {vue === "liste" &&
+        (() => {
+          const a = angles.find((x) => x.id === selId) ?? angles[0];
+          const etat = (x) => (x.choisi ? (statutOf(x) === "retenu" ? "Retenu" : "À tester") : "Non retenu");
+          const vus = new Set(["id", "titre", "lentille", "choisi", "statut", "mere", "page", "pageType", ...CRITERES.map(([k]) => k)]);
+          const autres = Object.entries(a).filter(([k, v]) => !vus.has(k) && v != null && v !== "" && typeof v !== "object");
+          return (
+            <div className="rp-angles">
+              <ol className="rp-angles__liste">
+                {angles.map((x, i) => (
+                  <li key={x.id}>
+                    <button type="button" className={`${x.id === a.id ? "is-on" : ""}${x.choisi ? "" : " is-off"}`} onClick={() => setSelId(x.id)}>
+                      <span>
+                        {i + 1} · {etat(x)}
+                      </span>
+                      <b>{x.titre}</b>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <article className="cat-panel rp-angles__fiche">
+                <h2>{a.titre}</h2>
+                <div className="rp-angles__meta">
+                  <span className={`cat-badge rp-etat ${a.choisi ? "is-accepté" : "is-rejeté"}`}>{a.choisi ? (statutOf(a) === "retenu" ? "Angle retenu" : "Hypothèse à tester") : "Non retenu pour les tests"}</span>
+                  {a.pageType && <span className="cat-muted">Type de page : {a.pageType}</span>}
+                </div>
+                <label className="cat-angle__field">
+                  <span>Titre de l'angle</span>
+                  <input value={a.titre} onChange={(e) => set(a.id, { titre: e.target.value })} />
+                </label>
+                <label className="cat-angle__field">
+                  <span>Lentille / approche</span>
+                  <input value={a.lentille ?? ""} onChange={(e) => set(a.id, { lentille: e.target.value })} />
+                </label>
+                {CRITERES.map(([k, l]) => (
+                  <label key={k} className="cat-angle__field">
+                    <span>{l}</span>
+                    {listOf(k) ? (
+                      <input value={a[k] ?? ""} list={listOf(k)} onChange={(e) => set(a.id, { [k]: e.target.value })} placeholder={k === "objection" ? "Choisir ou écrire" : k === "preuve" ? "Laquelle, parmi tes preuves" : "Choisir dans ta recherche client, ou écrire"} />
+                    ) : (
+                      <textarea rows={3} value={a[k] ?? ""} onChange={(e) => set(a.id, { [k]: e.target.value })} placeholder={k === "situation" ? "Quand le problème se présente" : ""} />
+                    )}
+                  </label>
+                ))}
+                <div className="rp-angles__choix">
+                  <label>
+                    <input type="checkbox" checked={a.choisi} onChange={(e) => set(a.id, { choisi: e.target.checked })} /> Angle à tester
+                  </label>
+                  {a.choisi && (
+                    <select value={statutOf(a)} onChange={(e) => set(a.id, { statut: e.target.value })} aria-label="Statut">
+                      <option value="hypothese">Hypothèse à tester</option>
+                      <option value="retenu">Angle retenu</option>
+                    </select>
+                  )}
+                </div>
+                <details className="rp-angles__details">
+                  <summary>Origine, page associée et identifiant</summary>
+                  <p>Angle de la page mère : {a.mere ? "oui" : "non"}</p>
+                  <p>Page associée : {a.page ? a.page : "aucune"}{a.page && !isLinked(a) ? " (introuvable dans ce projet)" : ""}</p>
+                  <p className="cat-muted">Identifiant : {a.id}</p>
+                  {autres.map(([k, v]) => (
+                    <p key={k}>
+                      {k} : {String(v)}
+                    </p>
+                  ))}
+                </details>
+                {isLinked(a) && (
+                  <a className="cat-btn rp-angles__ouvrir" href={`/?page=${encodeURIComponent(a.page)}`}>
+                    Ouvrir la page associée
+                  </a>
+                )}
+              </article>
+            </div>
+          );
+        })()}
       {vue === "tableau" && (
         <div className="cat-angles__tablewrap">
           <table className="cat-angles__table">

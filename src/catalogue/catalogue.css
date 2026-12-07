@@ -5759,3 +5759,30 @@ html.atl-skin .cat:has(.rp-shell) .cat-mt__check { display: flex; flex-wrap: wra
 html.atl-skin .cat:has(.rp-shell) .cat-mt__choix { font-size: 14px; padding: 3px 8px; border-radius: 6px; }
 html.atl-skin .cat:has(.rp-shell) .cat-mt__tabs > button { min-height: 58px; font-size: 17px; border-radius: 8px; }
 html.atl-skin .cat:has(.rp-shell) .cat-mt__tabs > button.is-on { background: #f6e8df; border-color: #a94c31; color: #292c25; }
+
+/* ===== Refonte Projet, lot 3 : Angles (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="angles"] [data-og]:not([data-og="angles"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="brief"] [data-og]:not([data-og="brief"]) { display: none !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 80px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste button { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; background: #fff; border: 1px solid #dedfd5; border-radius: 10px; padding: 14px 16px; font: inherit; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste button:hover { border-color: #bdbfb1; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste button.is-on { background: #f6e8df; border-color: #d9a48f; color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste span { font-size: 14px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste b { font-size: 16px; font-weight: 600; line-height: 1.35; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste .is-off b { font-weight: 500; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche { padding: 26px 28px; display: flex; flex-direction: column; gap: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche h2 { margin: 0; font: 400 28px/1.25 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche .cat-angle__field { display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche .cat-angle__field > span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche input, html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche textarea { font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__choix { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__choix label { display: flex; align-items: center; gap: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__details { border-top: 1px solid #dedfd5; padding-top: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__details summary { cursor: pointer; font-weight: 500; font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__details p { margin: 8px 0 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__ouvrir { align-self: flex-start; text-decoration: none; }
+html.atl-skin .cat:has(.rp-shell) .cat-angles__bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #ecebe4; border-radius: 10px; padding: 12px 16px; }
+html.atl-skin .cat:has(.rp-shell) .cat-angles__bar .cat-btn { margin-left: auto; }
+@media (max-width: 1100px) { html.atl-skin .cat:has(.rp-shell) .rp-angles { grid-template-columns: 1fr; } html.atl-skin .cat:has(.rp-shell) .rp-angles__liste { position: static; } }

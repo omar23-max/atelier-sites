@@ -2239,11 +2239,11 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </div>
 
       <div className="cat-fd__step" hidden={step !== 3}>
-      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={3} />
+      <div data-og="angles"><CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={3} /></div>
       {/* 4. Angles et campagne : le brief ici, les angles en dessous (onglet Angles). */}
-      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="angles" onFini={recharger} />
-      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="brief" onFini={recharger} />
-<section className="cat-panel">
+      <div data-og="angles"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="angles" onFini={recharger} /></div>
+      <div data-og="brief"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="brief" onFini={recharger} /></div>
+<section className="cat-panel" data-og="brief">
         <h3>Brief de campagne</h3>
         <p className="cat-muted">
           Le contexte de la page à écrire : pour qui, d'où vient le visiteur, quelle promesse la pub a faite, quel mécanisme, quelle offre, quelles preuves. La
