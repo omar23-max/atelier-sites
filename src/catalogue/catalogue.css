@@ -5456,3 +5456,126 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 .cat-fdv__item > a { display: block; }
 .cat-fdv__analyse > div { max-height: 260px; }
 .cat-fdv__item .cat-fdv__info > b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== Refonte Projet, lot 1 : habillage (2026-12-07) =====
+   Palette et typographie de la maquette retenue : crème, blanc, anthracite,
+   terre cuite ; titres à empattements, textes et contrôles en sans-serif.
+   Seulement dans un projet ouvert. ?v=ancien pour revenir à l'ancien. */
+html.atl-skin .cat:has(.cat-menu__phases) {
+  --cat-bg: #f5f3ee;
+  --cat-card: #fff;
+  --cat-text: #292c25;
+  --cat-muted: #62665b;
+  --cat-line: #dedfd5;
+  --cat-black: #292c25;
+  --cat-navy: #a94c31;
+  --cat-blue: #a94c31;
+  --cat-blue-bg: #f6e8df;
+  --cat-green: #276248;
+  --cat-green-bg: #eaf3ed;
+  --cat-amber: #805112;
+  --cat-amber-bg: #fff3d9;
+  --rp-tint: #f6e8df;
+  background: #f5f3ee;
+}
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main {
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #292c25;
+  letter-spacing: 0;
+}
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main h1, html.atl-skin .cat:has(.cat-menu__phases) .cat-main h1.cat-project-name {
+  font: 400 32px/1.18 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.5px;
+  color: #292c25;
+}
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main h2 { font: 400 22px/1.3 Georgia, "Times New Roman", serif; letter-spacing: -0.2px; color: #292c25; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main h3 { font-size: 17px; font-weight: 600; letter-spacing: 0; color: #292c25; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main h4, html.atl-skin .cat:has(.cat-menu__phases) .cat-main h4.cat-fd__sub { font-size: 15px; font-weight: 600; color: #292c25; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-lead, html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-project-product { font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main a, html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-link { color: #a94c31; font-size: 14px; text-underline-offset: 3px; }
+/* Libellés : plus de petites majuscules en chasse fixe, un libellé lisible */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main label { font-size: 14px; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main label > span:first-child:not([class]),
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-fd__label {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #62665b;
+}
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-muted, html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-fd__hint, html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-brief__auto { font-size: 14px; color: #62665b; }
+/* Champs : plus hauts, plus lisibles */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main select,
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main textarea {
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #292c25;
+  background: #fff;
+  border: 1px solid #c9cbbf;
+  border-radius: 8px;
+}
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main select { min-height: 40px; padding: 8px 11px; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main textarea { padding: 10px 12px; min-height: 96px; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main input:focus-visible, html.atl-skin .cat:has(.cat-menu__phases) .cat-main select:focus-visible, html.atl-skin .cat:has(.cat-menu__phases) .cat-main textarea:focus-visible,
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main button:focus-visible { outline: 3px solid #a94c31; outline-offset: 2px; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main input[type=checkbox], html.atl-skin .cat:has(.cat-menu__phases) .cat-main input[type=radio] { accent-color: #a94c31; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main input:read-only:not([type=checkbox]):not([type=radio]), html.atl-skin .cat:has(.cat-menu__phases) .cat-main textarea:read-only { background: #f1f0eb; color: #62665b; }
+/* Cartes et panneaux */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-panel, html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-card {
+  background: #fff;
+  border: 1px solid #dedfd5;
+  border-radius: 12px;
+  box-shadow: none;
+}
+/* Boutons : principal terre cuite, secondaire blanc bordé */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-btn {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 9px;
+  border-color: #a94c31;
+  background: #a94c31;
+  color: #fff;
+}
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-btn:hover:not(:disabled) { background: #8f3f28; border-color: #8f3f28; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-btn--ghost { border-color: #dedfd5; background: #fff; color: #292c25; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-btn--ghost:hover:not(:disabled) { background: #f5f3ee; border-color: #bdbfb1; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-btn--danger { border-color: #efc6c2; background: #fff; color: #b42318; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-btn--danger:hover:not(:disabled) { background: #fef3f2; border-color: #e3a29b; }
+/* Pastilles : texte normal, coins doux */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-badge {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+/* Grands chiffres : plus de chasse fixe bleu marine */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-stats strong { font-family: Georgia, serif; font-weight: 400; color: #292c25; }
+/* Onglets */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-tabs button { font-size: 15px; border-radius: 7px; color: #62665b; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-tabs button.is-active, html.atl-skin .cat:has(.cat-menu__phases) .cat-main .cat-tabs button[aria-selected=true] { background: #e8e5dc; color: #292c25; font-weight: 600; }
+/* Menu des phases : anthracite pour la phase en cours, gris chauds alternés */
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__phases.is-rail { background: #f5f3ee; border-bottom-color: #dedfd5; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__rail, html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__seg { border-color: #292c25; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph { border-left-color: #292c25; color: #292c25; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph b { font-family: Georgia, serif; font-weight: 400; font-size: 16px; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph span, html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__phaseTitle span { font-family: inherit; background: #f6e8df; color: #a94c31; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph em, html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph small { color: #62665b; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph:nth-child(odd):not(.is-current), html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__seg:nth-child(odd) { background: #fbfaf6; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph:nth-child(even):not(.is-current), html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__seg:nth-child(even) { background: #ecebe4; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph:hover:not(.is-current) { background: #f6e8df; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph.is-current { background: #292c25; color: #fff; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph.is-current em, html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph.is-current small { color: rgba(255,255,255,.75); }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__ph.is-current span { background: rgba(255,255,255,.15); color: #fff; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__item b, html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__item strong { font-size: 14px; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__item small, html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__item em { font-size: 12.5px; color: #62665b; }
+html.atl-skin .cat:has(.cat-menu__phases) .cat-menu__fd { font-family: inherit; font-size: 13px; letter-spacing: 0; text-transform: none; color: #62665b; }
