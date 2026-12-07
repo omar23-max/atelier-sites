@@ -5840,3 +5840,18 @@ html.atl-skin .cat:has(.rp-shell) .rp-ajout { display: flex; flex-direction: col
 html.atl-skin .cat:has(.rp-shell) .rp-repli { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 12px 16px; }
 html.atl-skin .cat:has(.rp-shell) .rp-repli summary { cursor: pointer; font-weight: 500; font-size: 15.5px; }
 html.atl-skin .cat:has(.rp-shell) .rp-repli[open] summary { margin-bottom: 12px; }
+
+/* Pages & textes plus compact, téléphones plus grands (demande du 2026-12-07) */
+html.atl-skin .cat:has(.rp-shell) .rp-espace { gap: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete { align-items: center; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete h2 { font-size: 24px; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete p { margin: 2px 0 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-familles { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+html.atl-skin .cat:has(.rp-shell) .rp-famille { background: transparent; border: 0; box-shadow: none; padding: 0; gap: 10px; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille.is-mere { box-shadow: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille.is-mere .rp-tel { border-color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille h3 { font-size: 20px; margin: 2px 0 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-tel { width: 100%; max-width: 270px; height: auto; aspect-ratio: 9 / 17; border-width: 7px; border-radius: 30px; background: #fff; }
+@media (max-width: 1300px) { html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+html.atl-skin .cat:has(.rp-shell) .cat-main .rp-familles .rp-famille.cat-panel { background: transparent; border: 0; box-shadow: none; padding: 0; }

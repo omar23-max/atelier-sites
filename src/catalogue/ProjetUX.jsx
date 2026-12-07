@@ -570,7 +570,7 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
   const ajouter = () => setAjout((x) => !x);
   return (
     <div className="rp-espace">
-      <div className="rp-espace__fil">
+      <div className="rp-espace__fil" hidden={ou.niveau === "familles"}>
         <button type="button" className="cat-link" onClick={() => setOu({ niveau: "familles" })}>
           Mes pages
         </button>
@@ -599,7 +599,7 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
             </button>
           </div>
           {ajout && <div className="rp-ajout">{gestion}</div>}
-          <div className="rp-familles">
+          <div className="rp-familles is-ligne">
             {types.map((ty) => (
               <section key={ty} className="cat-panel rp-famille">
                 <Telephone name={de(ty)[0]?.info.name} />
