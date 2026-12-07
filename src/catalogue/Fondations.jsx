@@ -1088,9 +1088,10 @@ function etapeDuChamp(champ) {
   if (c.startsWith("offre.") || c.startsWith("message.") || c === "offreFiche") return 2;
   return null;
 }
-function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null, setMsg = null, fiche = null, setFiche = null, brief = {}, setBrief = null, projet = null, rafraichir = null, step = null }) {
+function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null, setMsg = null, fiche = null, setFiche = null, brief = {}, setBrief = null, projet = null, rafraichir = null, step = null, mode = null, onStep = null }) {
   const l = rep.brouillonsAgents ?? [];
   const [edits, setEdits] = useState({});
+  const [filtreD, setFiltreD] = useState(null); // écran Décisions IA
   const [voirHisto, setVoirHisto] = useState(false);
   const maj = (id, patch) => set("brouillonsAgents", l.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   const champDe = (b) => edits[b.id]?.champ ?? b.champ;
@@ -1256,6 +1257,147 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
   }
   const faits = l.filter((b) => b.statut !== "proposé" && b.statut !== "prérempli").filter(ici); // historique de l étape ouverte (2026-12-04)
   const date = (s) => (s ? new Date(s).toLocaleDateString("fr-CA") : "");
+  // Écran « Décisions IA » (refonte, lot 3, 2026-12-07, comme le modèle) :
+  // toutes les propositions du projet, triées par état ; « Reprendre dans le
+  // champ » et « Rejeter » utilisent la même logique que l'encadré des étapes.
+  if (mode === "decisions") {
+    const pre = aValider(l);
+    const preIds = new Set(pre.map((b) => b.id));
+    const etatDe = (b) => (preIds.has(b.id) ? "prérempli" : b.statut ?? "proposé");
+    const groupes = {
+      proposé: tousProposes.filter((b) => !preIds.has(b.id)),
+      prérempli: pre,
+      accepté: l.filter((b) => b.statut === "accepté" && !preIds.has(b.id)),
+      rejeté: l.filter((b) => b.statut === "rejeté"),
+      tous: l,
+    };
+    const filtre = filtreD ?? (groupes.proposé.length ? "proposé" : pre.length ? "prérempli" : "tous");
+    const liste = groupes[filtre] ?? [];
+    // Le filtre reste sur l état choisi après une décision (sinon il sauterait à « tous »).
+    const fige = (f) => (...args) => (setFiltreD(filtre), f(...args));
+    const quand = (x) => (x ? new Date(x).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" }) : "");
+    return (
+      <div className="rp-dec">
+        <div className="rp-dec__filtre">
+          <label>
+            <span>État des propositions</span>
+            <select value={filtre} onChange={(e) => setFiltreD(e.target.value)}>
+              {Object.keys(groupes).map((k) => (
+                <option key={k} value={k}>
+                  {k} ({groupes[k].length})
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="rp-dec__total">{l.length} propositions conservées</span>
+        </div>
+        {err && <p className="cat-flash is-error">⚠ {err}</p>}
+        {!liste.length && <p className="cat-muted">Aucune proposition dans cet état.</p>}
+        {liste.map((b) => {
+          const e = etatDe(b);
+          const ouvrable = e === "proposé";
+          const etape = etapeDeChampFd(ouvrable ? champDe(b) : b.champ);
+          return (
+            <article key={b.id} className="cat-panel rp-dec__carte">
+              <h3>{CHAMPS_BROUILLON[ouvrable ? champDe(b) : b.champ] ?? b.champ}</h3>
+              <div className="rp-dec__meta">
+                <span className={`cat-badge rp-etat is-${e}`}>{e}</span>
+                <span className="cat-muted">
+                  {b.agent ? String(b.agent).replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "") : b.source ?? "agent"}
+                  {b.le ? ` · ${quand(b.le)}` : ""}
+                </span>
+              </div>
+              <p className="rp-dec__texte">{ouvrable ? texteDe(b) : b.ajoute ?? b.texte}</p>
+              {ouvrable && dejaDedans(b) && <p className="cat-muted">Ce texte est déjà dans le champ : tu peux sans doute la rejeter.</p>}
+              <details className="rp-dec__details">
+                <summary>Tous les détails, provenance et valeur proposée</summary>
+                {ouvrable ? (
+                  <div className="rp-dec__edit">
+                    <label>
+                      <span>Champ des Fondations où le reprendre</span>
+                      <select value={champDe(b)} onChange={(ev) => edite(b, { champ: ev.target.value })}>
+                        {Object.entries(CHAMPS_BROUILLON).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Texte à reprendre (tu peux le corriger avant)</span>
+                      <textarea rows={3} value={texteDe(b)} onChange={(ev) => edite(b, { texte: ev.target.value })} />
+                    </label>
+                  </div>
+                ) : (
+                  <p>
+                    Champ : {CHAMPS_BROUILLON[b.champ] ?? b.champ}
+                    {b.ajoute && norm(b.ajoute) !== norm(b.texte) ? ` · texte d'origine de l'agent : « ${b.texte} »` : ""}
+                  </p>
+                )}
+                <p className="cat-muted">
+                  Source : {b.source ?? "—"}
+                  {b.agent ? ` · ${b.agent}` : ""}
+                  {b.decideLe ? ` · décidé le ${quand(b.decideLe)}` : ""}
+                  {b.prerempliLe ? ` · prérempli le ${quand(b.prerempliLe)}` : ""}
+                </p>
+                <p className="cat-muted">« Reprendre dans le champ » ajoute le texte à la fin du champ, sans rien remplacer. Ce n'est pas une preuve. Pense à enregistrer.</p>
+              </details>
+              <div className="rp-dec__btns">
+                {ouvrable && (
+                  <>
+                    <button type="button" className="cat-btn" disabled={!texteDe(b).trim()} onClick={fige(() => accepter(b))}>
+                      {actuelBrief(champDe(b)) ? "Remplacer par celle-ci" : "Reprendre dans le champ"}
+                    </button>
+                    <button type="button" className="cat-btn cat-btn--ghost" onClick={fige(() => maj(b.id, { statut: "rejeté", decideLe: new Date().toISOString() }))}>
+                      Rejeter
+                    </button>
+                  </>
+                )}
+                {e === "prérempli" && (
+                  <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onStep?.(etape)}>
+                    Valider dans l'étape · {NOMS_ETAPES_FD[etape]}
+                  </button>
+                )}
+                {e === "accepté" && (
+                  <button type="button" className="cat-btn cat-btn--ghost" onClick={fige(() => annuler(b))} title="Retire ce texte du champ (s'il y est encore tel quel) et remet la proposition à trier">
+                    Annuler
+                  </button>
+                )}
+                {e === "rejeté" && (
+                  <button type="button" className="cat-btn cat-btn--ghost" onClick={fige(() => maj(b.id, { statut: "proposé", decideLe: undefined }))}>
+                    Remettre à trier
+                  </button>
+                )}
+                {e !== "prérempli" && onStep && (
+                  <button type="button" className="cat-link" onClick={() => onStep(etape)}>
+                    Voir le champ · {NOMS_ETAPES_FD[etape]}
+                  </button>
+                )}
+              </div>
+              {choixObj?.id === b.id && (
+                <div className="cat-fd__remplacer">
+                  <span className="cat-muted">Tes 3 objections sont déjà remplies. Laquelle remplacer par celle-ci ?</span>
+                  {normalizeMessage(msg).objections.map((x, i) => (
+                    <div key={i} className="cat-fd__remplacerl">
+                      <span>
+                        <b>{i + 1}.</b> {x.objection || "(vide)"} {x.reponse ? <span className="cat-muted">→ {x.reponse}</span> : null}
+                      </span>
+                      <button type="button" className="cat-btn cat-btn--ghost" onClick={() => remplacerObjection(b, i)}>
+                        Remplacer celle-ci
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className="cat-link" onClick={() => setChoixObj(null)}>
+                    Annuler
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    );
+  }
   // Retour anticipé seulement ici, après tous les hooks (avis ChatGPT, 2026-11-26).
   if (!l.length) return null;
   if (!attente.length && !nbDeja && !Object.keys(ailleurs).length && step === 4) return null;
@@ -1400,7 +1542,7 @@ function BarreIA({ nomEtape, nbPropositions = 0, chef, prerempli, propositions }
   );
 }
 
-export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null }) {
+export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null, decisions = null }) {
   const f = project.fondations ?? {};
   const [rep, setRep] = useState(f.reponses ?? {});
   const [msg, setMsg] = useState(f.message ?? null);
@@ -1748,6 +1890,31 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     onMessage({ text: "Fondations validées. Étape suivante : l'onglet Angles." });
   }
 
+  // Barre du bas, aussi sous l'écran Décisions IA (refonte, lot 3).
+  const barre = (
+  <div className="cat-actions cat-fd__bar">
+    {/* Précédent / Suivant retirés (2026-12-04) : le menu du haut suffit. */}
+    <span className="cat-fd__barsep" />
+    <span className={`cat-fd__etat${dirty ? " is-dirty" : ""}`} role="status" aria-live="polite">
+      {dirty ? "● Modifications non enregistrées" : "✓ Tout est enregistré"}
+    </span>
+    <button type="button" className="cat-btn cat-btn--ghost" onClick={() => save()}>
+      Enregistrer
+    </button>
+    <button type="button" className="cat-btn cat-btn--ghost" disabled={busy} onClick={askClaude}>
+      {busy ? "Envoi…" : "Envoyer une demande à Claude"}
+    </button>
+    {/* 2026-11-25 (demande de l'utilisateur) : le bouton n'apparaît que quand
+        les étapes de base sont prêtes (produit et clients, preuves et offre,
+        recherche client, message central), ou pour revalider après une
+        modification : pas de validation par erreur en cours de route. */}
+    {((STEPS.slice(0, 3).every((x) => x.ok) && choix?.id && (project.angles ?? []).some((x) => x.choisi)) || statut === "modifiée") && (
+      <button type="button" className="cat-btn" disabled={busy} onClick={validate}>
+        {statut === "modifiée" ? "Valider à nouveau" : statut === "validée" ? "Valider de nouveau" : "Valider les fondations"}
+      </button>
+    )}
+  </div>
+  );
   return (
     <div className="cat-fd" ref={boitesRef}>
       {(() => {
@@ -1781,6 +1948,14 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         if (ux) return null;
         return entete ? createPortal(haut, entete) : haut;
       })()}
+      {decisions &&
+        createPortal(
+          <>
+            <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={null} mode="decisions" onStep={onStep} />
+            {barre}
+          </>,
+          decisions,
+        )}
       {ux ? (
         <BarreIA
           nomEtape={NOMS_ETAPES[step] ?? "Fondations"}
@@ -2142,28 +2317,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       </div>
 
-      <div className="cat-actions cat-fd__bar">
-        {/* Précédent / Suivant retirés (2026-12-04) : le menu du haut suffit. */}
-        <span className="cat-fd__barsep" />
-        <span className={`cat-fd__etat${dirty ? " is-dirty" : ""}`} role="status" aria-live="polite">
-          {dirty ? "● Modifications non enregistrées" : "✓ Tout est enregistré"}
-        </span>
-        <button type="button" className="cat-btn cat-btn--ghost" onClick={() => save()}>
-          Enregistrer
-        </button>
-        <button type="button" className="cat-btn cat-btn--ghost" disabled={busy} onClick={askClaude}>
-          {busy ? "Envoi…" : "Envoyer une demande à Claude"}
-        </button>
-        {/* 2026-11-25 (demande de l'utilisateur) : le bouton n'apparaît que quand
-            les étapes de base sont prêtes (produit et clients, preuves et offre,
-            recherche client, message central), ou pour revalider après une
-            modification : pas de validation par erreur en cours de route. */}
-        {((STEPS.slice(0, 3).every((x) => x.ok) && choix?.id && (project.angles ?? []).some((x) => x.choisi)) || statut === "modifiée") && (
-          <button type="button" className="cat-btn" disabled={busy} onClick={validate}>
-            {statut === "modifiée" ? "Valider à nouveau" : statut === "validée" ? "Valider de nouveau" : "Valider les fondations"}
-          </button>
-        )}
-      </div>
+      {barre}
     </div>
   );
 }

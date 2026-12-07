@@ -11,7 +11,7 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
-import { BandeProjet, DecisionsIA, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
+import { BandeProjet, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
 import { MargeTab, PublicitesTab, ValidationTab } from "./Validation.jsx";
 import { AnglesTab } from "./Angles.jsx";
 import { SourcePicker } from "./SourcePicker.jsx";
@@ -239,6 +239,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   const [templates, setTemplates] = useState([]);
   // Étape ouverte gardée dans l'adresse (?etape=…, 2026-11-25) : un
   // rafraîchissement ramène sur la même étape du projet.
+  const [decisionsFd, setDecisionsFd] = useState(null); // place de l'écran Décisions IA (refonte, lot 3)
   const [enteteFd, setEnteteFd] = useState(null); // place de l'en-tête des Fondations, au-dessus du menu
   const [tab, setTabBrut] = useState(() => {
     // Anciennes étapes (avant les 5 étapes, 2026-11-27) → leur nouvelle place.
@@ -431,12 +432,12 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {ux && <ProjetMenuUX project={project} pages={pages} onGo={setTab} current={currentTab} />}
       <div className={ux ? "rp-col" : "rp-plain"}>
       {ux && <TitreEtape project={project} current={currentTab} />}
-      {ux && currentTab === "resume" && <div className="rp-reglages">{enteteProjet}</div>}
       <div ref={setEnteteFd} className="cat-fd-entete" hidden={FD_STEP[currentTab] == null} />
       {!ux && <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />}
       {ux && ["pages", "textes", "contenus"].includes(currentTab) && <PagesTextesOnglets current={currentTab} onGo={setTab} />}
       {ux && currentTab === "resume" && <VueEnsemble project={project} pages={pages} onGo={setTab} />}
-      {ux && currentTab === "decisions" && <DecisionsIA project={project} onGo={setTab} />}
+      {ux && currentTab === "resume" && <div className="rp-reglages">{enteteProjet}</div>}
+      {ux && currentTab === "decisions" && <div ref={setDecisionsFd} className="rp-decisions" />}
 
       {/* Toujours monté (caché hors de ses étapes) : ce qui est tapé et pas
           encore enregistré reste là quand on passe par Marque, Médias… */}
@@ -453,6 +454,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           onStep={(i) => setTab(PROJECT_MENU.find((m) => m.fd === i)?.id ?? "produit")}
           nav={{ prev: navOf(menuIndex - 1), next: navOf(menuIndex + 1) }}
           entete={enteteFd}
+          decisions={ux && currentTab === "decisions" ? decisionsFd : null}
         />
       </div>
       {/* « Validation produit » (Product Validator) retirée de « Produit et faisabilité » (2026-12-04) : le produit est déjà validé dans la fiche produit. */}

@@ -5681,3 +5681,48 @@ html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__boite > .cat-fd
 html.atl-skin .rp-fichiers { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 6px; }
 html.atl-skin .rp-fichiers li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 html.atl-skin .rp-fenetre { max-height: calc(100vh - 60px); overflow: auto; }
+
+/* ===== Refonte Projet, lot 3 : Vue d'ensemble et Décisions IA (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-resume { display: flex; flex-direction: column; gap: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte { padding: 26px 28px; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte > h2 { margin: 0 0 14px; font: 400 25px/1.3 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte > p { font-size: 16.5px; margin: 0 0 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid #ecebe4; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte > h2 + .rp-ligne { border-top: 0; padding-top: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne > div { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne b { font-size: 17px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne .cat-btn { font-size: 16px; padding: 10px 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-attente, html.atl-skin .cat:has(.rp-shell) .rp-dec .rp-etat.is-proposé { background: #fff3d9; color: #805112; font-size: 15px; padding: 4px 9px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 button { display: flex; flex-direction: column; gap: 8px; text-align: left; border: 0; border-top: 2px solid #dccbb8; background: transparent; padding: 16px 0 6px; font: inherit; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 button:hover { border-top-color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 b { font-size: 16.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 small { color: #62665b; font-size: 13.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-lancer { display: flex; gap: 12px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-lancer .cat-btn { font-size: 16px; padding: 11px 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-side__pied { margin: 18px 12px 0; padding-top: 18px; border-top: 1px solid #dedfd5; font-size: 14.5px; line-height: 1.7; color: #62665b; }
+/* Décisions IA */
+html.atl-skin .cat:has(.rp-shell) .rp-decisions { display: flex; flex-direction: column; gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec { display: flex; flex-direction: column; gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre label { display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre label > span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre select { font-size: 17px; min-width: 150px; min-height: 50px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__total { align-self: center; margin-top: 26px; background: #ecebe4; color: #4b4f45; font-weight: 600; font-size: 15px; padding: 5px 9px; border-radius: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__carte { padding: 26px 28px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__carte h3 { margin: 0 0 12px; font: 400 23px/1.3 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__meta .cat-muted { font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__texte { margin: 16px 0 18px; font-size: 17px; white-space: pre-wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__details { border-top: 1px solid #dedfd5; padding-top: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__details summary { cursor: pointer; font-size: 16px; font-weight: 500; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__details[open] summary { margin-bottom: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__edit { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__edit label { display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__btns { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__btns .cat-btn { font-size: 16px; padding: 11px 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-decisions .cat-fd__bar { margin-top: 6px; }
+@media (max-width: 1100px) { html.atl-skin .cat:has(.rp-shell) .rp-etapes4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+html.atl-skin .cat:has(.rp-shell) .rp-resume + .rp-reglages { margin-top: 22px; }

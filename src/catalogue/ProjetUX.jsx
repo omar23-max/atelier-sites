@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { etatsEtapes } from "./Fondations.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
+import { pageTypeById } from "../engine/page-types.js";
 
 export const skinActif = () => typeof document !== "undefined" && document.documentElement.classList.contains("atl-skin");
 
@@ -32,7 +33,6 @@ export const UX_NAV = [
   ["Livrer", [{ id: "publication", label: "Exports" }]],
 ];
 
-const ICONE = { done: "✓", doing: "◐", todo: "○", none: "" };
 
 // Le champ visé par une proposition d'agent → l'étape où on la relit.
 export function etapeDuChamp(champ = "") {
@@ -89,6 +89,11 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
           </div>
         ))}
       </nav>
+      <p className="rp-side__pied">
+        {project.nom?.split(/\s+/)[0] || "Projet"} · {pluriel(pages.length, "page")}
+        <br />
+        {pluriel((project.angles ?? []).length, "angle")} · {pluriel((project.angles ?? []).filter((a) => a.choisi).length, "retenu")}
+      </p>
     </aside>
   );
 }
@@ -102,10 +107,7 @@ export function nomEtape(id) {
 // Bande fine du projet : nom à gauche, outils permanents à droite.
 export function BandeProjet({ project, onBack, onGo }) {
   const [ouvert, setOuvert] = useState(null); // "depenses" | "fichiers"
-  const chef = () => {
-    onGo("produit");
-    setTimeout(() => document.querySelector(".rp-barre-ia [data-ia=chef]")?.click(), 300);
-  };
+  const chef = () => ouvrirChef(onGo);
   const rep = project.fondations?.reponses ?? {};
   const rapports = rep.rapportsAgents ?? [];
   const sources = project.dossier?.sources ?? [];
@@ -187,7 +189,7 @@ export function TitreEtape({ project, current }) {
     <div className="rp-titre">
       <div>
         <p className="rp-crumb">{court} / Espace de travail</p>
-        <h1>{nomEtape(current)}</h1>
+        <h1>{{ resume: `${court}, du dossier aux pages.`, decisions: "Propositions et validations IA", images: `Médias ${court}`, publication: "Exports HTML" }[current] ?? nomEtape(current)}</h1>
       </div>
       <span className={`rp-fdbadge is-${fd}`}>Fondations · {fd}</span>
     </div>
@@ -212,114 +214,108 @@ export function PagesTextesOnglets({ current, onGo }) {
   );
 }
 
-// ---- Vue d'ensemble : où en est le projet, et un clic pour y aller ----
+// ---- Vue d'ensemble (lot 3, comme le modèle) : reprendre le projet, les
+// 4 étapes de travail, lancer l'IA. Chaque ligne ouvre l'écran concerné.
+const ETAPES_TRAVAIL = [
+  ["1 · Valider", "Produit, clients, faits et preuves", "produit", ["produit", "recherche"]],
+  ["2 · Décider", "Offre, mécanisme, message, angles, marque", "message", ["message", "angles", "marque"]],
+  ["3 · Produire", "Contenus, textes, médias et publicités", "pages", ["contenus", "textes", "pages", "images", "publicites"]],
+  ["4 · Exporter", "Contrôle et téléchargement HTML", "publication", ["publication"]],
+];
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+export function ouvrirChef(onGo) {
+  onGo("produit");
+  setTimeout(() => document.querySelector(".rp-barre-ia [data-ia=chef]")?.click(), 300);
+}
 export function VueEnsemble({ project, pages, onGo }) {
-  const { st, prochaine, fd } = etatsEtapes(project, pages);
-  const angles = (project.angles ?? []).filter((a) => a.choisi).length;
-  const meca = (project.fondations?.mecanismes ?? []).length;
+  const { st, prochaine } = etatsEtapes(project, pages);
+  const angles = project.angles ?? [];
+  const retenus = angles.filter((a) => a.choisi).length;
   const props = project.fondations?.reponses?.brouillonsAgents ?? [];
-  const aRelire = props.filter((b) => b.statut === "proposé").length;
+  const aTrier = props.filter((b) => b.statut === "proposé").length;
+  const types = [...new Set(pages.map((p) => pageTypeById[p.pageType ?? p.data?.root?.props?.pageType]?.label?.replace(/\s*\(.*?\)/g, "")).filter(Boolean))];
+  const enMots = types.length <= 1 ? types.join("") : `${types.slice(0, -1).map((t, i) => (i ? t.toLowerCase() : t)).join(", ")} et ${types.at(-1).toLowerCase()}`;
   const libelle = (id) => UX_NAV.flatMap(([, l]) => l).find((m) => m.id === id || m.groupe?.includes(id))?.label ?? id;
-  const statutFd = fd === "validée" ? "validées" : fd === "modifiée" ? "à revalider" : fd === "demandée" ? "envoyées à Claude" : "brouillon";
+  const validation = () => {
+    onGo("produit");
+    setTimeout(() => document.querySelector(".cat-fd__bar")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+  };
   return (
     <div className="rp-resume">
-
-      <p className="cat-muted">Où en est le projet. Clique sur une étape pour l'ouvrir.</p>
-      <div className="rp-chiffres">
-        <div><strong>{pages.length}</strong><span>page(s)</span></div>
-        <div><strong>{angles} / {(project.angles ?? []).length}</strong><span>angles retenus</span></div>
-        <div><strong>{meca}</strong><span>piste(s) de mécanisme</span></div>
-        <div><strong>{aRelire}</strong><span>proposition(s) de l'IA à relire</span></div>
-        <div><strong className="rp-chiffres__mot">{statutFd}</strong><span>Fondations</span></div>
-      </div>
-      {prochaine && (
-        <div className="cat-panel rp-prochaine">
-          <span className="cat-muted">Prochaine étape</span>
-          <b>{libelle(prochaine.id)}</b>
-          <span className="cat-muted">{st[prochaine.id]?.[1]}</span>
-          <button type="button" className="cat-btn" onClick={() => onGo(prochaine.id)}>
-            Ouvrir
+      <section className="cat-panel rp-carte">
+        <h2>Reprendre le projet</h2>
+        <div className="rp-ligne">
+          <div>
+            <b>{pluriel(aTrier, "proposition")} à trier</b>
+            <span>Le projet conserve les {props.length} propositions et leur historique.</span>
+          </div>
+          {aTrier > 0 && <span className="cat-badge rp-attente">Décision en attente</span>}
+          <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo("decisions")}>
+            Relire
           </button>
         </div>
-      )}
-      <div className="rp-resume__groupes">
-        {UX_NAV.filter(([t]) => t !== "Piloter").map(([titre, items]) => (
-          <section key={titre} className="cat-panel">
-            <h3>{titre}</h3>
-            <ul className="rp-resume__liste">
-              {items.flatMap((m) => (m.groupe ? m.groupe.map((id) => ({ id, label: { pages: "Pages", textes: "Textes", contenus: "Contenus préparés" }[id] })) : [m])).map((m) => {
-                const [etat, detail] = st[m.id] ?? ["none", ""];
-                return (
-                  <li key={m.id} className={`is-${etat}`}>
-                    <button type="button" onClick={() => onGo(m.id)}>
-                      <i aria-hidden="true">{ICONE[etat] || "·"}</i>
-                      <b>{m.label}</b>
-                      <span>{detail}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ---- Décisions IA : toutes les propositions des agents, au même endroit ----
-// Lecture et tri ; on accepte ou rejette dans l'étape concernée (bouton
-// « Ouvrir l'étape »), là où le champ est visible. Rien n'est modifié ici.
-const ETATS = ["proposé", "prérempli", "accepté", "rejeté", "tous"];
-export function DecisionsIA({ project, onGo }) {
-  const props = project.fondations?.reponses?.brouillonsAgents ?? [];
-  const etatDe = (b) => (b.statut === "proposé" && b.auto ? "prérempli" : b.statut ?? "proposé");
-  const nb = Object.fromEntries(ETATS.map((e) => [e, e === "tous" ? props.length : props.filter((b) => etatDe(b) === e).length]));
-  const [filtre, setFiltre] = useState(() => (nb["proposé"] ? "proposé" : nb["prérempli"] ? "prérempli" : "tous"));
-  const l = props.filter((b) => filtre === "tous" || etatDe(b) === filtre);
-  const libelle = (id) => UX_NAV.flatMap(([, x]) => x).find((m) => m.id === id)?.label ?? id;
-  return (
-    <div className="rp-decisions">
-
-      <p className="cat-muted">
-        Toutes les propositions des agents pour ce projet. Une proposition n'est jamais une preuve : tu la lis, puis tu l'acceptes ou la rejettes dans
-        l'étape concernée, où le champ est visible.
-      </p>
-      <div className="rp-onglets" role="tablist" aria-label="État des propositions">
-        {ETATS.map((e) => (
-          <button key={e} type="button" role="tab" aria-selected={filtre === e} className={filtre === e ? "is-active" : ""} onClick={() => setFiltre(e)}>
-            {e} <span className="rp-compte">{nb[e]}</span>
+        <div className="rp-ligne">
+          <div>
+            <b>
+              {pluriel(angles.length, "angle")}, dont {pluriel(retenus, "retenu")}
+            </b>
+            <span>Les angles du projet et tous leurs champs.</span>
+          </div>
+          <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo("angles")}>
+            Ouvrir les angles
           </button>
-        ))}
-      </div>
-      {!l.length && <p className="cat-muted">Aucune proposition dans cet état.</p>}
-      <ul className="rp-decisions__liste">
-        {l.map((b) => {
-          const etape = etapeDuChamp(b.champ);
-          return (
-            <li key={b.id} className="cat-panel">
-              <div className="rp-decisions__tete">
-                <span className={`cat-badge rp-etat is-${etatDe(b)}`}>{etatDe(b)}</span>
-                <b>{b.champ}</b>
-                <span className="cat-muted">
-                  {b.agent ?? "agent"}
-                  {b.le ? ` · ${new Date(b.le).toLocaleDateString("fr-CA", { dateStyle: "medium" })}` : ""}
-                </span>
-                <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo(etape)}>
-                  Ouvrir l'étape · {libelle(etape)}
-                </button>
-              </div>
-              <p className="rp-decisions__texte">{b.texte}</p>
-              {b.ajoute && String(b.ajoute).trim() !== String(b.texte).trim() && (
-                <details>
-                  <summary>Texte repris dans le champ</summary>
-                  <p className="rp-decisions__texte">{b.ajoute}</p>
-                </details>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+        </div>
+        <div className="rp-ligne">
+          <div>
+            <b>{pluriel(pages.length, "page")} {pages.length > 1 ? "existantes" : "existante"}</b>
+            <span>{types.length ? `${enMots}, avec leurs textes.` : "Aucune page pour l'instant."}</span>
+          </div>
+          <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo("pages")}>
+            Ouvrir les pages
+          </button>
+        </div>
+        {prochaine && (
+          <div className="rp-ligne">
+            <div>
+              <b>Prochaine étape conseillée : {libelle(prochaine.id)}</b>
+              <span>{st[prochaine.id]?.[1]}</span>
+            </div>
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo(prochaine.id)}>
+              Ouvrir
+            </button>
+          </div>
+        )}
+      </section>
+      <section className="cat-panel rp-carte">
+        <h2>Les étapes de travail</h2>
+        <div className="rp-etapes4">
+          {ETAPES_TRAVAIL.map(([n, t, id, ids]) => (
+            <button key={n} type="button" onClick={() => onGo(id)}>
+              <span>{n}</span>
+              <b>{t}</b>
+              <small>{ids.map((i) => st[i]?.[1]).filter(Boolean).slice(0, 2).join(" · ")}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="cat-panel rp-carte">
+        <h2>Lancer l'IA et valider</h2>
+        <p>
+          Le Chef de projet prépare les étapes. Chaque espace propose aussi son lancement ciblé. Relire, accepter une proposition, enregistrer et valider les
+          fondations restent des actions distinctes.
+        </p>
+        <div className="rp-lancer">
+          <button type="button" className="cat-btn" onClick={() => ouvrirChef(onGo)}>
+            Ouvrir le Chef de projet IA
+          </button>
+          <button type="button" className="cat-btn cat-btn--ghost" onClick={validation}>
+            Voir la validation
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
+// Décisions IA : l'écran vient de PropositionsAgents (Fondations.jsx, mode
+// « decisions »), affiché ici par un portail, pour garder la vraie logique
+// d'acceptation, d'annulation et l'enregistrement.
