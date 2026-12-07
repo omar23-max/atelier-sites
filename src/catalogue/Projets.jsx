@@ -11,7 +11,7 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
-import { DecisionsIA, PagesTextesOnglets, ProjetMenuUX, VueEnsemble, skinActif } from "./ProjetUX.jsx";
+import { BandeProjet, DecisionsIA, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
 import { MargeTab, PublicitesTab, ValidationTab } from "./Validation.jsx";
 import { AnglesTab } from "./Angles.jsx";
 import { SourcePicker } from "./SourcePicker.jsx";
@@ -367,7 +367,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   const navPrec = navOf(menuIndex - 1);
   const navSuiv = navOf(menuIndex + 1);
 
-  return (
+  const enteteProjet = (
     <>
       <button type="button" className="cat-link" onClick={onBack}>
         ← Tous les projets
@@ -419,12 +419,19 @@ export function ProjectDetail({ id, onBack, onMessage }) {
         {project.description ? ` · ${project.description}` : ""} · créé le{" "}
         {new Date(project.creeLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}
       </div>
+    </>
+  );
+  return (
+    <>
+      {ux ? <BandeProjet project={project} onBack={onBack} onGo={setTab} /> : enteteProjet}
       {/* En-tête des Fondations (explication, statut, dépense) : au-dessus du menu (2026-12-04). */}
       {/* Refonte, lot 2 (2026-12-07) : menu à gauche Piloter / Préparer / Produire / Livrer
           avec le nouvel habillage ; sinon l'ancien menu en barre (rp-plain = sans effet). */}
       <div className={ux ? "rp-shell" : "rp-plain"}>
       {ux && <ProjetMenuUX project={project} pages={pages} onGo={setTab} current={currentTab} />}
       <div className={ux ? "rp-col" : "rp-plain"}>
+      {ux && <TitreEtape project={project} current={currentTab} />}
+      {ux && currentTab === "resume" && <div className="rp-reglages">{enteteProjet}</div>}
       <div ref={setEnteteFd} className="cat-fd-entete" hidden={FD_STEP[currentTab] == null} />
       {!ux && <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />}
       {ux && ["pages", "textes", "contenus"].includes(currentTab) && <PagesTextesOnglets current={currentTab} onGo={setTab} />}

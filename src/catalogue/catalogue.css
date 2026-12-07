@@ -5637,3 +5637,47 @@ html.atl-skin .rp-fenetre { max-width: 860px; width: calc(100vw - 40px); }
 html.atl-skin .rp-fenetre__tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 html.atl-skin .rp-fenetre__tete h2 { font: 400 22px/1.3 Georgia, serif; margin: 0; }
 @media (max-width: 1000px) { html.atl-skin .cat:has(.rp-shell) .rp-shell { grid-template-columns: 1fr; } html.atl-skin .cat:has(.rp-shell) .rp-side { position: static; max-height: none; } }
+
+/* ===== Refonte Projet, lot 2 bis : conforme au modèle (2026-12-07) =====
+   Pleine largeur, menu en colonne collée à gauche, bande fine du projet,
+   titre de l'étape en grand, barre Préparer → Relire → Décider. */
+html.atl-skin .cat:has(.rp-shell) .cat-layout, html.atl-skin .cat:has(.rp-shell) .cat-layout.cat-layout--plein { max-width: none; padding: 0; gap: 0; margin: 0; }
+html.atl-skin .cat:has(.rp-shell) .cat-main { padding: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande { display: flex; align-items: center; gap: 14px; padding: 10px 28px; background: #faf9f5; border-bottom: 1px solid #dedfd5; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__retour { border: 1px solid #dedfd5; background: #fff; border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 16px; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__nom { font-size: 15.5px; font-weight: 600; color: #292c25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__outils { margin-left: auto; display: flex; gap: 10px; flex: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__outils .cat-btn { font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-shell { grid-template-columns: 240px minmax(0, 1fr); gap: 0; margin: 0; align-items: stretch; }
+html.atl-skin .cat:has(.rp-shell) .rp-side { position: sticky; top: 64px; align-self: start; height: calc(100vh - 64px); max-height: none; overflow: auto; background: #f5f3ee; border: 0; border-right: 1px solid #dedfd5; border-radius: 0; padding: 26px 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navgroup { margin-bottom: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navgroup__titre { margin: 0 12px 8px; font-size: 14px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton { font-size: 16px; padding: 7px 12px; margin-bottom: 1px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton[aria-current=page] { background: #f6e8df; color: #a94c31; font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton .rp-count { font-style: normal; font-size: 13px; font-weight: 500; color: #292c25; background: #e8e7df; border-radius: 6px; padding: 0 7px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col { padding: 26px 32px 30px; }
+html.atl-skin .cat:has(.rp-shell) .rp-titre { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-crumb { margin: 0 0 6px; font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-titre h1 { margin: 0; font: 400 38px/1.15 Georgia, "Times New Roman", serif; letter-spacing: -0.6px; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge { flex: none; margin-top: 30px; font-size: 15px; font-weight: 500; padding: 4px 10px; border-radius: 6px; background: #eeede7; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge.is-demandée, html.atl-skin .cat:has(.rp-shell) .rp-fdbadge.is-modifiée { background: #fff3d9; color: #805112; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge.is-validée { background: #eaf3ed; color: #276248; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages { margin-bottom: 20px; padding: 16px 18px; background: #fff; border: 1px solid #dedfd5; border-radius: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages > .cat-link { display: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages h1.cat-project-name { font-size: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages .cat-lead { margin-bottom: 0; }
+/* Barre de l'IA */
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px 16px; padding: 18px 20px; background: #fff; border: 1px solid #dedfd5; border-radius: 12px; margin: 0 0 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__etape { font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia .cat-btn { font-size: 15px; padding: 9px 14px; min-height: 0; white-space: normal; text-align: left; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia .cat-btn.is-on { box-shadow: 0 0 0 3px #f6e8df; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia > p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau { margin-bottom: 22px; }
+/* Dans la barre, les encadrés s'ouvrent en grand, sans petite zone qui défile */
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__boite { height: auto !important; max-height: none !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__boite > .cat-fd__boite-g, html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__boite > .cat-fd__boite-d { max-height: none; overflow: visible; }
+/* Fichiers du projet */
+html.atl-skin .rp-fichiers { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .rp-fichiers li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+html.atl-skin .rp-fenetre { max-height: calc(100vh - 60px); overflow: auto; }

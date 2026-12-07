@@ -59,22 +59,16 @@ function Fenetre({ titre, onClose, children }) {
   );
 }
 
+// Menu à gauche, comme le modèle : titres de rubrique en majuscules, en gras
+// soulignés, liens resserrés, compteur sur Décisions IA. L'état de chaque
+// étape reste dans l'infobulle (et dans la Vue d'ensemble).
 export function ProjetMenuUX({ project, pages, current, onGo }) {
-  const { st, prochaine } = etatsEtapes(project, pages);
-  const [depenses, setDepenses] = useState(false);
+  const { st } = etatsEtapes(project, pages);
   const nbProposees = (project.fondations?.reponses?.brouillonsAgents ?? []).filter((b) => b.statut === "proposé").length;
-  const etatDe = (m) => {
-    if (m.id === "decisions") return nbProposees ? ["doing", `${nbProposees} à relire`] : ["done", "rien à relire"];
-    if (m.groupe) {
-      const l = m.groupe.map((id) => st[id] ?? ["none", ""]);
-      const e = l.every(([s]) => s === "done") ? "done" : l.some(([s]) => s === "done" || s === "doing") ? "doing" : "todo";
-      return [e, l.map(([, d]) => d).filter(Boolean).join(" · ")];
-    }
-    return st[m.id] ?? ["none", ""];
-  };
-  const chef = () => {
-    onGo("produit");
-    setTimeout(() => document.querySelector(".cat-chef")?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+  const detailDe = (m) => {
+    if (m.id === "decisions") return nbProposees ? `${nbProposees} à relire` : "rien à relire";
+    if (m.groupe) return m.groupe.map((id) => st[id]?.[1]).filter(Boolean).join(" · ");
+    return st[m.id]?.[1] ?? "";
   };
   return (
     <aside className="rp-side">
@@ -84,39 +78,119 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
             <p className="rp-navgroup__titre">{titre}</p>
             {items.map((m) => {
               const ici = m.groupe ? m.groupe.includes(current) : current === m.id;
-              const [etat, detail] = etatDe(m);
-              const suivante = prochaine && (m.groupe ? m.groupe.includes(prochaine.id) : prochaine.id === m.id);
+              const detail = detailDe(m);
               return (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`rp-navbutton is-${etat}${suivante ? " is-next" : ""}`}
-                  aria-current={ici ? "page" : undefined}
-                  onClick={() => onGo(m.id)}
-                  title={detail ? `${m.label} : ${detail}` : m.label}
-                >
+                <button key={m.id} type="button" className="rp-navbutton" aria-current={ici ? "page" : undefined} onClick={() => onGo(m.id)} title={detail ? `${m.label} : ${detail}` : m.label}>
                   <span>{m.label}</span>
-                  {ICONE[etat] ? <i aria-hidden="true">{ICONE[etat]}</i> : null}
+                  {m.id === "decisions" && nbProposees > 0 && <i className="rp-count">{nbProposees}</i>}
                 </button>
               );
             })}
           </div>
         ))}
       </nav>
-      <div className="rp-side__outils">
-        <button type="button" className="rp-outil" onClick={chef}>
+    </aside>
+  );
+}
+
+// Nom lisible d'une étape (titre de l'écran).
+export function nomEtape(id) {
+  if (PAGES_TEXTES.includes(id)) return "Pages & textes";
+  return { produit: "Produit et faisabilité", recherche: "Clients et preuves", message: "Offre et message", angles: "Angles et campagne", marque: "Marque et design" }[id] ?? UX_NAV.flatMap(([, l]) => l).find((m) => m.id === id)?.label ?? id;
+}
+
+// Bande fine du projet : nom à gauche, outils permanents à droite.
+export function BandeProjet({ project, onBack, onGo }) {
+  const [ouvert, setOuvert] = useState(null); // "depenses" | "fichiers"
+  const chef = () => {
+    onGo("produit");
+    setTimeout(() => document.querySelector(".rp-barre-ia [data-ia=chef]")?.click(), 300);
+  };
+  const rep = project.fondations?.reponses ?? {};
+  const rapports = rep.rapportsAgents ?? [];
+  const sources = project.dossier?.sources ?? [];
+  const lien = (r, dl) => (r.projet ? `/api/preparer/${r.projet}/rapport/${r.fichier}` : `/api/candidats/rapport/${r.candidat}/${r.fichier}`) + (dl ? "?telecharger" : "");
+  return (
+    <div className="rp-bande">
+      <button type="button" className="rp-bande__retour" onClick={onBack} title="Tous les projets">
+        ←
+      </button>
+      <b className="rp-bande__nom">{project.nom}</b>
+      <span className="rp-bande__outils">
+        <button type="button" className="cat-btn cat-btn--ghost" onClick={chef}>
           Chef de projet IA
         </button>
-        <button type="button" className="rp-outil" onClick={() => setDepenses(true)}>
+        <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setOuvert("depenses")}>
           Dépenses IA
         </button>
-      </div>
-      {depenses && (
-        <Fenetre titre="Dépenses IA de ce projet" onClose={() => setDepenses(false)}>
+        <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setOuvert("fichiers")}>
+          Fichiers du projet
+        </button>
+      </span>
+      {ouvert === "depenses" && (
+        <Fenetre titre="Dépenses IA de ce projet" onClose={() => setOuvert(null)}>
           <CoutsPanneau cle={`projet-${project.id}`} titre="Dépense IA de ce projet" />
         </Fenetre>
       )}
-    </aside>
+      {ouvert === "fichiers" && (
+        <Fenetre titre="Fichiers du projet" onClose={() => setOuvert(null)}>
+          <h3>Rapports des agents ({rapports.length})</h3>
+          {!rapports.length && <p className="cat-muted">Aucun rapport pour l'instant.</p>}
+          <ul className="rp-fichiers">
+            {rapports.map((r) => (
+              <li key={r.id ?? r.fichier}>
+                <a href={lien(r)} target="_blank" rel="noreferrer">
+                  {r.agent ?? r.fichier}
+                </a>
+                <span className="cat-muted">{r.le ? new Date(r.le).toLocaleDateString("fr-CA", { dateStyle: "medium" }) : ""}</span>
+                <a className="cat-link" href={lien(r, true)}>
+                  télécharger
+                </a>
+              </li>
+            ))}
+          </ul>
+          <h3>Sources du dossier produit ({sources.length})</h3>
+          <ul className="rp-fichiers">
+            {sources.map((s, i) => {
+              const url = typeof s === "string" ? s : s.url ?? s.lien ?? "";
+              const nom = typeof s === "string" ? s : s.titre ?? s.nom ?? url;
+              return (
+                <li key={i}>
+                  {url ? (
+                    <a href={url} target="_blank" rel="noreferrer">
+                      {nom}
+                    </a>
+                  ) : (
+                    <span>{nom}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="cat-muted">
+            Images et vidéos :{" "}
+            <button type="button" className="cat-link" onClick={() => (setOuvert(null), onGo("images"))}>
+              ouvrir Médias
+            </button>
+          </p>
+        </Fenetre>
+      )}
+    </div>
+  );
+}
+
+// Titre de l'écran : fil d'Ariane, nom de l'étape en grand, état des Fondations.
+export function TitreEtape({ project, current }) {
+  const fd = project.fondations?.statut ?? "brouillon";
+  const court = project.marque?.nom || project.nom?.split(/\s+/)[0] || "Projet";
+  return (
+    <div className="rp-titre">
+      <div>
+        <p className="rp-crumb">{court} / Espace de travail</p>
+        <h1>{nomEtape(current)}</h1>
+      </div>
+      <span className={`rp-fdbadge is-${fd}`}>Fondations · {fd}</span>
+    </div>
   );
 }
 
@@ -149,7 +223,7 @@ export function VueEnsemble({ project, pages, onGo }) {
   const statutFd = fd === "validée" ? "validées" : fd === "modifiée" ? "à revalider" : fd === "demandée" ? "envoyées à Claude" : "brouillon";
   return (
     <div className="rp-resume">
-      <h2>Vue d'ensemble</h2>
+
       <p className="cat-muted">Où en est le projet. Clique sur une étape pour l'ouvrir.</p>
       <div className="rp-chiffres">
         <div><strong>{pages.length}</strong><span>page(s)</span></div>
@@ -206,7 +280,7 @@ export function DecisionsIA({ project, onGo }) {
   const libelle = (id) => UX_NAV.flatMap(([, x]) => x).find((m) => m.id === id)?.label ?? id;
   return (
     <div className="rp-decisions">
-      <h2>Décisions IA</h2>
+
       <p className="cat-muted">
         Toutes les propositions des agents pour ce projet. Une proposition n'est jamais une preuve : tu la lis, puis tu l'acceptes ou la rejettes dans
         l'étape concernée, où le champ est visible.

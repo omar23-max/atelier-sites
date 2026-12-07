@@ -1357,6 +1357,49 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
   );
 }
 
+// Barre « 1 · Préparer → 2 · Relire → 3 · Décider » (refonte, 2026-12-07, comme
+// la maquette retenue) : les trois encadrés de l'IA restent montés mais repliés ;
+// un bouton ouvre celui qu'on veut, les champs remontent en haut de l'écran.
+function etapeDeChampFd(champ = "") {
+  const [zone, k] = champ.includes(".") ? champ.split(".") : ["reponses", champ];
+  if (zone === "brief") return 3;
+  if (zone === "offre" || zone === "message" || champ === "offreFiche") return 2;
+  if (zone === "resultats" || /^collecte|^preuves|^liensRecherche/.test(k)) return 1;
+  return 0;
+}
+function BarreIA({ nomEtape, nbPropositions = 0, chef, prerempli, propositions }) {
+  const [ouvert, setOuvert] = useState(null);
+  const bascule = (k) => setOuvert((o) => (o === k ? null : k));
+  return (
+    <>
+      <section className="rp-barre-ia" aria-label="Lancer, relire et valider l'intelligence artificielle">
+        <div>
+          <span className="rp-barre-ia__etape">1 · Préparer</span>
+          <button type="button" data-ia="chef" className={`cat-btn${ouvert === "chef" ? " is-on" : ""}`} onClick={() => bascule("chef")} aria-expanded={ouvert === "chef"}>
+            Lancer l'IA · {nomEtape}
+          </button>
+        </div>
+        <div>
+          <span className="rp-barre-ia__etape">2 · Relire</span>
+          <button type="button" className={`cat-btn cat-btn--ghost${ouvert === "props" ? " is-on" : ""}`} onClick={() => bascule("props")} aria-expanded={ouvert === "props"}>
+            Propositions & historique{nbPropositions ? ` (${nbPropositions})` : ""}
+          </button>
+        </div>
+        <div>
+          <span className="rp-barre-ia__etape">3 · Décider</span>
+          <button type="button" className={`cat-btn cat-btn--ghost${ouvert === "prerempli" ? " is-on" : ""}`} onClick={() => bascule("prerempli")} aria-expanded={ouvert === "prerempli"}>
+            Préremplissages à valider
+          </button>
+        </div>
+        <p>Les résultats de l'IA restent des propositions. La validation des fondations se fait avec le bouton en bas de l'écran.</p>
+      </section>
+      <div className="rp-barre-ia__panneau" hidden={ouvert !== "chef"}>{chef}</div>
+      <div className="rp-barre-ia__panneau" hidden={ouvert !== "props"}>{propositions}</div>
+      <div className="rp-barre-ia__panneau" hidden={ouvert !== "prerempli"}>{prerempli}</div>
+    </>
+  );
+}
+
 export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null }) {
   const f = project.fondations ?? {};
   const [rep, setRep] = useState(f.reponses ?? {});
@@ -1464,6 +1507,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
   const boitesRef = useRef(null);
   const setStep = onStep ?? setStepLocal;
   const embedded = stepProp != null;
+  const ux = document.documentElement.classList.contains("atl-skin");
   const countOf = (keys) => [keys.filter((k) => filled(rep[k])).length, keys.length];
   const [p1, p1t] = countOf([...TEXTES.produit, ...TEXTES.clients, ...TEXTES.probleme].map((x) => x[0]).concat(["genre", "ages", "pays", "essaye"]));
   const nbPreuves = Object.values(rep.preuves ?? {}).filter((p) => p?.oui).length;
@@ -1732,11 +1776,26 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
             <CoutsPanneau cle={`projet-${project.id}`} titre="Dépense IA de ce projet" />
           </>
         );
+        // Nouvelle navigation (refonte, 2026-12-07) : statut dans le titre de l'écran,
+        // dépense dans « Dépenses IA » ; l'explication reste dans l'ancien mode.
+        if (ux) return null;
         return entete ? createPortal(haut, entete) : haut;
       })()}
-      <ChefDeProjet projet={project.id} onFini={recharger} />
-      <PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />
-      <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />
+      {ux ? (
+        <BarreIA
+          nomEtape={NOMS_ETAPES[step] ?? "Fondations"}
+          nbPropositions={(rep.brouillonsAgents ?? []).filter((b) => b.statut === "proposé" && (step == null || etapeDeChampFd(b.champ) === step)).length}
+          chef={<ChefDeProjet projet={project.id} onFini={recharger} />}
+          prerempli={<PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />}
+          propositions={<PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />}
+        />
+      ) : (
+        <>
+          <ChefDeProjet projet={project.id} onFini={recharger} />
+          <PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />
+          <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />
+        </>
+      )}
       {restaure && !conflit && (
         <div className="cat-fd__brouillon" role="status">
           <b>Brouillon repris</b> : tu avais quitté les Fondations sans enregistrer{restaure.at ? ` (le ${new Date(restaure.at).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" })})` : ""}.
