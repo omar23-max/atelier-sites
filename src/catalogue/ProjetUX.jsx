@@ -182,7 +182,7 @@ export function BandeProjet({ project, onBack, onGo }) {
 // Titre de l'écran : fil d'Ariane, nom de l'étape en grand, état des Fondations.
 export function TitreEtape({ project, current }) {
   const fd = project.fondations?.statut ?? "brouillon";
-  const court = project.marque?.nom || project.nom?.split(/\s+/)[0] || "Projet";
+  const court = project.nom?.split(/\s+/)[0] || "Projet";
   return (
     <div className="rp-titre">
       <div>
