@@ -222,6 +222,7 @@ const ETAPES_TRAVAIL = [
   ["3 · Produire", "Contenus, textes, médias et publicités", "pages", ["contenus", "textes", "pages", "images", "publicites"]],
   ["4 · Exporter", "Contrôle et téléchargement HTML", "publication", ["publication"]],
 ];
+const ICONE = { done: "✓", doing: "◐", todo: "○", none: "" };
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 export function ouvrirChef(onGo) {
   onGo("produit");
@@ -313,9 +314,70 @@ export function VueEnsemble({ project, pages, onGo }) {
           </button>
         </div>
       </section>
+      <section className="cat-panel rp-carte">
+        <h2>Toutes les étapes en détail</h2>
+        <p className="cat-muted">
+          {pluriel((project.fondations?.mecanismes ?? []).length, "piste")} de mécanisme · Fondations : {project.fondations?.statut ?? "brouillon"}. Clique sur une
+          étape pour l'ouvrir.
+        </p>
+        <div className="rp-resume__groupes">
+          {UX_NAV.filter(([t]) => t !== "Piloter").map(([titre, items]) => (
+            <div key={titre}>
+              <h3>{titre}</h3>
+              <ul className="rp-resume__liste">
+                {items
+                  .flatMap((m) => (m.groupe ? m.groupe.map((id) => ({ id, label: { pages: "Pages", textes: "Textes", contenus: "Contenus préparés" }[id] })) : [m]))
+                  .map((m) => {
+                    const [etat, detail] = st[m.id] ?? ["none", ""];
+                    return (
+                      <li key={m.id} className={`is-${etat}`}>
+                        <button type="button" onClick={() => onGo(m.id)}>
+                          <i aria-hidden="true">{ICONE[etat] || "·"}</i>
+                          <b>{m.label}</b>
+                          <span>{detail}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
 // Décisions IA : l'écran vient de PropositionsAgents (Fondations.jsx, mode
 // « decisions »), affiché ici par un portail, pour garder la vraie logique
 // d'acceptation, d'annulation et l'enregistrement.
+
+// Onglets à l'intérieur d'une étape (lot 3, comme le modèle). Ils masquent
+// seulement les autres sections (attribut data-og) : rien n'est démonté, ce
+// qui est tapé reste là d'un onglet à l'autre.
+export const ONGLETS_FD = {
+  produit: [
+    ["produit", "Produit"],
+    ["client", "Client"],
+    ["probleme", "Problème"],
+    ["dossier", "Dossier produit"],
+    ["concurrents", "Images & vidéos concurrentes"],
+    ["marge", "Marge"],
+  ],
+  message: [
+    ["offre", "Offre commerciale"],
+    ["vente", "Texte de vente"],
+    ["mecanismes", "5 mécanismes"],
+    ["message", "Message central"],
+  ],
+};
+export function OngletsFd({ liste, actif, onChange }) {
+  return (
+    <div className="rp-sousonglets" role="tablist">
+      {liste.map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={actif === id} className={actif === id ? "is-active" : ""} onClick={() => onChange(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}

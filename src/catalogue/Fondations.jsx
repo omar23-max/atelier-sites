@@ -1542,7 +1542,7 @@ function BarreIA({ nomEtape, nbPropositions = 0, chef, prerempli, propositions }
   );
 }
 
-export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null, decisions = null }) {
+export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null, decisions = null, onglets = null }) {
   const f = project.fondations ?? {};
   const [rep, setRep] = useState(f.reponses ?? {});
   const [msg, setMsg] = useState(f.message ?? null);
@@ -1957,6 +1957,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
           decisions,
         )}
       {ux ? (
+        <>
         <BarreIA
           nomEtape={NOMS_ETAPES[step] ?? "Fondations"}
           nbPropositions={(rep.brouillonsAgents ?? []).filter((b) => b.statut === "proposé" && (step == null || etapeDeChampFd(b.champ) === step)).length}
@@ -1964,6 +1965,8 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
           prerempli={<PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />}
           propositions={<PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />}
         />
+        {onglets}
+        </>
       ) : (
         <>
           <ChefDeProjet projet={project.id} onFini={recharger} />
@@ -2010,16 +2013,16 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {step === 0 && !STEPS[0].ok && <p className="cat-fd__min">Minimum pour demander à Claude : ce que fait le produit, le problème principal et qui achète.</p>}
 
       <div className="cat-fd__step" hidden={step !== 0}>
-      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} />
-      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="produit" onFini={recharger} />
-      <section className="cat-panel">
+      <div data-og="dossier"><CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} /></div>
+      <div data-og="produit"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="produit" onFini={recharger} /></div>
+      <section className="cat-panel" data-og="produit">
         <h3>1. Le produit</h3>
         {TEXTES.produit.map(([k, l, p, r]) => (
           <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
         ))}
       </section>
 
-      <section className="cat-panel">
+      <section className="cat-panel" data-og="client">
         <h3>2. Qui achète</h3>
         <span className="cat-fd__label">Genre</span>
         <Cases options={CHOIX.genre} value={rep.genre} onChange={(v) => set("genre", v)} />
@@ -2032,7 +2035,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         ))}
       </section>
 
-      <section className="cat-panel">
+      <section className="cat-panel" data-og="probleme">
         <h3>3. Le problème</h3>
         {TEXTES.probleme.slice(0, 1).map(([k, l, p, r]) => (
           <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
@@ -2048,7 +2051,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         ))}
       </section>
 
-      <VideosConcurrents siteDefaut={(String(rep.sites ?? "").match(/https?:\/\/[^\s,;]+/) ?? [])[0] || (/^https?:\/\//.test(project.dossier?.produit?.lien ?? "") ? project.dossier.produit.lien : "")} value={rep.videosConcurrents} onChange={(v) => set("videosConcurrents", v)} project={project} onMessage={onMessage} preuves={preuves} onAdopt={(k, detail) => setPreuve(k, { oui: true, detail })} />
+      <div data-og="concurrents"><VideosConcurrents siteDefaut={(String(rep.sites ?? "").match(/https?:\/\/[^\s,;]+/) ?? [])[0] || (/^https?:\/\//.test(project.dossier?.produit?.lien ?? "") ? project.dossier.produit.lien : "")} value={rep.videosConcurrents} onChange={(v) => set("videosConcurrents", v)} project={project} onMessage={onMessage} preuves={preuves} onAdopt={(k, detail) => setPreuve(k, { oui: true, detail })} /></div>
 
       </div>
       <div className="cat-fd__step" hidden={step !== 1}>
@@ -2186,12 +2189,12 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       </div>
       <div className="cat-fd__step" hidden={step !== 2}>
-      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={2} />
+      <div data-og="offre"><CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={2} /></div>
       {/* 3. Offre et message : l'offre chiffrée, puis le mécanisme (facultatif) et le message central. */}
-      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="offre" onFini={recharger} />
+      <div data-og="offre"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="offre" onFini={recharger} /></div>
       {/* 5. L'offre : un seul formulaire (OfferTab), avec son propre bouton
           Enregistrer — plus de doublon avec un onglet Offre séparé (2026-11-08). */}
-      <section className="cat-panel">
+      <section className="cat-panel" data-og="offre">
         <h3>7. L'offre</h3>
         <h4 className="cat-fd__sub">Fiche d'offre (packs, prix, conditions)</h4>
         <p className="cat-muted">
@@ -2199,13 +2202,15 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
           texte de vente.
         </p>
         <OffreFiche value={fiche} onChange={setFiche} texteOffre={offre.packs} />
+      </section>
+      <section className="cat-panel" data-og="vente">
         <h4 className="cat-fd__sub">Texte de vente de l'offre</h4>
         {offer && cloneElement(offer, { form: offre, setForm: setOffre, onSaveAll: (silent) => saveAll(silent), sources: { promesse: normalizeMessage(msg).promesse, packs: fiche?.packs ?? [] } })}
       </section>
 
-      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="mecanisme" onFini={recharger} />
-      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="message" onFini={recharger} />
-<section className="cat-panel">
+      <div data-og="mecanismes"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="mecanisme" onFini={recharger} /></div>
+      <div data-og="message"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="message" onFini={recharger} /></div>
+<section className="cat-panel" data-og="mecanismes">
         <h3>Pistes de mécanisme (méthode Jeffrey)</h3>
         <p className="cat-muted">
           Jusqu'à 5 pistes, chacune avec le mécanisme du problème (pourquoi rien n'a marché) et celui de la solution (pourquoi ce produit marche). Tu en choisis une
@@ -2221,7 +2226,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
           onToMessage={(p) => setMsg({ ...normalizeMessage(msg), mecanisme: `${p.ums}${realText(p.ump) ? ` — là où le reste échoue : ${p.ump}` : ""}` })}
         />
       </section>
-<section className="cat-panel cat-fd__mc">
+<section className="cat-panel cat-fd__mc" data-og="message">
         <h3>8. Message central</h3>
         <p className="cat-muted">
           Le discours unique du projet : toutes les pages (listicle, advertorial, landing, page produit, homepage) le reprennent, avec les

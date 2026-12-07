@@ -5726,3 +5726,20 @@ html.atl-skin .cat:has(.rp-shell) .rp-dec__btns .cat-btn { font-size: 16px; padd
 html.atl-skin .cat:has(.rp-shell) .rp-decisions .cat-fd__bar { margin-top: 6px; }
 @media (max-width: 1100px) { html.atl-skin .cat:has(.rp-shell) .rp-etapes4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 html.atl-skin .cat:has(.rp-shell) .rp-resume + .rp-reglages { margin-top: 22px; }
+
+/* ===== Refonte Projet, lot 3 : onglets dans Dossier produit et Offre (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="produit"] [data-og]:not([data-og="produit"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="client"] [data-og]:not([data-og="client"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="probleme"] [data-og]:not([data-og="probleme"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="dossier"] [data-og]:not([data-og="dossier"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="concurrents"] [data-og]:not([data-og="concurrents"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="marge"] [data-og]:not([data-og="marge"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="offre"] [data-og]:not([data-og="offre"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="vente"] [data-og]:not([data-og="vente"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="mecanismes"] [data-og]:not([data-og="mecanismes"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="message"] [data-og]:not([data-og="message"]) { display: none !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets { display: flex; gap: 6px; flex-wrap: wrap; margin: 22px 0 22px; padding-bottom: 12px; border-bottom: 1px solid #dedfd5; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets button { border: 0; background: transparent; border-radius: 8px; padding: 9px 14px; font: inherit; font-size: 17px; color: #62665b; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets button:hover { color: #292c25; background: #efede6; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets button.is-active { background: #e8e5dc; color: #292c25; font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fd__step > [data-og] + [data-og] { margin-top: 18px; }

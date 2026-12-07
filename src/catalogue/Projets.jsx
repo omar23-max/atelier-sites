@@ -11,7 +11,7 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
-import { BandeProjet, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
+import { BandeProjet, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
 import { MargeTab, PublicitesTab, ValidationTab } from "./Validation.jsx";
 import { AnglesTab } from "./Angles.jsx";
 import { SourcePicker } from "./SourcePicker.jsx";
@@ -239,6 +239,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   const [templates, setTemplates] = useState([]);
   // Étape ouverte gardée dans l'adresse (?etape=…, 2026-11-25) : un
   // rafraîchissement ramène sur la même étape du projet.
+  const [ongletFd, setOngletFd] = useState({}); // onglet choisi dans Dossier produit / Offre (refonte, lot 3)
   const [decisionsFd, setDecisionsFd] = useState(null); // place de l'écran Décisions IA (refonte, lot 3)
   const [enteteFd, setEnteteFd] = useState(null); // place de l'en-tête des Fondations, au-dessus du menu
   const [tab, setTabBrut] = useState(() => {
@@ -363,6 +364,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
     OLD_TABS[tab] ?? tab ?? (skinActif() ? "resume" : null) ?? (project.fondations?.statut !== "validée" ? "produit" : (project.angles ?? []).some((a) => a.choisi) ? "pages" : "angles");
   const menuIndex = PROJECT_MENU.findIndex((m) => m.id === currentTab);
   const ux = skinActif();
+  const ongletActif = ux && ONGLETS_FD[currentTab] ? ongletFd[currentTab] ?? ONGLETS_FD[currentTab][0][0] : undefined;
   // Étape précédente / suivante (2026-11-25) : on remonte en haut de la nouvelle étape.
   const navOf = (i) => (PROJECT_MENU[i] ? { label: PROJECT_MENU[i].label, go: () => (setTab(PROJECT_MENU[i].id), window.scrollTo({ top: 0, behavior: "smooth" })) } : null);
   const navPrec = navOf(menuIndex - 1);
@@ -430,7 +432,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           avec le nouvel habillage ; sinon l'ancien menu en barre (rp-plain = sans effet). */}
       <div className={ux ? "rp-shell" : "rp-plain"}>
       {ux && <ProjetMenuUX project={project} pages={pages} onGo={setTab} current={currentTab} />}
-      <div className={ux ? "rp-col" : "rp-plain"}>
+      <div className={ux ? "rp-col" : "rp-plain"} data-og={ongletActif}>
       {ux && <TitreEtape project={project} current={currentTab} />}
       <div ref={setEnteteFd} className="cat-fd-entete" hidden={FD_STEP[currentTab] == null} />
       {!ux && <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />}
@@ -455,10 +457,11 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           nav={{ prev: navOf(menuIndex - 1), next: navOf(menuIndex + 1) }}
           entete={enteteFd}
           decisions={ux && currentTab === "decisions" ? decisionsFd : null}
+          onglets={ongletActif ? <OngletsFd liste={ONGLETS_FD[currentTab]} actif={ongletActif} onChange={(id) => setOngletFd((o) => ({ ...o, [currentTab]: id }))} /> : null}
         />
       </div>
       {/* « Validation produit » (Product Validator) retirée de « Produit et faisabilité » (2026-12-04) : le produit est déjà validé dans la fiche produit. */}
-      {(currentTab === "validation" || currentTab === "produit") && <MargeTab key={`marge-${project.id}`} project={project} pages={pages} onSave={saveProjectPatch} />}
+      {(currentTab === "validation" || currentTab === "produit") && <div data-og="marge"><MargeTab key={`marge-${project.id}`} project={project} pages={pages} onSave={saveProjectPatch} /></div>}
       {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
       {currentTab === "angles" && <AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} />}
