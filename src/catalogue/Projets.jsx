@@ -11,7 +11,7 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
-import { BandeProjet, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
+import { BandeProjet, EspacePages, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
 import { MargeTab, PublicitesTab, ValidationTab } from "./Validation.jsx";
 import { AnglesTab } from "./Angles.jsx";
 import { SourcePicker } from "./SourcePicker.jsx";
@@ -465,7 +465,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
       {currentTab === "angles" && <div data-og="angles"><AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} /></div>}
-      {currentTab === "pages" && <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />}
+      {currentTab === "pages" && (ux ? <EspacePages project={project} pages={pages} onGo={setTab} onChanged={load} gestion={<PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />} /> : <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />)}
       {currentTab === "images" && <MediathequeProjet key={project.id} project={project} origine={[...new Set(pages.flatMap(({ data }) => originalPhotoTargets(data?.content ?? []).map((t) => t.source)))]} />}
       {currentTab === "images" && (
         <details className="cat-mt__old">
@@ -938,7 +938,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
         </>
       )}
 
-      <section className="cat-panel">
+      <section className="cat-panel" id="rp-ajout-page">
         <div className="cat-panel__head">
           <strong>Ajouter une page au projet</strong>
         </div>

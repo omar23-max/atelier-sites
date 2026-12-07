@@ -3,10 +3,11 @@
 // Produire / Livrer, Vue d'ensemble et Décisions IA. Les écrans eux-mêmes ne
 // changent pas : chaque entrée ouvre l'étape existante (mêmes identifiants
 // ?etape=…). Actif avec le nouvel habillage ; ?v=ancien revient à l'ancien menu.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { etatsEtapes } from "./Fondations.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { pageTypeById } from "../engine/page-types.js";
+import { mapTexts, pageTexts } from "../engine/texts.js";
 
 export const skinActif = () => typeof document !== "undefined" && document.documentElement.classList.contains("atl-skin");
 
@@ -382,6 +383,264 @@ export function OngletsFd({ liste, actif, onChange }) {
           {label}
         </button>
       ))}
+    </div>
+  );
+}
+
+// ---- Pages & textes (lot 4, 2026-12-07, comme le modèle « Mes pages ») ----
+// Familles de pages → pages d'une famille → une page : sa capture, ses textes
+// (modifiables quand ce sont des textes simples) et les contenus préparés de
+// son type. La gestion existante (ajout, origine, page mère) reste en dessous.
+const FAMILLES_DE_BASE = ["landing", "produit", "accueil", "listicle", "advertorial"];
+const vu = Date.now();
+const vignette = (name, full) => `/medias/_vignettes/${name}${full ? "-full.jpg" : ".png"}?v=${vu}`;
+function Telephone({ name, full = false, vide = "Aucune page dans cette famille" }) {
+  const [rate, setRate] = useState(false);
+  return (
+    <span className={`rp-tel${full ? " is-full" : ""}`}>
+      {name && !rate ? <img src={vignette(name, full)} alt="" loading="lazy" onError={() => setRate(true)} /> : <span>{name ? "Pas encore de capture" : vide}</span>}
+    </span>
+  );
+}
+const nettoyer = (brut) =>
+  String(brut ?? "")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+function textesDe(data) {
+  const out = [];
+  for (const t of pageTexts(data ?? { content: [] })) {
+    const brut = String(t.text ?? "");
+    if (/^(Texte|Lien) ·/.test(brut)) continue;
+    const lisible = nettoyer(brut);
+    if (!lisible || /^[a-z]{1,3}\d+$/i.test(lisible) || /^Image \d+\s*[×x]\s*\d+$/i.test(lisible) || /^\S+\.(webp|png|jpe?g|gif|svg|avif|mp4|webm)$/i.test(lisible)) continue;
+    // Modifiable ici seulement si c'est un texte simple (sans mise en forme HTML).
+    out.push({ path: t.path, brut, lisible, simple: !/[<&]/.test(brut) });
+  }
+  return out;
+}
+const roleDe = (info, project) => {
+  const a = (project.angles ?? []).find((x) => x.page === info.name);
+  if (a?.mere) return `Mère · ${a.titre}`;
+  if (a) return `Angle · ${a.titre}`;
+  if (info.profil && info.profil !== "Tous les angles") return info.profil;
+  return pageTypeById[info.pageType]?.parAngle ? "Page sans angle rattaché" : "Page unique · tous les angles";
+};
+
+function PageContenu({ project, page, pages, onOpen, onChanged }) {
+  const { info, data } = page;
+  const [vue, setVue] = useState("mobile");
+  const [edits, setEdits] = useState({});
+  const [etat, setEtat] = useState(null);
+  const textes = textesDe(data);
+  const nb = Object.keys(edits).filter((p) => edits[p] !== textes.find((t) => t.path === p)?.brut).length;
+  const contenus = project.fondations?.contenus?.[info.pageType] ?? null;
+  // Après un enregistrement, la page rechargée contient les nouveaux textes :
+  // on oublie les corrections déjà présentes dans la page (pas avant).
+  useEffect(() => {
+    setEdits((x) => Object.fromEntries(Object.entries(x).filter(([p, v]) => v !== textes.find((t) => t.path === p)?.brut)));
+  }, [data]);
+  async function enregistrer() {
+    setEtat({ t: "Enregistrement…" });
+    try {
+      const r = await fetch(`/api/pages/${info.name}`);
+      if (!r.ok) throw new Error(`lecture impossible (${r.status})`);
+      const rev = r.headers.get("ETag");
+      const cur = await r.json();
+      const avant = Object.fromEntries(textes.map((t) => [t.path, t.brut]));
+      let changes = 0;
+      const next = mapTexts(cur, (text, path) => {
+        if (path in edits && text === avant[path] && edits[path] !== text) return changes++, edits[path];
+        return text;
+      });
+      if (!changes) throw new Error("ces textes ont changé ailleurs depuis l'ouverture : recharge la page");
+      await fetch(`/api/pages/${info.name}/snapshot`, { method: "POST" });
+      const put = await fetch(`/api/pages/${info.name}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(rev ? { "If-Match": rev } : {}) }, body: JSON.stringify(next) });
+      if (put.status === 409) throw new Error("la page a été modifiée ailleurs (éditeur ouvert ?) : rien n'a été écrasé, recharge avant de recommencer");
+      if (!put.ok) throw new Error(`erreur ${put.status}`);
+      setEtat({ t: `${changes} texte(s) enregistré(s). Une copie de sécurité a été gardée dans l'historique de la page.`, ok: true });
+      onChanged?.();
+    } catch (e) {
+      setEtat({ t: `Rien n'a été enregistré : ${e.message}.`, err: true });
+    }
+  }
+  const familles = [...new Set(pages.map((p) => p.info.pageType))];
+  return (
+    <div className="rp-pagevue">
+      <aside className="rp-pagevue__liste">
+        {familles.map((ty) => (
+          <div key={ty}>
+            <p className="rp-navgroup__titre">{pageTypeById[ty]?.label ?? ty}</p>
+            {pages
+              .filter((p) => p.info.pageType === ty)
+              .map((p) => (
+                <button key={p.info.name} type="button" className={p.info.name === info.name ? "is-on" : ""} onClick={() => onOpen(p.info.name)}>
+                  <b>{roleDe(p.info, project)}</b>
+                  <small>{p.info.name}</small>
+                </button>
+              ))}
+          </div>
+        ))}
+      </aside>
+      <div className="rp-pagevue__apercu">
+        <div className="rp-onglets" role="tablist">
+          {[
+            ["mobile", "Cadre téléphone"],
+            ["desktop", "Cadre large"],
+          ].map(([id, l]) => (
+            <button key={id} type="button" className={vue === id ? "is-active" : ""} onClick={() => setVue(id)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div className={`rp-pagevue__cadre is-${vue}`}>
+          <Telephone name={info.name} full />
+        </div>
+        <p className="cat-muted">Capture de la page (prise en largeur ordinateur), refaite à chaque enregistrement. Fais défiler pour la voir en entier ; le vrai rendu mobile se voit dans l’éditeur.</p>
+      </div>
+      <div className="rp-pagevue__textes">
+        <p className="rp-crumb">Contenu de cette page</p>
+        <h2>{roleDe(info, project)}</h2>
+        <div className="rp-pagevue__actions">
+          <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}`}>
+            Ouvrir dans l'éditeur « Page » ↗
+          </a>
+          <button type="button" className="cat-btn" disabled={!nb} onClick={enregistrer}>
+            Enregistrer{nb ? ` (${nb})` : ""}
+          </button>
+        </div>
+        {etat && <p className={`cat-flash${etat.err ? " is-error" : ""}`}>{etat.t}</p>}
+        <p className="cat-muted">
+          {textes.length} textes. Les textes simples se corrigent ici ; ceux qui ont une mise en forme (gras, liens…) se modifient dans l'éditeur. Pour réécrire toute la page : éditeur → ✨ IA → Textes.
+        </p>
+        <ol className="rp-pagevue__liste-textes">
+          {textes.map((t, i) => (
+            <li key={t.path}>
+              <span className="rp-pagevue__num">Texte {i + 1}</span>
+              {t.simple ? (
+                <textarea rows={Math.min(6, Math.max(2, Math.ceil(t.lisible.length / 70)))} value={edits[t.path] ?? t.brut} onChange={(e) => setEdits((x) => ({ ...x, [t.path]: e.target.value }))} />
+              ) : (
+                <p className="rp-pagevue__fige" title="Texte avec mise en forme : à modifier dans l'éditeur">
+                  {t.lisible}
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+        <details className="rp-pagevue__contenus" open={!textes.length}>
+          <summary>Contenus préparés pour ce type de page{contenus ? ` (${Object.keys(contenus).length} sections)` : " : aucun"}</summary>
+          {contenus ? (
+            Object.entries(contenus).map(([sec, champs]) => (
+              <div key={sec} className="rp-pagevue__contenu">
+                <b>{sec}</b>
+                {typeof champs === "object" && champs ? (
+                  Object.entries(champs).map(([k, v]) => (
+                    <p key={k}>
+                      <span className="cat-muted">{k} : </span>
+                      {typeof v === "string" ? v : JSON.stringify(v)}
+                    </p>
+                  ))
+                ) : (
+                  <p>{String(champs)}</p>
+                )}
+              </div>
+            ))
+          ) : (
+            <p className="cat-muted">Rien de préparé pour ce type de page : onglet « Contenus préparés ».</p>
+          )}
+        </details>
+      </div>
+    </div>
+  );
+}
+
+export function EspacePages({ project, pages, onGo, onChanged, gestion = null }) {
+  const [ou, setOu] = useState({ niveau: "familles" });
+  const types = [...new Set([...FAMILLES_DE_BASE, ...pages.map((p) => p.info.pageType)])];
+  const de = (ty) => pages.filter((p) => p.info.pageType === ty);
+  const page = ou.niveau === "page" ? pages.find((p) => p.info.name === ou.name) : null;
+  const ajouter = () => document.getElementById("rp-ajout-page")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return (
+    <div className="rp-espace">
+      <div className="rp-espace__fil">
+        <button type="button" className="cat-link" onClick={() => setOu({ niveau: "familles" })}>
+          Mes pages
+        </button>
+        {ou.type && (
+          <>
+            {" / "}
+            <button type="button" className="cat-link" onClick={() => setOu({ niveau: "famille", type: ou.type })}>
+              {pageTypeById[ou.type]?.label ?? ou.type}
+            </button>
+          </>
+        )}
+        {page && <span> / {page.info.title ?? page.info.name}</span>}
+      </div>
+      {ou.niveau === "familles" && (
+        <>
+          <div className="rp-espace__tete">
+            <div>
+              <h2>Vos pages, famille par famille.</h2>
+              <p className="cat-muted">{pages.length} page(s) dans ce projet. Ouvre une famille pour voir ses pages, puis une page pour relire et corriger ses textes.</p>
+            </div>
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={ajouter}>
+              Ajouter une page
+            </button>
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo("contenus")}>
+              Contenus préparés
+            </button>
+          </div>
+          <div className="rp-familles">
+            {types.map((ty) => (
+              <section key={ty} className="cat-panel rp-famille">
+                <Telephone name={de(ty)[0]?.info.name} />
+                <h3>{pageTypeById[ty]?.label ?? ty}</h3>
+                <span className="rp-compte">{de(ty).length} page{de(ty).length > 1 ? "s" : ""}</span>
+                <button type="button" className="cat-btn" onClick={() => (de(ty).length === 1 ? setOu({ niveau: "page", type: ty, name: de(ty)[0].info.name }) : setOu({ niveau: "famille", type: ty }))} disabled={!de(ty).length}>
+                  {de(ty).length === 1 ? "Ouvrir la page" : "Ouvrir la famille"}
+                </button>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+      {ou.niveau === "famille" && (
+        <>
+          <h2 className="rp-espace__titre">{pageTypeById[ou.type]?.label ?? ou.type}</h2>
+          <p className="cat-muted">{pageTypeById[ou.type]?.hint}</p>
+          <div className="rp-familles">
+            {de(ou.type).map((p) => (
+              <section key={p.info.name} className="cat-panel rp-famille">
+                <Telephone name={p.info.name} />
+                <h3>{roleDe(p.info, project)}</h3>
+                <span className="rp-compte">{p.info.name}</span>
+                <span className="rp-famille__btns">
+                  <button type="button" className="cat-btn" onClick={() => setOu({ niveau: "page", type: ou.type, name: p.info.name })}>
+                    Ouvrir le contenu
+                  </button>
+                  <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(p.info.name)}`}>
+                    Éditeur ↗
+                  </a>
+                </span>
+              </section>
+            ))}
+            {!de(ou.type).length && <p className="cat-muted">Aucune page dans cette famille.</p>}
+          </div>
+        </>
+      )}
+      {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
+      {ou.niveau === "page" && !page && <p className="cat-muted">Cette page n'existe plus.</p>}
+      {ou.niveau === "familles" && (
+        <>
+          <h2 className="rp-espace__titre">Gérer les pages : ajout, origine, page mère</h2>
+          {gestion}
+        </>
+      )}
     </div>
   );
 }
