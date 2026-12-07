@@ -2194,8 +2194,9 @@ export const PROJECT_MENU = [
   { id: "publication", label: "Exports", final: true, phase: "publier" },
 ];
 
-export function ProjectMenu({ project, pages, onGo, current }) {
-  const fdTraitee = useDemandeTraitee(project);
+// États des étapes (lot 2 de la refonte, 2026-12-07) : partagés par le menu
+// en barre, le menu à gauche et la Vue d'ensemble (ProjetUX.jsx).
+export function etatsEtapes(project, pages) {
   const f = project.fondations ?? {};
   const rep = f.reponses ?? {};
   const fd = f.statut;
@@ -2242,6 +2243,12 @@ export function ProjectMenu({ project, pages, onGo, current }) {
   }
   // Prochaine étape : la première, dans l'ordre des phases, qui reste à faire.
   const prochaine = PROJECT_MENU.find((m) => ["todo", "doing"].includes((st[m.id] ?? ["none"])[0]));
+  return { st, prochaine, fd };
+}
+
+export function ProjectMenu({ project, pages, onGo, current }) {
+  const fdTraitee = useDemandeTraitee(project);
+  const { st, prochaine, fd } = etatsEtapes(project, pages);
   return (
     <div className="cat-menu">
       {/* « Prochaine étape » retiré (2026-12-04) : la prochaine est entourée dans la barre. */}

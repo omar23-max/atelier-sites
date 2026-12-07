@@ -11,6 +11,7 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
+import { DecisionsIA, PagesTextesOnglets, ProjetMenuUX, VueEnsemble, skinActif } from "./ProjetUX.jsx";
 import { MargeTab, PublicitesTab, ValidationTab } from "./Validation.jsx";
 import { AnglesTab } from "./Angles.jsx";
 import { SourcePicker } from "./SourcePicker.jsx";
@@ -358,8 +359,9 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   if (!project) return <div className="cat-empty">Projet introuvable.</div>;
   // Onglet d'ouverture : l'étape en cours (Fondations, puis Angles, puis Pages).
   const currentTab =
-    OLD_TABS[tab] ?? tab ?? (project.fondations?.statut !== "validée" ? "produit" : (project.angles ?? []).some((a) => a.choisi) ? "pages" : "angles");
+    OLD_TABS[tab] ?? tab ?? (skinActif() ? "resume" : null) ?? (project.fondations?.statut !== "validée" ? "produit" : (project.angles ?? []).some((a) => a.choisi) ? "pages" : "angles");
   const menuIndex = PROJECT_MENU.findIndex((m) => m.id === currentTab);
+  const ux = skinActif();
   // Étape précédente / suivante (2026-11-25) : on remonte en haut de la nouvelle étape.
   const navOf = (i) => (PROJECT_MENU[i] ? { label: PROJECT_MENU[i].label, go: () => (setTab(PROJECT_MENU[i].id), window.scrollTo({ top: 0, behavior: "smooth" })) } : null);
   const navPrec = navOf(menuIndex - 1);
@@ -418,8 +420,16 @@ export function ProjectDetail({ id, onBack, onMessage }) {
         {new Date(project.creeLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}
       </div>
       {/* En-tête des Fondations (explication, statut, dépense) : au-dessus du menu (2026-12-04). */}
+      {/* Refonte, lot 2 (2026-12-07) : menu à gauche Piloter / Préparer / Produire / Livrer
+          avec le nouvel habillage ; sinon l'ancien menu en barre (rp-plain = sans effet). */}
+      <div className={ux ? "rp-shell" : "rp-plain"}>
+      {ux && <ProjetMenuUX project={project} pages={pages} onGo={setTab} current={currentTab} />}
+      <div className={ux ? "rp-col" : "rp-plain"}>
       <div ref={setEnteteFd} className="cat-fd-entete" hidden={FD_STEP[currentTab] == null} />
-      <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />
+      {!ux && <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />}
+      {ux && ["pages", "textes", "contenus"].includes(currentTab) && <PagesTextesOnglets current={currentTab} onGo={setTab} />}
+      {ux && currentTab === "resume" && <VueEnsemble project={project} pages={pages} onGo={setTab} />}
+      {ux && currentTab === "decisions" && <DecisionsIA project={project} onGo={setTab} />}
 
       {/* Toujours monté (caché hors de ses étapes) : ce qui est tapé et pas
           encore enregistré reste là quand on passe par Marque, Médias… */}
@@ -459,6 +469,8 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {currentTab === "resultats" && <ResultsTab project={project} pages={pages} onMessage={onMessage} />}
       {/* Bas de chaque étape hors Fondations (qui ont leur propre barre) : flèche vers l'étape suivante, avec son nom (2026-11-25). */}
       {/* Boutons Précédent / Suivant du bas retirés (2026-12-04) : le menu du haut suffit. */}
+      </div>
+      </div>
     </>
   );
 }
