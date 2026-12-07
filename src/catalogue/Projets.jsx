@@ -465,7 +465,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
       {currentTab === "angles" && <div data-og="angles"><AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} /></div>}
-      {currentTab === "pages" && (ux ? <EspacePages project={project} pages={pages} onGo={setTab} onChanged={load} gestion={<PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />} /> : <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />)}
+      {currentTab === "pages" && (ux ? <EspacePages project={project} pages={pages} allPages={allPages} onGo={setTab} onChanged={load} onSave={saveProjectPatch} onMessage={onMessage} gestion={<PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />} /> : <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />)}
       {currentTab === "images" && <MediathequeProjet key={project.id} project={project} origine={[...new Set(pages.flatMap(({ data }) => originalPhotoTargets(data?.content ?? []).map((t) => t.source)))]} />}
       {currentTab === "images" && (
         <details className="cat-mt__old">

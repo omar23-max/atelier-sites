@@ -6,7 +6,9 @@
 import { useEffect, useState } from "react";
 import { etatsEtapes } from "./Fondations.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
-import { pageTypeById } from "../engine/page-types.js";
+import { declineParAngle, pageTypeById } from "../engine/page-types.js";
+import { createPage, pageNameFor, uniquePageName } from "../projects.js";
+import { pageMenuGroups } from "../pages-ui.jsx";
 import { mapTexts, pageTexts } from "../engine/texts.js";
 
 export const skinActif = () => typeof document !== "undefined" && document.documentElement.classList.contains("atl-skin");
@@ -559,7 +561,7 @@ function PageContenu({ project, page, pages, onOpen, onChanged }) {
   );
 }
 
-export function EspacePages({ project, pages, onGo, onChanged, gestion = null }) {
+export function EspacePages({ project, pages, allPages = [], onGo, onChanged, onSave, onMessage, gestion = null }) {
   const [ou, setOu] = useState({ niveau: "familles" });
   const types = [...new Set([...FAMILLES_DE_BASE, ...pages.map((p) => p.info.pageType)])];
   const de = (ty) => pages.filter((p) => p.info.pageType === ty);
@@ -601,38 +603,15 @@ export function EspacePages({ project, pages, onGo, onChanged, gestion = null })
                 <Telephone name={de(ty)[0]?.info.name} />
                 <h3>{pageTypeById[ty]?.label ?? ty}</h3>
                 <span className="rp-compte">{de(ty).length} page{de(ty).length > 1 ? "s" : ""}</span>
-                <button type="button" className="cat-btn" onClick={() => (de(ty).length === 1 ? setOu({ niveau: "page", type: ty, name: de(ty)[0].info.name }) : setOu({ niveau: "famille", type: ty }))} disabled={!de(ty).length}>
-                  {de(ty).length === 1 ? "Ouvrir la page" : "Ouvrir la famille"}
+                <button type="button" className="cat-btn" onClick={() => setOu({ niveau: "famille", type: ty })}>
+                  Ouvrir la famille
                 </button>
               </section>
             ))}
           </div>
         </>
       )}
-      {ou.niveau === "famille" && (
-        <>
-          <h2 className="rp-espace__titre">{pageTypeById[ou.type]?.label ?? ou.type}</h2>
-          <p className="cat-muted">{pageTypeById[ou.type]?.hint}</p>
-          <div className="rp-familles">
-            {de(ou.type).map((p) => (
-              <section key={p.info.name} className="cat-panel rp-famille">
-                <Telephone name={p.info.name} />
-                <h3>{roleDe(p.info, project)}</h3>
-                <span className="rp-compte">{p.info.name}</span>
-                <span className="rp-famille__btns">
-                  <button type="button" className="cat-btn" onClick={() => setOu({ niveau: "page", type: ou.type, name: p.info.name })}>
-                    Ouvrir le contenu
-                  </button>
-                  <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(p.info.name)}`}>
-                    Éditeur ↗
-                  </a>
-                </span>
-              </section>
-            ))}
-            {!de(ou.type).length && <p className="cat-muted">Aucune page dans cette famille.</p>}
-          </div>
-        </>
-      )}
+      {ou.niveau === "famille" && <FamillePages project={project} type={ou.type} pages={pages} allPages={allPages} onOpen={(name) => setOu({ niveau: "page", type: ou.type, name })} onSave={onSave} onMessage={onMessage} onChanged={onChanged} />}
       {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
       {ou.niveau === "page" && !page && <p className="cat-muted">Cette page n'existe plus.</p>}
       {ou.niveau === "familles" && (
@@ -642,5 +621,153 @@ export function EspacePages({ project, pages, onGo, onChanged, gestion = null })
         </>
       )}
     </div>
+  );
+}
+
+// ---- Une famille de pages (lot 5, 2026-12-07) : mère, angles, variantes ----
+// Reprend le fonctionnement existant : la mère d'un type est meresParType[type]
+// (sinon l'angle marqué « mère ») ; la page d'un angle est une copie de la mère
+// rattachée à l'angle (angle.page). Rien de nouveau dans les données.
+function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessage, onChanged }) {
+  const [busy, setBusy] = useState(null);
+  const [rattache, setRattache] = useState({}); // page → angle choisi
+  const liste = pages.filter((p) => p.info.pageType === type);
+  const groupe = pageMenuGroups(pages.map((p) => p.info), project).find((g) => g.id === type);
+  const mere = groupe?.items.find((i) => i.mere)?.name ?? null;
+  const parAngle = declineParAngle(type);
+  const angles = project.angles ?? [];
+  const noms = pages.map((p) => p.info.name);
+  const angleDe = (name) => angles.find((a) => a.page === name);
+  const sansPage = angles.filter((a) => a.choisi && (!a.page || !noms.includes(a.page)));
+  const aRattacher = liste.filter((p) => p.info.name !== mere && !angleDe(p.info.name));
+  const label = pageTypeById[type]?.label ?? type;
+  async function agir(cle, f) {
+    setBusy(cle);
+    try {
+      await f();
+      onChanged?.();
+    } catch (e) {
+      onMessage?.({ error: true, text: e.message });
+    } finally {
+      setBusy(null);
+    }
+  }
+  const definirMere = (name) =>
+    agir(`mere-${name}`, async () => {
+      await onSave({ meresParType: { ...(project.meresParType ?? {}), [type]: name } }, true);
+      onMessage?.({ text: `Page mère « ${label} » : ${name}.` });
+    });
+  const creerPourAngle = (a) =>
+    agir(`angle-${a.id}`, async () => {
+      if (!mere) throw new Error("Définis d'abord la page mère de ce type : la page d'un angle en est une copie.");
+      const name = uniquePageName(pageNameFor(project.id, type, a.titre), allPages);
+      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: a.titre, source: mere, pageAchat: "", origine: { type: "page", source: mere } }, allPages);
+      await onSave({ angles: angles.map((x) => (x.id === a.id ? { ...x, page: name, choisi: true, pageType: type } : x)) }, true);
+      onMessage?.({ text: `Page de base créée pour l'angle « ${a.titre} » (copie de la page mère).` });
+    });
+  const rattacher = (p) =>
+    agir(`rat-${p.info.name}`, async () => {
+      const a = angles.find((x) => x.id === rattache[p.info.name]);
+      if (!a) throw new Error("Choisis l'angle de cette page.");
+      await onSave({ angles: angles.map((x) => (x.id === a.id ? { ...x, page: p.info.name, choisi: true, pageType: type } : x)) }, true);
+      onMessage?.({ text: `« ${p.info.name} » est maintenant la page de l'angle « ${a.titre} ».` });
+    });
+  const dupliquer = (p) =>
+    agir(`dup-${p.info.name}`, async () => {
+      const name = uniquePageName(`${p.info.name}-copie`, allPages);
+      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: p.info.profil ? `${p.info.profil} (copie)` : "Copie", source: p.info.name, pageAchat: "", origine: { type: "page", source: p.info.name } }, allPages);
+      onMessage?.({ text: `Copie créée : ${name}. Elle n'est rattachée à aucun angle.` });
+    });
+  const carte = (p) => {
+    const n = p.info.name;
+    const a = angleDe(n);
+    return (
+      <section key={n} className={`cat-panel rp-famille${n === mere ? " is-mere" : ""}`}>
+        <Telephone name={n} />
+        <span className={`cat-badge rp-etat ${n === mere ? "is-prérempli" : a ? "is-accepté" : "is-rejeté"}`}>{n === mere ? (parAngle ? "Page mère" : "Page unique · tous les angles") : a ? "Page d'angle" : "Sans angle"}</span>
+        <h3>{a?.titre ?? (n === mere ? "Mère" : roleDe(p.info, project))}</h3>
+        <span className="rp-compte">{n}</span>
+        <span className="rp-famille__btns">
+          <button type="button" className="cat-btn" onClick={() => onOpen(n)}>
+            Ouvrir le contenu
+          </button>
+          <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null} onClick={() => dupliquer(p)}>
+            {busy === `dup-${n}` ? "Copie…" : "Dupliquer"}
+          </button>
+          <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}`}>
+            Éditeur ↗
+          </a>
+        </span>
+        {parAngle && n !== mere && (
+          <button type="button" className="cat-link" disabled={busy != null} onClick={() => definirMere(n)}>
+            Définir comme page mère
+          </button>
+        )}
+      </section>
+    );
+  };
+  const ordonnees = [...liste].sort((x, y) => (x.info.name === mere ? -1 : y.info.name === mere ? 1 : 0));
+  return (
+    <>
+      <h2 className="rp-espace__titre">{label}</h2>
+      <p className="cat-muted">
+        {pageTypeById[type]?.hint}{" "}
+        {parAngle
+          ? "La page mère porte la structure commune ; la page de chaque angle en est une copie, adaptée à cet angle."
+          : "Ce type de page ne se décline pas par angle : une seule page sert tous les angles."}
+      </p>
+      {parAngle && !mere && liste.length > 0 && (
+        <p className="rp-info">Pas encore de page mère pour ce type : choisis-en une avec « Définir comme page mère » sous la page qui servira de base.</p>
+      )}
+      <div className="rp-familles">
+        {ordonnees.map(carte)}
+        {!liste.length && <p className="cat-muted">Aucune page dans cette famille. Ajoute-la depuis « Mes pages » → « Ajouter une page ».</p>}
+      </div>
+      {parAngle && (
+        <section className="cat-panel rp-carte">
+          <h2>Angles de vente</h2>
+          {!sansPage.length && <p className="cat-muted">Tous les angles retenus ont leur page.</p>}
+          {sansPage.length > 0 && <p className="cat-muted">{sansPage.length} angle(s) retenu(s) sans page. « Créer sa page de base » copie la page mère et la rattache à l'angle.</p>}
+          {sansPage.map((a) => (
+            <div key={a.id} className="rp-ligne">
+              <div>
+                <b>{a.titre}</b>
+                <span>{[a.avatar, a.douleur].filter(Boolean).join(" · ").slice(0, 160)}</span>
+              </div>
+              <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null || !mere} title={mere ? "" : "Définis d'abord la page mère"} onClick={() => creerPourAngle(a)}>
+                {busy === `angle-${a.id}` ? "Création…" : "Créer sa page de base"}
+              </button>
+            </div>
+          ))}
+          {aRattacher.length > 0 && (
+            <>
+              <h3 className="rp-carte__sous">
+                {aRattacher.length} page{aRattacher.length > 1 ? "s" : ""} à rattacher à un angle
+              </h3>
+              {aRattacher.map((p) => (
+                <div key={p.info.name} className="rp-ligne">
+                  <div>
+                    <b>{p.info.profil || p.info.name}</b>
+                    <span>Page existante, angle à préciser · {p.info.name}</span>
+                  </div>
+                  <select value={rattache[p.info.name] ?? ""} onChange={(e) => setRattache((x) => ({ ...x, [p.info.name]: e.target.value }))} aria-label="Angle de cette page">
+                    <option value="">Choisir l'angle…</option>
+                    {sansPage.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.titre}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null || !rattache[p.info.name]} onClick={() => rattacher(p)}>
+                    Rattacher
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          <p className="cat-muted">Pour ajouter un angle : écran « Angles & campagne ».</p>
+        </section>
+      )}
+    </>
   );
 }
