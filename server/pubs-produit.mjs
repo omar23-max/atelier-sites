@@ -172,7 +172,12 @@ async function relever(root, id, domaine, motCle = "") {
     estimation: rev && rev > 0 ? { produit: p0.shopify_productname || "", revenu: rev, revenuMax: revMax && revMax > rev ? revMax : null, depensePubs: nombre(p0.productadspend) } : null,
     pubs: data.map((a, i) => {
       const v0 = Array.isArray(a.videos) ? a.videos[0] ?? {} : {};
-      const video = http(a.video) ?? http(v0.video_hd_url) ?? http(v0.video_sd_url) ?? http(a.facebook_video_url);
+      // Carrousels (2026-12-08) : sans vidéo ni image principale, la 1re carte donne l'aperçu.
+      const c0 = Array.isArray(a.cards) ? a.cards.find((c) => c && typeof c === "object") ?? {} : {};
+      const video = http(a.video) ?? http(v0.video_hd_url) ?? http(v0.video_sd_url) ?? http(a.facebook_video_url) ?? http(c0.video_hd_url) ?? http(c0.video_sd_url);
+      // Pays : « countries », sinon le pays de la pub ou ceux de la page (souvent vide dans la recherche par nom).
+      const majuscules = (l) => (Array.isArray(l) ? l : []).map((c) => String(c ?? "").trim().toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c));
+      const paysPub = majuscules(a.countries).length ? majuscules(a.countries) : majuscules([a.country_code]).length ? majuscules([a.country_code]) : majuscules(a.pagecountries);
       return {
         cle: cleDe(a, i),
         // Par mot-clé, le rang WinningHunter est celui de la pub DANS sa marque : on garde l'ordre de la recherche.
@@ -180,7 +185,7 @@ async function relever(root, id, domaine, motCle = "") {
         debut: a.started ?? null,
         jours: nombre(a.daysrunning),
         active: String(a.active) === "true",
-        pays: Array.isArray(a.countries) ? a.countries.filter((c) => /^[A-Z]{2}$/.test(c)) : [],
+        pays: paysPub,
         score: a.adscore ?? null,
         format: a.display_format ?? null,
         titre: String(a.caption ?? "").slice(0, 160),
@@ -188,8 +193,10 @@ async function relever(root, id, domaine, motCle = "") {
         lien: http(a.urlStore) ?? http(a.link),
         page: a.pageName ?? "",
         video,
-        poster: http(a.poster) ?? http(v0.video_preview_image_url) ?? http(a.facebook_thumbnail_url),
-        image: video ? null : http(a.image) ?? http(a.facebook_image_url),
+        poster: http(a.poster) ?? http(v0.video_preview_image_url) ?? http(a.facebook_thumbnail_url) ?? http(c0.video_preview_image_url),
+        image: video ? null : http(a.image) ?? http(a.facebook_image_url) ?? http(c0.resized_image_url) ?? http(c0.original_image_url) ?? http(c0.image),
+        // Lien de la pub dans la bibliothèque Facebook : pour voir celles dont WinningHunter n'a pas l'aperçu.
+        pub: http(a.adLink),
       };
     }),
   };

@@ -342,7 +342,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           <ul className="sp-durees">
             {parDuree.map((p) => (
               <li key={p.cle}>
-                <span className="sp-mini">{p.poster || p.image ? <img src={p.poster || p.image} alt="" loading="lazy" /> : null}</span>
+                <span className="sp-mini">{p.poster || p.image ? <img src={p.poster || p.image} alt="" loading="lazy" /> : p.pub ? <a href={p.pub} target="_blank" rel="noreferrer" title="Aperçu non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>}</span>
                 <span className="sp-duree-corps">
                 {angleDe(p)}
                 <span className="sp-piste">
@@ -369,7 +369,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
               ))}
             </ul>
           ) : (
-            <p className="sp-muted">Pays non relevés.</p>
+            <p className="sp-muted">WinningHunter n'a pas donné les pays de ces pubs{motCle ? " (cela arrive dans la recherche par nom ; refaire la recherche lit aussi le pays de la page de la marque)" : ""}.</p>
           )}
           <p className="sp-muted">Part des {vues.length} pubs {choisies.length ? "des marques cochées" : "relevées"} qui visent chaque pays (une pub vise souvent plusieurs pays).</p>
         </div>
@@ -428,7 +428,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             return (
               <figure key={p.cle} className={`sp-pub${coches.includes(p.cle) ? " sp-pub--coche" : ""}`}>
                 <div className="sp-media">
-                  {video ? <video src={video} poster={image || undefined} controls preload="none" playsInline /> : image ? <img src={image} alt="" loading="lazy" /> : <span className="sp-muted">Fichier non disponible chez WinningHunter</span>}
+                  {video ? <video src={video} poster={image || undefined} controls preload="none" playsInline /> : image ? <img src={image} alt="" loading="lazy" /> : <span className="sp-muted sp-sansapercu">Aperçu non fourni par WinningHunter{p.pub ? <> · <a href={p.pub} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>}
                   {p.rang != null && <span className="sp-rang">n° {p.rang}</span>}
                 </div>
                 <figcaption>
