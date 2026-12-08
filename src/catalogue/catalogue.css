@@ -5934,3 +5934,9 @@ html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai.is-full .rp-tel__page::-w
 /* Titres « Variantes suggérées » et « Retenu des conversations » : plus grands, centrés (2026-12-08) */
 .rg__variantes > b:first-child, .rg__ajouts > b:first-child { display: block; font-size: 21px; text-align: center; margin: 4px 0 2px; }
 .rg__variantes > .cat-muted { display: block; text-align: center; margin-bottom: 6px; }
+
+/* Retenu des conversations sur deux colonnes (2026-12-08) : chaque rubrique reste d'un bloc */
+.rg__ajouts-cols { column-count: 2; column-gap: 32px; }
+.rg__rubrique { break-inside: avoid; padding-bottom: 6px; }
+.rg__rubrique:empty { display: none; }
+@media (max-width: 900px) { .rg__ajouts-cols { column-count: 1; } }

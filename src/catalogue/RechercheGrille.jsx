@@ -727,8 +727,9 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
       {Object.keys(parRubrique).length > 0 && (
         <div className="rg__ajouts">
           <b>Retenu des conversations</b>
+          <div className="rg__ajouts-cols">
           {Object.entries(parRubrique).map(([r, l]) => (
-            <div key={r}>
+            <div key={r} className="rg__rubrique">
               <small>{r}</small>
               <ul>
                 {l.map((a) => (
@@ -743,7 +744,8 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
               {/angle/i.test(r) && <AnglesPubs id={c.id} />}
             </div>
           ))}
-          {!Object.keys(parRubrique).some((r) => /angle/i.test(r)) && <AnglesPubs id={c.id} />}
+          {!Object.keys(parRubrique).some((r) => /angle/i.test(r)) && <div className="rg__rubrique"><AnglesPubs id={c.id} /></div>}
+          </div>
         </div>
       )}
       {!Object.keys(parRubrique).length && (
