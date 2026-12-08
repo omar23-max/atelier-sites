@@ -182,7 +182,10 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const comptePays = {};
   for (const p of vues) for (const c of new Set(p.pays)) comptePays[c] = (comptePays[c] ?? 0) + 1;
   const pays = Object.entries(comptePays).sort((x, y) => y[1] - x[1]).slice(0, 6);
-  const depuis30 = vues.filter((p) => p.debut && new Date(r.le) - new Date(p.debut) <= 30 * 86400000);
+  // Date de départ tirée de la durée de diffusion (2026-12-08) : dans la recherche par nom,
+  // WinningHunter renvoie des dates de début qui contredisent la durée (ex. « 5 févr. » pour 3 j).
+  const debutDe = (p) => (p.jours != null ? new Date(new Date(r.le).getTime() - p.jours * 86400000).toISOString().slice(0, 10) : p.debut);
+  const depuis30 = vues.filter((p) => (p.jours != null ? p.jours <= 30 : p.debut && new Date(r.le) - new Date(p.debut) <= 30 * 86400000));
   const estVideo = (p) => Boolean(p.video);
   const nVideos = vues.filter(estVideo).length;
   const formatees = [...vues].filter((p) => format === "tout" || (format === "video") === estVideo(p)).sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999));
@@ -376,7 +379,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           {depuis30.length > 0 && (
             <ul className="sp-recentes">
               {depuis30.slice(0, 6).map((p) => (
-                <li key={p.cle}>{jourCourt(p.debut)} · {p.titre || p.texte.slice(0, 80) || "pub sans texte"}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</li>
+                <li key={p.cle}>{jourCourt(debutDe(p))} · {p.titre || p.texte.slice(0, 80) || "pub sans texte"}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</li>
               ))}
             </ul>
           )}
@@ -429,7 +432,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                   {p.rang != null && <span className="sp-rang">n° {p.rang}</span>}
                 </div>
                 <figcaption>
-                  <span>En ligne depuis le {jourCourt(p.debut)}{p.jours != null ? ` · ${p.jours} j` : ""}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</span>
+                  <span>En ligne depuis le {jourCourt(debutDe(p))}{p.jours != null ? ` · ${p.jours} j` : ""}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</span>
                   {motCle && p.page && <b>{p.page}</b>}
                   {angleDe(p)}
                   {p.titre && <span className="sp-muted">{p.titre}</span>}
