@@ -700,6 +700,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
       {c.variantes?.length > 0 && (
         <div className="rg__variantes">
           <b>Variantes suggérées</b> <span className="cat-muted">(gardées ici pour ne pas charger la grille)</span>
+          <div className="rg__vargrille">
           {c.variantes.map((v, i) => (
             <div key={`${v.nom}-${i}`} className="rg__variante">
               <span className="rg__ligne">
@@ -720,6 +721,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
               </span>
             </div>
           ))}
+          </div>
         </div>
       )}
       {Object.keys(parRubrique).length > 0 && (

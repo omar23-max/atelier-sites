@@ -5917,3 +5917,11 @@ html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai.is-full .rp-tel__page::-w
 
 /* Catalogue en pleine largeur (2026-12-08) : plus de largeur maximale de 1440px, la page prend tout l écran. */
 .cat-layout { max-width: none; }
+
+/* Variantes suggérées sur deux colonnes (2026-12-08) */
+.rg__vargrille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+.rg__vargrille > .rg__variante:nth-child(-n + 2) { border-top: 0; }
+@media (max-width: 900px) {
+  .rg__vargrille { grid-template-columns: 1fr; }
+  .rg__vargrille > .rg__variante:nth-child(2) { border-top: 1px solid #e3eaf7; }
+}
