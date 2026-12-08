@@ -7,6 +7,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
+import { StatsPubs } from "./StatsPubs.jsx";
 
 const ORDRE = { "feu vert": 0, "à analyser": 1, "à surveiller": 2, "écarté": 3 };
 const FILTRES = [
@@ -596,6 +597,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
           ))}
         </div>
       )}
+      {!c.variante && <StatsPubs id={c.id} lien={c.lien || c.boutique} mesures={c.mesures} projet={c.lance || null} />}
       <div className="rg__texte">
         {c.produitConcret && <p><b>Produit :</b> {c.produitConcret}</p>}
         {c.pourquoi && <p><b>Pourquoi (IA) :</b> {c.pourquoi}</p>}

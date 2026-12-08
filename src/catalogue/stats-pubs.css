@@ -1,0 +1,59 @@
+/* Statistiques des pubs d'un produit (2026-12-08) — préfixe sp- */
+.sp { display: flex; flex-direction: column; gap: 14px; background: #fff; border: 1px solid #e8eaf0; border-radius: 14px; padding: 18px 20px; margin: 14px 0; }
+.sp h3 { margin: 0 0 4px; font-size: 17px; }
+.sp h4 { margin: 0 0 10px; font-size: 14px; }
+.sp-muted { color: #6b7280; font-size: 12.5px; margin: 0; }
+.sp-entete { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; justify-content: space-between; }
+.sp-entete > div:first-child { flex: 1 1 380px; }
+.sp-releve { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sp-releve input { border: 1px solid #d6d9e0; border-radius: 8px; padding: 7px 10px; font-size: 13px; min-width: 230px; }
+.sp-btn { background: #6d5dfc; color: #fff; border: 0; border-radius: 9px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.sp-btn:disabled { opacity: 0.5; cursor: default; }
+.sp-lien { background: none; border: 0; color: #5b4ce0; font-size: 13px; cursor: pointer; padding: 4px 2px; }
+.sp-msg, .sp-alerte { flex-basis: 100%; margin: 0; font-size: 13px; }
+.sp-alerte { color: #b45309; }
+.sp-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.sp-tuile { border: 1px solid #eceef3; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
+.sp-tuile small { color: #6b7280; font-size: 12px; }
+.sp-tuile b { font-size: 22px; }
+.sp-tuile span { font-size: 12px; }
+.sp-haut { color: #16a34a; }
+.sp-bas { color: #dc2626; }
+.sp-grille2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; }
+.sp-carte { border: 1px solid #eceef3; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.sp-courbe { width: 100%; height: auto; }
+.sp-courbe text { font-size: 10px; fill: #9ca3af; }
+.sp-courbe .sp-val { fill: #374151; font-weight: 600; }
+.sp-grille-l { stroke: #f0f1f4; }
+.sp-aire { fill: #fdeee8; }
+.sp-ligne { fill: none; stroke: #f07a52; stroke-width: 2.2; }
+.sp-point { fill: #fff; stroke: #f07a52; stroke-width: 2; }
+.sp-variations { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; font-size: 12.5px; color: #6b7280; }
+.sp-durees, .sp-pays, .sp-recentes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.sp-durees li { display: grid; grid-template-columns: 30px 1fr 52px; gap: 10px; align-items: center; font-size: 12.5px; }
+.sp-pays li { display: grid; grid-template-columns: 170px 1fr 46px; gap: 10px; align-items: center; font-size: 12.5px; }
+.sp-durees b, .sp-pays b { text-align: right; }
+.sp-mini { width: 30px; height: 30px; border-radius: 7px; overflow: hidden; background: #f3f4f6; }
+.sp-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sp-piste { position: relative; height: 9px; background: #f3f4f6; border-radius: 5px; }
+.sp-barre { position: absolute; inset: 0 auto 0 0; background: #f9c3ad; border-radius: 5px; }
+.sp-barre--fort { background: #f07a52; }
+.sp-pays .sp-barre { background: #7c6ff5; }
+.sp-repere { position: absolute; top: -4px; bottom: -4px; width: 1px; background: #9ca3af; }
+.sp-gros { margin: 0; font-size: 14px; }
+.sp-gros b { font-size: 22px; }
+.sp-recentes li { font-size: 12.5px; color: #374151; }
+.sp-modeler { display: flex; flex-direction: column; gap: 12px; }
+.sp-pubs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.sp-pub { margin: 0; border: 1px solid #eceef3; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.sp-pub--coche { border-color: #6d5dfc; box-shadow: 0 0 0 2px #e4e0ff; }
+.sp-media { position: relative; aspect-ratio: 9 / 16; background: #f3f4f6; display: flex; align-items: center; justify-content: center; text-align: center; }
+.sp-media video, .sp-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sp-rang { position: absolute; top: 6px; left: 6px; background: rgba(17, 24, 39, 0.75); color: #fff; font-size: 11px; border-radius: 6px; padding: 2px 6px; }
+.sp-pub figcaption { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 10px; font-size: 12px; }
+.sp-coche { display: flex; gap: 6px; align-items: center; cursor: pointer; color: #374151; }
+.sp-ok { color: #16a34a; font-weight: 600; }
+@media (max-width: 640px) {
+  .sp-grille2 { grid-template-columns: 1fr; }
+  .sp-pays li { grid-template-columns: 120px 1fr 40px; }
+}

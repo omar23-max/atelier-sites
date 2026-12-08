@@ -4,6 +4,7 @@
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
 import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
+import { StatsPubs } from "./StatsPubs.jsx";
 
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -864,6 +865,8 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
           </section>
 
           {cand && <AvisEtVariantes c={cand} onChange={onChange} />}
+
+          <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} mesures={x.mesures} projet={x.projet || null} />
 
           <div className="psf-carte psf-fichiers">
             {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} />}

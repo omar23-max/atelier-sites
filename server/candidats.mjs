@@ -584,6 +584,14 @@ async function transfererFiche(root, projet, x) {
     nbRapports += rapports.length;
     if (rapports.length) await lierRapportsProjet(projet, dossierId, rapports).catch(() => echecs.push(`Fichiers joints de ${dossierId} non rattachés.`));
   }
+  // Pubs téléchargées depuis la fiche (2026-12-08) → médiathèque du projet (Références · WinningHunter).
+  let nbPubs = 0;
+  try {
+    const { copierPubsVersProjet } = await import("./pubs-produit.mjs");
+    nbPubs = await copierPubsVersProjet(root, projet, [x.id, x.source?.candidat]);
+  } catch {
+    echecs.push("Pubs téléchargées non copiées dans la médiathèque du projet.");
+  }
   const d = dossierDepuisFiche({ sauvegarde: x, candidat: cGrille, validation, rapports: Array(nbRapports).fill(0) });
   // Note complète (détails de la recherche, sources) : gardée une seule fois, pour la lecture.
   const texte = [
@@ -645,7 +653,7 @@ async function transfererFiche(root, projet, x) {
     if (!notes.some((n) => n.origine?.sauvegarde === x.id)) notes.push({ texte, agent: "produits-a-lancer", le, origine: { sauvegarde: x.id, candidat: x.source?.candidat || null, sources: x.sources ?? [], mesures: x.mesures ?? [] } });
     pj.fondations.reponses.notesAgents = notes;
     if (!pj.produit) pj.produit = String(x.nom ?? "").slice(0, 120);
-    bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: nbRapports, collages: nbCollages, images: nbImages }, echecs, le });
+    bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: nbRapports, collages: nbCollages, images: nbImages + nbPubs }, echecs, le });
   });
   return bilan;
 }
@@ -680,6 +688,11 @@ export async function candidatsRoute(req, res, parts, ctx) {
 }
 
 async function routeInterne(req, res, parts, { root, readBody, json }) {
+  // Statistiques des pubs d un produit et pubs à modeler (2026-12-08) : server/pubs-produit.mjs.
+  if (parts[1] === "pubs") {
+    const { pubsRoute } = await import("./pubs-produit.mjs");
+    return pubsRoute(req, res, parts, { root, readBody, json });
+  }
   // GET /api/candidats/rapports/<id> → liste ; /api/candidats/rapport/<id>/<fichier> → texte.
   if (req.method === "GET" && parts[1] === "rapports" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "")) {
     // Autres fichiers joints (2026-12-01) : maquette HTML, PDF, images… du même dossier.
