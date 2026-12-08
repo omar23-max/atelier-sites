@@ -2010,11 +2010,39 @@ function NewVideo({ refs, setRefs, makeVideo, setFlash, onClose, bar = null, mod
 // (Projet, Créées, Références), filtres destination / style / choix, fiche de
 // chaque média (origine, où il est utilisé) modifiable. Données :
 // GET/PATCH /api/mediatheque/<page> (server/mediatheque.mjs).
-const MT_SOUS = { produit: "Photo produit", marque: "Marque", "a-classer": "À classer", ajoutee: "Ajoutée", origine: "Site d'origine", wh: "WinningHunter", site: "Autre site ou marque", concurrent: "Pub concurrente", ia: "IA directe", agent: "Agent", studio: "Studio", mirror: "Mirror", montage: "Montage" };
+const MT_SOUS = { "site-produit": "Site du produit", template: "Template", produit: "Photo produit", marque: "Marque", "a-classer": "À classer", ajoutee: "Ajoutée", origine: "Site d'origine", wh: "WinningHunter", site: "Autre site ou marque", concurrent: "Pub concurrente", ia: "IA directe", agent: "Agent", studio: "Studio", mirror: "Mirror", montage: "Montage" };
 const MT_DEST = { produit: "Page produit", landing: "Landing", homepage: "Homepage", advertorial: "Advertorial", pub: "Pub", marque: "Marque" };
 const MT_STYLE = { mockup: "Mise en scène", ugc: "UGC", "avant-apres": "Avant / après", lifestyle: "Lifestyle", "fond-blanc": "Fond blanc", infographie: "Infographie", autre: "Autre" };
 const MT_CHOIX = { brouillon: "Brouillon", selectionnee: "Sélectionnée", ecartee: "Écartée" };
-const MT_TABS = [["projet", "Projet", "Photos du produit, marque"], ["creee", "Créées", "Par l'IA ou les agents"], ["reference", "Références", "Site d'origine, WinningHunter, autres marques"]];
+const MT_TABS = [["projet", "Projet", "Photos du produit, marque"], ["creee", "Créées", "Par l'IA ou les agents"], ["reference", "Références", "WinningHunter, concurrents, images du template"]];
+
+// Détails (2026-12-08) : groupes par provenance, format, où le média sert, description IA.
+const MT_DATE = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
+const MT_FORME = (w, h) => (!w || !h ? "" : Math.abs(w / h - 1) < 0.06 ? "carré" : Math.abs(w / h - 9 / 16) < 0.05 ? "vertical 9:16" : Math.abs(w / h - 4 / 5) < 0.04 ? "vertical 4:5" : Math.abs(w / h - 16 / 9) < 0.05 ? "horizontal 16:9" : w > h ? "horizontal" : "vertical");
+const MT_NOM = (u) => decodeURIComponent((u ?? "").split("/").pop() ?? "");
+// Groupe d'un média dans son onglet : [clé de tri, titre, aide].
+function mtGroupe(x) {
+  const o = x.origine ?? {};
+  if (x.provenance === "reference") {
+    if (x.sous === "wh") return ["1-" + (o.marque || "~"), `WinningHunter · ${o.marque || "marque non notée"}`, o.marque ? "Pubs de cette marque, téléchargées depuis WinningHunter" : "Pubs téléchargées avant que la marque soit notée"];
+    if (x.sous === "concurrent") return ["2", "Pubs concurrentes analysées (Mirror)", ""];
+    if (x.sous === "template") return ["9", "Images du template", "Images venues avec le template de la page (page importée ou section du catalogue) : en général peu utiles"];
+    return ["3", "Autres sites et marques", ""];
+  }
+  if (x.provenance === "projet") {
+    const ordre = { "site-produit": "1", produit: "2", marque: "3", ajoutee: "4", "a-classer": "5" };
+    return [ordre[x.sous] ?? "6", MT_SOUS[x.sous] ?? x.sous, x.sous === "site-produit" ? o.source || "" : ""];
+  }
+  return [x.sous ?? "", MT_SOUS[x.sous] ?? x.sous ?? "Autres", ""];
+}
+// Ce que dit la vignette sur sa provenance, en quelques mots.
+function mtProvenanceCourte(x) {
+  const o = x.origine ?? {};
+  if (x.sous === "wh") return [o.marque, o.jours != null ? `${o.jours} j` : "", o.actif === false ? "arrêtée" : ""].filter(Boolean).join(" · ") || "WinningHunter";
+  if (x.sous === "template") return o.section || o.page || "Template";
+  if (x.sous === "site-produit") return (o.source ?? "").replace(/^Site du produit · /, "") || "Site du produit";
+  return o.agent || o.modele || MT_SOUS[x.sous] || x.sous || "";
+}
 
 function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   const getPuck = useGetPuck();
@@ -2028,6 +2056,14 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   const [err, setErr] = useState("");
   const [exporter, setExporter] = useState(null);
   const [flashMt, setFlashMt] = useState("");
+  const [vue, setVueEtat] = useState(() => localStorage.getItem("atl-mt-vue") || "grille");
+  const setVue = (v) => (localStorage.setItem("atl-mt-vue", v), setVueEtat(v));
+  const [dims, setDims] = useState({}); // url → [largeur, hauteur], lus au chargement des vignettes
+  const noteDims = (url, w, h) => w && h && setDims((d) => (d[url] ? d : { ...d, [url]: [w, h] }));
+  const [voirTemplate, setVoirTemplate] = useState(false);
+  const [sections, setSections] = useState({}); // image d'origine → section de la page où elle est
+  const [iaHors, setIaHors] = useState({});
+  const [decrit, setDecrit] = useState(null); // « Décrire les images » : null | "en cours" | message
   const fileRef = useRef(null);
   const first = useRef(true);
   // Supprimer des médias (2026-12-06) : les fichiers du projet partent dans la
@@ -2047,6 +2083,7 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
       .then((d) => {
         if (d.error) return setErr(d.error);
         setItems(d.items ?? []);
+        setIaHors(d.iaHors ?? {});
         // Premier chargement : ouvrir le premier onglet qui contient des images.
         setTab((t) => (first.current ? ((first.current = false), ["projet", "creee", "reference"].find((k) => (d.items ?? []).some((x) => x.type === "image" && x.provenance === k && x.choix !== "ecartee")) ?? t) : t));
       })
@@ -2054,7 +2091,9 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   }
   useEffect(() => {
     load();
-    const fromPage = [...new Set(originalPhotoTargets(getPuck().appState.data.content ?? []).map((t) => t.source))];
+    const cibles = originalPhotoTargets(getPuck().appState.data.content ?? []);
+    setSections(Object.fromEntries(cibles.map((t) => [t.source, t.sectionLabel])));
+    const fromPage = [...new Set(cibles.map((t) => t.source))];
     fetch(`/api/medias-origin/${root.importSource || pageName}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((l) => setOrigine([...new Set([...fromPage, ...l])]))
@@ -2063,9 +2102,11 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   }, []);
   const all = useMemo(() => {
     const known = new Set((items ?? []).map((x) => x.url));
-    const orig = origine.filter((u) => !known.has(u)).map((url) => ({ url, type: "image", provenance: "reference", sous: "origine", choix: "selectionnee", destination: [], style: "", origine: { source: "Site d'origine" }, utiliseeDans: [], lectureSeule: true }));
+    // Images restées de la page de départ : celles du template (page importée ou sections du
+    // catalogue), pas des photos du produit (2026-12-08 : groupe « Images du template »).
+    const orig = origine.filter((u) => !known.has(u)).map((url) => ({ url, type: "image", provenance: "reference", sous: "template", choix: "selectionnee", destination: [], style: "", origine: { source: "Template de la page", page: /^\/imports\//.test(url) ? url.split("/")[2] : root.importSource || null, section: sections[url] || null }, ia: iaHors[url], utiliseeDans: sections[url] ? [{ type: "page", titre: `section « ${sections[url]} »` }] : [], lectureSeule: true }));
     return [...(items ?? []), ...orig].filter((x) => !masques.includes(x.url));
-  }, [items, origine, masques]);
+  }, [items, origine, masques, sections, iaHors]);
   const ofType = all.filter((x) => x.type === type);
   const count = (t) => ofType.filter((x) => x.provenance === t && x.choix !== "ecartee").length;
   const list = ofType.filter((x) => x.provenance === tab && (f.choix ? x.choix === f.choix : x.choix !== "ecartee") && (!f.dest || (x.destination ?? []).includes(f.dest)) && (!f.style || x.style === f.style));
@@ -2112,6 +2153,19 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
     load();
     const n = urls.length - gardes.length;
     setFlashMt(gardes.length ? `${n} supprimé(s). ${gardes.length} gardé(s) : encore utilisé(s) dans une page ou un tableau du Canvas (retire-les d'abord de là, ou écarte-les).` : `${n} média(s) supprimé(s).`);
+  }
+  // « Décrire les images » (2026-12-08) : l'IA propose, l'utilisateur applique dans la fiche.
+  const aDecrire = list.filter((x) => x.type === "image" && !x.ia && x.sous !== "template");
+  async function decrire() {
+    const n = aDecrire.length;
+    if (!n || !confirm(`Décrire ${n} image(s) avec l'IA (Gemini 3.5 Flash) ?\nElle note ce que montre chaque image, le texte écrit dessus, et propose un style et une destination (rien n'est appliqué tout seul).\nCoût estimé : environ ${(n * 0.001).toFixed(3)} $ (le coût réel est noté dans Coûts).`)) return;
+    setDecrit("en cours");
+    const r = await fetch(`/api/mediatheque/${pageName}/decrire`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: aDecrire.map((x) => x.url) }) })
+      .then((x) => x.json())
+      .catch((e) => ({ error: e.message }));
+    if (r.error) setDecrit(`⚠ ${r.error}`);
+    else setDecrit(`✓ ${Object.keys(r.faits ?? {}).length} image(s) décrite(s)${r.erreurs?.length ? ` · ${r.erreurs.length} en échec (${r.erreurs[0].erreur})` : ""}.`);
+    load();
   }
   function toggleDest(urls, d) {
     const on = urls.every((u) => (byUrl.get(u)?.destination ?? []).includes(d));
@@ -2184,25 +2238,89 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
             ))}
           </select>
           {err && <span className="atl-mt__err">⚠ {err}</span>}
+          <span className="atl-mt__spacer" />
+          {type === "image" && (aDecrire.length > 0 || decrit) && (
+            <button type="button" className="atl-mt__decrire" disabled={decrit === "en cours" || !aDecrire.length} onClick={decrire} title="L'IA regarde les images de cet onglet qui n'ont pas encore de description">
+              {decrit === "en cours" ? "Description en cours…" : `🔍 Décrire les images (${aDecrire.length})`}
+            </button>
+          )}
+          {decrit && decrit !== "en cours" && <span className="atl-mt__decrit">{decrit}</span>}
+          <div className="atl-cv__seg atl-mt__vue" role="group" aria-label="Affichage">
+            <button type="button" className={vue === "grille" ? "is-on" : ""} onClick={() => setVue("grille")}>Vignettes</button>
+            <button type="button" className={vue === "liste" ? "is-on" : ""} onClick={() => setVue("liste")}>Liste</button>
+          </div>
         </div>
         <div className="atl-mt__body">
-          <div className="atl-cv__grid is-modal atl-mt__grid">
+          <div className="atl-mt__grid">
             {items === null && !err && <p className="atl-cv__muted">Chargement…</p>}
             {items !== null && !list.length && <p className="atl-cv__muted">Rien ici pour l'instant{f.dest || f.style || f.choix ? " avec ces filtres" : ""}.</p>}
-            {list.map((x) => (
-              <div key={x.url} className={`atl-mt__item${ticked.includes(x.url) ? " is-on" : ""}${fi?.url === x.url ? " is-focus" : ""}`}>
-                <button type="button" className="atl-mt__thumb" onClick={() => (toggle(x.url), setFiche(x))} onDoubleClick={() => ajouter([x.url])} title="Clic : cocher et voir la fiche · double-clic : poser sur le tableau">
-                  {x.type === "video" ? x.poster ? <img src={x.poster} alt="" loading="lazy" /> : <video src={`${x.url}#t=0.5`} preload="metadata" muted /> : <img src={x.url} alt="" loading="lazy" />}
-                  {x.type === "video" && <i className="atl-mt__play">▶</i>}
-                  {ticked.includes(x.url) && <em>{ticked.indexOf(x.url) + 1}</em>}
-                </button>
-                <div className="atl-mt__tags">
-                  <span className={`atl-mt__choix is-${x.choix}`}>{MT_CHOIX[x.choix] ?? ""}</span>
-                  <span>{MT_SOUS[x.sous] ?? x.sous}</span>
-                  {x.utiliseeDans?.length > 0 && <span className="atl-mt__used" title={x.utiliseeDans.map((u) => u.titre).join(", ")}>Utilisée</span>}
-                </div>
-              </div>
-            ))}
+            {Object.values(
+              list.reduce((g, x) => {
+                const [k, titre, aide] = mtGroupe(x);
+                (g[k] ??= { k, titre, aide, l: [] }).l.push(x);
+                return g;
+              }, {}),
+            )
+              .sort((a, b) => (a.k.startsWith("1-") && b.k.startsWith("1-") ? b.l.length - a.l.length || a.k.localeCompare(b.k) : a.k.localeCompare(b.k)))
+              .map((g) => {
+                const replie = g.k === "9" && !voirTemplate;
+                const vignette = (x) => {
+                  const dm = dims[x.url];
+                  const usage = x.utiliseeDans ?? [];
+                  return (
+                    <div key={x.url} className={`atl-mt__item${ticked.includes(x.url) ? " is-on" : ""}${fi?.url === x.url ? " is-focus" : ""}`}>
+                      <button type="button" className="atl-mt__thumb" onClick={() => (toggle(x.url), setFiche(x))} onDoubleClick={() => ajouter([x.url])} title={`${x.ia?.contenu ? x.ia.contenu + "\n" : ""}Clic : cocher et voir la fiche · double-clic : poser sur le tableau`}>
+                        {x.type === "video" ? (
+                          x.poster ? <img src={x.poster} alt="" loading="lazy" onLoad={(e) => noteDims(x.url, e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} /> : <video src={`${x.url}#t=0.5`} preload="metadata" muted onLoadedMetadata={(e) => noteDims(x.url, e.currentTarget.videoWidth, e.currentTarget.videoHeight)} />
+                        ) : (
+                          <img src={x.url} alt="" loading="lazy" onLoad={(e) => noteDims(x.url, e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)} />
+                        )}
+                        {x.type === "video" && <i className="atl-mt__play">▶</i>}
+                        {ticked.includes(x.url) && <em>{ticked.indexOf(x.url) + 1}</em>}
+                      </button>
+                      {vue === "liste" ? (
+                        <div className="atl-mt__ligne">
+                          <b>{x.ia?.titre || MT_NOM(x.url)}</b>
+                          <span>{mtProvenanceCourte(x)}</span>
+                          <span>{dm ? `${dm[0]}×${dm[1]} · ${MT_FORME(dm[0], dm[1])}` : ""}</span>
+                          <span>{usage.length ? usage.map((u) => (u.type === "pub" ? `Pub « ${u.titre} »` : u.titre)).join(", ") : "Pas utilisée"}</span>
+                          <span>{MT_DATE(x.quand || x.ia?.le)}</span>
+                          {x.choix !== "selectionnee" && <span className={`atl-mt__choix is-${x.choix}`}>{MT_CHOIX[x.choix] ?? ""}</span>}
+                        </div>
+                      ) : (
+                        <>
+                          {x.ia?.titre && <b className="atl-mt__titre">{x.ia.titre}</b>}
+                          <div className="atl-mt__tags">
+                            {x.choix !== "selectionnee" && <span className={`atl-mt__choix is-${x.choix}`}>{MT_CHOIX[x.choix] ?? ""}</span>}
+                            <span title={x.origine?.source || ""}>{mtProvenanceCourte(x)}</span>
+                            {dm && <span title={`${dm[0]} × ${dm[1]} px`}>{MT_FORME(dm[0], dm[1])}</span>}
+                            {usage.length > 0 && x.sous !== "template" && (
+                              <span className="atl-mt__used" title={usage.map((u) => u.titre).join(", ")}>
+                                {usage[0].type === "pub" ? "Pub" : usage[0].titre.split(" — ").pop().slice(0, 24)}
+                                {usage.length > 1 ? ` +${usage.length - 1}` : ""}
+                              </span>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                };
+                return (
+                  <section key={g.k} className={`atl-mt__groupe${g.k === "9" ? " is-faible" : ""}`}>
+                    <h4 title={g.aide}>
+                      {g.titre} <small>{g.l.length}</small>
+                      {g.k === "9" && (
+                        <button type="button" className="atl-mt__replier" onClick={() => setVoirTemplate(!voirTemplate)}>
+                          {voirTemplate ? "Masquer" : "Afficher"}
+                        </button>
+                      )}
+                    </h4>
+                    {g.aide && !replie && <p className="atl-mt__aide">{g.aide}</p>}
+                    {!replie && <div className={vue === "liste" ? "atl-mt__liste" : "atl-mt__gr"}>{g.l.map(vignette)}</div>}
+                  </section>
+                );
+              })}
           </div>
           {fi && (
             <aside className="atl-mt__fiche" aria-label="Fiche du média">
@@ -2255,8 +2373,58 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
                 </>
               )}
               <dl className="atl-mt__orig">
+                {fi.ia && (
+                  <>
+                    <dt>Contenu</dt>
+                    <dd>
+                      <b>{fi.ia.titre}</b>
+                      {fi.ia.contenu ? ` — ${fi.ia.contenu}` : ""}
+                    </dd>
+                    {fi.ia.texte && (<><dt>Texte sur l'image</dt><dd className="atl-mt__consigne">« {fi.ia.texte} »</dd></>)}
+                    {!fi.lectureSeule && (fi.ia.style || fi.ia.destination?.length > 0) && (
+                      <>
+                        <dt>Proposé par l'IA</dt>
+                        <dd>
+                          {[fi.ia.style && MT_STYLE[fi.ia.style], ...(fi.ia.destination ?? []).map((d) => MT_DEST[d])].filter(Boolean).join(" · ")}{" "}
+                          {(fi.ia.style !== (fi.style ?? "") || (fi.ia.destination ?? []).some((d) => !(fi.destination ?? []).includes(d))) && (
+                            <button type="button" className="atl-mt__appliquer" onClick={() => patch([fi.url], { ...(fi.ia.style ? { style: fi.ia.style } : {}), destination: [...new Set([...(fi.destination ?? []), ...(fi.ia.destination ?? [])])] })}>
+                              Appliquer
+                            </button>
+                          )}
+                        </dd>
+                      </>
+                    )}
+                  </>
+                )}
                 <dt>Provenance</dt>
-                <dd>{MT_SOUS[fi.sous] ?? fi.sous}{fi.origine?.source ? ` · ${fi.origine.source}` : ""}</dd>
+                <dd>{MT_SOUS[fi.sous] && fi.origine?.source?.startsWith(MT_SOUS[fi.sous]) ? fi.origine.source : `${MT_SOUS[fi.sous] ?? fi.sous}${fi.origine?.source ? ` · ${fi.origine.source}` : ""}`}</dd>
+                {fi.origine?.marque && (<><dt>Marque</dt><dd>{fi.origine.marque}</dd></>)}
+                {(fi.origine?.debut || fi.origine?.jours != null) && (
+                  <>
+                    <dt>Pub</dt>
+                    <dd>{[fi.origine.debut && `lancée le ${MT_DATE(fi.origine.debut)}`, fi.origine.jours != null && `${fi.origine.jours} jours`, fi.origine.actif === false ? "arrêtée" : fi.origine.actif ? "encore active" : ""].filter(Boolean).join(" · ")}</dd>
+                  </>
+                )}
+                {fi.origine?.pays?.length > 0 && (<><dt>Pays</dt><dd>{fi.origine.pays.join(", ")}</dd></>)}
+                {fi.origine?.texte && (<><dt>Texte de la pub</dt><dd className="atl-mt__consigne">{fi.origine.texte}</dd></>)}
+                {fi.origine?.page && (<><dt>Page importée</dt><dd>{fi.origine.page}</dd></>)}
+                {fi.origine?.section && (<><dt>Section</dt><dd>{fi.origine.section}</dd></>)}
+                {fi.origine?.lien && (
+                  <>
+                    <dt>Lien</dt>
+                    <dd>
+                      <a href={fi.origine.lien} target="_blank" rel="noreferrer">
+                        {fi.origine.lien.replace(/^https?:\/\/(www\.)?/, "").slice(0, 48)}
+                      </a>
+                    </dd>
+                  </>
+                )}
+                <dt>Fichier</dt>
+                <dd className="atl-mt__fichier">
+                  {MT_NOM(fi.url)}
+                  {dims[fi.url] ? ` · ${dims[fi.url][0]} × ${dims[fi.url][1]} px (${MT_FORME(dims[fi.url][0], dims[fi.url][1])})` : ""}
+                </dd>
+                {fi.quand && (<><dt>Ajouté le</dt><dd>{MT_DATE(fi.quand)}</dd></>)}
                 {fi.origine?.agent && (<><dt>Agent</dt><dd>{fi.origine.agent}</dd></>)}
                 {fi.origine?.modele && (<><dt>Modèle</dt><dd>{fi.origine.modele}{fi.origine.format ? ` · ${fi.origine.format}` : ""}{fi.origine.cout ? ` · ≈ ${Number(fi.origine.cout).toFixed(2)} $` : ""}</dd></>)}
                 {fi.origine?.consigne && (<><dt>Consigne</dt><dd className="atl-mt__consigne">{fi.origine.consigne}</dd></>)}

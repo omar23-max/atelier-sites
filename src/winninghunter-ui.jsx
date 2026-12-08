@@ -112,7 +112,7 @@ export function WhImport({ page, onImported, onClose, title = "Importer depuis W
   const keyOf = (ad, j) => `${ad.id}#${j}`;
   const toggle = (ad, j, m) => {
     const k = keyOf(ad, j);
-    setTicked((t) => (t.some((x) => x.key === k) ? t.filter((x) => x.key !== k) : [...t, { key: k, ...m }]));
+    setTicked((t) => (t.some((x) => x.key === k) ? t.filter((x) => x.key !== k) : [...t, { key: k, ...m, ad: { marque: ad.marque, debut: ad.debut, jours: ad.jours, lien: ad.lien, texte: ad.texte } }]));
   };
   const tiles = ads.flatMap((ad) => ad.medias.map((m, j) => ({ ad, m, j, key: keyOf(ad, j) })));
   const allTicked = tiles.length > 0 && tiles.every((t) => ticked.some((x) => x.key === t.key));
@@ -124,7 +124,7 @@ export function WhImport({ page, onImported, onClose, title = "Importer depuis W
         await fetch("/api/wh/importer", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ page, items: ticked.map(({ type: t, url, poster }) => ({ type: t, url, poster })) }),
+          body: JSON.stringify({ page, items: ticked.map(({ type: t, url, poster, ad }) => ({ type: t, url, poster, ad })) }),
         }),
       );
       const ok = b.items.filter((x) => x.ok);

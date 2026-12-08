@@ -86,6 +86,25 @@ async function fichiers(dir, url) {
   return out;
 }
 
+// Pubs WinningHunter relevées depuis les fiches produits (pubs-produit.mjs) : clé → détails.
+const cacheReleves = new Map();
+async function indexPubsWh(root) {
+  const idx = new Map();
+  const base = join(root, "agents", "rapports");
+  for (const id of existsSync(base) ? await readdir(base) : []) {
+    const d = join(base, id, "pubs");
+    if (!existsSync(d)) continue;
+    for (const f of (await readdir(d)).filter((x) => /^releve-.*\.json$/.test(x)).sort()) {
+      const c = await parDate(cacheReleves, join(d, f), async () => ({ r: await lire(join(d, f), {}) }));
+      for (const p of c?.r?.pubs ?? []) {
+        if (!p?.cle) continue;
+        idx.set(String(p.cle), { marque: p.page || null, debut: p.debut || null, jours: p.jours ?? null, pays: Array.isArray(p.pays) ? p.pays.slice(0, 8) : [], lien: p.lien || null, texte: String(p.texte || p.titre || "").slice(0, 300), active: p.active ?? null });
+      }
+    }
+  }
+  return idx;
+}
+
 // Audit F17 (2026-11-25) : chaque page et chaque tableau ne sont relus et
 // analysés que s'ils ont changé (date de modification) ; sinon on reprend ce
 // qui a été extrait la dernière fois. Une ouverture ne relit plus les ~250 pages.
@@ -106,6 +125,68 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
   const page = parts[1];
   if (!/^[a-z0-9][a-z0-9_-]{0,90}$/i.test(page ?? "")) return json(res, 400, { error: "Page invalide." });
   const L = await lieux(root, page);
+
+  // Décrire des images avec l'IA (2026-12-08) : Gemini regarde chaque image une fois ;
+  // la description (titre, contenu, texte écrit dessus) et une PROPOSITION de style et de
+  // destination sont gardées dans la fiche (champ « ia ») : rien n'est appliqué tout seul.
+  if (parts[2] === "decrire" && req.method === "POST") {
+    const b = await readBody(req);
+    const urls = (Array.isArray(b.urls) ? b.urls : []).filter((u) => typeof u === "string" && /^\/(medias|imports)\//.test(u) && IMG.test(u.split("?")[0])).slice(0, 80);
+    if (!urls.length) return json(res, 400, { error: "Aucune image à décrire." });
+    const { loadEnv } = await import("vite");
+    const key = loadEnv("development", root, "").GEMINI_API_KEY;
+    if (!key) return json(res, 400, { error: "Clé Gemini absente (GEMINI_API_KEY)." });
+    const { normalize, resolve } = await import("node:path");
+    const faits = {};
+    const erreurs = [];
+    const file = urls.slice();
+    const travail = async () => {
+      for (let u = file.shift(); u; u = file.shift()) {
+        try {
+          const chemin = resolve(root, normalize(decodeURIComponent(u.split("?")[0]).slice(1)));
+          if (!chemin.startsWith(resolve(root) + "/") || !existsSync(chemin)) throw new Error("fichier introuvable");
+          const buf = await readFile(chemin);
+          if (buf.length > 15 * 1024 * 1024) throw new Error("image trop lourde");
+          const ext = (chemin.match(/\.([a-z0-9]+)$/i)?.[1] ?? "png").toLowerCase();
+          const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : `image/${ext}`;
+          const consigne = `Tu ranges les images d'une boutique en ligne. Regarde cette image et réponds en JSON, en français, sans rien inventer :
+{"titre": "2 à 6 mots qui disent ce que montre l'image", "contenu": "une phrase sur ce qu'on voit", "texte": "le texte écrit sur l'image, recopié tel quel, ou une chaîne vide", "style": un de ${JSON.stringify(STYLES)}, "destination": liste prise dans ${JSON.stringify(DESTS)} (où cette image servirait le mieux)}`;
+          const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent", {
+            method: "POST",
+            headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: mime, data: buf.toString("base64") } }, { text: consigne }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error?.message?.slice(0, 160) || `Gemini a répondu ${r.status}`);
+          const t = d.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "";
+          const o = JSON.parse(t.replace(/^```json\s*|```\s*$/g, ""));
+          faits[u] = {
+            titre: String(o.titre ?? "").slice(0, 80),
+            contenu: String(o.contenu ?? "").slice(0, 300),
+            texte: String(o.texte ?? "").slice(0, 400),
+            style: STYLES.includes(o.style) ? o.style : "",
+            destination: (Array.isArray(o.destination) ? o.destination : []).filter((x) => DESTS.includes(x)),
+            le: new Date().toISOString(),
+            modele: "Gemini 3.5 Flash",
+          };
+        } catch (e) {
+          erreurs.push({ url: u, erreur: e.message });
+        }
+      }
+    };
+    await Promise.all([travail(), travail(), travail(), travail()]);
+    if (Object.keys(faits).length) {
+      await mkdir(L.base, { recursive: true });
+      await sousVerrou(L.fiches, async () => {
+        const all = await lire(L.fiches, {});
+        for (const [u, ia] of Object.entries(faits)) all[u] = { ...(all[u] ?? {}), ia };
+        const tmp = `${L.fiches}.${Date.now().toString(36)}.tmp`;
+        await writeFile(tmp, JSON.stringify(all, null, 1));
+        await rename(tmp, L.fiches);
+      });
+    }
+    return json(res, 200, { ok: true, faits, erreurs });
+  }
 
   if (req.method === "PATCH") {
     const b = await readBody(req);
@@ -151,6 +232,8 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
       let sous = "ia";
       if (!provenance) {
         if (/^wh-/.test(f)) (provenance = "reference"), (sous = "wh");
+        // Fichiers repris de la boutique du produit (« site-… », 2026-12-08) : photos du produit.
+        else if (/^site-/.test(f)) (provenance = "projet"), (sous = "site-produit");
         else if (/^(studio|ia|omni)-/.test(f)) (provenance = "creee"), (sous = /^studio-/.test(f) ? "studio" : "ia");
         else (provenance = "projet"), (sous = "a-classer");
       } else if (/^studio-/.test(f)) sous = "studio";
@@ -242,6 +325,22 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
     }
   }
 
+  // 4 bis (2026-12-08). Détails de provenance :
+  // - photos du site du produit : boutique et lien du produit (dossier produit du projet) ;
+  // - pubs WinningHunter téléchargées depuis une fiche produit (wh-<clé>) : marque, début,
+  //   durée, pays, lien, texte, retrouvés dans les relevés des pubs (agents/rapports/*/pubs).
+  const pjDossier = L.projet ? (await lire(join(root, "projets", `${L.projet}.json`), {})).dossier?.produit ?? {} : {};
+  const whIndex = await indexPubsWh(root);
+  for (const [url, it] of items) {
+    if (it.sous === "site-produit") {
+      items.set(url, { ...it, origine: { source: pjDossier.boutique ? `Site du produit · ${pjDossier.boutique}` : "Site du produit", lien: pjDossier.lien || null, ...it.origine } });
+    } else if (it.sous === "wh") {
+      const cle = (url.split("/").pop() ?? "").replace(/^wh-/, "").replace(/\.[a-z0-9]+$/i, "");
+      const p = whIndex.get(cle);
+      if (p) items.set(url, { ...it, origine: { ...it.origine, source: "WinningHunter", marque: p.marque, debut: p.debut, jours: p.jours, pays: p.pays, lien: p.lien, texte: p.texte, actif: p.active, ...Object.fromEntries(Object.entries(it.origine ?? {}).filter(([k, v]) => v && k !== "source")) } });
+    }
+  }
+
   // 5. Fiches enregistrées (choix de l'utilisateur, créations notées) : prioritaires.
   const fiches = await lire(L.fiches, {});
   for (const [url, fi] of Object.entries(fiches)) {
@@ -258,5 +357,7 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
   }
 
   const list = [...items.values()].sort((a, b) => String(b.quand ?? b.url).localeCompare(String(a.quand ?? a.url)));
-  return json(res, 200, { projet: L.projet, items: list });
+  // Descriptions IA des images qui ne sont pas dans la liste (images du template, lues par la page).
+  const iaHors = Object.fromEntries(Object.entries(fiches).filter(([u, fi]) => fi?.ia && !items.has(u)).map(([u, fi]) => [u, fi.ia]));
+  return json(res, 200, { projet: L.projet, boutique: pjDossier.boutique ?? null, items: list, iaHors });
 }

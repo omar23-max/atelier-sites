@@ -1203,7 +1203,7 @@ ${contexteProjet(pj, { limite: 12000 }).texte}`;
               const okHost = (h) => /(^|\.)winninghunter\.com$|(^|\.)fbcdn\.net$|(^|\.)facebook\.com$|(^|\.)cdninstagram\.com$/.test(h);
               const { dir, url: base } = await mediaPlace(page, "televersees");
               await mkdir(dir, { recursive: true });
-              const save = async (src, hint) => {
+              const save = async (src, hint, ad = null) => {
                 const u = new URL(src);
                 if (u.protocol !== "https:" || !okHost(u.hostname)) throw new Error(`Adresse non autorisée : ${u.hostname}`);
                 const r = await fetch(src);
@@ -1218,15 +1218,17 @@ ${contexteProjet(pj, { limite: 12000 }).texte}`;
                 await writeFile(join(dir, file), buf);
                 try {
                   const { noterFiche } = await import("./mediatheque.mjs");
-                  await noterFiche(root, page, `${base}/${file}`, { provenance: "reference", sous: "wh", choix: "selectionnee", origine: { source: "WinningHunter" } });
+                  // Marque et détails de la pub (2026-12-08) : affichés dans la médiathèque.
+                  const o = ad && typeof ad === "object" ? { marque: String(ad.marque ?? "").slice(0, 90) || null, debut: ad.debut ?? null, jours: Number.isFinite(Number(ad.jours)) ? Number(ad.jours) : null, lien: typeof ad.lien === "string" ? ad.lien.slice(0, 400) : null, texte: String(ad.texte ?? "").slice(0, 300) } : {};
+                  await noterFiche(root, page, `${base}/${file}`, { provenance: "reference", sous: "wh", choix: "selectionnee", origine: { source: "WinningHunter", ...o } });
                 } catch {}
                 return `${base}/${file}`;
               };
               const out = [];
               for (const it of items.slice(0, 60)) {
                 try {
-                  const url = await save(it.url, it.type === "video" ? "video" : "image");
-                  const poster = it.type === "video" && it.poster ? await save(it.poster, "apercu").catch(() => null) : null;
+                  const url = await save(it.url, it.type === "video" ? "video" : "image", it.ad);
+                  const poster = it.type === "video" && it.poster ? await save(it.poster, "apercu", it.ad).catch(() => null) : null;
                   out.push({ ok: true, type: it.type === "video" ? "video" : "image", url, poster });
                 } catch (e) {
                   out.push({ ok: false, type: it.type, error: e.message, source: it.url });
