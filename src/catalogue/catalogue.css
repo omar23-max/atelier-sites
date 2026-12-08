@@ -5857,3 +5857,26 @@ html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-tel { width: 100%; max-width: 
 html.atl-skin .cat:has(.rp-shell) .cat-main .rp-familles .rp-famille.cat-panel { background: transparent; border: 0; box-shadow: none; padding: 0; }
 html.atl-skin .cat:has(.rp-shell) .rp-famtete { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 html.atl-skin .cat:has(.rp-shell) .rp-famtete .rp-espace__titre { margin: 0; }
+
+/* ===== Menu de gauche d'une page ouverte : arborescence (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-side:has(.rp-arbre) > :not(.rp-arbre) { display: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-side:has(.rp-arbre) { padding: 18px 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue:not(:has(> .rp-pagevue__liste)) { grid-template-columns: minmax(320px, 0.9fr) minmax(380px, 1.1fr); }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre { display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__retour { align-self: stretch; text-align: left; background: #fff; border: 1px solid #dedfd5; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__retour:hover { border-color: #bdbfb1; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__tete { margin: 8px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #8a8d80; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__famille { display: flex; flex-direction: column; gap: 3px; padding-top: 8px; border-top: 1px solid #e4e2da; margin-top: 4px; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__famille h4 { margin: 0 0 2px; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__page { display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 5px 8px; font: inherit; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__page b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__page small { font-size: 12px; color: #8a8d80; line-height: 1.3; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__page:hover { background: #ebe9e1; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__page.is-on { background: #f6e8df; border-color: #e3c3b4; color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__sous { margin: 4px 0 0; font-size: 12px; color: #8a8d80; font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__angles { display: flex; flex-direction: column; gap: 2px; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__angle { display: flex; flex-direction: column; padding: 3px 0 3px 8px; border-left: 2px solid #e4e2da; margin-left: 2px; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__num { font-size: 11px; color: #8a8d80; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__titre { font-size: 13px; line-height: 1.3; font-weight: 500; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__branche { padding-left: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-arbre__vide { margin: 0; font-size: 13px; color: #8a8d80; padding: 2px 8px; }

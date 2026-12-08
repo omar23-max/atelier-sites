@@ -4,6 +4,7 @@
 // changent pas : chaque entrée ouvre l'étape existante (mêmes identifiants
 // ?etape=…). Actif avec le nouvel habillage ; ?v=ancien revient à l'ancien menu.
 import { cloneElement, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { etatsEtapes } from "./Fondations.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
@@ -434,7 +435,69 @@ const roleDe = (info, project) => {
   return pageTypeById[info.pageType]?.parAngle ? "Page sans angle rattaché" : "Page unique · tous les angles";
 };
 
-function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null }) {
+// ---- Menu de gauche quand une page est ouverte (2026-12-07) ----
+// Remplace le menu du projet (un seul menu à gauche) : arborescence famille →
+// page mère → angles de vente → page de l'angle, puis les pages sans angle.
+// « Retour au menu du projet » ramène aux familles et au menu habituel.
+function ArbrePages({ project, pages, actif, onOpen, onRetour }) {
+  const [cible, setCible] = useState(null);
+  useEffect(() => setCible(document.querySelector(".rp-side")), []);
+  const groupes = pageMenuGroups(pages.map((p) => p.info), project);
+  const angles = project.angles ?? [];
+  const familles = [...new Set(pages.map((p) => p.info.pageType))];
+  const item = (name, titre, sous) => (
+    <button key={name} type="button" className={`rp-arbre__page${name === actif ? " is-on" : ""}`} onClick={() => onOpen(name)} title={name}>
+      <b>{titre}</b>
+      {sous && <small>{sous}</small>}
+    </button>
+  );
+  const contenu = (
+    <nav className="rp-arbre" aria-label="Pages du projet">
+      <button type="button" className="rp-arbre__retour" onClick={onRetour}>
+        ← Retour au menu du projet
+      </button>
+      <p className="rp-arbre__tete">Mes pages</p>
+      {familles.map((ty) => {
+        const liste = pages.filter((p) => p.info.pageType === ty);
+        const noms = liste.map((p) => p.info.name);
+        const mere = groupes.find((g) => g.id === ty)?.items.find((i) => i.mere)?.name ?? null;
+        const parAngle = declineParAngle(ty);
+        const existe = (n) => pages.some((p) => p.info.name === n);
+        const avecPage = angles.map((a, i) => ({ a, i })).filter(({ a }) => (a.page && noms.includes(a.page)) || (parAngle && a.choisi && a.pageType === ty && !(a.page && existe(a.page))));
+        const pris = new Set([mere, ...avecPage.map(({ a }) => a.page)]);
+        const autres = liste.filter((p) => !pris.has(p.info.name));
+        return (
+          <section key={ty} className="rp-arbre__famille">
+            <h4>{pageTypeById[ty]?.label ?? ty}</h4>
+            {mere && item(mere, parAngle ? "Page mère" : "Page unique · tous les angles", parAngle ? "Base commune des pages de ce type" : null)}
+            {parAngle && !mere && <p className="rp-arbre__vide">Pas encore de page mère</p>}
+            {avecPage.length > 0 && (
+              <div className="rp-arbre__angles">
+                <p className="rp-arbre__sous">Angles de vente</p>
+                {avecPage.map(({ a, i }) => (
+                  <div key={a.id} className="rp-arbre__angle">
+                    <span className="rp-arbre__num">Angle {i + 1}</span>
+                    <span className="rp-arbre__titre">{a.titre}</span>
+                    <div className="rp-arbre__branche">{a.page && noms.includes(a.page) ? item(a.page, a.page === mere ? "Page mère (angle de base)" : "Page de l'angle", null) : <p className="rp-arbre__vide">Pas encore de page</p>}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {autres.length > 0 && (
+              <div className="rp-arbre__angles">
+                {(mere || avecPage.length > 0) && <p className="rp-arbre__sous">Autres pages</p>}
+                {autres.map((p) => item(p.info.name, roleDe(p.info, project), null))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </nav>
+  );
+  return cible ? createPortal(contenu, cible) : <aside className="rp-pagevue__liste">{contenu}</aside>;
+}
+
+function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null, onRetour = null }) {
   const { info, data } = page;
   const [vue, setVue] = useState("mobile");
   const [edits, setEdits] = useState({});
@@ -487,21 +550,7 @@ function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null })
   const familles = [...new Set(pages.map((p) => p.info.pageType))];
   return (
     <div className="rp-pagevue">
-      <aside className="rp-pagevue__liste">
-        {familles.map((ty) => (
-          <div key={ty}>
-            <p className="rp-navgroup__titre">{pageTypeById[ty]?.label ?? ty}</p>
-            {pages
-              .filter((p) => p.info.pageType === ty)
-              .map((p) => (
-                <button key={p.info.name} type="button" className={p.info.name === info.name ? "is-on" : ""} onClick={() => onOpen(p.info.name)}>
-                  <b>{roleDe(p.info, project)}</b>
-                  <small>{p.info.name}</small>
-                </button>
-              ))}
-          </div>
-        ))}
-      </aside>
+      <ArbrePages project={project} pages={pages} actif={info.name} onOpen={onOpen} onRetour={onRetour} />
       <div className="rp-pagevue__apercu">
         <div className="rp-onglets" role="tablist">
           {[
@@ -648,7 +697,7 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
           ajout={gestion ? cloneElement(gestion, { key: `ajout-${ou.type}`, typeInitial: ou.type }) : null}
         />
       )}
-      {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onSale={(n) => (sale.current = n)} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
+      {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onSale={(n) => (sale.current = n)} onRetour={() => setOu({ niveau: "familles" })} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
       {ou.niveau === "page" && !page && <p className="cat-muted">Cette page n'existe plus.</p>}
     </div>
   );
