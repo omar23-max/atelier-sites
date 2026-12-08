@@ -17,7 +17,9 @@ const NIVEAU = { winning: "Gagnante", established: "Gagnante", scaling: "En mont
 const niveau = (s) => NIVEAU[String(s ?? "").toLowerCase()] ?? "";
 const mesure = (mesures, nom) => (mesures ?? []).find(([k]) => k === nom)?.[1] ?? null;
 
-export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = null, onReleve = null }) {
+const estDomaine = (t) => /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,24}(\/\S*)?$/i.test(String(t ?? "").trim());
+
+export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null }) {
   const [etat, setEtat] = useState(null);
   const [domaine, setDomaine] = useState("");
   const [msg, setMsg] = useState(null);
@@ -30,7 +32,7 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
       .then((r) => r.json())
       .then((e) => {
         setEtat(e);
-        setDomaine((d) => d || e.releve?.domaine || domaineDe(lien));
+        setDomaine((d) => d || e.releve?.motCle || e.releve?.domaine || domaineDe(lien) || String(nom ?? "").trim());
       })
       .catch(() => setEtat({ releve: null, telecharges: [] }));
   useEffect(() => {
@@ -40,13 +42,15 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
     charger();
   }, [id, aussi]);
 
-  async function relever() {
+  async function relever(valeur = domaine) {
+    const boutique = estDomaine(valeur);
+    if (valeur !== domaine) setDomaine(valeur);
     setOccupe(true);
     setMsg("Relevé en cours chez WinningHunter (1 crédit)…");
     try {
-      const r = await fetch(`/api/candidats/pubs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domaine }) }).then((x) => x.json());
+      const r = await fetch(`/api/candidats/pubs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(boutique ? { domaine: valeur } : { motCle: valeur }) }).then((x) => x.json());
       if (r.error) return setMsg(`⚠ ${r.error}`);
-      setMsg(r.releve.trouvees ? null : "Aucune pub active trouvée pour cette adresse chez WinningHunter. Vérifie l'adresse de la boutique.");
+      setMsg(r.releve.trouvees ? null : boutique ? `Aucune pub active trouvée pour ${r.releve.domaine} chez WinningHunter (${r.releve.credits} crédit${r.releve.credits > 1 ? "s" : ""}). Ce qui était affiché avant est gardé.` : "Aucune pub active trouvée pour ce nom. Essaie le nom du produit en anglais, plus court (ex. « neck pillow »). Ce qui était affiché avant est gardé.");
       setCoches([]);
       await charger();
       onReleve?.();
@@ -90,15 +94,17 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
       <div>
         <h3>Statistiques des pubs</h3>
         <p className="sp-muted">
-          {r
+          {r?.mode === "mot-cle"
+            ? `Recherche WinningHunter du ${jour(r.le)} · « ${r.motCle} » · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} de ${r.marques?.length ?? 0} marque${(r.marques?.length ?? 0) > 1 ? "s" : ""}. Les chiffres sont ceux de ce jour-là.`
+            : r
             ? `Relevé WinningHunter du ${jour(r.le)} · ${r.domaine} · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} relevée${r.trouvees > 1 ? "s" : ""} (les mieux classées par WinningHunter). Les chiffres sont ceux de ce jour-là.`
-            : "Pas encore de relevé pour ce produit. Un relevé lit chez WinningHunter les 30 meilleures pubs actives de la boutique (Facebook et Instagram) et coûte 1 crédit."}
+            : "Pas encore de relevé pour ce produit. Avec l'adresse d'une boutique, le relevé lit ses 30 meilleures pubs actives (Facebook et Instagram). Sans boutique, écris le nom du produit (en anglais, c'est mieux) : il lit les 30 pubs actives qui en parlent, toutes marques confondues. 1 crédit dans les deux cas."}
         </p>
       </div>
       <div className="sp-releve">
-        <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder="adresse de la boutique (ex. mindlyplay.com)" aria-label="Adresse de la boutique" />
-        <button type="button" className="sp-btn" disabled={occupe || !domaine || !etat.cle} onClick={relever}>
-          {r ? "↻ Mettre à jour (1 crédit)" : "📊 Relever les pubs (1 crédit)"}
+        <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder="boutique (ex. mindlyplay.com) ou nom du produit" aria-label="Adresse de la boutique ou nom du produit" />
+        <button type="button" className="sp-btn" disabled={occupe || domaine.trim().length < 3 || !etat.cle} onClick={() => relever()}>
+          {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "↻ Mettre à jour (1 crédit)" : "📊 Relever la boutique (1 crédit)") : r?.motCle === domaine.trim() ? "↻ Refaire la recherche (1 crédit)" : "🔎 Chercher les pubs de ce produit (1 crédit)"}
         </button>
       </div>
       {!etat.cle && <p className="sp-alerte">La clé WinningHunter n'est pas enregistrée : colle-la une fois dans le Canvas (bouton WH).</p>}
@@ -109,6 +115,7 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
 
   // ---- Chiffres tirés du relevé ----
   const a = r.actives ?? {};
+  const motCle = r.mode === "mot-cle";
   const top = [...r.pubs].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).slice(0, 8);
   const parDuree = [...top].filter((p) => p.jours != null).sort((x, y) => y.jours - x.jours);
   const max = Math.max(90, ...parDuree.map((p) => p.jours));
@@ -124,6 +131,21 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
       {entete}
 
       <div className="sp-tuiles">
+        {motCle ? (
+          <>
+            <div className="sp-tuile">
+              <small>Marques qui en font la pub</small>
+              <b>{r.marques?.length ?? 0}</b>
+              <span className="sp-muted">dans les {r.pubs.length} pubs trouvées</span>
+            </div>
+            <div className="sp-tuile">
+              <small>Pubs lancées ces 30 jours</small>
+              <b>{depuis30.length} sur {r.pubs.length}</b>
+              <span className="sp-muted">avant la recherche</span>
+            </div>
+          </>
+        ) : (
+        <>
         <div className="sp-tuile">
           <small>Pubs actives</small>
           <b>{a.maintenant ?? "non relevé"}</b>
@@ -134,6 +156,8 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
           <b>{a.m3 != null && a.maintenant != null ? signe(ecart(a.m3, a.maintenant)) || "non calculable" : "non relevé"}</b>
           {a.m3 != null && a.maintenant != null && <span className="sp-muted">{a.m3} → {a.maintenant} pubs</span>}
         </div>
+        </>
+        )}
         <div className="sp-tuile">
           <small>Tournent depuis 90 jours ou plus</small>
           <b>{plus90} sur {top.length}</b>
@@ -154,18 +178,44 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
           ) : (
             <>
               <b>non relevé</b>
-              <span className="sp-muted">pas d'estimation dans nos données</span>
+              <span className="sp-muted">{motCle ? "relève la boutique d'une marque ci-dessous pour son estimation" : "pas d'estimation dans nos données"}</span>
             </>
           )}
         </div>
       </div>
 
       <div className="sp-grille2">
+        {motCle ? (
+          <div className="sp-carte">
+            <h4>Marques qui en font la pub</h4>
+            <ul className="sp-marques">
+              {(r.marques ?? []).slice(0, 8).map((m) => (
+                <li key={m.nom + m.domaine}>
+                  <span>
+                    <b>{m.nom || m.domaine || "marque inconnue"}</b>
+                    {m.domaine && <small className="sp-muted"> · {m.domaine}</small>}
+                    <br />
+                    <small className="sp-muted">
+                      {m.pubs} pub{m.pubs > 1 ? "s" : ""} dans cette recherche{m.actives > 0 ? ` · ${m.actives} pubs actives sur sa page` : ""}{m.actives > 0 && m.m1 > 0 ? ` (${signe(ecart(m.m1, m.actives))} en 1 mois)` : ""}
+                    </small>
+                  </span>
+                  {m.domaine && !/myshopify\.com$/.test(m.domaine) && (
+                    <button type="button" className="sp-lien" disabled={occupe || !etat.cle} onClick={() => relever(m.domaine)} title="Le relevé de cette boutique remplacera cette recherche dans la fiche (elle reste gardée en fichier).">
+                      Relever sa boutique (1 crédit)
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="sp-muted">Relever la boutique d'une marque donne sa courbe de pubs actives et son chiffre d'affaires estimé, s'il existe.</p>
+          </div>
+        ) : (
         <div className="sp-carte">
           <h4>Pubs actives</h4>
           <Courbe a={a} le={r.le} />
           <p className="sp-muted">Nombre de pubs actives des pages Facebook de la boutique{r.pages?.length ? ` (${r.pages.join(", ")})` : ""}, aux 5 dates données par WinningHunter.</p>
         </div>
+        )}
         <div className="sp-carte">
           <h4>Depuis combien de temps tournent les meilleures pubs</h4>
           <ul className="sp-durees">
@@ -180,7 +230,7 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
               </li>
             ))}
           </ul>
-          <p className="sp-muted">Les {top.length} pubs les mieux classées par WinningHunter. Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable.</p>
+          <p className="sp-muted">{motCle ? `Les ${top.length} premières pubs de la recherche.` : `Les ${top.length} pubs les mieux classées par WinningHunter.`} Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable.</p>
         </div>
         <div className="sp-carte">
           <h4>Où les pubs tournent</h4>
@@ -217,7 +267,7 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
         <div className="sp-entete">
           <div>
             <h3>Pubs à modeler</h3>
-            <p className="sp-muted">Les meilleures pubs actives de la marque, dans l'ordre de WinningHunter. Coche celles à garder : elles vont dans les fichiers du produit, puis dans la médiathèque du projet{projet ? ` (« ${projet} »)` : " quand tu l'envoies vers un projet"}.</p>
+            <p className="sp-muted">{motCle ? "Les pubs actives trouvées pour ce produit, toutes marques." : "Les meilleures pubs actives de la marque, dans l'ordre de WinningHunter."} Coche celles à garder : elles vont dans les fichiers du produit, puis dans la médiathèque du projet{projet ? ` (« ${projet} »)` : " quand tu l'envoies vers un projet"}.</p>
           </div>
           <div className="sp-releve">
             <button type="button" className="sp-lien" onClick={() => setCoches(coches.length ? [] : affichees.map((p) => p.cle).filter((c) => !local({ cle: c })).slice(0, 12))}>
@@ -242,6 +292,7 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
                 </div>
                 <figcaption>
                   <span>En ligne depuis le {jourCourt(p.debut)}{p.jours != null ? ` · ${p.jours} j` : ""}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</span>
+                  {motCle && p.page && <b>{p.page}</b>}
                   {p.titre && <span className="sp-muted">{p.titre}</span>}
                   {l ? (
                     <span className="sp-ok">✓ téléchargée</span>

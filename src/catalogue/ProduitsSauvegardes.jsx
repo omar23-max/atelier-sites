@@ -866,7 +866,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
 
           {cand && <AvisEtVariantes c={cand} onChange={onChange} />}
 
-          <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} mesures={x.mesures} projet={x.projet || null} />
+          <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
 
           <div className="psf-carte psf-fichiers">
             {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} />}

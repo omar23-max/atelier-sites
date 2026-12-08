@@ -14,6 +14,8 @@
 // envoyé vers un projet, ou tout de suite s'il l'est déjà.
 //   GET  /api/candidats/pubs/<id>[?aussi=<id2>]      → { releve, id, telecharges, cle }
 //   POST /api/candidats/pubs/<id> { domaine }         → { releve } (1 crédit)
+//   POST /api/candidats/pubs/<id> { motCle }          → { releve } (1 crédit) : produit
+//        sans boutique (pistes du radar…) → les pubs actives qui en parlent, toutes marques.
 //   POST /api/candidats/pubs/<id>/telecharger { cles, projet } → { items }
 //   GET  /api/candidats/pubs/<id>/media/<fichier>     → le fichier
 import { existsSync, createReadStream } from "node:fs";
@@ -71,26 +73,41 @@ async function telecharges(root, id) {
 
 const cleDe = (a, i) => String(a.productid ?? a.collationID ?? "").replace(/[^a-z0-9]/gi, "").slice(0, 40).toLowerCase() || `pub${i}`;
 
-async function relever(root, id, domaine) {
+async function relever(root, id, domaine, motCle = "") {
   const key = await cleWH(root);
   if (!key) throw Object.assign(new Error("Clé WinningHunter absente : colle-la une fois dans le Canvas (bouton WH)."), { status: 400 });
-  const params = new URLSearchParams({ keyword: domaine, searchkeyword: "landingurl", sorting: "toprank", sortdirection: "asc", limit: "30", activestatus: "active" });
-  const r = await fetch(`${WH}/adlibrary?${params}`, { headers: { "X-API-Key": key, Accept: "application/json" }, signal: AbortSignal.timeout(90000) });
-  const text = await r.text();
-  let body = null;
-  try {
-    body = JSON.parse(text);
-  } catch {}
-  if (!r.ok) {
-    const msg = body?.error ?? body?.message ?? `erreur ${r.status}`;
-    throw Object.assign(new Error(r.status === 401 ? "Clé WinningHunter refusée." : r.status === 429 ? `WinningHunter : ${msg} (crédits épuisés ou trop de demandes à la minute).` : `WinningHunter : ${msg}`), { status: 502 });
+  const demander = async (params) => {
+    const r = await fetch(`${WH}/adlibrary?${params}`, { headers: { "X-API-Key": key, Accept: "application/json" }, signal: AbortSignal.timeout(90000) });
+    const text = await r.text();
+    let body = null;
+    try {
+      body = JSON.parse(text);
+    } catch {}
+    if (!r.ok) {
+      const msg = body?.error ?? body?.message ?? `erreur ${r.status}`;
+      throw Object.assign(new Error(r.status === 401 ? "Clé WinningHunter refusée." : r.status === 429 ? `WinningHunter : ${msg} (crédits épuisés ou trop de demandes à la minute).` : `WinningHunter : ${msg}`), { status: 502 });
+    }
+    return body;
+  };
+  let body;
+  let credits = 1;
+  if (motCle) body = await demander(new URLSearchParams({ keyword: motCle, sorting: "relevance", sortdirection: "desc", limit: "30", activestatus: "active" }));
+  else {
+    // WinningHunter cherche l'adresse telle qu'elle est enregistrée : certaines boutiques
+    // n'y figurent qu'avec « www. » (constaté le 2026-12-08) → 2e essai seulement si le 1er est vide.
+    const essai = (k) => demander(new URLSearchParams({ keyword: k, searchkeyword: "landingurl", sorting: "toprank", sortdirection: "asc", limit: "30", activestatus: "active" }));
+    body = await essai(domaine);
+    if (!body?.data?.length) (body = await essai(`www.${domaine}`)), (credits = 2);
   }
   const toutes = Array.isArray(body?.data) ? body.data : [];
   // La recherche porte sur l'adresse de la page : on ne garde que les pubs qui mènent vraiment à cette boutique.
-  const data = toutes.filter((a) => {
-    const d = domaineDe(a.urlStore || a.link);
-    return d === domaine || d.endsWith(`.${domaine}`);
-  });
+  // Par mot-clé : langues voulues par l'utilisateur seulement (anglais, français, italien, espagnol).
+  const data = motCle
+    ? toutes.filter((a) => !a.language || ["en", "fr", "it", "es"].includes(a.language))
+    : toutes.filter((a) => {
+        const d = domaineDe(a.urlStore || a.link);
+        return d === domaine || d.endsWith(`.${domaine}`);
+      });
   // Pubs actives : par page Facebook de la boutique (souvent une seule), additionnées.
   const pages = new Map();
   for (const a of data) {
@@ -102,19 +119,33 @@ async function relever(root, id, domaine) {
     const v = [...pages.values()].map((p) => p[k]);
     return v.length && v.every((x) => x !== null) ? v.reduce((s, x) => s + x, 0) : null;
   };
-  const p0 = data[0] ?? {};
+  // Recherche par nom de produit : une ligne par marque (pubs actives de SA page Facebook).
+  const marques = [];
+  if (motCle) {
+    for (const a of data) {
+      const k = String(a.page_id ?? a.pageName ?? "");
+      const m = marques.find((x) => x.k === k);
+      if (m) m.pubs++;
+      else marques.push({ k, nom: a.pageName ?? "", domaine: domaineDe(a.urlStore || a.link), pubs: 1, actives: nombre(a.total_active_ads_on_page) || null, m1: nombre(a.total_active_ads_on_page_growth_1m) || null });
+    }
+    marques.sort((x, y) => y.pubs - x.pubs || (y.actives ?? 0) - (x.actives ?? 0));
+  }
+  const p0 = motCle ? {} : data[0] ?? {};
   const rev = nombre(p0.productrevenue);
   const revMax = nombre(p0.productrevenue_max);
   const releve = {
     le: new Date().toISOString(),
-    domaine,
+    domaine: motCle ? "" : domaine,
+    mode: motCle ? "mot-cle" : "boutique",
+    motCle: motCle || null,
+    marques: marques.map(({ k, ...m }) => m),
     source: "WinningHunter · bibliothèque de pubs Meta (Facebook, Instagram)",
-    credits: 1,
+    credits,
     trouvees: data.length,
     ecartees: toutes.length - data.length,
     totalMarque: nombre(body?.total),
-    pages: [...pages.values()].map((p) => p.nom).filter(Boolean),
-    actives: { maintenant: somme("maintenant"), s1: somme("s1"), s2: somme("s2"), m1: somme("m1"), m3: somme("m3") },
+    pages: motCle ? [] : [...pages.values()].map((p) => p.nom).filter(Boolean),
+    actives: motCle ? {} : { maintenant: somme("maintenant"), s1: somme("s1"), s2: somme("s2"), m1: somme("m1"), m3: somme("m3") },
     visites: nombre(p0.store_traffic?.monthly_visits),
     // Champs non documentés par WinningHunter (période inconnue) : affichés avec cette réserve.
     estimation: rev && rev > 0 ? { produit: p0.shopify_productname || "", revenu: rev, revenuMax: revMax && revMax > rev ? revMax : null, depensePubs: nombre(p0.productadspend) } : null,
@@ -123,7 +154,8 @@ async function relever(root, id, domaine) {
       const video = http(a.video) ?? http(v0.video_hd_url) ?? http(v0.video_sd_url) ?? http(a.facebook_video_url);
       return {
         cle: cleDe(a, i),
-        rang: nombre(a.ad_rank),
+        // Par mot-clé, le rang WinningHunter est celui de la pub DANS sa marque : on garde l'ordre de la recherche.
+        rang: motCle ? i + 1 : nombre(a.ad_rank),
         debut: a.started ?? null,
         jours: nombre(a.daysrunning),
         active: String(a.active) === "true",
@@ -140,6 +172,8 @@ async function relever(root, id, domaine) {
       };
     }),
   };
+  // Rien trouvé : le relevé précédent (s'il existe) reste celui de la fiche.
+  if (!releve.trouvees) return releve;
   const d = dossier(root, id);
   await mkdir(d, { recursive: true });
   const f = join(d, `releve-${releve.le.replace(/[:.]/g, "-").slice(0, 19)}.json`);
@@ -219,7 +253,7 @@ export async function resumesPubs(root) {
   for (const id of await readdir(base)) {
     if (!ID.test(id) || !existsSync(dossier(root, id))) continue;
     const r = await dernierReleve(root, id);
-    if (r) out[id] = { le: r.le, actives: r.actives?.maintenant ?? null, trouvees: r.trouvees ?? 0 };
+    if (r) out[id] = { le: r.le, actives: r.actives?.maintenant ?? null, trouvees: r.trouvees ?? 0, mode: r.mode ?? "boutique" };
   }
   return out;
 }
@@ -263,12 +297,13 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
       return json(res, 200, await telecharger(root, id, cles, String(b.projet ?? "")));
     }
     if (parts[3]) return json(res, 404, { error: "Route inconnue." });
-    const domaine = domaineDe(b.domaine);
-    if (!DOMAINE.test(domaine) || /myshopify\.com$/.test(domaine)) return json(res, 400, { error: "Écris l'adresse de la boutique (ex. mindlyplay.com)." });
+    const motCle = String(b.motCle ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const domaine = motCle ? "" : domaineDe(b.domaine);
+    if (motCle ? motCle.length < 3 : !DOMAINE.test(domaine) || /myshopify\.com$/.test(domaine)) return json(res, 400, { error: motCle ? "Écris le nom du produit (3 lettres au moins)." : "Écris l'adresse de la boutique (ex. mindlyplay.com)." });
     if (enCours.has(id)) return json(res, 409, { error: "Un relevé est déjà en cours pour ce produit." });
     enCours.add(id);
     try {
-      return json(res, 200, { releve: await relever(root, id, domaine), id });
+      return json(res, 200, { releve: await relever(root, id, domaine, motCle), id });
     } finally {
       enCours.delete(id);
     }
