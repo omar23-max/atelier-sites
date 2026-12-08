@@ -66,6 +66,23 @@ async function dernierReleve(root, id) {
   }
 }
 
+// Dernier relevé de chaque sorte (2026-12-08) : la boutique et la recherche par nom
+// (toutes marques) sont gardées côte à côte, l'une ne cache plus l'autre.
+async function derniersParMode(root, id) {
+  const d = dossier(root, id);
+  const out = { boutique: null, "mot-cle": null };
+  if (!existsSync(d)) return out;
+  for (const f of (await readdir(d)).filter((x) => RELEVE.test(x)).sort().reverse()) {
+    if (out.boutique && out["mot-cle"]) break;
+    try {
+      const r = JSON.parse(await readFile(join(d, f), "utf8"));
+      const m = r.mode === "mot-cle" ? "mot-cle" : "boutique";
+      if (!out[m] && r.trouvees) out[m] = r;
+    } catch {}
+  }
+  return out;
+}
+
 async function telecharges(root, id) {
   const d = dossierMedias(root, id);
   return existsSync(d) ? (await readdir(d)).filter((f) => MEDIA.test(f)).sort() : [];
@@ -217,9 +234,10 @@ export async function copierPubsVersProjet(root, projet, ids) {
 }
 
 async function telecharger(root, id, cles, projet) {
-  const r = await dernierReleve(root, id);
-  if (!r) throw Object.assign(new Error("Fais d'abord un relevé des pubs."), { status: 400 });
-  const voulues = r.pubs.filter((p) => cles.includes(p.cle)).slice(0, 12);
+  const m = await derniersParMode(root, id);
+  const pubs = [...(m.boutique?.pubs ?? []), ...(m["mot-cle"]?.pubs ?? [])];
+  if (!pubs.length) throw Object.assign(new Error("Fais d'abord un relevé des pubs."), { status: 400 });
+  const voulues = pubs.filter((p, i) => cles.includes(p.cle) && pubs.findIndex((q) => q.cle === p.cle) === i).slice(0, 12);
   const d = dossierMedias(root, id);
   await mkdir(d, { recursive: true });
   const deja = await telecharges(root, id);
@@ -286,7 +304,15 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     let ou = id;
     // Fiche « Produits à lancer » : relevé fait depuis la grille, s'il n'y en a pas ici.
     if (!releve && ID.test(aussi ?? "")) (releve = await dernierReleve(root, aussi)), (ou = releve ? aussi : id);
-    return json(res, 200, { releve, id: ou, telecharges: await telecharges(root, ou), cle: Boolean(await cleWH(root)), enCours: enCours.has(id) });
+    // Les deux sortes de relevé, chacune avec le produit où elle est rangée (fiche ou grille).
+    const ici = await derniersParMode(root, id);
+    const la = ID.test(aussi ?? "") ? await derniersParMode(root, aussi) : { boutique: null, "mot-cle": null };
+    const releves = {};
+    for (const mode of ["boutique", "mot-cle"]) {
+      const quel = ici[mode] ? id : la[mode] ? aussi : null;
+      releves[mode] = quel ? { releve: ici[mode] ?? la[mode], id: quel, telecharges: await telecharges(root, quel) } : null;
+    }
+    return json(res, 200, { releve, releves, id: ou, telecharges: await telecharges(root, ou), cle: Boolean(await cleWH(root)), enCours: enCours.has(id) });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};

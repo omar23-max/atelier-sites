@@ -17,6 +17,8 @@ const NIVEAU = { winning: "Gagnante", established: "Gagnante", scaling: "En mont
 const niveau = (s) => NIVEAU[String(s ?? "").toLowerCase()] ?? "";
 const mesure = (mesures, nom) => (mesures ?? []).find(([k]) => k === nom)?.[1] ?? null;
 
+// Nom proposé pour la recherche : sans ™ ® ni ce qui suit un tiret ou une barre (un nom long trouve moins).
+const nomCourt = (t) => String(t ?? "").replace(/[™®©]/g, "").split(/\s[-–—|·:]\s/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
 const estDomaine = (t) => /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,24}(\/\S*)?$/i.test(String(t ?? "").trim());
 
 export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null }) {
@@ -27,6 +29,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const [occupe, setOccupe] = useState(false);
   const [coches, setCoches] = useState([]);
   const [toutes, setToutes] = useState(false);
+  // Deux onglets (2026-12-08) : « La boutique » (relevé de son adresse) et
+  // « Toutes les marques » (recherche par nom, marques à cocher). Les deux relevés sont gardés.
+  const [vue, setVue] = useState(null);
   // Recherche par nom (2026-12-08) : marques cochées = tous les chiffres et les pubs portent sur elles seules.
   const cleMarques = `atl-sp-marques-${aussi || id}`;
   const [filtre, setFiltreBrut] = useState(() => {
@@ -47,15 +52,29 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       .then((r) => r.json())
       .then((e) => {
         setEtat(e);
-        setDomaine((d) => d || e.releve?.motCle || e.releve?.domaine || domaineDe(lien) || String(nom ?? "").trim());
+        setVue((v) => {
+          const choix = v ?? e.releve?.mode ?? (domaineDe(lien) ? "boutique" : "mot-cle");
+          setDomaine((d) => d || valeurPour(choix, e));
+          return choix;
+        });
       })
       .catch(() => setEtat({ releve: null, telecharges: [] }));
+  const valeurPour = (mode, e = etat) => (mode === "boutique" ? e?.releves?.boutique?.releve?.domaine || domaineDe(lien) : e?.releves?.["mot-cle"]?.releve?.motCle || nomCourt(nom));
   useEffect(() => {
     setEtat(null);
+    setVue(null);
     setCoches([]);
     setDomaine("");
     charger();
   }, [id, aussi]);
+  function changerVue(mode) {
+    if (mode === vue) return;
+    setVue(mode);
+    setDomaine(valeurPour(mode));
+    setCoches([]);
+    setToutes(false);
+    setMsg(null);
+  }
 
   async function relever(valeur = domaine) {
     const boutique = estDomaine(valeur);
@@ -67,6 +86,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       if (r.error) return setMsg(`⚠ ${r.error}`);
       setMsg(r.releve.trouvees ? null : boutique ? `Aucune pub active trouvée pour ${r.releve.domaine} chez WinningHunter (${r.releve.credits} crédit${r.releve.credits > 1 ? "s" : ""}). Ce qui était affiché avant est gardé.` : "Aucune pub active trouvée pour ce nom. Essaie le nom du produit en anglais, plus court (ex. « neck pillow »). Ce qui était affiché avant est gardé.");
       setCoches([]);
+      if (r.releve.trouvees) setVue(boutique ? "boutique" : "mot-cle");
       await charger();
       onReleve?.();
     } catch {
@@ -79,7 +99,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
     setOccupe(true);
     setMsgTel(`Téléchargement de ${coches.length} pub(s)…`);
     try {
-      const r = await fetch(`/api/candidats/pubs/${etat.id}/telecharger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: coches, projet }) }).then((x) => x.json());
+      const r = await fetch(`/api/candidats/pubs/${entree?.id ?? id}/telecharger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: coches, projet }) }).then((x) => x.json());
       if (r.error) return setMsgTel(`⚠ ${r.error}`);
       const ko = r.items.filter((i) => !i.ok);
       setMsgTel(`${r.items.length - ko.length} pub(s) rangée(s) dans les fichiers du produit${r.projet ? ` et dans la médiathèque du projet « ${r.projet} »` : ""}.${ko.length ? ` ${ko.length} n'a pas pu être téléchargée (${ko[0].error}).` : ""}`);
@@ -93,12 +113,13 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   }
 
   if (!etat) return <section className="sp"><p className="sp-muted">Lecture des statistiques des pubs…</p></section>;
-  const r = etat.releve;
-  const fichiers = etat.telecharges ?? [];
+  const entree = etat.releves?.[vue] ?? null;
+  const r = entree?.releve ?? null;
+  const fichiers = entree?.telecharges ?? [];
   const local = (p) => {
     const v = fichiers.find((f) => f.startsWith(`wh-${p.cle}.`) && /\.(mp4|webm|mov)$/.test(f));
     const im = fichiers.find((f) => f.startsWith(`wh-${p.cle}.`) && /\.(jpg|png|webp|gif)$/.test(f));
-    const url = (f) => (f ? `/api/candidats/pubs/${etat.id}/media/${f}` : null);
+    const url = (f) => (f ? `/api/candidats/pubs/${entree.id}/media/${f}` : null);
     return v || im ? { video: url(v), image: url(im) } : null;
   };
   const venteWL = mesure(mesures, "Ventes estimées (30 j)");
@@ -113,11 +134,27 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             ? `Recherche WinningHunter du ${jour(r.le)} · « ${r.motCle} » · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} de ${r.marques?.length ?? 0} marque${(r.marques?.length ?? 0) > 1 ? "s" : ""}. Les chiffres sont ceux de ce jour-là.`
             : r
             ? `Relevé WinningHunter du ${jour(r.le)} · ${r.domaine} · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} relevée${r.trouvees > 1 ? "s" : ""} (les mieux classées par WinningHunter). Les chiffres sont ceux de ce jour-là.`
-            : "Pas encore de relevé pour ce produit. Avec l'adresse d'une boutique, le relevé lit ses 30 meilleures pubs actives (Facebook et Instagram). Sans boutique, écris le nom du produit (en anglais, c'est mieux) : il lit les 30 pubs actives qui en parlent, toutes marques confondues. 1 crédit dans les deux cas."}
+            : vue === "boutique"
+            ? "Pas encore de relevé de la boutique. Le relevé lit ses 30 meilleures pubs actives (Facebook et Instagram) et coûte 1 crédit."
+            : "Pas encore de recherche par nom. Écris le nom du produit (en anglais, c'est mieux) : la recherche lit les 30 pubs actives qui en parlent, toutes marques confondues, et tu pourras cocher les marques à garder. 1 crédit."}
         </p>
       </div>
+      <div className="sp-onglets" role="tablist" aria-label="Sorte de relevé">
+        {[
+          ["boutique", "🏬 La boutique"],
+          ["mot-cle", "🔎 Toutes les marques"],
+        ].map(([mode, lab]) => {
+          const e = etat.releves?.[mode];
+          return (
+            <button key={mode} type="button" role="tab" aria-selected={vue === mode} className={`sp-onglet${vue === mode ? " is-on" : ""}`} onClick={() => changerVue(mode)}>
+              {lab}
+              <small>{e ? `relevé du ${jourCourt(e.releve.le)}` : "pas encore relevé"}</small>
+            </button>
+          );
+        })}
+      </div>
       <div className="sp-releve">
-        <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder="boutique (ex. mindlyplay.com) ou nom du produit" aria-label="Adresse de la boutique ou nom du produit" />
+        <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder={vue === "boutique" ? "adresse de la boutique (ex. mindlyplay.com)" : "nom du produit, en anglais (ex. neck pillow)"} aria-label={vue === "boutique" ? "Adresse de la boutique" : "Nom du produit"} />
         <button type="button" className="sp-btn" disabled={occupe || domaine.trim().length < 3 || !etat.cle} onClick={() => relever()}>
           {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "↻ Mettre à jour (1 crédit)" : "📊 Relever la boutique (1 crédit)") : r?.motCle === domaine.trim() ? "↻ Refaire la recherche (1 crédit)" : "🔎 Chercher les pubs de ce produit (1 crédit)"}
         </button>
