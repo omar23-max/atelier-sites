@@ -5944,3 +5944,15 @@ html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai.is-full .rp-tel__page::-w
 /* Titres « Avis des agents » et « Fichiers des agents » : même format que Variantes suggérées (2026-12-08) */
 .rg__avislist > b:first-child, .rg__rapports > b:first-child { display: block; font-size: 21px; text-align: center; margin: 4px 0 2px; }
 .rg__avislist > b:first-child + .cat-muted { display: block; text-align: center; margin-bottom: 6px; }
+
+/* Cartes des dossiers de produits compactes (2026-12-08) : chaque information à sa
+   hauteur naturelle (plus de grands vides), pastilles petites, chiffres repliés. */
+.ps__corps { align-content: start; }
+.ps__etiquettes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ps__etiquettes .rep-val { margin-top: 0; }
+.ps__verdict b { font-weight: 600; }
+.ps__chiffres { display: grid; gap: 2px; }
+.ps__mesures.is-replie { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ps__plus { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: #3b2fc0; cursor: pointer; }
+.ps__plus:hover { text-decoration: underline; }
+.ps__retirer { margin-top: 2px; }

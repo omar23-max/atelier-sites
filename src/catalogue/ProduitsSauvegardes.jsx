@@ -981,6 +981,7 @@ function FichiersJoints({ id }) {
 
 function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, onOuvrir }) {
   const [notes, setNotes] = useState(x.notes ?? "");
+  const [chiffres, setChiffres] = useState(false);
   const lien = lienWeb(x.lien || x.boutique);
   return (
     <article className={`ps__carte${coche ? " is-coche" : ""}`}>
@@ -996,21 +997,34 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
         <button type="button" className="ps__nom" title="Ouvrir la fiche" onClick={onOuvrir}>
           {x.nom}
         </button>
-        {x.recherche ? <small className="ps__arech">📄 recherche détaillée</small> : null}
-        <ReperValidation v={validation} />
+        {(validation || x.recherche) && (
+          <span className="ps__etiquettes">
+            <ReperValidation v={validation} />
+            {x.recherche ? <small className="ps__arech">📄 recherche détaillée</small> : null}
+          </span>
+        )}
+        {x.verdict && <p className="ps__verdict">Verdict : <b>{x.verdict}</b></p>}
         <p className="ps__meta">
           <span className={`ps__src is-${x.source?.type ?? "autre"}`}>{SOURCES[x.source?.type] ?? "Autre"}</span>
           {x.source?.agent ? <span className="cat-muted"> {x.source.agent}</span> : null}
           <span className="cat-muted" title={(x.mesures ?? []).some(([k]) => /^Repéré par/i.test(k)) ? "Date où Whitelabeler a repéré le produit" : "Date où la fiche a été rangée ici"}> · {date(dateProduit(x))}</span>
         </p>
-        {x.verdict && <p className="ps__verdict">Verdict : {x.verdict}</p>}
+        {x.prix && <p className="ps__meta">Prix : {x.prix}</p>}
         {lien && (
           <a className="ps__lien" href={lien} target="_blank" rel="noreferrer noopener">
             {(x.boutique || x.lien).replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)} ↗
           </a>
         )}
-        {x.prix && <p className="ps__meta">Prix : {x.prix}</p>}
-        {x.mesures?.length > 0 && <p className="ps__mesures">{x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}</p>}
+        {x.mesures?.length > 0 && (
+          <div className="ps__chiffres">
+            <p className={`ps__mesures${chiffres ? "" : " is-replie"}`}>{x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}</p>
+            {x.mesures.length > 3 && (
+              <button type="button" className="ps__plus" onClick={() => setChiffres(!chiffres)}>
+                {chiffres ? "voir moins" : "voir plus"}
+              </button>
+            )}
+          </div>
+        )}
         <textarea className="ps__notes" rows={2} value={notes} placeholder="Tes notes (idée, fournisseur, prix visé…)" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes })} />
         <button
           type="button"
