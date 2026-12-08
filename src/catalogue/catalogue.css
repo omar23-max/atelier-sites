@@ -5456,3 +5456,404 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 .cat-fdv__item > a { display: block; }
 .cat-fdv__analyse > div { max-height: 260px; }
 .cat-fdv__item .cat-fdv__info > b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== Refonte Projet, lot 1 : habillage (2026-12-07) =====
+   Palette et typographie de la maquette retenue : crème, blanc, anthracite,
+   terre cuite ; titres à empattements, textes et contrôles en sans-serif.
+   Seulement dans un projet ouvert. ?v=ancien pour revenir à l'ancien. */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) {
+  --cat-bg: #f5f3ee;
+  --cat-card: #fff;
+  --cat-text: #292c25;
+  --cat-muted: #62665b;
+  --cat-line: #dedfd5;
+  --cat-black: #292c25;
+  --cat-navy: #a94c31;
+  --cat-blue: #a94c31;
+  --cat-blue-bg: #f6e8df;
+  --cat-green: #276248;
+  --cat-green-bg: #eaf3ed;
+  --cat-amber: #805112;
+  --cat-amber-bg: #fff3d9;
+  --rp-tint: #f6e8df;
+  background: #f5f3ee;
+}
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main {
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #292c25;
+  letter-spacing: 0;
+}
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main h1, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main h1.cat-project-name {
+  font: 400 32px/1.18 Georgia, "Times New Roman", serif;
+  letter-spacing: -0.5px;
+  color: #292c25;
+}
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main h2 { font: 400 22px/1.3 Georgia, "Times New Roman", serif; letter-spacing: -0.2px; color: #292c25; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main h3 { font-size: 17px; font-weight: 600; letter-spacing: 0; color: #292c25; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main h4, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main h4.cat-fd__sub { font-size: 15px; font-weight: 600; color: #292c25; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-lead, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-project-product { font-size: 15px; color: #62665b; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main a, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-link { color: #a94c31; font-size: 14px; text-underline-offset: 3px; }
+/* Libellés : plus de petites majuscules en chasse fixe, un libellé lisible */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main label { font-size: 14px; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main label > span:first-child:not([class]),
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-fd__label {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #62665b;
+}
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-muted, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-fd__hint, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-brief__auto { font-size: 14px; color: #62665b; }
+/* Champs : plus hauts, plus lisibles */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main select,
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main textarea {
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #292c25;
+  background: #fff;
+  border: 1px solid #c9cbbf;
+  border-radius: 8px;
+}
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main select { min-height: 40px; padding: 8px 11px; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main textarea { padding: 10px 12px; min-height: 96px; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main input:focus-visible, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main select:focus-visible, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main textarea:focus-visible,
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main button:focus-visible { outline: 3px solid #a94c31; outline-offset: 2px; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main input[type=checkbox], html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main input[type=radio] { accent-color: #a94c31; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main input:read-only:not([type=checkbox]):not([type=radio]), html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main textarea:read-only { background: #f1f0eb; color: #62665b; }
+/* Cartes et panneaux */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-panel, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-card {
+  background: #fff;
+  border: 1px solid #dedfd5;
+  border-radius: 12px;
+  box-shadow: none;
+}
+/* Boutons : principal terre cuite, secondaire blanc bordé */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-btn {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 9px;
+  border-color: #a94c31;
+  background: #a94c31;
+  color: #fff;
+}
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-btn:hover:not(:disabled) { background: #8f3f28; border-color: #8f3f28; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-btn--ghost { border-color: #dedfd5; background: #fff; color: #292c25; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-btn--ghost:hover:not(:disabled) { background: #f5f3ee; border-color: #bdbfb1; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-btn--danger { border-color: #efc6c2; background: #fff; color: #b42318; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-btn--danger:hover:not(:disabled) { background: #fef3f2; border-color: #e3a29b; }
+/* Pastilles : texte normal, coins doux */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-badge {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+/* Grands chiffres : plus de chasse fixe bleu marine */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-stats strong { font-family: Georgia, serif; font-weight: 400; color: #292c25; }
+/* Onglets */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-tabs button { font-size: 15px; border-radius: 7px; color: #62665b; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-tabs button.is-active, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-main .cat-tabs button[aria-selected=true] { background: #e8e5dc; color: #292c25; font-weight: 600; }
+/* Menu des phases : anthracite pour la phase en cours, gris chauds alternés */
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__phases.is-rail { background: #f5f3ee; border-bottom-color: #dedfd5; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__rail, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__seg { border-color: #292c25; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph { border-left-color: #292c25; color: #292c25; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph b { font-family: Georgia, serif; font-weight: 400; font-size: 16px; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph span, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__phaseTitle span { font-family: inherit; background: #f6e8df; color: #a94c31; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph em, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph small { color: #62665b; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph:nth-child(odd):not(.is-current), html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__seg:nth-child(odd) { background: #fbfaf6; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph:nth-child(even):not(.is-current), html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__seg:nth-child(even) { background: #ecebe4; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph:hover:not(.is-current) { background: #f6e8df; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph.is-current { background: #292c25; color: #fff; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph.is-current em, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph.is-current small { color: rgba(255,255,255,.75); }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__ph.is-current span { background: rgba(255,255,255,.15); color: #fff; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__item b, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__item strong { font-size: 14px; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__item small, html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__item em { font-size: 12.5px; color: #62665b; }
+html.atl-skin .cat:is(:has(.cat-menu__phases), :has(.rp-shell)) .cat-menu__fd { font-family: inherit; font-size: 13px; letter-spacing: 0; text-transform: none; color: #62665b; }
+
+/* ===== Refonte Projet, lot 2 : menu à gauche (2026-12-07) ===== */
+.rp-plain { display: contents; }
+html.atl-skin .cat:has(.rp-shell) .rp-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col { min-width: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-side { position: sticky; top: 76px; max-height: calc(100vh - 90px); overflow: auto; padding: 14px 10px; background: #fff; border: 1px solid #dedfd5; border-radius: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navgroup { margin-bottom: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navgroup__titre { margin: 0 10px 4px; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: transparent; text-align: left; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 14.5px; line-height: 1.3; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton:hover { background: #eeece5; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton[aria-current=page] { background: #f6e8df; color: #a94c31; font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton i { font-style: normal; font-size: 12px; color: #9a9d90; flex: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton.is-done i { color: #276248; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton.is-doing i { color: #805112; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton.is-next:not([aria-current=page]) { box-shadow: inset 2px 0 0 #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-side__outils { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid #dedfd5; }
+html.atl-skin .cat:has(.rp-shell) .rp-outil { border: 1px solid #dedfd5; background: #fbfaf6; border-radius: 8px; padding: 7px 10px; text-align: left; font: inherit; font-size: 14px; cursor: pointer; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-outil:hover { border-color: #bdbfb1; background: #f5f3ee; }
+/* Les Fondations gardent leur propre en-tête, sans l'ancien rappel du menu */
+html.atl-skin .cat:has(.rp-shell) .rp-col .cat-fd-entete { margin-top: 0; }
+/* Onglets (Pages & textes, Décisions IA) */
+html.atl-skin .cat:has(.rp-shell) .rp-onglets { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 18px; padding: 4px; background: #ecebe4; border-radius: 10px; width: fit-content; }
+html.atl-skin .cat:has(.rp-shell) .rp-onglets button { border: 0; background: transparent; border-radius: 7px; padding: 7px 14px; font: inherit; font-size: 14.5px; color: #62665b; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-onglets button.is-active { background: #fff; color: #292c25; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+html.atl-skin .cat:has(.rp-shell) .rp-compte { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; border-radius: 6px; background: #e3e1d8; font-size: 12.5px; text-align: center; }
+/* Vue d'ensemble */
+html.atl-skin .cat:has(.rp-shell) .rp-resume > h2, html.atl-skin .cat:has(.rp-shell) .rp-decisions > h2 { margin: 0 0 4px; }
+html.atl-skin .cat:has(.rp-shell) .rp-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-chiffres > div { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+html.atl-skin .cat:has(.rp-shell) .rp-chiffres strong { font: 400 26px/1.2 Georgia, serif; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-chiffres .rp-chiffres__mot { font-size: 19px; }
+html.atl-skin .cat:has(.rp-shell) .rp-chiffres span { font-size: 13.5px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-prochaine { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; border-left: 3px solid #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-prochaine b { font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-prochaine .cat-btn { margin-left: auto; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__groupes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__groupes h3 { margin: 0 0 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__liste button { display: grid; grid-template-columns: 20px auto 1fr; gap: 8px; align-items: baseline; width: 100%; border: 0; background: transparent; padding: 7px 6px; border-radius: 8px; text-align: left; font: inherit; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__liste button:hover { background: #f5f3ee; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__liste i { font-style: normal; color: #9a9d90; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__liste .is-done i { color: #276248; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__liste .is-doing i { color: #805112; }
+html.atl-skin .cat:has(.rp-shell) .rp-resume__liste span { font-size: 13.5px; color: #62665b; }
+/* Décisions IA */
+html.atl-skin .cat:has(.rp-shell) .rp-decisions__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+html.atl-skin .cat:has(.rp-shell) .rp-decisions__tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-decisions__tete .cat-btn { margin-left: auto; }
+html.atl-skin .cat:has(.rp-shell) .rp-decisions__texte { margin: 0; white-space: pre-wrap; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etat.is-proposé { background: #fff3d9; color: #805112; }
+html.atl-skin .cat:has(.rp-shell) .rp-etat.is-prérempli { background: #f6e8df; color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-etat.is-accepté { background: #eaf3ed; color: #276248; }
+html.atl-skin .cat:has(.rp-shell) .rp-etat.is-rejeté { background: #f1f0eb; color: #62665b; }
+/* Fenêtre (Dépenses IA) */
+html.atl-skin .rp-fenetre { max-width: 860px; width: calc(100vw - 40px); }
+html.atl-skin .rp-fenetre__tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+html.atl-skin .rp-fenetre__tete h2 { font: 400 22px/1.3 Georgia, serif; margin: 0; }
+@media (max-width: 1000px) { html.atl-skin .cat:has(.rp-shell) .rp-shell { grid-template-columns: 1fr; } html.atl-skin .cat:has(.rp-shell) .rp-side { position: static; max-height: none; } }
+
+/* ===== Refonte Projet, lot 2 bis : conforme au modèle (2026-12-07) =====
+   Pleine largeur, menu en colonne collée à gauche, bande fine du projet,
+   titre de l'étape en grand, barre Préparer → Relire → Décider. */
+html.atl-skin .cat:has(.rp-shell) .cat-layout, html.atl-skin .cat:has(.rp-shell) .cat-layout.cat-layout--plein { max-width: none; padding: 0; gap: 0; margin: 0; }
+html.atl-skin .cat:has(.rp-shell) .cat-main { padding: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande { display: flex; align-items: center; gap: 14px; padding: 10px 28px; background: #faf9f5; border-bottom: 1px solid #dedfd5; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__retour { border: 1px solid #dedfd5; background: #fff; border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 16px; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__nom { font-size: 15.5px; font-weight: 600; color: #292c25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__outils { margin-left: auto; display: flex; gap: 10px; flex: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__outils .cat-btn { font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-shell { grid-template-columns: 240px minmax(0, 1fr); gap: 0; margin: 0; align-items: stretch; }
+html.atl-skin .cat:has(.rp-shell) .rp-side { position: sticky; top: 64px; align-self: start; height: calc(100vh - 64px); max-height: none; overflow: auto; background: #f5f3ee; border: 0; border-right: 1px solid #dedfd5; border-radius: 0; padding: 26px 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navgroup { margin-bottom: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navgroup__titre { margin: 0 12px 8px; font-size: 14px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton { font-size: 16px; padding: 7px 12px; margin-bottom: 1px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton[aria-current=page] { background: #f6e8df; color: #a94c31; font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton .rp-count { font-style: normal; font-size: 13px; font-weight: 500; color: #292c25; background: #e8e7df; border-radius: 6px; padding: 0 7px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col { padding: 26px 32px 30px; }
+html.atl-skin .cat:has(.rp-shell) .rp-titre { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-crumb { margin: 0 0 6px; font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-titre h1 { margin: 0; font: 400 38px/1.15 Georgia, "Times New Roman", serif; letter-spacing: -0.6px; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge { flex: none; margin-top: 30px; font-size: 15px; font-weight: 500; padding: 4px 10px; border-radius: 6px; background: #eeede7; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge.is-demandée, html.atl-skin .cat:has(.rp-shell) .rp-fdbadge.is-modifiée { background: #fff3d9; color: #805112; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge.is-validée { background: #eaf3ed; color: #276248; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages { margin-bottom: 20px; padding: 16px 18px; background: #fff; border: 1px solid #dedfd5; border-radius: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages > .cat-link { display: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages h1.cat-project-name { font-size: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-reglages .cat-lead { margin-bottom: 0; }
+/* Barre de l'IA */
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px 16px; padding: 18px 20px; background: #fff; border: 1px solid #dedfd5; border-radius: 12px; margin: 0 0 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__etape { font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia .cat-btn { font-size: 15px; padding: 9px 14px; min-height: 0; white-space: normal; text-align: left; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia .cat-btn.is-on { box-shadow: 0 0 0 3px #f6e8df; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia > p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau { margin-bottom: 22px; }
+/* Dans la barre, les encadrés s'ouvrent en grand, sans petite zone qui défile */
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__boite { height: auto !important; max-height: none !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__boite > .cat-fd__boite-g, html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__boite > .cat-fd__boite-d { max-height: none; overflow: visible; }
+/* Fichiers du projet */
+html.atl-skin .rp-fichiers { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .rp-fichiers li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+html.atl-skin .rp-fenetre { max-height: calc(100vh - 60px); overflow: auto; }
+
+/* ===== Refonte Projet, lot 3 : Vue d'ensemble et Décisions IA (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-resume { display: flex; flex-direction: column; gap: 22px; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte { padding: 26px 28px; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte > h2 { margin: 0 0 14px; font: 400 25px/1.3 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte > p { font-size: 16.5px; margin: 0 0 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid #ecebe4; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte > h2 + .rp-ligne { border-top: 0; padding-top: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne > div { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne b { font-size: 17px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne .cat-btn { font-size: 16px; padding: 10px 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-attente, html.atl-skin .cat:has(.rp-shell) .rp-dec .rp-etat.is-proposé { background: #fff3d9; color: #805112; font-size: 15px; padding: 4px 9px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 button { display: flex; flex-direction: column; gap: 8px; text-align: left; border: 0; border-top: 2px solid #dccbb8; background: transparent; padding: 16px 0 6px; font: inherit; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 button:hover { border-top-color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 b { font-size: 16.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 small { color: #62665b; font-size: 13.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-lancer { display: flex; gap: 12px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-lancer .cat-btn { font-size: 16px; padding: 11px 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-side__pied { margin: 18px 12px 0; padding-top: 18px; border-top: 1px solid #dedfd5; font-size: 14.5px; line-height: 1.7; color: #62665b; }
+/* Décisions IA */
+html.atl-skin .cat:has(.rp-shell) .rp-decisions { display: flex; flex-direction: column; gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec { display: flex; flex-direction: column; gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre label { display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre label > span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__filtre select { font-size: 17px; min-width: 150px; min-height: 50px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__total { align-self: center; margin-top: 26px; background: #ecebe4; color: #4b4f45; font-weight: 600; font-size: 15px; padding: 5px 9px; border-radius: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__carte { padding: 26px 28px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__carte h3 { margin: 0 0 12px; font: 400 23px/1.3 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__meta .cat-muted { font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__texte { margin: 16px 0 18px; font-size: 17px; white-space: pre-wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__details { border-top: 1px solid #dedfd5; padding-top: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__details summary { cursor: pointer; font-size: 16px; font-weight: 500; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__details[open] summary { margin-bottom: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__edit { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__edit label { display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__btns { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec__btns .cat-btn { font-size: 16px; padding: 11px 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-decisions .cat-fd__bar { margin-top: 6px; }
+@media (max-width: 1100px) { html.atl-skin .cat:has(.rp-shell) .rp-etapes4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+html.atl-skin .cat:has(.rp-shell) .rp-resume + .rp-reglages { margin-top: 22px; }
+
+/* ===== Refonte Projet, lot 3 : onglets dans Dossier produit et Offre (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="produit"] [data-og]:not([data-og="produit"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="client"] [data-og]:not([data-og="client"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="probleme"] [data-og]:not([data-og="probleme"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="dossier"] [data-og]:not([data-og="dossier"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="concurrents"] [data-og]:not([data-og="concurrents"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="marge"] [data-og]:not([data-og="marge"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="offre"] [data-og]:not([data-og="offre"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="vente"] [data-og]:not([data-og="vente"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="mecanismes"] [data-og]:not([data-og="mecanismes"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="message"] [data-og]:not([data-og="message"]) { display: none !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets { display: flex; gap: 6px; flex-wrap: wrap; margin: 22px 0 22px; padding-bottom: 12px; border-bottom: 1px solid #dedfd5; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets button { border: 0; background: transparent; border-radius: 8px; padding: 9px 14px; font: inherit; font-size: 17px; color: #62665b; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets button:hover { color: #292c25; background: #efede6; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets button.is-active { background: #e8e5dc; color: #292c25; font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fd__step > [data-og] + [data-og] { margin-top: 18px; }
+
+/* ===== Refonte Projet, lot 3 : Exports et Médias (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-exports { display: flex; flex-direction: column; gap: 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-info { margin: 0; background: #ecebe4; border-radius: 10px; padding: 16px 18px; font-size: 16px; color: #3f433a; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne small { font-size: 13px; color: #9a9d90; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne a.cat-btn { text-decoration: none; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt { padding: 0; border: 0; background: transparent; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important; gap: 22px !important; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__item { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 12px; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__item.is-on { border-color: #a94c31; box-shadow: 0 0 0 2px #f6e8df; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__thumb { width: 100%; aspect-ratio: 1 / 1; height: auto !important; border-radius: 8px; overflow: hidden; background: #f1f0eb; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__thumb img, html.atl-skin .cat:has(.rp-shell) .cat-mt__thumb video { width: 100%; height: 100%; object-fit: cover; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__choix { font-size: 14px; padding: 3px 8px; border-radius: 6px; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__tabs > button { min-height: 58px; font-size: 17px; border-radius: 8px; }
+html.atl-skin .cat:has(.rp-shell) .cat-mt__tabs > button.is-on { background: #f6e8df; border-color: #a94c31; color: #292c25; }
+
+/* ===== Refonte Projet, lot 3 : Angles (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="angles"] [data-og]:not([data-og="angles"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="brief"] [data-og]:not([data-og="brief"]) { display: none !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 22px; align-items: start; margin-top: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 80px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste button { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: left; background: #fff; border: 1px solid #dedfd5; border-radius: 10px; padding: 14px 16px; font: inherit; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste button:hover { border-color: #bdbfb1; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste button.is-on { background: #f6e8df; border-color: #d9a48f; color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste span { font-size: 14px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste b { font-size: 16px; font-weight: 600; line-height: 1.35; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__liste .is-off b { font-weight: 500; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche { padding: 26px 28px; display: flex; flex-direction: column; gap: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche h2 { margin: 0; font: 400 28px/1.25 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche .cat-angle__field { display: flex; flex-direction: column; gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche .cat-angle__field > span { color: #62665b; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche input, html.atl-skin .cat:has(.rp-shell) .rp-angles__fiche textarea { font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__choix { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__choix label { display: flex; align-items: center; gap: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__details { border-top: 1px solid #dedfd5; padding-top: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__details summary { cursor: pointer; font-weight: 500; font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__details p { margin: 8px 0 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-angles__ouvrir { align-self: flex-start; text-decoration: none; }
+html.atl-skin .cat:has(.rp-shell) .cat-angles__bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #ecebe4; border-radius: 10px; padding: 12px 16px; }
+html.atl-skin .cat:has(.rp-shell) .cat-angles__bar .cat-btn { margin-left: auto; }
+@media (max-width: 1100px) { html.atl-skin .cat:has(.rp-shell) .rp-angles { grid-template-columns: 1fr; } html.atl-skin .cat:has(.rp-shell) .rp-angles__liste { position: static; } }
+
+/* ===== Refonte Projet, lot 4 : espace Pages & textes (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-espace { display: flex; flex-direction: column; gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__fil { font-size: 15px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__fil .cat-link { font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete > div { flex: 1; min-width: 300px; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete h2, html.atl-skin .cat:has(.rp-shell) .rp-espace__titre { margin: 0; font: 400 30px/1.25 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__titre { margin-top: 12px; font-size: 25px; }
+html.atl-skin .cat:has(.rp-shell) .rp-familles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 20px; text-align: center; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille h3 { margin: 4px 0 0; font: 400 22px/1.3 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .cat-btn { font-size: 15px; padding: 9px 16px; text-decoration: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille__btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-compte { font-size: 13px; padding: 2px 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel { display: flex; align-items: center; justify-content: center; width: 170px; height: 300px; border: 6px solid #292c25; border-radius: 26px; background: #f1f0eb; overflow: hidden; color: #62665b; font-size: 14px; padding: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel > span { padding: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel.is-full { display: block; overflow-y: auto; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel.is-full img { height: auto; object-fit: initial; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue { display: grid; grid-template-columns: 250px minmax(320px, 0.9fr) minmax(380px, 1.1fr); gap: 20px; align-items: start; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste { position: sticky; top: 80px; display: flex; flex-direction: column; gap: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste button { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; border: 1px solid transparent; background: transparent; border-radius: 8px; padding: 8px 10px; font: inherit; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste button:hover { background: #efede6; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste button.is-on { background: #f6e8df; border-color: #e3c3b4; color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste small { color: #9a9d90; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__apercu { position: sticky; top: 80px; display: flex; flex-direction: column; align-items: center; gap: 12px; background: #ecebe4; border-radius: 12px; padding: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-mobile .rp-tel { width: 330px; height: calc(100vh - 230px); min-height: 420px; border-radius: 34px; border-width: 9px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-desktop .rp-tel { width: 100%; min-width: 300px; height: calc(100vh - 230px); min-height: 420px; border-radius: 10px; border-width: 4px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-desktop { width: 100%; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__textes { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__textes h2 { margin: 0; font: 400 25px/1.3 Georgia, serif; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__actions a { text-decoration: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste-textes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste-textes li { display: flex; flex-direction: column; gap: 5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__num { font-size: 13.5px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste-textes textarea { min-height: 0; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__fige { margin: 0; padding: 9px 12px; background: #f1f0eb; border: 1px dashed #c9cbbf; border-radius: 8px; font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__contenus { border-top: 1px solid #dedfd5; padding-top: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__contenus summary { cursor: pointer; font-weight: 500; font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__contenu { margin-top: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__contenu p { margin: 4px 0 0; white-space: pre-wrap; }
+@media (max-width: 1300px) { html.atl-skin .cat:has(.rp-shell) .rp-pagevue { grid-template-columns: 1fr; } html.atl-skin .cat:has(.rp-shell) .rp-pagevue__liste, html.atl-skin .cat:has(.rp-shell) .rp-pagevue__apercu { position: static; } }
+
+/* ===== Refonte Projet, lot 5 : mère, angles, variantes (2026-12-07) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-famille.is-mere { border-color: #d9a48f; box-shadow: 0 0 0 2px #f6e8df; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .cat-link:disabled { opacity: .5; }
+html.atl-skin .cat:has(.rp-shell) .rp-carte__sous { margin: 18px 0 4px; font-size: 17px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ligne select { min-width: 220px; }
+html.atl-skin .cat:has(.rp-shell) .rp-ajout { display: flex; flex-direction: column; gap: 14px; padding: 18px; background: #ecebe4; border-radius: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-repli { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 12px 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-repli summary { cursor: pointer; font-weight: 500; font-size: 15.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-repli[open] summary { margin-bottom: 12px; }
+
+/* Pages & textes plus compact, téléphones plus grands (demande du 2026-12-07) */
+html.atl-skin .cat:has(.rp-shell) .rp-espace { gap: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete { align-items: center; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete h2 { font-size: 24px; }
+html.atl-skin .cat:has(.rp-shell) .rp-espace__tete p { margin: 2px 0 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-familles { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+html.atl-skin .cat:has(.rp-shell) .rp-famille { background: transparent; border: 0; box-shadow: none; padding: 0; gap: 10px; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille.is-mere { box-shadow: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille.is-mere .rp-tel { border-color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille h3 { font-size: 20px; margin: 2px 0 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-tel { width: 100%; max-width: 270px; height: auto; aspect-ratio: 9 / 17; border-width: 7px; border-radius: 30px; background: #fff; }
+@media (max-width: 1300px) { html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+html.atl-skin .cat:has(.rp-shell) .cat-main .rp-familles .rp-famille.cat-panel { background: transparent; border: 0; box-shadow: none; padding: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-famtete { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-famtete .rp-espace__titre { margin: 0; }

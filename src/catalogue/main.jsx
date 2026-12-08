@@ -6,6 +6,20 @@ import "../tokens.css";
 import "../styles.css";
 import "./catalogue.css";
 
+// Refonte de la partie Projet (2026-12-07, lot 1) : nouvel habillage par défaut.
+// ?v=ancien revient à l'ancien (retenu dans ce navigateur), ?v=nouveau le remet.
+{
+  const v = new URLSearchParams(location.search).get("v");
+  let garde = null;
+  try {
+    if (v === "ancien") localStorage.setItem("atl-skin", "ancien");
+    if (v === "nouveau") localStorage.removeItem("atl-skin");
+    garde = localStorage.getItem("atl-skin");
+  } catch {}
+  const ancien = v === "ancien" || (v !== "nouveau" && garde === "ancien");
+  if (!ancien) document.documentElement.classList.add("atl-skin");
+}
+
 // Le catalogue attend la liste des sections (engine/sections.js) avant de
 // s'afficher. Si elle n'arrive pas (serveur occupé, connexion coupée), un
 // message et « Réessayer » au lieu d'une page blanche (audit T6, 2026-11-17).

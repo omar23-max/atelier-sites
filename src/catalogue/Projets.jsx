@@ -11,6 +11,7 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
+import { BandeProjet, EspacePages, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
 import { MargeTab, PublicitesTab, ValidationTab } from "./Validation.jsx";
 import { AnglesTab } from "./Angles.jsx";
 import { SourcePicker } from "./SourcePicker.jsx";
@@ -238,6 +239,8 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   const [templates, setTemplates] = useState([]);
   // Étape ouverte gardée dans l'adresse (?etape=…, 2026-11-25) : un
   // rafraîchissement ramène sur la même étape du projet.
+  const [ongletFd, setOngletFd] = useState({}); // onglet choisi dans Dossier produit / Offre (refonte, lot 3)
+  const [decisionsFd, setDecisionsFd] = useState(null); // place de l'écran Décisions IA (refonte, lot 3)
   const [enteteFd, setEnteteFd] = useState(null); // place de l'en-tête des Fondations, au-dessus du menu
   const [tab, setTabBrut] = useState(() => {
     // Anciennes étapes (avant les 5 étapes, 2026-11-27) → leur nouvelle place.
@@ -358,14 +361,16 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   if (!project) return <div className="cat-empty">Projet introuvable.</div>;
   // Onglet d'ouverture : l'étape en cours (Fondations, puis Angles, puis Pages).
   const currentTab =
-    OLD_TABS[tab] ?? tab ?? (project.fondations?.statut !== "validée" ? "produit" : (project.angles ?? []).some((a) => a.choisi) ? "pages" : "angles");
+    OLD_TABS[tab] ?? tab ?? (skinActif() ? "resume" : null) ?? (project.fondations?.statut !== "validée" ? "produit" : (project.angles ?? []).some((a) => a.choisi) ? "pages" : "angles");
   const menuIndex = PROJECT_MENU.findIndex((m) => m.id === currentTab);
+  const ux = skinActif();
+  const ongletActif = ux && ONGLETS_FD[currentTab] ? ongletFd[currentTab] ?? ONGLETS_FD[currentTab][0][0] : undefined;
   // Étape précédente / suivante (2026-11-25) : on remonte en haut de la nouvelle étape.
   const navOf = (i) => (PROJECT_MENU[i] ? { label: PROJECT_MENU[i].label, go: () => (setTab(PROJECT_MENU[i].id), window.scrollTo({ top: 0, behavior: "smooth" })) } : null);
   const navPrec = navOf(menuIndex - 1);
   const navSuiv = navOf(menuIndex + 1);
 
-  return (
+  const enteteProjet = (
     <>
       <button type="button" className="cat-link" onClick={onBack}>
         ← Tous les projets
@@ -417,9 +422,24 @@ export function ProjectDetail({ id, onBack, onMessage }) {
         {project.description ? ` · ${project.description}` : ""} · créé le{" "}
         {new Date(project.creeLe).toLocaleDateString("fr-CA", { dateStyle: "long" })}
       </div>
+    </>
+  );
+  return (
+    <>
+      {ux ? <BandeProjet project={project} onBack={onBack} onGo={setTab} /> : enteteProjet}
       {/* En-tête des Fondations (explication, statut, dépense) : au-dessus du menu (2026-12-04). */}
+      {/* Refonte, lot 2 (2026-12-07) : menu à gauche Piloter / Préparer / Produire / Livrer
+          avec le nouvel habillage ; sinon l'ancien menu en barre (rp-plain = sans effet). */}
+      <div className={ux ? "rp-shell" : "rp-plain"}>
+      {ux && <ProjetMenuUX project={project} pages={pages} onGo={setTab} current={currentTab} />}
+      <div className={ux ? "rp-col" : "rp-plain"} data-og={ongletActif}>
+      {ux && <TitreEtape project={project} current={currentTab} />}
       <div ref={setEnteteFd} className="cat-fd-entete" hidden={FD_STEP[currentTab] == null} />
-      <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />
+      {!ux && <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />}
+      {ux && ["pages", "textes", "contenus"].includes(currentTab) && <PagesTextesOnglets current={currentTab} onGo={setTab} />}
+      {ux && currentTab === "resume" && <VueEnsemble project={project} pages={pages} onGo={setTab} />}
+      {ux && currentTab === "resume" && <div className="rp-reglages">{enteteProjet}</div>}
+      {ux && currentTab === "decisions" && <div ref={setDecisionsFd} className="rp-decisions" />}
 
       {/* Toujours monté (caché hors de ses étapes) : ce qui est tapé et pas
           encore enregistré reste là quand on passe par Marque, Médias… */}
@@ -436,14 +456,16 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           onStep={(i) => setTab(PROJECT_MENU.find((m) => m.fd === i)?.id ?? "produit")}
           nav={{ prev: navOf(menuIndex - 1), next: navOf(menuIndex + 1) }}
           entete={enteteFd}
+          decisions={ux && currentTab === "decisions" ? decisionsFd : null}
+          onglets={ongletActif ? <OngletsFd liste={ONGLETS_FD[currentTab]} actif={ongletActif} onChange={(id) => setOngletFd((o) => ({ ...o, [currentTab]: id }))} /> : null}
         />
       </div>
       {/* « Validation produit » (Product Validator) retirée de « Produit et faisabilité » (2026-12-04) : le produit est déjà validé dans la fiche produit. */}
-      {(currentTab === "validation" || currentTab === "produit") && <MargeTab key={`marge-${project.id}`} project={project} pages={pages} onSave={saveProjectPatch} />}
+      {(currentTab === "validation" || currentTab === "produit") && <div data-og="marge"><MargeTab key={`marge-${project.id}`} project={project} pages={pages} onSave={saveProjectPatch} /></div>}
       {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
-      {currentTab === "angles" && <AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} />}
-      {currentTab === "pages" && <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />}
+      {currentTab === "angles" && <div data-og="angles"><AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} /></div>}
+      {currentTab === "pages" && (ux ? <EspacePages project={project} pages={pages} allPages={allPages} onGo={setTab} onChanged={load} onSave={saveProjectPatch} onMessage={onMessage} gestion={<PagesTab compact project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />} /> : <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />)}
       {currentTab === "images" && <MediathequeProjet key={project.id} project={project} origine={[...new Set(pages.flatMap(({ data }) => originalPhotoTargets(data?.content ?? []).map((t) => t.source)))]} />}
       {currentTab === "images" && (
         <details className="cat-mt__old">
@@ -459,6 +481,8 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {currentTab === "resultats" && <ResultsTab project={project} pages={pages} onMessage={onMessage} />}
       {/* Bas de chaque étape hors Fondations (qui ont leur propre barre) : flèche vers l'étape suivante, avec son nom (2026-11-25). */}
       {/* Boutons Précédent / Suivant du bas retirés (2026-12-04) : le menu du haut suffit. */}
+      </div>
+      </div>
     </>
   );
 }
@@ -678,7 +702,21 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
   );
 }
 
-function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, onSave }) {
+// Repli (refonte, 2026-12-07) : dans le nouvel espace Pages & textes, la liste
+// par type fait doublon avec les familles ; elle reste là, repliée, pour
+// « Changer » l'origine d'une page.
+function Repli({ actif, titre, children }) {
+  return actif ? (
+    <details className="rp-repli">
+      <summary>{titre}</summary>
+      {children}
+    </details>
+  ) : (
+    <>{children}</>
+  );
+}
+
+function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, onSave, compact = false, typeInitial = null }) {
   // role : "mere:<id angle>" (page mère de ce type, pour cet angle), "mere"
   // (page mère sans angle), id d'un angle choisi dans l'onglet Angles (copie de
   // la mère), ou "" (page simple, profil libre). Le type de page et la page
@@ -688,7 +726,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
   // ou "vide" (page vide). Une page d'angle part par défaut d'une copie de la
   // page mère de son type. L'origine est enregistrée (root.props.origine) et
   // peut être changée ensuite (bouton « Changer » de la colonne Origine).
-  const [form, setForm] = useState({ pageType: "produit", role: "mere", profil: "", source: "", depuis: "page", url: "", vierge: false });
+  const [form, setForm] = useState({ pageType: typeInitial || "produit", role: "mere", profil: "", source: "", depuis: "page", url: "", vierge: false });
   const [busy, setBusy] = useState(false);
   const [requests, setRequests] = useState([]);
   const [originFor, setOriginFor] = useState(null); // page dont on change l'origine
@@ -797,6 +835,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
   return (
     <>
       <PageMereAuto project={project} pages={pages} allPages={allPages} templates={templates} onSave={onSave} onMessage={onMessage} />
+      <Repli actif={compact} titre="Origine des pages (pour la changer)">
       <p className="cat-muted cat-pages__intro">
         Une page peut partir de trois origines : <b>un template</b> (ou une de tes pages, recopiée), <b>un lien</b> (la page d'un site,
         reproduite par Claude) ou <b>une page vide</b>. L'origine de chaque page est indiquée dans la colonne « Origine » ; « Changer » la
@@ -913,8 +952,9 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
         })}
         </>
       )}
+      </Repli>
 
-      <section className="cat-panel">
+      <section className="cat-panel" id="rp-ajout-page">
         <div className="cat-panel__head">
           <strong>Ajouter une page au projet</strong>
         </div>

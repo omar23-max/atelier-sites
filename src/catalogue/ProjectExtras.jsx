@@ -638,6 +638,36 @@ export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: 
 // ---- Publication : export HTML, page par page ----
 export function PublicationTab({ project, pages }) {
   const pub = project.publication ?? {};
+  // Nouvel habillage (refonte, lot 3) : une ligne par page, comme le modèle ; mêmes infos.
+  if (document.documentElement.classList.contains("atl-skin")) {
+    return (
+      <div className="rp-exports">
+        <p className="rp-info">
+          Le téléchargement HTML n'est pas une mise en ligne. Ouvre la page dans l'atelier et utilise son bouton « HTML » : l'export est noté ici automatiquement.
+        </p>
+        <section className="cat-panel rp-carte">
+          <h2>Exports des pages</h2>
+          {pages.length === 0 && <p className="cat-muted">Ce projet n'a pas encore de page.</p>}
+          {pages.map(({ info }) => {
+            const p = pub[info.name] ?? {};
+            return (
+              <div key={info.name} className="rp-ligne">
+                <div>
+                  <b>{pageTypeById[info.pageType]?.label ?? info.title}</b>
+                  <span>
+                    {p.html ? `HTML téléchargé le ${fmtDate(p.html.le)}` : "Jamais exporté"} · <small>{info.name}</small>
+                  </span>
+                </div>
+                <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}`}>
+                  Ouvrir pour exporter
+                </a>
+              </div>
+            );
+          })}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="cat-extra">
