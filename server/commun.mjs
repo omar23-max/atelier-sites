@@ -92,6 +92,28 @@ export function refreshPageThumb(name) {
   );
 }
 
+// Capture téléphone manquante (medias/_vignettes/<page>-mobile.jpg, 2026-12-08) :
+// demandée à l'ouverture de « Pages & textes », faite une par une en arrière-plan.
+const capturesEnCours = new Set();
+let fileCaptures = Promise.resolve();
+export function captureMobileManquante(name) {
+  if (capturesEnCours.has(name) || existsSync(join(root, "medias", "_vignettes", `${name}-mobile.jpg`))) return false;
+  capturesEnCours.add(name);
+  fileCaptures = fileCaptures.then(
+    () =>
+      new Promise((fini) => {
+        const p = spawn(process.execPath, [join(root, "scripts", "thumbs.mjs"), `mobile:${name}`], { cwd: root, stdio: "ignore", windowsHide: true });
+        const fin = () => {
+          capturesEnCours.delete(name);
+          fini();
+        };
+        p.on("error", fin);
+        p.on("exit", fin);
+      }),
+  );
+  return true;
+}
+
 export function json(res, status, body) {
   const text = JSON.stringify(body);
   res.statusCode = status;

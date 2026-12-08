@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
-import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture } from "./commun.mjs";
+import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture, captureMobileManquante } from "./commun.mjs";
 const jsonOut = json;
 import { empreinte, statutFondations } from "../src/engine/fondations-etat.js";
 // Compteur de coûts (lot 1, 2026-11-25) : chaque appel payant est noté et imputé.
@@ -246,6 +246,11 @@ export function atelierApi() {
               await writeFile(file, restored, "utf8");
               pageWriters.set(name, { tab: String(req.headers["x-atl-tab"] ?? ""), rev: pageRev(restored) });
               return json(res, 200, { ok: true });
+            }
+            // Capture téléphone manquante : lancée en arrière-plan (onglet Pages & textes).
+            if (parts[2] === "capture-mobile" && req.method === "POST") {
+              if (!existsSync(file)) return json(res, 404, { error: "Page introuvable." });
+              return json(res, 200, { ok: true, lancee: captureMobileManquante(name) });
             }
             // Copie de sécurité avant une opération globale (ex. changement de design).
             if (parts[2] === "snapshot" && req.method === "POST") {

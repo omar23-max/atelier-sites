@@ -404,10 +404,29 @@ const vignette = (name, sorte) => `/medias/_vignettes/${name}${sorte === "mobile
 // barre d'état et île ; dedans, la capture de la page en largeur mobile. Si elle
 // n'existe pas encore, l'ancienne capture (ordinateur) sert en attendant.
 // « large » : cadre ordinateur avec la capture pleine largeur.
+// Capture téléphone absente (page ancienne, jamais réenregistrée) : demandée une
+// fois au serveur, qui la fait en arrière-plan ; le cadre réessaie ensuite.
+const capturesDemandees = new Set();
 function Telephone({ name, full = false, large = false, vide = "Aucune page dans cette famille" }) {
   const [essai, setEssai] = useState(0);
-  useEffect(() => setEssai(0), [name, large]);
-  const sources = large ? [vignette(name, "full")] : [vignette(name, "mobile"), vignette(name, full ? "full" : null)];
+  const [tour, setTour] = useState(0);
+  useEffect(() => {
+    setEssai(0);
+    setTour(0);
+  }, [name, large]);
+  useEffect(() => {
+    if (large || !name || essai === 0 || tour >= 4) return;
+    if (!capturesDemandees.has(name)) {
+      capturesDemandees.add(name);
+      fetch(`/api/pages/${encodeURIComponent(name)}/capture-mobile`, { method: "POST" }).catch(() => {});
+    }
+    const t = setTimeout(() => {
+      setTour((n) => n + 1);
+      setEssai(0);
+    }, 15000);
+    return () => clearTimeout(t);
+  }, [essai, tour, name, large]);
+  const sources = large ? [vignette(name, "full")] : [`${vignette(name, "mobile")}${tour ? `-${tour}` : ""}`, vignette(name, full ? "full" : null)];
   const src = name ? sources[essai] : null;
   const image = src ? (
     <img key={src} src={src} alt="" loading="lazy" onError={() => setEssai((e) => e + 1)} />
