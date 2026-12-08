@@ -143,6 +143,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             : "Pas encore de recherche par nom. Écris le nom du produit (en anglais, c'est mieux) : la recherche lit les 30 pubs actives qui en parlent, toutes marques confondues, et tu pourras cocher les marques à garder. 1 crédit."}
         </p>
       </div>
+      {/* Barre de relevé (2026-12-08) : onglets et recherche regroupés, centrés sous le titre. */}
+      <div className="sp-commande">
       <div className="sp-onglets" role="tablist" aria-label="Sorte de relevé">
         {[
           ["boutique", "🏬 La boutique"],
@@ -157,11 +159,12 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           );
         })}
       </div>
-      <div className="sp-releve">
+      <div className="sp-releve sp-releve--barre">
         <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder={vue === "boutique" ? "adresse de la boutique (ex. mindlyplay.com)" : "nom du produit, en anglais (ex. neck pillow)"} aria-label={vue === "boutique" ? "Adresse de la boutique" : "Nom du produit"} />
         <button type="button" className="sp-btn" disabled={occupe || domaine.trim().length < 3 || !etat.cle} onClick={() => relever()}>
           {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "↻ Mettre à jour (1 crédit)" : "📊 Relever la boutique (1 crédit)") : r?.motCle === domaine.trim() ? "↻ Refaire la recherche (1 crédit)" : "🔎 Chercher les pubs de ce produit (1 crédit)"}
         </button>
+      </div>
       </div>
       {!etat.cle && <p className="sp-alerte">La clé WinningHunter n'est pas enregistrée : colle-la une fois dans le Canvas (bouton WH).</p>}
       {msg && <p className="sp-msg">{msg}</p>}
