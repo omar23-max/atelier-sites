@@ -394,7 +394,10 @@ export function OngletsFd({ liste, actif, onChange }) {
 // Familles de pages → pages d'une famille → une page : sa capture, ses textes
 // (modifiables quand ce sont des textes simples) et les contenus préparés de
 // son type. La gestion existante (ajout, origine, page mère) reste en dessous.
-const FAMILLES_DE_BASE = ["landing", "produit", "accueil", "listicle", "advertorial"];
+// Ordre d'affichage des familles (choisi par l'utilisateur le 2026-12-07) ; les autres types à la suite.
+const FAMILLES_DE_BASE = ["landing", "listicle", "produit", "accueil", "advertorial"];
+const rangFamille = (ty) => (FAMILLES_DE_BASE.includes(ty) ? FAMILLES_DE_BASE.indexOf(ty) : FAMILLES_DE_BASE.length);
+const dansLOrdre = (types) => [...types].sort((a, b) => rangFamille(a) - rangFamille(b));
 const vu = Date.now();
 const vignette = (name, full) => `/medias/_vignettes/${name}${full ? "-full.jpg" : ".png"}?v=${vu}`;
 function Telephone({ name, full = false, vide = "Aucune page dans cette famille" }) {
@@ -444,7 +447,7 @@ function ArbrePages({ project, pages, actif, onOpen, onRetour }) {
   useEffect(() => setCible(document.querySelector(".rp-side")), []);
   const groupes = pageMenuGroups(pages.map((p) => p.info), project);
   const angles = project.angles ?? [];
-  const familles = [...new Set(pages.map((p) => p.info.pageType))];
+  const familles = dansLOrdre(new Set(pages.map((p) => p.info.pageType)));
   const item = (name, titre, sous) => (
     <button key={name} type="button" className={`rp-arbre__page${name === actif ? " is-on" : ""}`} onClick={() => onOpen(name)} title={name}>
       <b>{titre}</b>
@@ -547,7 +550,7 @@ function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null, o
       setEtat({ t: `Rien n'a été enregistré : ${e.message}.`, err: true });
     }
   }
-  const familles = [...new Set(pages.map((p) => p.info.pageType))];
+  const familles = dansLOrdre(new Set(pages.map((p) => p.info.pageType)));
   return (
     <div className="rp-pagevue">
       <ArbrePages project={project} pages={pages} actif={info.name} onOpen={onOpen} onRetour={onRetour} />
