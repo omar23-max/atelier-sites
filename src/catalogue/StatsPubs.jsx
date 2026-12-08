@@ -27,6 +27,21 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const [occupe, setOccupe] = useState(false);
   const [coches, setCoches] = useState([]);
   const [toutes, setToutes] = useState(false);
+  // Recherche par nom (2026-12-08) : marques cochées = tous les chiffres et les pubs portent sur elles seules.
+  const cleMarques = `atl-sp-marques-${aussi || id}`;
+  const [filtre, setFiltreBrut] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`atl-sp-marques-${aussi || id}`) || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const setFiltre = (l) => {
+    setFiltreBrut(l);
+    try {
+      localStorage.setItem(cleMarques, JSON.stringify(l));
+    } catch {}
+  };
   const charger = () =>
     fetch(`/api/candidats/pubs/${id}${aussi ? `?aussi=${aussi}` : ""}`)
       .then((r) => r.json())
@@ -116,15 +131,18 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   // ---- Chiffres tirés du relevé ----
   const a = r.actives ?? {};
   const motCle = r.mode === "mot-cle";
-  const top = [...r.pubs].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).slice(0, 8);
+  const nomsMarques = (r.marques ?? []).map((m) => m.nom);
+  const choisies = motCle ? filtre.filter((n) => nomsMarques.includes(n)) : [];
+  const vues = choisies.length ? r.pubs.filter((p) => choisies.includes(p.page ?? "")) : r.pubs;
+  const top = [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).slice(0, 8);
   const parDuree = [...top].filter((p) => p.jours != null).sort((x, y) => y.jours - x.jours);
   const max = Math.max(90, ...parDuree.map((p) => p.jours));
   const plus90 = top.filter((p) => (p.jours ?? 0) >= 90).length;
   const comptePays = {};
-  for (const p of r.pubs) for (const c of new Set(p.pays)) comptePays[c] = (comptePays[c] ?? 0) + 1;
+  for (const p of vues) for (const c of new Set(p.pays)) comptePays[c] = (comptePays[c] ?? 0) + 1;
   const pays = Object.entries(comptePays).sort((x, y) => y[1] - x[1]).slice(0, 6);
-  const depuis30 = r.pubs.filter((p) => p.debut && new Date(r.le) - new Date(p.debut) <= 30 * 86400000);
-  const affichees = toutes ? [...r.pubs].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)) : top;
+  const depuis30 = vues.filter((p) => p.debut && new Date(r.le) - new Date(p.debut) <= 30 * 86400000);
+  const affichees = toutes ? [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)) : top;
 
   return (
     <section className="sp">
@@ -135,12 +153,12 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           <>
             <div className="sp-tuile">
               <small>Marques qui en font la pub</small>
-              <b>{r.marques?.length ?? 0}</b>
-              <span className="sp-muted">dans les {r.pubs.length} pubs trouvées</span>
+              <b>{choisies.length ? `${choisies.length} sur ${r.marques?.length ?? 0}` : r.marques?.length ?? 0}</b>
+              <span className="sp-muted">{choisies.length ? `cochée${choisies.length > 1 ? "s" : ""} · ${vues.length} pubs sur ${r.pubs.length}` : `dans les ${r.pubs.length} pubs trouvées`}</span>
             </div>
             <div className="sp-tuile">
               <small>Pubs lancées ces 30 jours</small>
-              <b>{depuis30.length} sur {r.pubs.length}</b>
+              <b>{depuis30.length} sur {vues.length}</b>
               <span className="sp-muted">avant la recherche</span>
             </div>
           </>
@@ -189,9 +207,12 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           <div className="sp-carte">
             <h4>Marques qui en font la pub</h4>
             <ul className="sp-marques">
-              {(r.marques ?? []).slice(0, 8).map((m) => (
-                <li key={m.nom + m.domaine}>
-                  <span>
+              {(r.marques ?? []).map((m) => (
+                <li key={m.nom + m.domaine} className={choisies.includes(m.nom) ? "is-coche" : ""}>
+                  <label className="sp-marque-coche" title="Ne garder que les pubs des marques cochées (gratuit)">
+                    <input type="checkbox" checked={choisies.includes(m.nom)} onChange={(e) => setFiltre(e.target.checked ? [...choisies, m.nom] : choisies.filter((n) => n !== m.nom))} />
+                  </label>
+                  <span className="sp-marque-txt">
                     <b>{m.nom || m.domaine || "marque inconnue"}</b>
                     {m.domaine && <small className="sp-muted"> · {m.domaine}</small>}
                     <br />
@@ -207,7 +228,19 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                 </li>
               ))}
             </ul>
-            <p className="sp-muted">Relever la boutique d'une marque donne sa courbe de pubs actives et son chiffre d'affaires estimé, s'il existe.</p>
+            <p className="sp-muted">
+              {choisies.length ? (
+                <>
+                  <b>{choisies.length} marque{choisies.length > 1 ? "s" : ""} cochée{choisies.length > 1 ? "s" : ""}</b> : les chiffres et les pubs de ce bloc ne portent que sur {choisies.length > 1 ? "elles" : "elle"} ({vues.length} pub{vues.length > 1 ? "s" : ""}).{" "}
+                  <button type="button" className="sp-lien" onClick={() => setFiltre([])}>
+                    Tout décocher
+                  </button>
+                </>
+              ) : (
+                "Coche une ou plusieurs marques pour ne garder que leurs pubs (gratuit, sans nouvelle demande). "
+              )}
+              {" "}Relever la boutique d'une marque donne sa courbe de pubs actives et son chiffre d'affaires estimé, s'il existe.
+            </p>
           </div>
         ) : (
         <div className="sp-carte">
@@ -239,19 +272,19 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
               {pays.map(([c, n]) => (
                 <li key={c}>
                   <span>{drapeau(c)} {NOM_PAYS[c] ?? c}</span>
-                  <span className="sp-piste"><span className="sp-barre" style={{ width: `${(n / r.pubs.length) * 100}%` }} /></span>
-                  <b>{Math.round((n / r.pubs.length) * 100)} %</b>
+                  <span className="sp-piste"><span className="sp-barre" style={{ width: `${(n / vues.length) * 100}%` }} /></span>
+                  <b>{Math.round((n / vues.length) * 100)} %</b>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="sp-muted">Pays non relevés.</p>
           )}
-          <p className="sp-muted">Part des {r.pubs.length} pubs relevées qui visent chaque pays (une pub vise souvent plusieurs pays).</p>
+          <p className="sp-muted">Part des {vues.length} pubs {choisies.length ? "des marques cochées" : "relevées"} qui visent chaque pays (une pub vise souvent plusieurs pays).</p>
         </div>
         <div className="sp-carte">
           <h4>Pubs récentes</h4>
-          <p className="sp-gros"><b>{depuis30.length}</b> sur {r.pubs.length} ont démarré dans les 30 jours avant le relevé.</p>
+          <p className="sp-gros"><b>{depuis30.length}</b> sur {vues.length} ont démarré dans les 30 jours avant le relevé.</p>
           {depuis30.length > 0 && (
             <ul className="sp-recentes">
               {depuis30.slice(0, 6).map((p) => (
@@ -306,9 +339,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             );
           })}
         </div>
-        {r.pubs.length > top.length && (
+        {vues.length > top.length && (
           <button type="button" className="sp-lien" onClick={() => setToutes(!toutes)}>
-            {toutes ? `Voir seulement les ${top.length} meilleures` : `Voir les ${r.pubs.length} pubs relevées`}
+            {toutes ? `Voir seulement les ${top.length} meilleures` : `Voir les ${vues.length} pubs ${choisies.length ? "des marques cochées" : "relevées"}`}
           </button>
         )}
       </div>
