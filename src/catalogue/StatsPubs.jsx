@@ -31,6 +31,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const [toutes, setToutes] = useState(false);
   // Filtre par format dans « Pubs à modeler » (2026-12-08) : tri des pubs déjà relevées, gratuit.
   const [format, setFormat] = useState("tout");
+  const [msgAngle, setMsgAngle] = useState(null);
   // Deux onglets (2026-12-08) : « La boutique » (relevé de son adresse) et
   // « Toutes les marques » (recherche par nom, marques à cocher). Les deux relevés sont gardés.
   const [vue, setVue] = useState(null);
@@ -118,6 +119,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const entree = etat.releves?.[vue] ?? null;
   const r = entree?.releve ?? null;
   const fichiers = entree?.telecharges ?? [];
+  const angles = entree?.angles ?? {};
   const local = (p) => {
     const v = fichiers.find((f) => f.startsWith(`wh-${p.cle}.`) && /\.(mp4|webm|mov)$/.test(f));
     const im = fichiers.find((f) => f.startsWith(`wh-${p.cle}.`) && /\.(jpg|png|webp|gif)$/.test(f));
@@ -185,6 +187,47 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const nVideos = vues.filter(estVideo).length;
   const formatees = [...vues].filter((p) => format === "tout" || (format === "video") === estVideo(p)).sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999));
   const affichees = toutes ? formatees : formatees.slice(0, 8);
+  // Angle de chaque pub (2026-12-08) : proposé par l'IA sur demande, jamais tout seul.
+  const sansAngle = [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).filter((p) => !angles[p.cle]).slice(0, 30);
+  async function chercherAngles() {
+    if (!sansAngle.length) return;
+    const cout = Math.max(0.01, sansAngle.length * 0.001).toFixed(2);
+    if (!window.confirm(`L'IA (Gemini Flash) va lire le texte et l'image de ${sansAngle.length} pub${sansAngle.length > 1 ? "s" : ""} pour proposer leur angle. Coût estimé : environ ${cout} $ (aucun crédit WinningHunter). Continuer ?`)) return;
+    setOccupe(true);
+    setMsgAngle(`Analyse de ${sansAngle.length} pub${sansAngle.length > 1 ? "s" : ""}…`);
+    try {
+      const x = await fetch(`/api/candidats/pubs/${entree.id}/angles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: sansAngle.map((p) => p.cle) }) }).then((q) => q.json());
+      if (x.error) throw new Error(x.error);
+      const n = Object.keys(x.angles ?? {}).length;
+      setMsgAngle(`✓ ${n} angle${n > 1 ? "s" : ""} proposé${n > 1 ? "s" : ""} par l'IA${x.erreurs?.length ? ` · ${x.erreurs.length} pub(s) non analysée(s) : ${x.erreurs[0].erreur}` : ""}.`);
+      await charger();
+    } catch (e) {
+      setMsgAngle(`Analyse impossible : ${e.message}`);
+    } finally {
+      setOccupe(false);
+    }
+  }
+  const boutonAngles = (
+    <div className="sp-angles-action">
+      {sansAngle.length ? (
+        <button type="button" className="sp-btn sp-btn--doux" disabled={occupe} onClick={chercherAngles}>
+          🧭 Trouver l'angle des pubs ({sansAngle.length})
+        </button>
+      ) : (
+        <span className="sp-muted">Angles proposés par l'IA (Gemini Flash) d'après le texte et l'image de chaque pub.</span>
+      )}
+      {msgAngle && <span className="sp-msg">{msgAngle}</span>}
+    </div>
+  );
+  const angleDe = (p) => {
+    const g = angles[p.cle];
+    if (!g) return null;
+    return (
+      <span className="sp-angle" title={g.accroche ? `Accroche : « ${g.accroche} » · proposé par l'IA` : "Proposé par l'IA"}>
+        {g.type && <i>{g.type}</i>} {g.angle}
+      </span>
+    );
+  };
 
   return (
     <section className="sp">
@@ -297,15 +340,19 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             {parDuree.map((p) => (
               <li key={p.cle}>
                 <span className="sp-mini">{p.poster || p.image ? <img src={p.poster || p.image} alt="" loading="lazy" /> : null}</span>
+                <span className="sp-duree-corps">
+                {angleDe(p)}
                 <span className="sp-piste">
                   <span className={`sp-barre${p.jours >= 90 ? " sp-barre--fort" : ""}`} style={{ width: `${Math.max(3, (p.jours / max) * 100)}%` }} />
                   <span className="sp-repere" style={{ left: `${(90 / max) * 100}%` }} title="90 jours" />
+                </span>
                 </span>
                 <b>{p.jours} j</b>
               </li>
             ))}
           </ul>
           <p className="sp-muted">{motCle ? `Les ${top.length} premières pubs de la recherche.` : `Les ${top.length} pubs les mieux classées par WinningHunter.`} Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable.</p>
+          {boutonAngles}
         </div>
         <div className="sp-carte">
           <h4>Où les pubs tournent</h4>
@@ -375,6 +422,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                 <figcaption>
                   <span>En ligne depuis le {jourCourt(p.debut)}{p.jours != null ? ` · ${p.jours} j` : ""}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</span>
                   {motCle && p.page && <b>{p.page}</b>}
+                  {angleDe(p)}
                   {p.titre && <span className="sp-muted">{p.titre}</span>}
                   {l ? (
                     <span className="sp-ok">✓ téléchargée</span>

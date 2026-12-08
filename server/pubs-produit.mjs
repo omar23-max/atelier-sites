@@ -18,6 +18,9 @@
 //        sans boutique (pistes du radar…) → les pubs actives qui en parlent, toutes marques.
 //   POST /api/candidats/pubs/<id>/telecharger { cles, projet } → { items }
 //   GET  /api/candidats/pubs/<id>/media/<fichier>     → le fichier
+//   POST /api/candidats/pubs/<id>/angles { cles }     → { angles } : l'IA (Gemini Flash) lit le
+//        texte et l'image de chaque pub et PROPOSE son angle (2026-12-08). Gardé à part, dans
+//        agents/rapports/<id>/pubs/angles.json : le relevé WinningHunter n'est pas touché.
 import { existsSync, createReadStream } from "node:fs";
 import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,6 +32,7 @@ const RELEVE = /^releve-[0-9T-]+\.json$/;
 const DOMAINE = /^[a-z0-9.-]{1,100}\.[a-z]{2,24}$/;
 const WH = "https://app.winninghunter.com/api/v1";
 const enCours = new Set();
+const TYPES_ANGLE = ["Résultat / transformation", "Douleur / problème", "Preuve sociale / avis", "Expert / autorité", "Comparaison", "Curiosité / nouveauté", "Offre / promotion", "Mécanisme / ingrédient", "Démonstration", "Style de vie / identité", "Humour / divertissement", "Urgence / rareté"];
 
 const dossier = (root, id) => join(root, "agents", "rapports", id, "pubs");
 const dossierMedias = (root, id) => join(dossier(root, id), "medias");
@@ -276,6 +280,81 @@ export async function resumesPubs(root) {
   return out;
 }
 
+async function lireAngles(root, id) {
+  try {
+    return JSON.parse(await readFile(join(dossier(root, id), "angles.json"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+async function trouverAngles(root, id, cles) {
+  const { loadEnv } = await import("vite");
+  const key = loadEnv("development", root, "").GEMINI_API_KEY;
+  if (!key) throw Object.assign(new Error("Clé Gemini absente (GEMINI_API_KEY)."), { status: 400 });
+  const m = await derniersParMode(root, id);
+  const pubs = new Map();
+  for (const r of [m.boutique, m["mot-cle"]]) for (const p of r?.pubs ?? []) if (cles.includes(p.cle) && !pubs.has(p.cle)) pubs.set(p.cle, p);
+  if (!pubs.size) throw Object.assign(new Error("Pubs introuvables dans les relevés."), { status: 404 });
+  const faits = {};
+  const erreurs = [];
+  const file = [...pubs.values()];
+  const travail = async () => {
+    for (let p = file.shift(); p; p = file.shift()) {
+      try {
+        const parts = [];
+        const img = p.poster || p.image;
+        if (img) {
+          const r = await fetch(img, { signal: AbortSignal.timeout(20000) }).catch(() => null);
+          const type = r?.headers.get("content-type") ?? "";
+          if (r?.ok && /^image\/(jpeg|png|webp)/.test(type)) {
+            const buf = Buffer.from(await r.arrayBuffer());
+            if (buf.length < 6 * 1024 * 1024) parts.push({ inline_data: { mime_type: type.split(";")[0], data: buf.toString("base64") } });
+          }
+        }
+        const consigne = `Tu analyses une publicité Facebook/Instagram pour un e-commerçant. Marque : ${p.page || "inconnue"}.
+Titre : ${p.titre || "(aucun)"}
+Texte : ${p.texte || "(aucun)"}
+${parts.length ? "L'image (ou l'aperçu de la vidéo) est jointe." : "Pas d'image disponible."}
+Dis quel est l'angle de cette pub : l'argument principal utilisé pour donner envie d'acheter. Ne t'appuie que sur ce que montrent le texte et l'image, n'invente rien.
+Réponds en JSON, en français :
+{"type": un de ${JSON.stringify(TYPES_ANGLE)}, "angle": "l'argument en une phrase courte (12 mots au plus)", "accroche": "la phrase d'accroche recopiée telle quelle depuis le titre, le texte ou l'image, dans sa langue, ou une chaîne vide"}`;
+        parts.push({ text: consigne });
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
+          signal: AbortSignal.timeout(60000),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error?.message?.slice(0, 160) || `Gemini a répondu ${r.status}`);
+        const t = d.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "";
+        const o = JSON.parse(t.replace(/^```json\s*|```\s*$/g, ""));
+        faits[p.cle] = {
+          type: TYPES_ANGLE.includes(o.type) ? o.type : "",
+          angle: String(o.angle ?? "").slice(0, 140),
+          accroche: String(o.accroche ?? "").slice(0, 200),
+          image: parts.length > 1,
+          le: new Date().toISOString(),
+          modele: "Gemini 3.5 Flash",
+        };
+      } catch (e) {
+        erreurs.push({ cle: p.cle, erreur: e.message });
+      }
+    }
+  };
+  await Promise.all([travail(), travail(), travail(), travail()]);
+  if (Object.keys(faits).length) {
+    const d = dossier(root, id);
+    await mkdir(d, { recursive: true });
+    const tout = { ...(await lireAngles(root, id)), ...faits };
+    const f = join(d, "angles.json");
+    await writeFile(`${f}.tmp`, JSON.stringify(tout, null, 1));
+    await rename(`${f}.tmp`, f);
+  }
+  return { angles: faits, erreurs };
+}
+
 export async function pubsRoute(req, res, parts, { root, readBody, json }) {
   const id = parts[2] ?? "";
   if (!ID.test(id)) return json(res, 400, { error: "Produit invalide." });
@@ -310,7 +389,7 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     const releves = {};
     for (const mode of ["boutique", "mot-cle"]) {
       const quel = ici[mode] ? id : la[mode] ? aussi : null;
-      releves[mode] = quel ? { releve: ici[mode] ?? la[mode], id: quel, telecharges: await telecharges(root, quel) } : null;
+      releves[mode] = quel ? { releve: ici[mode] ?? la[mode], id: quel, telecharges: await telecharges(root, quel), angles: await lireAngles(root, quel) } : null;
     }
     return json(res, 200, { releve, releves, id: ou, telecharges: await telecharges(root, ou), cle: Boolean(await cleWH(root)), enCours: enCours.has(id) });
   }
@@ -321,6 +400,11 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)) : [];
       if (!cles.length) return json(res, 400, { error: "Coche au moins une pub." });
       return json(res, 200, await telecharger(root, id, cles, String(b.projet ?? "")));
+    }
+    if (parts[3] === "angles") {
+      const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 30) : [];
+      if (!cles.length) return json(res, 400, { error: "Aucune pub à analyser." });
+      return json(res, 200, await trouverAngles(root, id, cles));
     }
     if (parts[3]) return json(res, 404, { error: "Route inconnue." });
     const motCle = String(b.motCle ?? "").replace(/\s+/g, " ").trim().slice(0, 80);

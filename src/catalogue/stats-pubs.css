@@ -30,10 +30,10 @@
 .sp-point { fill: #fff; stroke: #e8552a; stroke-width: 2.4; }
 .sp-variations { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; font-size: 12.5px; color: #6b7280; }
 .sp-durees, .sp-pays, .sp-recentes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
-.sp-durees li { display: grid; grid-template-columns: 30px 1fr 52px; gap: 10px; align-items: center; font-size: 12.5px; }
+.sp-durees li { display: grid; grid-template-columns: 64px 1fr 52px; gap: 10px; align-items: center; font-size: 12.5px; }
 .sp-pays li { display: grid; grid-template-columns: 170px 1fr 46px; gap: 10px; align-items: center; font-size: 12.5px; }
 .sp-durees b, .sp-pays b { text-align: right; }
-.sp-mini { width: 30px; height: 30px; border-radius: 7px; overflow: hidden; background: #f3f4f6; }
+.sp-mini { width: 64px; height: 64px; border-radius: 9px; overflow: hidden; background: #f3f4f6; }
 .sp-mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sp-piste { position: relative; height: 9px; background: #f3f4f6; border-radius: 5px; }
 .sp-barre { position: absolute; inset: 0 auto 0 0; background: #f9c3ad; border-radius: 5px; }
@@ -75,3 +75,10 @@
 .sp-formats button + button { border-left: 1px solid #e3e3ea; }
 .sp-formats button.is-on { background: #efeefe; color: #4f46e5; font-weight: 600; }
 .sp-formats button:disabled { opacity: .45; cursor: default; }
+
+/* Angle de chaque pub, proposé par l'IA (2026-12-08) */
+.sp-duree-corps { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sp-angle { font-size: 12px; line-height: 1.35; color: #374151; }
+.sp-angle i { font-style: normal; font-weight: 600; font-size: 11px; color: #4f46e5; background: #efeefe; border-radius: 6px; padding: 1px 6px; margin-right: 4px; white-space: nowrap; }
+.sp-angles-action { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.sp-btn.sp-btn--doux { background: #efeefe; color: #4f46e5; }
