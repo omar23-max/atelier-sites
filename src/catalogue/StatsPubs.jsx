@@ -419,20 +419,42 @@ function Courbe({ a, le }) {
     ["relevé", a.maintenant, 0],
   ].filter(([, v]) => v != null);
   if (pts.length < 2) return <p className="sp-muted">Pas assez de points pour une courbe (non relevés).</p>;
-  const W = 520, H = 190, G = 34, D = 14, HAUT = 18, BAS = 30;
-  const vmax = Math.max(...pts.map(([, v]) => v)) * 1.15 || 1;
-  const x = (j) => G + ((90 - j) / 90) * (W - G - D);
-  const y = (v) => HAUT + (1 - v / vmax) * (H - HAUT - BAS);
-  const ligne = pts.map(([, v, j], i) => `${i ? "L" : "M"}${x(j).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  const aire = `${ligne} L${x(pts.at(-1)[2]).toFixed(1)},${H - BAS} L${x(pts[0][2]).toFixed(1)},${H - BAS} Z`;
+  // Courbe plus lisible (2026-12-08) : toute la largeur pour la période connue,
+  // échelle resserrée autour des valeurs (plus de départ à 0 qui l aplatit),
+  // tracé lissé sans dépasser les points réels (courbe monotone).
+  const W = 520, H = 210, G = 40, D = 18, HAUT = 24, BAS = 30;
+  const vals = pts.map(([, v]) => v);
+  const vmin0 = Math.min(...vals), vmax0 = Math.max(...vals);
+  const marge = Math.max((vmax0 - vmin0) * 0.25, vmax0 * 0.05, 1);
+  const pas = (() => { const r = (vmax0 - vmin0 + 2 * marge) / 4; const e = 10 ** Math.floor(Math.log10(r)); return [1, 2, 5, 10].map((k) => k * e).find((k) => k >= r) ?? r; })();
+  const vmin = Math.max(0, Math.floor((vmin0 - marge) / pas) * pas);
+  const vmax = Math.ceil((vmax0 + marge) / pas) * pas || 1;
+  const jmax = pts[0][2] || 1;
+  const x = (j) => G + ((jmax - j) / jmax) * (W - G - D);
+  const y = (v) => HAUT + (1 - (v - vmin) / (vmax - vmin)) * (H - HAUT - BAS);
+  const P = pts.map(([, v, j]) => [x(j), y(v)]);
+  const n = P.length;
+  const dx = P.slice(1).map((q, i) => q[0] - P[i][0]);
+  const sl = P.slice(1).map((q, i) => (q[1] - P[i][1]) / dx[i]);
+  const m = P.map((_, i) => (i === 0 ? sl[0] : i === n - 1 ? sl[n - 2] : sl[i - 1] * sl[i] <= 0 ? 0 : (sl[i - 1] + sl[i]) / 2));
+  for (let i = 0; i < n - 1; i++) {
+    if (sl[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const al = m[i] / sl[i], be = m[i + 1] / sl[i], h = al * al + be * be;
+    if (h > 9) { const k = 3 / Math.sqrt(h); m[i] = k * al * sl[i]; m[i + 1] = k * be * sl[i]; }
+  }
+  const f = (v) => v.toFixed(1);
+  const ligne = `M${f(P[0][0])},${f(P[0][1])}` + P.slice(1).map((q, i) => { const p0 = P[i], h = dx[i] / 3; return ` C${f(p0[0] + h)},${f(p0[1] + m[i] * h)} ${f(q[0] - h)},${f(q[1] - m[i + 1] * h)} ${f(q[0])},${f(q[1])}`; }).join("");
+  const aire = `${ligne} L${f(P[n - 1][0])},${H - BAS} L${f(P[0][0])},${H - BAS} Z`;
+  const graduations = [];
+  for (let v = vmin; v <= vmax + 1e-9; v += pas) graduations.push(v);
   const variations = [["1 sem.", a.s1], ["2 sem.", a.s2], ["1 mois", a.m1], ["3 mois", a.m3]].filter(([, v]) => v != null && a.maintenant != null);
   return (
     <>
       <svg className="sp-courbe" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Évolution du nombre de pubs actives">
-        {[0, 0.5, 1].map((f) => (
-          <g key={f}>
-            <line x1={G} x2={W - D} y1={y(vmax * f)} y2={y(vmax * f)} className="sp-grille-l" />
-            <text x={G - 6} y={y(vmax * f) + 4} textAnchor="end">{Math.round(vmax * f)}</text>
+        {graduations.map((v) => (
+          <g key={v}>
+            <line x1={G} x2={W - D} y1={y(v)} y2={y(v)} className="sp-grille-l" />
+            <text x={G - 6} y={y(v) + 4} textAnchor="end">{Math.round(v)}</text>
           </g>
         ))}
         <path d={aire} className="sp-aire" />
