@@ -5880,3 +5880,23 @@ html.atl-skin .cat:has(.rp-shell) .rp-arbre__num { font-size: 11px; color: #8a8d
 html.atl-skin .cat:has(.rp-shell) .rp-arbre__titre { font-size: 13px; line-height: 1.3; font-weight: 500; }
 html.atl-skin .cat:has(.rp-shell) .rp-arbre__branche { padding-left: 8px; }
 html.atl-skin .cat:has(.rp-shell) .rp-arbre__vide { margin: 0; font-size: 13px; color: #8a8d80; padding: 2px 8px; }
+
+/* ===== Téléphone réaliste : proportions iPhone, barre d'état, île (2026-12-08) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai { display: block; position: relative; box-sizing: border-box; height: auto; min-height: 0; aspect-ratio: 1 / 2.094; padding: 3.2%; border: 0; border-radius: 14% / 6.7%; background: linear-gradient(150deg, #44474b 0%, #16171a 22%, #0d0e10 70%, #3a3c40 100%); box-shadow: 0 0 0 1.5px #9a9ca1, 0 0 0 3px #2c2e31, 0 22px 40px -18px rgba(25, 25, 20, .45); overflow: visible; color: #111; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai::before { content: ""; position: absolute; right: -1.6%; top: 25%; width: 1.4%; height: 11%; border-radius: 0 3px 3px 0; background: #2c2e31; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai::after { content: ""; position: absolute; left: -1.6%; top: 19%; width: 1.4%; height: 13%; border-radius: 3px 0 0 3px; background: linear-gradient(#2c2e31 0 40%, transparent 40% 52%, #2c2e31 52%); }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__ecran { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; border-radius: 11% / 5.1%; overflow: hidden; background: #fff; container-type: inline-size; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__ecran::after { content: ""; position: absolute; left: 50%; bottom: 2.2cqw; width: 35cqw; height: 1.4cqw; transform: translateX(-50%); border-radius: 99px; background: rgba(0, 0, 0, .55); pointer-events: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__barre { flex: none; position: relative; display: flex; align-items: center; justify-content: space-between; height: 13.7cqw; padding: 1.4cqw 7.5cqw 0 10cqw; background: #fff; font: 600 4.2cqw/1 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: #111; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__barre b { font-weight: 600; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__ile { position: absolute; top: 2.9cqw; left: 50%; width: 31cqw; height: 9.2cqw; transform: translateX(-50%); border-radius: 99px; background: #000; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__icones { display: flex; align-items: center; gap: 1.4cqw; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__icones svg { height: 3.1cqw; width: auto; fill: currentColor; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__icones svg:last-child { height: 3.3cqw; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__page { flex: 1; min-height: 0; display: block; overflow: hidden; background: #fff; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai.is-full .rp-tel__page { overflow-y: auto; scrollbar-width: thin; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__page img { display: block; width: 100%; height: auto; object-fit: initial; }
+html.atl-skin .cat:has(.rp-shell) .rp-tel__vide { display: flex; align-items: center; justify-content: center; height: 100%; padding: 8cqw; text-align: center; font-size: 14px; color: #62665b; background: #f6f5f0; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-tel.rp-tel--vrai { width: 100%; max-width: 250px; height: auto; min-height: 0; aspect-ratio: 1 / 2.094; border: 0; border-radius: 14% / 6.7%; background: linear-gradient(150deg, #44474b 0%, #16171a 22%, #0d0e10 70%, #3a3c40 100%); }
+html.atl-skin .cat:has(.rp-shell) .rp-famille.is-mere .rp-tel.rp-tel--vrai { box-shadow: 0 0 0 1.5px #9a9ca1, 0 0 0 4.5px #a94c31, 0 22px 40px -18px rgba(25, 25, 20, .45); }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-mobile .rp-tel.rp-tel--vrai { width: auto; max-width: 100%; height: calc(100vh - 230px); min-height: 420px; max-height: 860px; border: 0; border-radius: 14% / 6.7%; }

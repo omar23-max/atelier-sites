@@ -6,6 +6,7 @@
 // Usage : npm run thumbs              (tout)
 //         npm run thumbs -- <id>      (une section ou un design)
 //         npm run thumbs -- page:<nom> (la vignette d'une page)
+//         npm run thumbs -- mobile:<nom> (seulement sa capture téléphone)
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
@@ -91,7 +92,8 @@ p { margin: 0 0 18px; font-size: 15px; opacity: .8; }
 // Plusieurs noms possibles : npm run thumbs -- <id> <id>… (sections, designs, templates).
 const onlyList = process.argv.slice(2);
 const only = onlyList.length ? new Set(onlyList) : null;
-const onlyPage = onlyList.length === 1 && onlyList[0].startsWith("page:") ? onlyList[0].slice(5) : null;
+const onlyMobile = onlyList.length === 1 && onlyList[0].startsWith("mobile:") ? onlyList[0].slice(7) : null;
+const onlyPage = onlyList.length === 1 && onlyList[0].startsWith("page:") ? onlyList[0].slice(5) : onlyMobile;
 const sectionIds = onlyPage ? [] : (await listSectionIds()).filter((id) => (only ? only.has(id) : !/-p\d+$/.test(id)));
 const designIds = existsSync(designsDir)
   ? (await readdir(designsDir)).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)).filter((id) => !onlyPage && (!only || only.has(id)))
@@ -149,7 +151,21 @@ try {
     const page = await context.newPage();
     for (const name of pageNames) {
       try {
-        await page.setContent(await renderPage(name, { withPhotos: true }), { waitUntil: "networkidle", timeout: 60000 });
+        const html = await renderPage(name, { withPhotos: true });
+        // Capture téléphone (2026-12-08) : la page en largeur mobile (390 px,
+        // comme un iPhone), entière, pour les cadres de téléphone de l'onglet Pages.
+        const mob = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
+        await mob.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
+        await mob.evaluate(() => document.fonts.ready);
+        await mob.waitForTimeout(300);
+        const hMob = Math.min(20000, await mob.evaluate(() => document.documentElement.scrollHeight));
+        await mob.screenshot({ path: join(out, `${name}-mobile.jpg`), type: "jpeg", quality: 80, fullPage: true, clip: { x: 0, y: 0, width: 390, height: hMob } });
+        await mob.close();
+        if (onlyMobile) {
+          console.log(`✓ page ${name} (téléphone, ${hMob}px)`);
+          continue;
+        }
+        await page.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({ path: join(out, `${name}.png`), clip: { x: 0, y: 0, width: 1440, height: 1600 } });
         // Page entière, nette, pour le grand aperçu au survol (on y fait défiler).

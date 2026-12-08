@@ -399,12 +399,36 @@ const FAMILLES_DE_BASE = ["landing", "listicle", "produit", "accueil", "advertor
 const rangFamille = (ty) => (FAMILLES_DE_BASE.includes(ty) ? FAMILLES_DE_BASE.indexOf(ty) : FAMILLES_DE_BASE.length);
 const dansLOrdre = (types) => [...types].sort((a, b) => rangFamille(a) - rangFamille(b));
 const vu = Date.now();
-const vignette = (name, full) => `/medias/_vignettes/${name}${full ? "-full.jpg" : ".png"}?v=${vu}`;
-function Telephone({ name, full = false, vide = "Aucune page dans cette famille" }) {
-  const [rate, setRate] = useState(false);
+const vignette = (name, sorte) => `/medias/_vignettes/${name}${sorte === "mobile" ? "-mobile.jpg" : sorte === "full" ? "-full.jpg" : ".png"}?v=${vu}`;
+// Téléphone (2026-12-08) : cadre aux proportions d'un vrai iPhone (écran 393 × 852),
+// barre d'état et île ; dedans, la capture de la page en largeur mobile. Si elle
+// n'existe pas encore, l'ancienne capture (ordinateur) sert en attendant.
+// « large » : cadre ordinateur avec la capture pleine largeur.
+function Telephone({ name, full = false, large = false, vide = "Aucune page dans cette famille" }) {
+  const [essai, setEssai] = useState(0);
+  useEffect(() => setEssai(0), [name, large]);
+  const sources = large ? [vignette(name, "full")] : [vignette(name, "mobile"), vignette(name, full ? "full" : null)];
+  const src = name ? sources[essai] : null;
+  const image = src ? (
+    <img key={src} src={src} alt="" loading="lazy" onError={() => setEssai((e) => e + 1)} />
+  ) : (
+    <span className="rp-tel__vide">{name ? "Pas encore de capture" : vide}</span>
+  );
+  if (large) return <span className="rp-tel is-full">{image}</span>;
   return (
-    <span className={`rp-tel${full ? " is-full" : ""}`}>
-      {name && !rate ? <img src={vignette(name, full)} alt="" loading="lazy" onError={() => setRate(true)} /> : <span>{name ? "Pas encore de capture" : vide}</span>}
+    <span className={`rp-tel rp-tel--vrai${full ? " is-full" : ""}`}>
+      <span className="rp-tel__ecran">
+        <span className="rp-tel__barre" aria-hidden="true">
+          <b>9:41</b>
+          <i className="rp-tel__ile" />
+          <span className="rp-tel__icones">
+            <svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" /></svg>
+            <svg viewBox="0 0 16 12"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.3-1.3A10.6 10.6 0 0 0 8 .4 10.6 10.6 0 0 0 .5 3.4l1.3 1.3A8.8 8.8 0 0 1 8 2.2Zm0 3.6c1.4 0 2.7.5 3.7 1.5l1.3-1.3A7 7 0 0 0 8 4a7 7 0 0 0-5 2l1.3 1.3c1-1 2.3-1.5 3.7-1.5Zm0 3.6c-.5 0-1 .2-1.3.5L8 11.2l1.3-1.3c-.3-.3-.8-.5-1.3-.5Z" /></svg>
+            <svg viewBox="0 0 27 12"><rect x=".5" y=".5" width="23" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".4" /><rect x="2" y="2" width="20" height="8" rx="2" /><path d="M25 4v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z" opacity=".4" /></svg>
+          </span>
+        </span>
+        <span className="rp-tel__page">{image}</span>
+      </span>
     </span>
   );
 }
@@ -566,9 +590,9 @@ function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null, o
           ))}
         </div>
         <div className={`rp-pagevue__cadre is-${vue}`}>
-          <Telephone name={info.name} full />
+          <Telephone name={info.name} full large={vue === "desktop"} />
         </div>
-        <p className="cat-muted">Capture de la page (prise en largeur ordinateur), refaite à chaque enregistrement. Fais défiler pour la voir en entier ; le vrai rendu mobile se voit dans l’éditeur.</p>
+        <p className="cat-muted">{vue === "desktop" ? "Capture de la page en largeur ordinateur" : "Capture de la page sur un téléphone (390 px de large, comme un iPhone)"}, refaite à chaque enregistrement. Fais défiler pour la voir en entier.</p>
       </div>
       <div className="rp-pagevue__textes">
         <p className="rp-crumb">Contenu de cette page</p>
