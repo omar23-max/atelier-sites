@@ -29,6 +29,14 @@ export function LiensVariante({ v }) {
   );
 }
 
+// Classement (2026-12-08) : date où Whitelabeler a repéré le produit (« Repéré par Whitelabeler »),
+// sinon date où la fiche a été rangée ici.
+const dateProduit = (x) => {
+  const m = (x.mesures ?? []).find(([k]) => /^Repéré par/i.test(k));
+  const t = m ? Date.parse(m[1]) : NaN;
+  return Number.isFinite(t) ? t : Date.parse(x.le ?? "") || 0;
+};
+const TRIS = { note: "Plus prometteurs", recents: "Plus récents", anciens: "Plus anciens" };
 const date = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`);
 
@@ -95,6 +103,12 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     setOccupe(false);
     setMsg(r.error ? `⚠ ${r.error}` : `✓ ${r.n ?? 0} produit(s) ajouté(s) à la grille (Mes produits)${deja ? ` · ${deja} déjà dans la grille` : ""}.`);
   }
+  const cleTri = `atl-ps-tri-${wl ? "wl" : "lancer"}`;
+  const [tri, setTriEtat] = useState(() => {
+    const v = localStorage.getItem(cleTri);
+    return v in TRIS && (wl || v !== "note") ? v : wl ? "note" : "recents";
+  });
+  const setTri = (v) => (localStorage.setItem(cleTri, v), setTriEtat(v));
   const [cands, setCands] = useState(() => new Map());
   async function charger() {
     try {
@@ -116,7 +130,8 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   const actifs = (liste ?? []).filter((x) => Boolean(x.ecarte) === vueEcartes);
   const nbEcartes = (liste ?? []).filter((x) => x.ecarte).length;
   const nb = (f) => actifs.filter((x) => f === "tous" || x.source?.type === f).length;
-  const vus = actifs.filter((x) => filtre === "tous" || x.source?.type === filtre);
+  const triBrut = actifs.filter((x) => filtre === "tous" || x.source?.type === filtre);
+  const vus = tri === "note" ? triBrut : [...triBrut].sort((a, b) => (tri === "recents" ? dateProduit(b) - dateProduit(a) : dateProduit(a) - dateProduit(b)) || (b.score ?? 0) - (a.score ?? 0));
   return (
     <section className="ps">
       <header className="ps__head">
@@ -149,6 +164,18 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
             Écartés <small>{nbEcartes}</small>
           </button>
         )}
+        <label className="ps__tri">
+          Classer :
+          <select value={tri} onChange={(e) => setTri(e.target.value)}>
+            {Object.entries(TRIS)
+              .filter(([k]) => wl || k !== "note")
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+          </select>
+        </label>
       </div>
       {vus.length > 0 && (
         <div className={`ps__lot${coches.size ? " is-actif" : ""}`}>
@@ -181,7 +208,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
       )}
       {!liste && <p className="cat-muted">Chargement…</p>}
       {liste && !liste.length && <p className="cat-muted ps__vide">{wl ? "Aucun produit Whitelabeler à valider pour l'instant." : "Aucun produit pour l'instant. Clique ☆ sur un produit de la grille ou sur une ligne des résultats d'un agent."}</p>}
-      {(wl ? [["⭐ Les plus prometteurs", vus.filter((x) => x.prometteur)], ["Les autres produits", vus.filter((x) => !x.prometteur)]] : [[null, vus]]).map(([titre, l]) =>
+      {(wl && tri === "note" ? [["⭐ Les plus prometteurs", vus.filter((x) => x.prometteur)], ["Les autres produits", vus.filter((x) => !x.prometteur)]] : [[null, vus]]).map(([titre, l]) =>
         l.length ? (
           <div key={titre ?? "tous"}>
             {titre && <h3 className={`ps__bandeau${titre.startsWith("⭐") ? " is-top" : ""}`}>{titre} <small>{l.length}</small></h3>}
@@ -974,7 +1001,7 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
         <p className="ps__meta">
           <span className={`ps__src is-${x.source?.type ?? "autre"}`}>{SOURCES[x.source?.type] ?? "Autre"}</span>
           {x.source?.agent ? <span className="cat-muted"> {x.source.agent}</span> : null}
-          <span className="cat-muted"> · {date(x.le)}</span>
+          <span className="cat-muted" title={(x.mesures ?? []).some(([k]) => /^Repéré par/i.test(k)) ? "Date où Whitelabeler a repéré le produit" : "Date où la fiche a été rangée ici"}> · {date(dateProduit(x))}</span>
         </p>
         {x.verdict && <p className="ps__verdict">Verdict : {x.verdict}</p>}
         {lien && (
