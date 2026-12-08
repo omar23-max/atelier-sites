@@ -7,7 +7,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
-import { StatsPubs } from "./StatsPubs.jsx";
+import { StatsPubs, AnglesPubs } from "./StatsPubs.jsx";
 
 const ORDRE = { "feu vert": 0, "à analyser": 1, "à surveiller": 2, "écarté": 3 };
 const FILTRES = [
@@ -740,8 +740,15 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
                   </li>
                 ))}
               </ul>
+              {/angle/i.test(r) && <AnglesPubs id={c.id} />}
             </div>
           ))}
+          {!Object.keys(parRubrique).some((r) => /angle/i.test(r)) && <AnglesPubs id={c.id} />}
+        </div>
+      )}
+      {!Object.keys(parRubrique).length && (
+        <div className="rg__ajouts rg__ajouts--vide">
+          <AnglesPubs id={c.id} />
         </div>
       )}
 

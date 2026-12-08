@@ -199,6 +199,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       const x = await fetch(`/api/candidats/pubs/${entree.id}/angles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: sansAngle.map((p) => p.cle) }) }).then((q) => q.json());
       if (x.error) throw new Error(x.error);
       const n = Object.keys(x.angles ?? {}).length;
+      window.dispatchEvent(new CustomEvent("atl-angles-pubs", { detail: { id } }));
       setMsgAngle(`✓ ${n} angle${n > 1 ? "s" : ""} proposé${n > 1 ? "s" : ""} par l'IA${x.erreurs?.length ? ` · ${x.erreurs.length} pub(s) non analysée(s) : ${x.erreurs[0].erreur}` : ""}.`);
       await charger();
     } catch (e) {
@@ -444,6 +445,76 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         )}
       </div>
     </section>
+  );
+}
+
+// Angles qui marchent le mieux (2026-12-08) : seulement quand l'IA a analysé les pubs.
+// « Marcher » = durée de diffusion (une pub qui dure 90 jours ou plus est en général
+// rentable) : chiffres tirés des relevés WinningHunter, angles proposés par l'IA.
+export function AnglesPubs({ id, aussi = null }) {
+  const [e, setE] = useState(null);
+  useEffect(() => {
+    let vivant = true;
+    const lire = () =>
+      fetch(`/api/candidats/pubs/${id}${aussi ? `?aussi=${aussi}` : ""}`)
+        .then((r) => r.json())
+        .then((x) => vivant && setE(x))
+        .catch(() => {});
+    lire();
+    const ecoute = (ev) => (ev.detail?.id === id || ev.detail?.id === aussi) && lire();
+    window.addEventListener("atl-angles-pubs", ecoute);
+    return () => {
+      vivant = false;
+      window.removeEventListener("atl-angles-pubs", ecoute);
+    };
+  }, [id, aussi]);
+  const vues = new Map();
+  for (const ent of Object.values(e?.releves ?? {})) {
+    if (!ent) continue;
+    for (const p of ent.releve?.pubs ?? []) {
+      const g = ent.angles?.[p.cle];
+      if (g?.type && !vues.has(p.cle)) vues.set(p.cle, { ...p, angle: g });
+    }
+  }
+  if (!vues.size) return null;
+  const groupes = (video) => {
+    const m = new Map();
+    for (const p of vues.values()) {
+      if (Boolean(p.video) !== video) continue;
+      const k = p.angle.type;
+      const g = m.get(k) ?? { type: k, pubs: [] };
+      g.pubs.push(p);
+      m.set(k, g);
+    }
+    return [...m.values()]
+      .map((g) => {
+        const jours = g.pubs.map((p) => p.jours ?? 0);
+        const meilleure = [...g.pubs].sort((x, y) => (y.jours ?? 0) - (x.jours ?? 0))[0];
+        return { ...g, n: g.pubs.length, longues: jours.filter((j) => j >= 90).length, moyenne: Math.round(jours.reduce((a, b) => a + b, 0) / jours.length), meilleure };
+      })
+      .sort((x, y) => y.longues - x.longues || y.moyenne - x.moyenne || y.n - x.n)
+      .slice(0, 3);
+  };
+  const blocs = [["🎬 Vidéos", groupes(true)], ["🖼 Images", groupes(false)]].filter(([, l]) => l.length);
+  return (
+    <div className="sp-angles-mieux">
+      <small>Angles qui marchent le mieux dans les pubs</small>
+      {blocs.map(([lab, l]) => (
+        <div key={lab}>
+          <span className="sp-angles-mieux__format">{lab}</span>
+          <ul>
+            {l.map((g) => (
+              <li key={g.type}>
+                <b>{g.type}</b> · {g.n} pub{g.n > 1 ? "s" : ""}
+                {g.longues ? `, dont ${g.longues} en ligne depuis 90 j ou plus` : ""} · {g.moyenne} j en moyenne
+                {g.meilleure?.angle?.accroche ? <span className="cat-muted"> · ex. « {g.meilleure.angle.accroche} » ({g.meilleure.jours ?? "?"} j{g.meilleure.page ? `, ${g.meilleure.page}` : ""})</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="cat-muted">Classés par durée de diffusion des pubs relevées (WinningHunter) ; l'angle de chaque pub est proposé par l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""}.</p>
+    </div>
   );
 }
 
