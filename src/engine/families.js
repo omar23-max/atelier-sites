@@ -5,8 +5,6 @@
 // Chaque section déclare sa famille dans meta.json ("family": "<id>").
 // Une famille vide reste visible : elle montre ce qu'on peut encore importer.
 export const FAMILIES = [
-  // En tête de toutes les listes : l'outil qu'on ajoute le plus souvent.
-  { id: "espace", label: "Spacer", hint: "Espace vide entre deux sections, hauteur réglable" },
   // ---- Section library (Whitelabeler) ----
   { id: "listicle", wl: true, label: "Reasons to buy", hint: "« 5 raisons… », « Pourquoi les gens… » : une liste numérotée de raisons, chacune avec image" },
   { id: "temoignages", wl: true, label: "Customer reviews", hint: "Avis clients, UGC, notes" },
