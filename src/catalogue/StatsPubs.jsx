@@ -199,7 +199,6 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       const x = await fetch(`/api/candidats/pubs/${entree.id}/angles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: sansAngle.map((p) => p.cle) }) }).then((q) => q.json());
       if (x.error) throw new Error(x.error);
       const n = Object.keys(x.angles ?? {}).length;
-      window.dispatchEvent(new CustomEvent("atl-angles-pubs", { detail: { id } }));
       setMsgAngle(`✓ ${n} angle${n > 1 ? "s" : ""} proposé${n > 1 ? "s" : ""} par l'IA${x.erreurs?.length ? ` · ${x.erreurs.length} pub(s) non analysée(s) : ${x.erreurs[0].erreur}` : ""}.`);
       await charger();
     } catch (e) {
@@ -353,7 +352,6 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             ))}
           </ul>
           <p className="sp-muted">{motCle ? `Les ${top.length} premières pubs de la recherche.` : `Les ${top.length} pubs les mieux classées par WinningHunter.`} Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable.</p>
-          {boutonAngles}
         </div>
         <div className="sp-carte">
           <h4>Où les pubs tournent</h4>
@@ -383,6 +381,16 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             </ul>
           )}
           {r.visites != null && <p className="sp-muted">Visites de la boutique : environ {r.visites.toLocaleString("fr-CA")} par mois (WinningHunter).</p>}
+        </div>
+        {/* Angles regroupés ici (2026-12-08) : ils suivent le relevé affiché (la boutique ou toutes les marques). */}
+        <div className="sp-carte">
+          <h4>Angles qui marchent le mieux</h4>
+          {vues.some((p) => angles[p.cle]?.type) ? (
+            <ResumeAngles pubs={vues} angles={angles} />
+          ) : (
+            <p className="sp-muted">{motCle ? "Les pubs de toutes les marques" : "Les pubs de cette boutique"} ne sont pas encore analysées. L'IA lit le texte et l'image de chacune et propose son angle ; le classement se fait ensuite par durée de diffusion, vidéos et images à part.</p>
+          )}
+          {boutonAngles}
         </div>
       </div>
 
@@ -451,30 +459,11 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
 // Angles qui marchent le mieux (2026-12-08) : seulement quand l'IA a analysé les pubs.
 // « Marcher » = durée de diffusion (une pub qui dure 90 jours ou plus est en général
 // rentable) : chiffres tirés des relevés WinningHunter, angles proposés par l'IA.
-export function AnglesPubs({ id, aussi = null }) {
-  const [e, setE] = useState(null);
-  useEffect(() => {
-    let vivant = true;
-    const lire = () =>
-      fetch(`/api/candidats/pubs/${id}${aussi ? `?aussi=${aussi}` : ""}`)
-        .then((r) => r.json())
-        .then((x) => vivant && setE(x))
-        .catch(() => {});
-    lire();
-    const ecoute = (ev) => (ev.detail?.id === id || ev.detail?.id === aussi) && lire();
-    window.addEventListener("atl-angles-pubs", ecoute);
-    return () => {
-      vivant = false;
-      window.removeEventListener("atl-angles-pubs", ecoute);
-    };
-  }, [id, aussi]);
+function ResumeAngles({ pubs, angles }) {
   const vues = new Map();
-  for (const ent of Object.values(e?.releves ?? {})) {
-    if (!ent) continue;
-    for (const p of ent.releve?.pubs ?? []) {
-      const g = ent.angles?.[p.cle];
-      if (g?.type && !vues.has(p.cle)) vues.set(p.cle, { ...p, angle: g });
-    }
+  for (const p of pubs) {
+    const g = angles[p.cle];
+    if (g?.type && !vues.has(p.cle)) vues.set(p.cle, { ...p, angle: g });
   }
   if (!vues.size) return null;
   const groupes = (video) => {
@@ -498,7 +487,6 @@ export function AnglesPubs({ id, aussi = null }) {
   const blocs = [["🎬 Vidéos", groupes(true)], ["🖼 Images", groupes(false)]].filter(([, l]) => l.length);
   return (
     <div className="sp-angles-mieux">
-      <small>Angles qui marchent le mieux dans les pubs</small>
       {blocs.map(([lab, l]) => (
         <div key={lab}>
           <span className="sp-angles-mieux__format">{lab}</span>
@@ -513,7 +501,7 @@ export function AnglesPubs({ id, aussi = null }) {
           </ul>
         </div>
       ))}
-      <p className="cat-muted">Classés par durée de diffusion des pubs relevées (WinningHunter) ; l'angle de chaque pub est proposé par l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""}.</p>
+      <p className="sp-muted">Classés par durée de diffusion (WinningHunter) ; l'angle de chaque pub est proposé par l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""} sur {pubs.length}.</p>
     </div>
   );
 }
