@@ -727,7 +727,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const { agentsEnCours } = await import("./recherche.mjs");
     const titres = await titresAgents(root);
     const candidats = await listerCandidats(root);
-    return json(res, 200, { candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
+    const { resumesPubs } = await import("./pubs-produit.mjs");
+    return json(res, 200, { pubs: await resumesPubs(root).catch(() => ({})), candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};

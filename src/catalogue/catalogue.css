@@ -4824,6 +4824,14 @@ textarea {
 .rg__lance { background: #e9e7ff; color: #4b3fd6 !important; border-radius: 6px; padding: 1px 6px; }
 .rg__vide, .rg__aide { margin-top: 14px; }
 .rg__detail { margin-top: 16px; background: #fff; border: 1px solid #e4e4ee; border-radius: 12px; padding: 16px 18px; }
+/* Fiche en pleine page (2026-12-08) */
+.rg-plein { position: fixed; inset: 0; z-index: 60; background: #f6f7fb; overflow-y: auto; }
+.rg-plein__corps { padding: 20px 72px 48px 28px; }
+.rg-plein__corps > .rg__detail { margin-top: 0; }
+.rg-plein__fermer { position: fixed; top: 14px; right: 18px; z-index: 61; width: 42px; height: 42px; border-radius: 50%; border: 1px solid #e4e4ee; background: #fff; font-size: 18px; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.rg-plein__fermer:hover { background: #f3f4f6; }
+.rg__pubs { color: #c2410c; font-weight: 600; }
+@media (max-width: 640px) { .rg-plein__corps { padding: 64px 12px 32px; } }
 .rg__detail h3 { margin: 0 0 2px; font-size: 16px; }
 .rg__dhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .rg__dhead > div { flex: 1; min-width: 0; }
@@ -5145,7 +5153,7 @@ tr.is-pb-warn > td { background: rgba(240, 160, 32, .05); }
 .cat-chat__collagetxt { white-space: pre-wrap; max-height: 240px; overflow: auto; margin: 6px 0; padding: 8px; background: #fff; border: 1px solid #eceef2; border-radius: 8px; }
 
 /* ===== Fiche produit façon page Whitelabeler (2026-12-03) ===== */
-.ps-fiche__panneau.psf { width: min(880px, 100%); background: #f6f7fb; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #111827; }
+.ps-fiche__panneau.psf { width: 100%; background: #f6f7fb; font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #111827; }
 .psf-tete { display: grid; grid-template-columns: 132px 1fr auto; gap: 20px; align-items: start; padding: 22px 26px 18px; background: #fff; border-bottom: 1px solid #e8eaf0; }
 .psf-img { width: 132px; height: 132px; border-radius: 14px; background: #f3f4f7; border: 1px solid #eceef3; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 40px; }
 .psf-img img { width: 100%; height: 100%; object-fit: contain; }

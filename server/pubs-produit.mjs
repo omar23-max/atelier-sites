@@ -211,6 +211,19 @@ async function telecharger(root, id, cles, projet) {
   return { items, projet: projetCopie ? projet : null, telecharges: await telecharges(root, id) };
 }
 
+// Résumé du dernier relevé de chaque produit (repère sur les cellules de la grille).
+export async function resumesPubs(root) {
+  const base = join(root, "agents", "rapports");
+  const out = {};
+  if (!existsSync(base)) return out;
+  for (const id of await readdir(base)) {
+    if (!ID.test(id) || !existsSync(dossier(root, id))) continue;
+    const r = await dernierReleve(root, id);
+    if (r) out[id] = { le: r.le, actives: r.actives?.maintenant ?? null, trouvees: r.trouvees ?? 0 };
+  }
+  return out;
+}
+
 export async function pubsRoute(req, res, parts, { root, readBody, json }) {
   const id = parts[2] ?? "";
   if (!ID.test(id)) return json(res, 400, { error: "Produit invalide." });

@@ -17,7 +17,7 @@ const NIVEAU = { winning: "Gagnante", established: "Gagnante", scaling: "En mont
 const niveau = (s) => NIVEAU[String(s ?? "").toLowerCase()] ?? "";
 const mesure = (mesures, nom) => (mesures ?? []).find(([k]) => k === nom)?.[1] ?? null;
 
-export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = null }) {
+export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = null, onReleve = null }) {
   const [etat, setEtat] = useState(null);
   const [domaine, setDomaine] = useState("");
   const [msg, setMsg] = useState(null);
@@ -49,6 +49,7 @@ export function StatsPubs({ id, aussi = null, lien = "", mesures = [], projet = 
       setMsg(r.releve.trouvees ? null : "Aucune pub active trouvée pour cette adresse chez WinningHunter. Vérifie l'adresse de la boutique.");
       setCoches([]);
       await charger();
+      onReleve?.();
     } catch {
       setMsg("⚠ Le relevé n'a pas abouti. Réessaie dans un moment.");
     } finally {

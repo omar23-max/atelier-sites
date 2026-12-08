@@ -279,6 +279,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
             </span>
             {c.dernierAvis && <small className="rg__avis">dernier avis : {c.dernierAvis.agent} · {date(c.dernierAvis.le)}</small>}
             <ReperValidation v={validations[c.id]} />
+            {data?.pubs?.[c.id] && <small className="rg__pubs" title="Statistiques des pubs relevées dans la fiche (WinningHunter)">📊 {data.pubs[c.id].actives != null ? `${data.pubs[c.id].actives} pubs actives` : `${data.pubs[c.id].trouvees} pubs relevées`} · {date(data.pubs[c.id].le)}</small>}
             <small>{c.variante ? `idée de ${c.agent} · à partir de « ${c.parent.nom} »` : c.id.startsWith("m-") ? (c.parent ? `idée de ${c.agentTitre || c.agent} · à partir de « ${c.parent.nom} »` : c.agent ? `retenu du chat · ${c.agentTitre || c.agent}` : "proposé par toi") : c.mesures.slice(0, 2).map(([k, v]) => `${k} ${v}`).join(" · ") || "pas de mesure relevée"}</small>
             <small className="cat-muted">
               {c.sources.length ? c.sources.map((s) => s.titre).filter((x, i, t) => t.indexOf(x) === i).join(" + ") : ""} {date(c.le)}
@@ -301,6 +302,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
           }}
         />
       ) : cur?.variante ? (
+        <PleinePage titre={cur.nom} onFermer={() => setSel(null)}>
         <VarianteDetail
           key={cur.id}
           v={cur}
@@ -312,8 +314,11 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
             else setSel(null);
           }}
         />
+        </PleinePage>
       ) : cur ? (
-        <Detail key={cur.id} c={cur} origine={(data?.sauvegardes ?? []).find((x) => x.source?.candidat === cur.id && x.source?.type !== "grille") ?? null} agentsChat={agentsChat} onDiscuter={onDiscuter} onOuvrir={onOuvrir} recharger={charger} onRetire={() => (setSel(null), charger())} />
+        <PleinePage titre={cur.nom} onFermer={() => setSel(null)}>
+          <Detail key={cur.id} c={cur} origine={(data?.sauvegardes ?? []).find((x) => x.source?.candidat === cur.id && x.source?.type !== "grille") ?? null} agentsChat={agentsChat} onDiscuter={onDiscuter} onOuvrir={onOuvrir} recharger={charger} onRetire={() => (setSel(null), charger())} />
+        </PleinePage>
       ) : (
         <p className="cat-muted rg__aide">Clique sur une cellule pour voir son détail.</p>
       )}
@@ -322,6 +327,28 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
 }
 
 // Rapports complets des agents (les « rushes ») attachés à la fiche (2026-11-25).
+// Fiche d un produit en pleine page, croix pour fermer (2026-12-08, demande de l utilisateur).
+function PleinePage({ titre, onFermer, children }) {
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && !e.defaultPrevented && onFermer();
+    document.addEventListener("keydown", k);
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", k);
+      document.body.style.overflow = avant;
+    };
+  }, [onFermer]);
+  return (
+    <div className="rg-plein" role="dialog" aria-modal="true" aria-label={`Fiche « ${titre} »`}>
+      <button type="button" className="rg-plein__fermer" onClick={onFermer} aria-label="Fermer la fiche" title="Fermer (Échap)">
+        ✕
+      </button>
+      <div className="rg-plein__corps">{children}</div>
+    </div>
+  );
+}
+
 export function RapportsAgents({ id, nb, lance = null, liste = null }) {
   const [l, setL] = useState(liste);
   const [ouverts, setOuverts] = useState({});
@@ -597,7 +624,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
           ))}
         </div>
       )}
-      {!c.variante && <StatsPubs id={c.id} lien={c.lien || c.boutique} mesures={c.mesures} projet={c.lance || null} />}
+      {!c.variante && <StatsPubs id={c.id} lien={c.lien || c.boutique} mesures={c.mesures} projet={c.lance || null} onReleve={recharger} />}
       <div className="rg__texte">
         {c.produitConcret && <p><b>Produit :</b> {c.produitConcret}</p>}
         {c.pourquoi && <p><b>Pourquoi (IA) :</b> {c.pourquoi}</p>}
