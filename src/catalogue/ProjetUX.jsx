@@ -3,7 +3,7 @@
 // Produire / Livrer, Vue d'ensemble et Décisions IA. Les écrans eux-mêmes ne
 // changent pas : chaque entrée ouvre l'étape existante (mêmes identifiants
 // ?etape=…). Actif avec le nouvel habillage ; ?v=ancien revient à l'ancien menu.
-import { cloneElement, useEffect, useState } from "react";
+import { cloneElement, useEffect, useRef, useState } from "react";
 import { etatsEtapes } from "./Fondations.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
@@ -434,7 +434,7 @@ const roleDe = (info, project) => {
   return pageTypeById[info.pageType]?.parAngle ? "Page sans angle rattaché" : "Page unique · tous les angles";
 };
 
-function PageContenu({ project, page, pages, onOpen, onChanged }) {
+function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null }) {
   const { info, data } = page;
   const [vue, setVue] = useState("mobile");
   const [edits, setEdits] = useState({});
@@ -442,6 +442,15 @@ function PageContenu({ project, page, pages, onOpen, onChanged }) {
   const textes = textesDe(data);
   const nb = Object.keys(edits).filter((p) => edits[p] !== textes.find((t) => t.path === p)?.brut).length;
   const contenus = project.fondations?.contenus?.[info.pageType] ?? null;
+  // Corrections pas encore enregistrées : on prévient avant de quitter (relecture lot 6).
+  useEffect(() => {
+    onSale?.(nb);
+    if (!nb) return;
+    const avertir = (e) => (e.preventDefault(), (e.returnValue = ""));
+    window.addEventListener("beforeunload", avertir);
+    return () => window.removeEventListener("beforeunload", avertir);
+  }, [nb]);
+  useEffect(() => () => onSale?.(0), []);
   // Après un enregistrement, la page rechargée contient les nouveaux textes :
   // on oublie les corrections déjà présentes dans la page (pas avant).
   useEffect(() => {
@@ -456,12 +465,16 @@ function PageContenu({ project, page, pages, onOpen, onChanged }) {
       const cur = await r.json();
       const avant = Object.fromEntries(textes.map((t) => [t.path, t.brut]));
       let changes = 0;
+      let conflits = 0;
       const next = mapTexts(cur, (text, path) => {
-        if (path in edits && text === avant[path] && edits[path] !== text) return changes++, edits[path];
-        return text;
+        if (!(path in edits) || edits[path] === avant[path]) return text;
+        if (text !== avant[path]) return conflits++, text;
+        return changes++, edits[path];
       });
+      if (conflits) throw new Error(`${conflits} texte(s) ont changé ailleurs depuis l'ouverture : tes corrections sont gardées ici, recharge la page pour comparer`);
       if (!changes) throw new Error("ces textes ont changé ailleurs depuis l'ouverture : recharge la page");
-      await fetch(`/api/pages/${info.name}/snapshot`, { method: "POST" });
+      const snap = await fetch(`/api/pages/${info.name}/snapshot`, { method: "POST" });
+      if (!snap.ok) throw new Error(`la copie de sécurité n'a pas pu être faite (${snap.status})`);
       const put = await fetch(`/api/pages/${info.name}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(rev ? { "If-Match": rev } : {}) }, body: JSON.stringify(next) });
       if (put.status === 409) throw new Error("la page a été modifiée ailleurs (éditeur ouvert ?) : rien n'a été écrasé, recharge avant de recommencer");
       if (!put.ok) throw new Error(`erreur ${put.status}`);
@@ -562,7 +575,13 @@ function PageContenu({ project, page, pages, onOpen, onChanged }) {
 }
 
 export function EspacePages({ project, pages, allPages = [], onGo, onChanged, onSave, onMessage, gestion = null }) {
-  const [ou, setOu] = useState({ niveau: "familles" });
+  const [ou, setOuBrut] = useState({ niveau: "familles" });
+  const sale = useRef(0); // corrections non enregistrées dans la page ouverte
+  const setOu = (x) => {
+    if (sale.current && !window.confirm(`${sale.current} correction(s) ne sont pas enregistrées. Les abandonner ?`)) return;
+    sale.current = 0;
+    setOuBrut(x);
+  };
   const [ajout, setAjout] = useState(false); // formulaire « Ajouter une page » ouvert
   useEffect(() => setAjout(false), [ou.niveau, ou.type]); // on referme en changeant de niveau ou de famille
   const types = [...new Set([...FAMILLES_DE_BASE, ...pages.map((p) => p.info.pageType)])];
@@ -629,7 +648,7 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
           ajout={gestion ? cloneElement(gestion, { key: `ajout-${ou.type}`, typeInitial: ou.type }) : null}
         />
       )}
-      {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
+      {page && <PageContenu key={page.info.name} project={project} page={page} pages={pages} onSale={(n) => (sale.current = n)} onOpen={(name) => setOu({ niveau: "page", type: pages.find((p) => p.info.name === name)?.info.pageType, name })} onChanged={onChanged} />}
       {ou.niveau === "page" && !page && <p className="cat-muted">Cette page n'existe plus.</p>}
     </div>
   );
@@ -672,7 +691,7 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
     agir(`angle-${a.id}`, async () => {
       if (!mere) throw new Error("Définis d'abord la page mère de ce type : la page d'un angle en est une copie.");
       const name = uniquePageName(pageNameFor(project.id, type, a.titre), allPages);
-      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: a.titre, source: mere, pageAchat: "", origine: { type: "page", source: mere } }, allPages);
+      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: a.titre, source: mere, pageAchat: pages.find((x) => x.info.name === mere)?.info.pageAchat ?? "", origine: { type: "page", source: mere } }, allPages);
       await onSave({ angles: angles.map((x) => (x.id === a.id ? { ...x, page: name, choisi: true, pageType: type } : x)) }, true);
       onMessage?.({ text: `Page de base créée pour l'angle « ${a.titre} » (copie de la page mère).` });
     });
@@ -686,7 +705,7 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
   const dupliquer = (p) =>
     agir(`dup-${p.info.name}`, async () => {
       const name = uniquePageName(`${p.info.name}-copie`, allPages);
-      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: p.info.profil ? `${p.info.profil} (copie)` : "Copie", source: p.info.name, pageAchat: "", origine: { type: "page", source: p.info.name } }, allPages);
+      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: p.info.profil ? `${p.info.profil} (copie)` : "Copie", source: p.info.name, pageAchat: p.info.pageAchat ?? "", origine: { type: "page", source: p.info.name } }, allPages);
       onMessage?.({ text: `Copie créée : ${name}. Elle n'est rattachée à aucun angle.` });
     });
   const carte = (p) => {

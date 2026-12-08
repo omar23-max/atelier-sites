@@ -10,13 +10,14 @@ import "./catalogue.css";
 // ?v=ancien revient à l'ancien (retenu dans ce navigateur), ?v=nouveau le remet.
 {
   const v = new URLSearchParams(location.search).get("v");
+  let garde = null;
   try {
     if (v === "ancien") localStorage.setItem("atl-skin", "ancien");
     if (v === "nouveau") localStorage.removeItem("atl-skin");
-    if (localStorage.getItem("atl-skin") !== "ancien") document.documentElement.classList.add("atl-skin");
-  } catch {
-    document.documentElement.classList.add("atl-skin");
-  }
+    garde = localStorage.getItem("atl-skin");
+  } catch {}
+  const ancien = v === "ancien" || (v !== "nouveau" && garde === "ancien");
+  if (!ancien) document.documentElement.classList.add("atl-skin");
 }
 
 // Le catalogue attend la liste des sections (engine/sections.js) avant de
