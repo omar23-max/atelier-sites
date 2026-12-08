@@ -70,7 +70,13 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const [err, setErr] = useState(null);
   const [filtre, setFiltre] = useState("tous");
   const [tri, setTri] = useState("verdict");
-  const [sel, setSel] = useState(() => sessionStorage.getItem("atl-grille-sel"));
+  // Fiche ouverte rouverte seulement quand on actualise la page (2026-12-08) :
+  // en arrivant depuis un autre menu, la grille s ouvre sans fiche.
+  const [sel, setSel] = useState(() => {
+    const rechargement = performance.getEntriesByType?.("navigation")?.[0]?.type === "reload";
+    if (!rechargement) sessionStorage.removeItem("atl-grille-sel");
+    return rechargement ? sessionStorage.getItem("atl-grille-sel") : null;
+  });
   // Produit passé dans « Produits à lancer » (2026-12-03) : sa fiche se ferme dans la grille, avec un message.
   const [info, setInfo] = useState(null);
   useEffect(() => {
@@ -109,6 +115,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   }
   useEffect(() => {
     if (sel) sessionStorage.setItem("atl-grille-sel", sel);
+    else sessionStorage.removeItem("atl-grille-sel");
   }, [sel]);
   async function charger() {
     try {
