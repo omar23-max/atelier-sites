@@ -68,3 +68,10 @@
 .sp-onglet { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 1px solid #e4e4ee; background: #fff; border-radius: 10px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; color: #374151; }
 .sp-onglet small { font-weight: 400; color: #6b7280; font-size: 11.5px; }
 .sp-onglet.is-on { border-color: #6d5dfc; background: #f5f3ff; color: #4c3fd1; }
+
+/* Filtre par format des pubs à modeler (2026-12-08) */
+.sp-formats { display: inline-flex; border: 1px solid #e3e3ea; border-radius: 8px; overflow: hidden; }
+.sp-formats button { border: 0; background: #fff; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; color: #444; }
+.sp-formats button + button { border-left: 1px solid #e3e3ea; }
+.sp-formats button.is-on { background: #efeefe; color: #4f46e5; font-weight: 600; }
+.sp-formats button:disabled { opacity: .45; cursor: default; }

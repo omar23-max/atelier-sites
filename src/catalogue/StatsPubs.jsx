@@ -29,6 +29,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const [occupe, setOccupe] = useState(false);
   const [coches, setCoches] = useState([]);
   const [toutes, setToutes] = useState(false);
+  // Filtre par format dans « Pubs à modeler » (2026-12-08) : tri des pubs déjà relevées, gratuit.
+  const [format, setFormat] = useState("tout");
   // Deux onglets (2026-12-08) : « La boutique » (relevé de son adresse) et
   // « Toutes les marques » (recherche par nom, marques à cocher). Les deux relevés sont gardés.
   const [vue, setVue] = useState(null);
@@ -179,7 +181,10 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   for (const p of vues) for (const c of new Set(p.pays)) comptePays[c] = (comptePays[c] ?? 0) + 1;
   const pays = Object.entries(comptePays).sort((x, y) => y[1] - x[1]).slice(0, 6);
   const depuis30 = vues.filter((p) => p.debut && new Date(r.le) - new Date(p.debut) <= 30 * 86400000);
-  const affichees = toutes ? [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)) : top;
+  const estVideo = (p) => Boolean(p.video);
+  const nVideos = vues.filter(estVideo).length;
+  const formatees = [...vues].filter((p) => format === "tout" || (format === "video") === estVideo(p)).sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999));
+  const affichees = toutes ? formatees : formatees.slice(0, 8);
 
   return (
     <section className="sp">
@@ -340,6 +345,13 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             <p className="sp-muted">{motCle ? "Les pubs actives trouvées pour ce produit, toutes marques." : "Les meilleures pubs actives de la marque, dans l'ordre de WinningHunter."} Coche celles à garder : elles vont dans les fichiers du produit, puis dans la médiathèque du projet{projet ? ` (« ${projet} »)` : " quand tu l'envoies vers un projet"}.</p>
           </div>
           <div className="sp-releve">
+            <div className="sp-formats" role="group" aria-label="Format des pubs">
+              {[["tout", "Tout", vues.length], ["video", "🎬 Vidéos", nVideos], ["image", "🖼 Images", vues.length - nVideos]].map(([k, lab, n]) => (
+                <button key={k} type="button" className={format === k ? "is-on" : ""} disabled={!n && k !== "tout"} onClick={() => setFormat(k)}>
+                  {lab} ({n})
+                </button>
+              ))}
+            </div>
             <button type="button" className="sp-lien" onClick={() => setCoches(coches.length ? [] : affichees.map((p) => p.cle).filter((c) => !local({ cle: c })).slice(0, 12))}>
               {coches.length ? "Tout décocher" : "Tout cocher"}
             </button>
@@ -376,9 +388,10 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             );
           })}
         </div>
-        {vues.length > top.length && (
+        {!affichees.length && <p className="sp-muted">Aucune pub de ce format dans ce relevé.</p>}
+        {formatees.length > 8 && (
           <button type="button" className="sp-lien" onClick={() => setToutes(!toutes)}>
-            {toutes ? `Voir seulement les ${top.length} meilleures` : `Voir les ${vues.length} pubs ${choisies.length ? "des marques cochées" : "relevées"}`}
+            {toutes ? "Voir seulement les 8 meilleures" : `Voir les ${formatees.length} ${format === "video" ? "vidéos" : format === "image" ? "images" : "pubs"} ${choisies.length ? "des marques cochées" : "relevées"}`}
           </button>
         )}
       </div>
