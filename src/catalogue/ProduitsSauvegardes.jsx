@@ -280,7 +280,15 @@ function AvisEtVariantes({ c, onChange }) {
   const [err, setErr] = useState(null);
   const analyses = [...(c.analyses ?? [])].reverse();
   const variantes = c.variantes ?? [];
-  if (!analyses.length && !variantes.length) return null;
+  // « Retenu des conversations » (2026-12-08) : comme dans la fiche de la grille.
+  const parRubrique = (c.ajouts ?? []).reduce((m, a, i) => ((m[a.rubrique] = [...(m[a.rubrique] ?? []), { ...a, i }]), m), {});
+  if (!analyses.length && !variantes.length && !Object.keys(parRubrique).length) return null;
+  async function retirerAjout(a) {
+    setErr(null);
+    const r = await post({ action: "retirerAjout", id: c.id, index: a.i, texte: a.texte });
+    if (r.error) return setErr(r.error);
+    onChange();
+  }
   async function variante(faire, i, v) {
     setErr(null);
     const r = await post({ action: "variante", faire, id: c.id, index: i, nom: v.nom, parentNom: c.nom });
@@ -325,6 +333,30 @@ function AvisEtVariantes({ c, onChange }) {
                 </span>
               </div>
             ))}
+          </div>
+        </>
+      )}
+      {Object.keys(parRubrique).length > 0 && (
+        <>
+          <h3>Retenu des conversations <small>({c.ajouts.length})</small></h3>
+          <div className="rg__ajouts psf-retenu">
+            <div className="rg__ajouts-cols">
+              {Object.entries(parRubrique).map(([r, l]) => (
+                <div key={r} className="rg__rubrique">
+                  <small>{r}</small>
+                  <ul>
+                    {l.map((a) => (
+                      <li key={a.i}>
+                        {a.texte} <span className="cat-muted">[{a.source}]{a.agent ? ` · ${a.agent.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "")}` : ""} · {date(a.le)}</span>{" "}
+                        <button type="button" className="rg__suppr" aria-label="Retirer cette information" title="Retirer cette information (déjà copiée dans un projet, elle y reste)" onClick={() => retirerAjout(a)}>
+                          ✕
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           </div>
         </>
       )}
