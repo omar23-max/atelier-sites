@@ -541,8 +541,11 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
   const [etat, setEtat] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [touche, setTouche] = useState(false);
   const cand = candidat ?? x.source?.candidat;
   const enCours = etat?.statut === "en cours";
+  const dejaFaite = !!etat && !enCours;
+  const libre = dejaFaite && !touche;
   const nbFaits = (etat?.agents ?? []).filter((a) => a.statut === "fait").length;
   // Avancement : relu toutes les 5 s tant que la file tourne.
   useEffect(() => {
@@ -560,14 +563,18 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
   useEffect(() => {
     if (nbFaits) onFini?.();
   }, [nbFaits]);
-  const cocher = (slug) =>
+  const cocher = (slug) => {
+    const depart = libre;
+    setTouche(true);
     setChoix((c) => {
-      const n = new Set(c);
+      const n = new Set(depart ? [] : c);
       n.has(slug) ? n.delete(slug) : n.add(slug);
       localStorage.setItem("atl-validation-agents", JSON.stringify([...n]));
       return n;
     });
-  const n = choix.size;
+  };
+  const coches = libre ? new Set() : choix;
+  const n = coches.size;
   const euros = (v) => v.toLocaleString("fr-CA", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $`;
   async function lancer() {
@@ -577,7 +584,7 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
     setBusy(true);
     const id = await assurerCandidat();
     if (!id) return setBusy(false);
-    const agents = agentsChat.filter((a) => choix.has(a.slug)).map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, x) }));
+    const agents = agentsChat.filter((a) => coches.has(a.slug)).map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, x) }));
     const r = await fetch("/api/agents/validation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: id, marche: "CA+US", agents }) })
       .then((y) => y.json())
       .catch(() => ({ error: "Échec" }));
@@ -593,13 +600,13 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
       <div className="psf-multi__ligne">
         <div className="psf-multi__choix">
           <button type="button" className="psf-multi__bouton" onClick={() => setOuvert(!ouvert)} aria-expanded={ouvert} disabled={enCours}>
-            {n ? `${n} agent${n > 1 ? "s" : ""} : ${agentsChat.filter((a) => choix.has(a.slug)).map((a) => nomCourt(a.titre)).join(", ")}` : "Choisir les agents"} <span aria-hidden="true">▾</span>
+            {n ? `${n} agent${n > 1 ? "s" : ""} : ${agentsChat.filter((a) => coches.has(a.slug)).map((a) => nomCourt(a.titre)).join(", ")}` : dejaFaite ? "Revalider : choisir les agents" : "Choisir les agents"} <span aria-hidden="true">▾</span>
           </button>
           {ouvert && (
             <div className="psf-multi__liste" role="group" aria-label="Agents de validation">
               {agentsChat.map((a) => (
                 <label key={a.slug}>
-                  <input type="checkbox" checked={choix.has(a.slug)} onChange={() => cocher(a.slug)} />
+                  <input type="checkbox" checked={coches.has(a.slug)} onChange={() => cocher(a.slug)} />
                   <span>
                     <b>{nomCourt(a.titre)}</b>
                     {a.accroche ? <small>{a.accroche}</small> : null}
@@ -610,8 +617,8 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
             </div>
           )}
         </div>
-        <button type="button" className="psf-btn is-primaire" disabled={busy || enCours || !n} onClick={lancer}>
-          {enCours ? "Validation en cours…" : busy ? "…" : `▶ Lancer la validation (${n})`}
+        <button type="button" className={`psf-btn${n ? " is-primaire" : ""}`} disabled={busy || enCours || !n} onClick={lancer}>
+          {enCours ? "Validation en cours…" : busy ? "…" : n ? `▶ Lancer la validation (${n})` : dejaFaite ? "✓ Validation faite" : "▶ Lancer la validation"}
         </button>
       </div>
       {!enCours && n > 0 && <p className="psf-multi__cout">Coût estimé : environ {cout}</p>}
