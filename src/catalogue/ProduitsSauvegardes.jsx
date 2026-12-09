@@ -666,6 +666,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
   const [notes, setNotes] = useState(x.notes ?? "");
   const [recherche, setRecherche] = useState(x.recherche ?? "");
   const [editRech, setEditRech] = useState(false);
+  const [rechComplet, setRechComplet] = useState(false);
   const [agent, setAgent] = useState(agentsChat[0]?.slug ?? "");
   const [msg, setMsg] = useState(null);
   const lien = lienWeb(x.lien || x.boutique);
@@ -906,9 +907,34 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
                 </button>
               </>
             ) : x.recherche ? (
-              <div className="psf-rech">
-                <Markdown text={x.recherche} />
-              </div>
+              (() => {
+                const deja = new Set(["Boutique", "Prix", "Niche", "Page produit", ...(x.mesures ?? []).map(([k]) => k)]);
+                const enPlus = [...x.recherche.matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)]
+                  .map((m) => [m[1], m[2]])
+                  .filter(([k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k));
+                return (
+                  <>
+                    {enPlus.length > 0 && !rechComplet && (
+                      <dl className="psf-tableau psf-tableau--serre">
+                        {enPlus.map(([k, v], i) => (
+                          <div key={i}>
+                            <dt>{k}</dt>
+                            <dd>{v}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    <button type="button" className="psf-lien psf-rech__plus" onClick={() => setRechComplet(!rechComplet)}>
+                      {rechComplet ? "Replier le relevé" : enPlus.length ? "Voir le relevé complet" : "Afficher le relevé"}
+                    </button>
+                    {rechComplet && (
+                      <div className="psf-rech">
+                        <Markdown text={x.recherche} />
+                      </div>
+                    )}
+                  </>
+                );
+              })()
             ) : (
               <p className="psf-vide">Pas encore de compte rendu détaillé pour ce produit. Tu peux en coller un avec « Ajouter des détails ».</p>
             )}
