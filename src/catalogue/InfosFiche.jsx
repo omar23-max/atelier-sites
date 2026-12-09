@@ -295,7 +295,8 @@ function Passage({ data, sid, parId, setProjetP, charger, onAllerFiche, onSource
 
 export function InfosFiche({ cid = null, sid = null, onAllerFiche = null }) {
   const [data, setData] = useState(null);
-  const [vue, setVue] = useState("ensemble");
+  // ?infos=relire (lien « Décisions à relire », lot 6) : la fiche s'ouvre sur les propositions.
+  const [vue, setVue] = useState(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("infos") === "relire" ? "relire" : "ensemble"));
   const [src, setSrc] = useState(null);
   const [msg, setMsg] = useState(null);
   const [projetP, setProjetP] = useState("");

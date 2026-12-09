@@ -642,6 +642,39 @@ const MOTEURS = {
   "omar-winninghunter-veille-boutiques": veilleBoutiques,
 };
 
+// Coût mesuré d'un agent (lot 6, 2026-12-09) : lignes de couts/recherche.jsonl de cet agent,
+// regroupées en lancements (plus de 15 min entre deux appels = nouveau lancement). Moyenne par lancement.
+async function coutMesure(root, slug) {
+  try {
+    const prix = JSON.parse(await readFile(join(root, "couts", "prix.json"), "utf8").catch(() => "{}"));
+    const lignes = (await readFile(join(root, "couts", "recherche.jsonl"), "utf8")).split("\n").filter(Boolean).map((l) => {
+      try {
+        return JSON.parse(l);
+      } catch {
+        return null;
+      }
+    }).filter((x) => x?.route === `recherche/${slug}`);
+    const runs = [];
+    let fin = 0;
+    for (const x of lignes) {
+      const t = Date.parse(x.le);
+      if (!runs.length || t - fin > 15 * 60000) runs.push({ wh: 0, dollars: 0, inconnu: false });
+      fin = t;
+      const r = runs[runs.length - 1];
+      const p = prix[x.modele];
+      r.wh += x.appelsWh || 0;
+      if ((x.entree || x.sortie) && !p) r.inconnu = true;
+      if (p) r.dollars += ((x.entree || 0) * p.entree + (x.sortie || 0) * p.sortie) / 1e6;
+      if (x.inconnu) r.inconnu = true;
+    }
+    if (!runs.length) return null;
+    const moy = (k) => runs.reduce((n, r) => n + r[k], 0) / runs.length;
+    return { lancements: runs.length, appelsWh: Math.round(moy("wh")), dollars: Math.round(moy("dollars") * 100) / 100, max: Math.round(Math.max(...runs.map((r) => r.dollars)) * 100) / 100, inconnu: runs.some((r) => r.inconnu) };
+  } catch {
+    return null;
+  }
+}
+
 export async function rechercheRoute(req, res, parts, { root, readBody, json }) {
   const slug = parts[1];
   if (!MOTEURS[slug]) return json(res, 404, { error: "Cet agent n'est pas encore construit." });
@@ -726,7 +759,7 @@ export async function rechercheRoute(req, res, parts, { root, readBody, json }) 
     const statut = enCours.has(slug) ? "en cours" : e.statut === "en cours" ? "erreur" : e.statut;
     const lf = join(dir, "..", "boutiques-suivies.json");
     const suivies = existsSync(lf) ? JSON.parse(await readFile(lf, "utf8")).boutiques : null;
-    return json(res, 200, { ...e, suivies, statut, etape: enCours.get(slug) ?? e.etape, erreur: statut === "erreur" && e.statut === "en cours" ? "Lancement interrompu (serveur redémarré) : relance-le." : e.erreur, dernier, historique });
+    return json(res, 200, { ...e, coutMesure: await coutMesure(root, slug), suivies, statut, etape: enCours.get(slug) ?? e.etape, erreur: statut === "erreur" && e.statut === "en cours" ? "Lancement interrompu (serveur redémarré) : relance-le." : e.erreur, dernier, historique });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   if (enCours.has(slug)) return json(res, 409, { error: "Cet agent tourne déjà." });

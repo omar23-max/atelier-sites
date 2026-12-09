@@ -456,6 +456,33 @@ export async function infosRoute(req, res, parts, { root, readBody, json }) {
   const u = new URL(req.url, "http://x");
   const lireIds = (o) => [o.cid, o.sid].map((v) => (ID.test(String(v ?? "")) ? String(v) : null));
   if (req.method === "GET") {
+    // Tableau de la Recherche (lot 6) : fiches dont la synthèse proposée attend une relecture.
+    if (parts[2] === "tableau") {
+      const dir = join(root, "agents", "fiches");
+      const relire = [];
+      const fichiers = existsSync(dir) ? (await readdir(dir)).filter((f) => /^[pms]-[a-z0-9-]{1,90}\.json$/.test(f)) : [];
+      let extraites = 0;
+      const { listerCandidats, etatGrille } = await import("./candidats.mjs");
+      const cands = await listerCandidats(root);
+      const sauves = (await etatGrille(root)).sauvegardes;
+      for (const f of fichiers) {
+        let d = null;
+        try {
+          d = JSON.parse(await readFile(join(dir, f), "utf8"));
+        } catch {
+          continue;
+        }
+        if (!d || typeof d !== "object") continue;
+        extraites++;
+        const n = Array.isArray(d.proposition?.changements) ? d.proposition.changements.length : 0;
+        if (!n) continue;
+        const id = f.replace(/\.json$/, "");
+        const s = sauves.find((x) => x.id === id || x.source?.candidat === id) ?? null;
+        const c = cands.find((x) => x.id === id) ?? null;
+        relire.push({ id, n, le: d.proposition.le ?? null, nom: s?.nom ?? c?.nom ?? id, sid: s?.id ?? null, cid: c?.id ?? (s ? null : id) });
+      }
+      return json(res, 200, { relire: relire.sort((a, b) => String(b.le).localeCompare(String(a.le))), extraites });
+    }
     const [cid, sid] = lireIds(Object.fromEntries(u.searchParams));
     if (!cid && !sid) return json(res, 400, { error: "Produit inconnu." });
     const { c, s } = await contexte(root, cid, sid);

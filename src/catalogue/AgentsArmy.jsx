@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { RechercheGrille, RangerReponse, CollerAvis, televerser } from "./RechercheGrille.jsx";
 import { ProduitsSauvegardes, SauverLigne, candidatPour, messageAgent } from "./ProduitsSauvegardes.jsx";
+import { MenuRecherche, VueEnsembleRecherche, DecisionsRelire, PassesEnProjet } from "./RecherchePilotage.jsx";
 
 // Les pages Whitelabeler (cadre isolé) restaient blanches jusqu'au premier
 // redimensionnement du cadre. On le provoque quelques fois après leur arrivée
@@ -186,7 +187,9 @@ export function AgentsArmy({ espace = null }) {
         </div>
         {err && <p className="cat-flash is-error">⚠ {err}</p>}
         <nav className="cat-army__list" aria-label="Agents">
-          {!espace && vueListe === "taches" && !q.trim() && taches ? (
+          {espace && !q.trim() ? (
+            <MenuRecherche cur={cur} agents={data?.agents ?? []} onPick={choisir} />
+          ) : !espace && vueListe === "taches" && !q.trim() && taches ? (
             <ParTache taches={taches} agents={data?.agents ?? []} cur={cur} onPick={setCur} />
           ) : [
             espace && !q.trim() && (
@@ -213,7 +216,13 @@ export function AgentsArmy({ espace = null }) {
         </nav>
       </aside>
       <section className="cat-army__main">
-        {cur === "__wl" ? (
+        {cur === "__vue" ? (
+          <VueEnsembleRecherche onPick={choisir} />
+        ) : cur === "__relire" ? (
+          <DecisionsRelire />
+        ) : cur === "__projets" ? (
+          <PassesEnProjet />
+        ) : cur === "__wl" ? (
           <ProduitsSauvegardes key="wl" dossier="whitelabeler" onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__sauves" ? (
           <ProduitsSauvegardes onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
@@ -853,6 +862,17 @@ const libelleReglages = (slug, r) =>
     .join(" · ");
 const VERDICT_CLASSE = { "feu vert": "is-go", "à surveiller": "is-cond", "écarté": "is-no" };
 
+// Coût annoncé avant lancement (lot 6) : mesuré sur les lancements passés, jamais estimé au hasard.
+function CoutAgent({ c }) {
+  if (c === undefined) return null;
+  if (!c) return <small className="cat-muted om-cout">Coût pas encore mesuré pour cet agent : le premier lancement le mesurera.</small>;
+  return (
+    <small className="cat-muted om-cout" title={`Mesuré sur ${c.lancements} lancement(s) passé(s) ; le plus cher : ${c.max.toFixed(2).replace(".", ",")} $ d'IA`}>
+      Coût mesuré : ≈ {c.dollars.toFixed(2).replace(".", ",")} $ d'IA + {c.appelsWh} appel{c.appelsWh > 1 ? "s" : ""} WinningHunter par lancement (moyenne de {c.lancements}){c.inconnu ? ", une partie au coût inconnu" : ""}
+    </small>
+  );
+}
+
 function OmarAgent({ a, cible = null }) {
   const zoneResultat = useRef(null);
   const pret = a.statut !== "à construire";
@@ -943,6 +963,7 @@ function OmarAgent({ a, cible = null }) {
           <button type="button" className="cat-btn" disabled={!pret || tourne} onClick={lancer} title={pret ? "Démarre tout de suite une recherche payante : crédits WinningHunter + IA, résultat en quelques minutes" : "Cet agent est en construction"}>
             {!pret ? "En construction" : tourne ? "Recherche en cours…" : "▶ Lancer une recherche (crédits)"}
           </button>
+          {pret && <CoutAgent c={etat?.coutMesure} />}
         </div>
       </header>
       <div className="om">

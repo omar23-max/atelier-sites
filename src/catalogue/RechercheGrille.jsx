@@ -10,6 +10,13 @@ import { CoutsPanneau } from "./Couts.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
 
 const ORDRE = { "feu vert": 0, "à analyser": 1, "à surveiller": 2, "écarté": 3 };
+const LACUNES = {
+  aucune: ["Toutes les fiches", null],
+  avis: ["Sans avis d'agents", (c) => !(c.analyses ?? []).length],
+  cout: ["Sans coût fournisseur", (c) => !c.cout],
+  prix: ["Sans prix vu", (c) => !c.prix],
+  rapports: ["Sans rapport joint", (c) => !c.nbRapports],
+};
 const FILTRES = [
   ["tous", "Tous"],
   ["moi", "Mes produits"],
@@ -70,9 +77,21 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const [err, setErr] = useState(null);
   const [filtre, setFiltre] = useState("tous");
   const [tri, setTri] = useState("verdict");
+  // Lot 6 (2026-12-09) : fraîcheur et lacunes, en plus du filtre par verdict.
+  const [fraicheur, setFraicheur] = useState("tous");
+  const [lacune, setLacune] = useState("aucune");
+  const garde = (c) => {
+    const age = (Date.now() - Date.parse(c.le ?? 0)) / 864e5;
+    if (fraicheur === "7" && !(age <= 7)) return false;
+    if (fraicheur === "30" && !(age <= 30)) return false;
+    if (fraicheur === "ancien" && !(age > 30)) return false;
+    return !LACUNES[lacune]?.[1] || LACUNES[lacune][1](c);
+  };
   // Fiche ouverte rouverte seulement quand on actualise la page (2026-12-08) :
   // en arrivant depuis un autre menu, la grille s ouvre sans fiche.
   const [sel, setSel] = useState(() => {
+    const lien = new URLSearchParams(location.search).get("produit"); // lien « Décisions à relire » (lot 6)
+    if (lien) return lien;
     const rechargement = performance.getEntriesByType?.("navigation")?.[0]?.type === "reload";
     if (!rechargement) sessionStorage.removeItem("atl-grille-sel");
     return rechargement ? sessionStorage.getItem("atl-grille-sel") : null;
@@ -147,12 +166,12 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   );
   const liste = useMemo(() => {
     if (filtre === "variantes") return variantes;
-    const l = grille.filter((c) => (filtre === "écartés" ? ecarte(c) : !ecarte(c) && (filtre === "tous" || (filtre === "moi" ? c.id.startsWith("m-") : c.verdict === filtre))));
+    const l = grille.filter((c) => garde(c) && (filtre === "écartés" ? ecarte(c) : !ecarte(c) && (filtre === "tous" || (filtre === "moi" ? c.id.startsWith("m-") : c.verdict === filtre))));
     const cle = { verdict: (c) => ORDRE[c.verdict] ?? 9, recent: (c) => -new Date(c.le ?? 0), nom: (c) => c.nom.toLowerCase() }[tri];
     return l.sort((a, b) => (a.id.startsWith("m-") === b.id.startsWith("m-") ? 0 : a.id.startsWith("m-") ? -1 : 1) || (cle(a) < cle(b) ? -1 : cle(a) > cle(b) ? 1 : 0));
-  }, [data, filtre, tri, variantes]);
+  }, [data, filtre, tri, variantes, fraicheur, lacune]);
   const cur = sel === "new" ? null : String(sel ?? "").startsWith("v:") ? variantes.find((v) => v.id === sel) : (data?.candidats ?? []).find((c) => c.id === sel);
-  const nb = (f) => f === "variantes" ? variantes.length : grille.filter((c) => (f === "écartés" ? ecarte(c) : !ecarte(c) && (f === "tous" || (f === "moi" ? c.id.startsWith("m-") : c.verdict === f)))).length;
+  const nb = (f) => f === "variantes" ? variantes.length : grille.filter((c) => garde(c) && (f === "écartés" ? ecarte(c) : !ecarte(c) && (f === "tous" || (f === "moi" ? c.id.startsWith("m-") : c.verdict === f)))).length;
 
   return (
     <div className="rg">
@@ -187,6 +206,21 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
             </button>
           ))}
         </span>
+        {filtre !== "variantes" && (
+          <span className="rg__filtres2">
+            <select value={fraicheur} onChange={(e) => setFraicheur(e.target.value)} aria-label="Fraîcheur" title="Date à laquelle le produit est entré dans la grille">
+              <option value="tous">Toutes dates</option>
+              <option value="7">7 derniers jours</option>
+              <option value="30">30 derniers jours</option>
+              <option value="ancien">Plus de 30 jours</option>
+            </select>
+            <select value={lacune} onChange={(e) => setLacune(e.target.value)} aria-label="Lacunes" title="Produits auxquels il manque une information">
+              {Object.entries(LACUNES).map(([k, [l]]) => (
+                <option key={k} value={k}>{l}</option>
+              ))}
+            </select>
+          </span>
+        )}
         {filtre === "écartés" && nb("écartés") > 0 && (
           <button
             type="button"
