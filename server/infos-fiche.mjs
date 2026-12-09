@@ -224,6 +224,7 @@ async function lireFiche(root, ids) {
     const d = JSON.parse(await readFile(f, "utf8"));
     const couverts = new Set(Object.keys(data.documents));
     id = id ?? i;
+    if (i === id) for (const k of ["synthese", "proposition", "ecartees", "retraitsRefuses", "historique"]) if (d[k]) data[k] = d[k];
     for (const [k, v] of Object.entries(d.documents ?? {})) if (!couverts.has(k)) data.documents[k] = v;
     data.infos.push(...(d.infos ?? []).filter((x) => !x.sources.some((s) => couverts.has(s.doc))));
     data.majLe = data.majLe ?? d.majLe;
@@ -243,7 +244,7 @@ function fusionner(l) {
     const k = `${x.rubrique}|${x.sous}|${nv(x.entite ?? "")}|${nv(x.texte)}`;
     const y = m.get(k);
     if (y) y.sources.push(...x.sources);
-    else m.set(k, { ...x, sources: [...x.sources] });
+    else m.set(k, { ...x, id: createHash("sha1").update(k).digest("hex").slice(0, 8), sources: [...x.sources] });
   }
   return [...m.values()];
 }
@@ -290,7 +291,115 @@ function ecarts(l) {
   return out;
 }
 
+// ---- Synthèse et relecture (2026-12-08, lot 4) ----
+// L'IA PROPOSE (ajouts, modifications, retraits de lignes « En bref » et de la vue d'ensemble),
+// chaque ligne citant les infos qui la prouvent ; l'utilisateur accepte ou écarte. Les lignes
+// acceptées forment la synthèse ; une mise à jour ne les touche que si une info les contredit.
+const VUE = "Vue d'ensemble";
+const SOUS_VUE = ["Décision actuelle", "Points forts", "Risques", "Première pub à lancer", "Infos à obtenir"];
+const sousValide = (r, s) => (r === VUE ? SOUS_VUE.includes(s) : RUB.has(r) && s === "En bref");
+// Sources indépendantes : un chiffre WinningHunter repris par 3 agents = 1 ; un même agent deux fois = 1.
+function independants(refs, parId) {
+  const k = new Set();
+  for (const r of refs) {
+    const x = parId.get(r);
+    if (!x) continue;
+    if (x.origine && x.origine !== "agent") k.add(x.origine);
+    else for (const s of x.sources) k.add(String(s.titre ?? "").replace(/^(Avis rangé|Retenu des conversations|Produit cité|Chiffres relevés) · /, ""));
+  }
+  return k.size;
+}
+function consigneSynthese(nom, infos, data) {
+  const lignes = (data.synthese ?? []).map((l) => `[${l.lid}] (VALIDÉE) ${l.rubrique} / ${l.sous} : ${l.texte}`).join("\n") || "(aucune)";
+  const ecartees = (data.ecartees ?? []).slice(-60).map((e) => `- ${e}`).join("\n") || "(aucune)";
+  const sources = (x) => [...new Set(x.sources.map((s) => `${s.titre}${s.le ? ` ${String(s.le).slice(0, 10)}` : ""}`))].join(", ");
+  const liste = infos.map((x) => `[${x.id}] ${x.rubrique} / ${x.sous} : ${court(x.texte, 300)} (${x.nature}${x.origine && x.origine !== "agent" ? ` ; via ${x.origine}` : ""}${x.entite && x.entite !== "produit étudié" ? ` ; à propos de ${x.entite}` : ""} ; ${sources(x)})`).join("\n");
+  return `Tu rédiges la synthèse de la fiche produit « ${nom} » à partir des informations sourcées ci-dessous, et seulement d'elles. Réponds en JSON :
+{"lignes": [{"id": "id d'une ligne existante, ou null", "action": "garder" | "modifier" | "retirer" | "ajouter", "rubrique": "...", "sous": "...", "texte": "...", "refs": ["id d'info", "..."], "desaccord": true | false, "raison": "pourquoi tu modifies ou retires, sinon vide"}]}
+Rubriques :
+- "${VUE}", sous : ${SOUS_VUE.map((s) => `"${s}"`).join(", ")}
+- ${SCHEMA.map(([, r]) => `"${r}"`).join(", ")}, sous : "En bref"
+Règles :
+- ${VUE} : « Décision actuelle » 1 ligne (verdicts des agents et leurs conditions, sans score global inventé) ; « Points forts » 3 lignes ; « Risques » 3 lignes ; « Première pub à lancer » 1 ligne avec sa raison ; « Infos à obtenir » 3 à 5 lignes (lacunes, vérifications).
+- Chaque rubrique : 3 à 6 lignes « En bref », l'essentiel pour décider et agir.
+- Chaque ligne cite dans refs les ids des infos qui la prouvent (au moins un). Chiffres recopiés des infos citées : jamais calculés, arrondis ni moyennés.
+- Un chiffre repris par plusieurs agents depuis la même origine (ex. WinningHunter) reste une seule source.
+- Quand les infos citées se contredisent : écris les positions côte à côte et mets desaccord à true. Ne tranche pas.
+- Stratégies incompatibles (deux plans, deux prix) : présente-les comme options A et B dans la même ligne.
+- Lignes existantes (VALIDÉES par l'utilisateur) : renvoie chacune avec son id. Action "garder" sauf si une information la contredit ou la rend fausse : alors "modifier" (nouveau texte) ou "retirer", avec la raison.
+- N'ajoute pas de ligne équivalente à une ligne écartée par l'utilisateur.
+- N'invente rien.
+
+Lignes existantes :
+${lignes}
+
+Lignes écartées par l'utilisateur :
+${ecartees}
+
+Informations :
+${liste}`;
+}
+function controlerSynthese(r, parId, data) {
+  const existantes = new Map((data.synthese ?? []).map((l) => [l.lid, l]));
+  const changements = [];
+  let rejetees = 0;
+  let inchangees = 0;
+  let dejaEcartees = 0;
+  const refuses = new Set((data.ecartees ?? []).map(nv));
+  const retraitsRefuses = new Set(data.retraitsRefuses ?? []);
+  const vus = new Set();
+  for (const x of Array.isArray(r?.lignes) ? r.lignes : []) {
+    const action = String(x.action ?? "");
+    const ancienne = x.id ? existantes.get(String(x.id)) : null;
+    if (action === "garder") {
+      if (ancienne) inchangees++;
+      continue;
+    }
+    if ((action === "modifier" || action === "retirer") && !ancienne) {
+      rejetees++;
+      continue;
+    }
+    if (ancienne) {
+      if (vus.has(ancienne.lid)) continue;
+      vus.add(ancienne.lid);
+    }
+    if (action === "retirer") {
+      if (retraitsRefuses.has(ancienne.lid)) {
+        dejaEcartees++;
+        continue;
+      }
+      changements.push({ type: "retrait", lid: ancienne.lid, rubrique: ancienne.rubrique, sous: ancienne.sous, avant: ancienne.texte, texte: "", refs: ancienne.refs, raison: court(x.raison, 400) });
+      continue;
+    }
+    if (action !== "ajouter" && action !== "modifier") {
+      rejetees++;
+      continue;
+    }
+    const rubrique = ancienne?.rubrique ?? String(x.rubrique ?? "");
+    const sous = ancienne?.sous ?? String(x.sous ?? "");
+    const texte = court(x.texte, 700);
+    const refs = [...new Set((Array.isArray(x.refs) ? x.refs : []).map(String))].filter((i) => parId.has(i));
+    const dispo = refs.flatMap((i) => nombresDe(parId.get(i).texte));
+    const chiffreSeul = nombresDe(texte).some((n) => !dispo.some((d) => Math.abs(d - n) <= Math.abs(n) * 0.001));
+    // 2. Déjà écarté par l'utilisateur (même texte) : jamais reproposé.
+    const dejaRefuse = refuses.has(nv(texte));
+    if (dejaRefuse) {
+      dejaEcartees++;
+      continue;
+    }
+    if (!sousValide(rubrique, sous) || !texte || !refs.length || chiffreSeul) {
+      rejetees++;
+      continue;
+    }
+    changements.push({ type: ancienne ? "modification" : "ajout", ...(ancienne ? { lid: ancienne.lid, avant: ancienne.texte } : {}), rubrique, sous, texte, refs, desaccord: Boolean(x.desaccord), raison: court(x.raison, 400) });
+  }
+  const v = Date.now().toString(36);
+  changements.forEach((c, i) => (c.pid = `${v}-${i + 1}`));
+  return { le: new Date().toISOString(), changements, rejetees, inchangees, dejaEcartees };
+}
+
 const enCours = new Map(); // id → { total, faits, erreurs, debut }
+const erreursSynthese = new Map(); // id → dernier échec de synthèse (affiché dans la fiche)
 const verrous = new Set(); // cid / sid en cours d'extraction (posé avant tout await)
 async function contexte(root, cid, sid) {
   const { listerCandidats, etatGrille } = await import("./candidats.mjs");
@@ -323,10 +432,19 @@ export async function infosRoute(req, res, parts, { root, readBody, json }) {
     const actuels = new Map(docs.map((d) => [d.cle, d]));
     const stockees = (data.infos ?? []).filter((x) => x.sources.some((so) => actuels.get(so.doc)?.empreinte === data.documents?.[so.doc]?.empreinte));
     const toutes = [...(await infosFixes(root, c, s)), ...stockees];
+    const infos = fusionner(toutes);
+    const parId = new Map(infos.map((x) => [x.id, x]));
+    const estimationSynthese = prix && infos.length ? Math.round(((3000 + infos.reduce((n, x) => n + Math.min(300, x.texte.length) + 80, 0) / 3.5) * prix.entree + 8000 * prix.sortie) / 1e4) / 100 : null;
     return json(res, 200, {
       schema: SCHEMA,
+      vue: [VUE, SOUS_VUE],
       estimation,
-      infos: fusionner(toutes),
+      estimationSynthese,
+      synthese: (data.synthese ?? []).map((l) => ({ ...l, independants: independants(l.refs, parId), refsManquantes: l.refs.filter((r) => !parId.has(r)).length })),
+      proposition: data.proposition ?? null,
+      erreurSynthese: erreursSynthese.get(id) ?? null,
+      historique: (data.historique ?? []).slice(-40),
+      infos,
       ecarts: ecarts(toutes),
       documents: docs.map((d) => ({ cle: d.cle, titre: d.titre, le: d.le, type: d.type, taille: d.texte.length, etat: data.documents?.[d.cle]?.empreinte === d.empreinte ? "traité" : data.documents?.[d.cle] ? "modifié" : "nouveau", nbInfos: data.documents?.[d.cle]?.nbInfos ?? null, rejetees: data.documents?.[d.cle]?.rejetees ?? null })),
       enCours: enCours.get(id) ?? enCours.get(cid) ?? enCours.get(sid) ?? null,
@@ -337,7 +455,95 @@ export async function infosRoute(req, res, parts, { root, readBody, json }) {
   const [cid, sid] = lireIds(b);
   if (!cid && !sid) return json(res, 400, { error: "Produit inconnu." });
   const cles = [cid, sid].filter(Boolean);
-  if (cles.some((k) => verrous.has(k))) return json(res, 409, { error: "Extraction déjà en cours." });
+  if (cles.some((k) => verrous.has(k))) return json(res, 409, { error: "Une lecture ou une synthèse est déjà en cours." });
+  if (b.action === "decider" || b.action === "retirerLigne") {
+    cles.forEach((k) => verrous.add(k));
+    try {
+      const { id, data } = await lireFiche(root, [cid, sid]);
+      const le = new Date().toISOString();
+      data.synthese = data.synthese ?? [];
+      data.historique = data.historique ?? [];
+      data.ecartees = data.ecartees ?? [];
+      if (b.action === "retirerLigne") {
+        const l = data.synthese.find((x) => x.lid === b.lid);
+        if (!l) return json(res, 409, { error: "Cette ligne a changé : recharge." });
+        data.synthese = data.synthese.filter((x) => x !== l);
+        data.ecartees.push(l.texte);
+        data.historique.push({ le, quoi: "retirée par toi", rubrique: l.rubrique, texte: l.texte });
+      } else {
+        const prop = data.proposition;
+        if (!prop) return json(res, 409, { error: "Plus de proposition à relire : recharge." });
+        const { c: c4, s: s4 } = await contexte(root, cid, sid);
+        const docs4 = new Map((await documents(root, c4, s4)).map((d) => [d.cle, d]));
+        const ids4 = new Set(fusionner([...(await infosFixes(root, c4, s4)), ...(data.infos ?? []).filter((x) => x.sources.some((so) => docs4.get(so.doc)?.empreinte === data.documents?.[so.doc]?.empreinte))]).map((x) => x.id));
+        const perimes = prop.changements.filter((ch) => (Array.isArray(b.decisions) ? b.decisions : []).some((d) => String(d.pid) === ch.pid && d.choix === "accepter") && ch.type !== "retrait" && ch.refs.some((r) => !ids4.has(r)));
+        if (perimes.length) return json(res, 409, { error: `${perimes.length} proposition(s) s'appuient sur des sources qui ont changé depuis : écarte-les ou relance « Mettre à jour la synthèse ».` });
+        data.retraitsRefuses = data.retraitsRefuses ?? [];
+        const choix = new Map((Array.isArray(b.decisions) ? b.decisions : []).map((d) => [String(d.pid), d.choix === "accepter" ? "accepter" : "ecarter"]));
+        let n = Date.now();
+        for (const ch of prop.changements.filter((x) => choix.has(x.pid))) {
+          const ok = choix.get(ch.pid) === "accepter";
+          if (ok && ch.type === "ajout") data.synthese.push({ lid: `l${(n++).toString(36)}`, rubrique: ch.rubrique, sous: ch.sous, texte: ch.texte, refs: ch.refs, desaccord: ch.desaccord, le });
+          else if (ok && ch.type === "modification") data.synthese = data.synthese.map((l) => (l.lid === ch.lid ? { ...l, texte: ch.texte, refs: ch.refs, desaccord: ch.desaccord, le } : l));
+          else if (ok && ch.type === "retrait") data.synthese = data.synthese.filter((l) => l.lid !== ch.lid);
+          else if (!ok && (ch.type === "ajout" || ch.type === "modification")) data.ecartees.push(ch.texte);
+          else if (!ok && ch.type === "retrait") data.retraitsRefuses.push(ch.lid);
+          data.historique.push({ le, quoi: `${ch.type} ${ok ? "acceptée" : "écartée"}`, rubrique: ch.rubrique, texte: ch.texte || ch.avant, ...(ch.avant && ch.texte ? { avant: ch.avant } : {}) });
+        }
+        prop.changements = prop.changements.filter((x) => !choix.has(x.pid));
+        data.proposition = prop.changements.length ? prop : null;
+      }
+      data.ecartees = data.ecartees.slice(-300);
+      if (data.retraitsRefuses) data.retraitsRefuses = [...new Set(data.retraitsRefuses)].slice(-200);
+      data.historique = data.historique.slice(-300);
+      await ecrireFiche(root, id, data);
+      return json(res, 200, { ok: true });
+    } finally {
+      cles.forEach((k) => verrous.delete(k));
+    }
+  }
+  if (b.action === "synthese") {
+    cles.forEach((k) => verrous.add(k));
+    let parti = false;
+    try {
+      const { c, s } = await contexte(root, cid, sid);
+      if (!c && !s) return json(res, 404, { error: "Produit introuvable." });
+      const docs = await documents(root, c, s);
+      const { id, data } = await lireFiche(root, [cid, sid]);
+      if (data.proposition?.changements?.length) return json(res, 409, { error: "Relis d'abord les propositions en attente (accepte ou écarte)." });
+      const actuels = new Map(docs.map((d) => [d.cle, d]));
+      const stockees = (data.infos ?? []).filter((x) => x.sources.some((so) => actuels.get(so.doc)?.empreinte === data.documents?.[so.doc]?.empreinte));
+      const infos = fusionner([...(await infosFixes(root, c, s)), ...stockees]);
+      if (!infos.length) return json(res, 400, { error: "Aucune information à résumer." });
+      const { loadEnv } = await import("vite");
+      const env = loadEnv("development", root, "");
+      if (!env.OPENAI_API_KEY) return json(res, 400, { error: "Clé ChatGPT absente." });
+      const { ia } = await import("./recherche.mjs");
+      const etat = { total: 1, faits: 0, erreurs: 0, doc: "synthèse", debut: new Date().toISOString() };
+      enCours.set(id, etat);
+      erreursSynthese.delete(id);
+      parti = true;
+      (async () => {
+        try {
+          const r = await ia(env, consigneSynthese(c?.nom ?? s?.nom ?? "produit", infos, data));
+          const prop = controlerSynthese(r, new Map(infos.map((x) => [x.id, x])), data);
+          const { data: d2 } = await lireFiche(root, [cid, sid]);
+          d2.proposition = prop;
+          await ecrireFiche(root, id, d2);
+        } catch (e) {
+          etat.erreurs++;
+          erreursSynthese.set(id, `Synthèse impossible : ${court(e.message, 200)}`);
+        } finally {
+          etat.faits = 1;
+          enCours.delete(id);
+          cles.forEach((k) => verrous.delete(k));
+        }
+      })();
+      return json(res, 202, { ok: true });
+    } finally {
+      if (!parti) cles.forEach((k) => verrous.delete(k));
+    }
+  }
   cles.forEach((k) => verrous.add(k));
   let lance = false;
   try {

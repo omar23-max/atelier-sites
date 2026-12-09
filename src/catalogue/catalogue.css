@@ -6005,3 +6005,17 @@ html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai.is-full .rp-tel__page::-w
 .psi-doc { margin-top: 12px; max-height: 70vh; overflow: auto; border: 1px solid #e6dfd3; border-radius: 8px; padding: 12px; }
 .psi-doc__texte { white-space: pre-wrap; font: 13px/1.5 system-ui, sans-serif; margin: 0; }
 .psi-doc mark { background: #ffe08a; }
+
+/* Lot 4 (2026-12-08) : synthèse et relecture */
+.psi-etapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; background: #fff; border: 1px solid #e6dfd3; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+.psi-etapes small { display: block; color: #6f665b; margin-bottom: 4px; }
+.psi-etapes .psf-msg { grid-column: 1 / -1; margin: 0; }
+.psi-synth h4 { margin: 12px 0 4px; font-size: 14px; }
+.psi-synth ul, .psi-enbref ul { list-style: none; margin: 0; padding: 0; }
+.psi-tag.is-valide { background: #e2efe4; color: #2f6b3f; }
+.psi-enbref { border-color: #d9c9b6; background: #fffdf9; }
+.psi-tout { display: flex; gap: 8px; margin: 8px 0 4px; }
+.psi-prop { padding: 10px 0; border-bottom: 1px solid #f0ebe2; }
+.psi-prop p { margin: 4px 0; }
+.psi-prop__avant { text-decoration: line-through; color: #8a8076; }
+.psi-prop.is-retrait > p:not(.psi-prop__avant):not(.cat-muted) { display: none; }

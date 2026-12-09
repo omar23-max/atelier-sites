@@ -94,6 +94,39 @@ function Info({ x, onSource }) {
   );
 }
 
+// Puces des infos citées par une ligne de synthèse : un clic ouvre l'extrait de l'info.
+function Refs({ refs, parId, onSource }) {
+  const l = refs.map((r) => parId.get(r)).filter(Boolean);
+  return (
+    <>
+      {l.slice(0, 5).map((x, i) => (
+        <button key={i} type="button" className="psi-src" onClick={() => onSource(x.sources[0])} title={x.texte}>
+          {x.sources[0]?.titre}
+          {x.sources[0]?.le ? ` · ${date(x.sources[0].le)}` : ""}
+        </button>
+      ))}
+      {l.length > 5 && <span className="cat-muted">+{l.length - 5}</span>}
+    </>
+  );
+}
+function LigneSynthese({ l, parId, onSource, onRetirer }) {
+  return (
+    <li className="psi-info">
+      <p>{l.texte}</p>
+      <div className="psi-info__meta">
+        {l.desaccord ? <span className="psi-tag is-alerte">désaccord</span> : <span className="psi-tag">{l.independants} source{l.independants > 1 ? "s" : ""} indépendante{l.independants > 1 ? "s" : ""}</span>}
+        <span className="psi-tag is-valide">validé par toi</span>
+        {l.refsManquantes > 0 && <span className="psi-tag is-alerte" title="Une source citée a changé ou n'est plus lue">⚠ {l.refsManquantes} source(s) modifiée(s) depuis</span>}
+        <Refs refs={l.refs} parId={parId} onSource={onSource} />
+        <button type="button" className="psf-lien psf-lien--gris" onClick={() => onRetirer(l)} title="Retirer cette ligne de la synthèse (elle ne sera plus proposée)">
+          Retirer
+        </button>
+      </div>
+    </li>
+  );
+}
+const TYPE_CH = { ajout: "Ajout", modification: "Modification", retrait: "Retrait" };
+
 export function InfosFiche({ cid = null, sid = null }) {
   const [data, setData] = useState(null);
   const [vue, setVue] = useState("ensemble");
@@ -113,6 +146,14 @@ export function InfosFiche({ cid = null, sid = null }) {
     const t = setTimeout(charger, 4000);
     return () => clearTimeout(t);
   }, [data]);
+  async function poster(corps) {
+    setMsg(null);
+    const r = await fetch("/api/candidats/infos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cid, sid, ...(cid ? { id: cid } : {}), ...corps }) }).then((x) => x.json()).catch(() => ({ error: "Échec" }));
+    if (r.error) setMsg(`⚠ ${r.error}`);
+    await charger();
+    return !r.error;
+  }
+  const decider = (changements, choix) => poster({ action: "decider", decisions: changements.map((c) => ({ pid: c.pid, choix })) });
   async function extraire() {
     setMsg(null);
     const r = await fetch("/api/candidats/infos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cid, sid, ...(cid ? { id: cid } : {}) }) }).then((x) => x.json()).catch(() => ({ error: "Échec" }));
@@ -126,6 +167,11 @@ export function InfosFiche({ cid = null, sid = null }) {
   const lacunes = data.schema.flatMap(([, r, sous]) => sous.filter((s) => !parRub[r]?.[s]?.length && s !== "Produits cités à trier" && s !== "Autres infos retenues").map((s) => [r, s]));
   const nbRub = (r) => Object.values(parRub[r] ?? {}).reduce((n, l) => n + l.length, 0);
   const groupes = [...new Set(data.schema.map(([g]) => g))];
+  const parId = new Map(data.infos.map((x) => [x.id, x]));
+  const synth = data.synthese ?? [];
+  const props = data.proposition?.changements ?? [];
+  const retirerLigne = (l) => window.confirm(`Retirer cette ligne de la synthèse ?\n\n« ${l.texte} »\n\nElle ne sera plus proposée.`) && poster({ action: "retirerLigne", lid: l.lid });
+  const [VUE, SOUS_VUE] = data.vue ?? ["Vue d'ensemble", []];
   return (
     <div className="psi">
       <div className="psi-barre">
@@ -147,12 +193,39 @@ export function InfosFiche({ cid = null, sid = null }) {
         )}
         {msg && <span className="psf-msg">{msg}</span>}
       </div>
+      <div className="psi-etapes">
+        <div>
+          <small>1 · Préparer</small>
+          <button type="button" className="psf-btn" disabled={!!data.enCours || props.length > 0} onClick={() => poster({ action: "synthese" })} title={props.length ? "Relis d'abord les propositions en attente" : "Un appel ChatGPT lit les informations classées et propose des lignes ; rien n'est changé sans ton accord"}>
+            Mettre à jour la synthèse{data.estimationSynthese != null ? ` (≈ ${String(data.estimationSynthese).replace(".", ",")} $)` : ""}
+          </button>
+          {nouveaux.length > 0 && <span className="cat-muted"> {nouveaux.length} document(s) pas encore lu(s) : extrais d'abord pour une synthèse complète.</span>}
+        </div>
+        <div>
+          <small>2 · Relire</small>
+          <button type="button" className={`psf-btn${props.length ? " is-primaire" : ""}`} disabled={!props.length} onClick={() => setVue("relire")}>
+            {props.length ? `${props.length} proposition${props.length > 1 ? "s" : ""} à relire` : "Rien à relire"}
+          </button>
+        </div>
+        <div>
+          <small>3 · Décider</small>
+          <button type="button" className="psf-btn" onClick={() => setVue("historique")}>
+            {synth.length} ligne{synth.length > 1 ? "s" : ""} validée{synth.length > 1 ? "s" : ""} · historique
+          </button>
+        </div>
+        {data.erreurSynthese && <p className="psf-msg">⚠ {data.erreurSynthese}</p>}
+      </div>
       <div className="psi-corps">
         <nav className="psi-menu">
           <h5>VUE D'ENSEMBLE</h5>
           <button type="button" className={vue === "ensemble" ? "is-on" : ""} onClick={() => setVue("ensemble")}>
-            Écarts et lacunes <small>{data.ecarts.length + lacunes.length}</small>
+            Synthèse, écarts et lacunes <small>{data.ecarts.length + lacunes.length}</small>
           </button>
+          {props.length > 0 && (
+            <button type="button" className={vue === "relire" ? "is-on" : ""} onClick={() => setVue("relire")}>
+              Propositions à relire <small>{props.length}</small>
+            </button>
+          )}
           {groupes.map((g) => (
             <div key={g}>
               <h5>{g}</h5>
@@ -173,6 +246,23 @@ export function InfosFiche({ cid = null, sid = null }) {
         <div className="psi-contenu">
           {vue === "ensemble" && (
             <>
+              <section className="psf-carte">
+                <h3>Synthèse</h3>
+                {!synth.some((l) => l.rubrique === VUE) && <p className="cat-muted">Pas encore de synthèse validée : « Mettre à jour la synthèse », puis relis et accepte les lignes proposées.</p>}
+                {SOUS_VUE.map((s) => {
+                  const l = synth.filter((x) => x.rubrique === VUE && x.sous === s);
+                  return l.length ? (
+                    <div key={s} className="psi-synth">
+                      <h4>{s}</h4>
+                      <ul>
+                        {l.map((x) => (
+                          <LigneSynthese key={x.lid} l={x} parId={parId} onSource={setSrc} onRetirer={retirerLigne} />
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null;
+                })}
+              </section>
               <section className="psf-carte">
                 <h3>Écarts entre sources</h3>
                 {data.ecarts.length === 0 && <p className="cat-muted">Aucun chiffre ne diffère d'une source à l'autre (pour les chiffres reconnus).</p>}
@@ -209,6 +299,70 @@ export function InfosFiche({ cid = null, sid = null }) {
               </section>
             </>
           )}
+          {vue === "relire" && (
+            <section className="psf-carte">
+              <h3>
+                Propositions à relire <small className="cat-muted">({props.length})</small>
+              </h3>
+              <p className="cat-muted">
+                Proposées le {date(data.proposition?.le)} par ChatGPT à partir des informations classées.{data.proposition?.inchangees ? ` ${data.proposition.inchangees} ligne(s) validée(s) gardée(s) telles quelles.` : ""}{data.proposition?.rejetees ? ` ${data.proposition.rejetees} ligne(s) écartée(s) d'office : sans info citée ou chiffre absent des infos citées.` : ""}{data.proposition?.dejaEcartees ? ` ${data.proposition.dejaEcartees} déjà écartée(s) par toi, non reproposée(s).` : ""}
+              </p>
+              {props.length > 0 && (
+                <div className="psi-tout">
+                  <button type="button" className="psf-btn is-primaire" onClick={() => decider(props, "accepter")}>
+                    Tout accepter ({props.length})
+                  </button>
+                  <button type="button" className="psf-btn" onClick={() => window.confirm("Écarter toutes les propositions ? Les ajouts écartés ne seront plus proposés.") && decider(props, "ecarter")}>
+                    Tout écarter
+                  </button>
+                </div>
+              )}
+              {[VUE, ...data.schema.map(([, r]) => r)].map((r) => {
+                const l = props.filter((c) => c.rubrique === r);
+                return l.length ? (
+                  <div key={r} className="psi-synth">
+                    <h4>{r}</h4>
+                    <ul>
+                      {l.map((c) => (
+                        <li key={c.pid} className={`psi-prop is-${c.type}`}>
+                          <span className="psi-tag">{TYPE_CH[c.type]}{r === VUE ? ` · ${c.sous}` : ""}</span>
+                          {c.avant && <p className="psi-prop__avant">{c.avant}</p>}
+                          {c.texte && <p>{c.texte}</p>}
+                          {c.raison && <p className="cat-muted">Raison : {c.raison}</p>}
+                          <div className="psi-info__meta">
+                            {c.lid && <span className="psi-tag is-alerte">touche une ligne que tu as validée</span>}
+                            {c.desaccord && <span className="psi-tag is-alerte">désaccord</span>}
+                            <Refs refs={c.refs ?? []} parId={parId} onSource={setSrc} />
+                            <button type="button" className="psf-btn is-primaire" onClick={() => decider([c], "accepter")}>
+                              Accepter
+                            </button>
+                            <button type="button" className="psf-btn" onClick={() => decider([c], "ecarter")}>
+                              Écarter
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null;
+              })}
+            </section>
+          )}
+          {vue === "historique" && (
+            <section className="psf-carte">
+              <h3>Historique des décisions</h3>
+              {!(data.historique ?? []).length && <p className="cat-muted">Aucune décision pour l'instant.</p>}
+              <ul className="psi-docs">
+                {[...(data.historique ?? [])].reverse().map((h, i) => (
+                  <li key={i}>
+                    <span className="cat-muted">{date(h.le)} · {h.rubrique} · </span>
+                    <b>{h.quoi}</b> : {h.avant ? <><s>{h.avant}</s> → </> : null}
+                    {h.texte}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {vue === "sources" && (
             <section className="psf-carte">
               <h3>Documents de la fiche</h3>
@@ -229,6 +383,20 @@ export function InfosFiche({ cid = null, sid = null }) {
             .filter(([, r]) => r === vue)
             .map(([, r, sous]) => (
               <div key={r}>
+                <section className="psf-carte psi-sous psi-enbref">
+                  <h3>En bref</h3>
+                  {synth.some((l) => l.rubrique === r) ? (
+                    <ul>
+                      {synth
+                        .filter((l) => l.rubrique === r)
+                        .map((l) => (
+                          <LigneSynthese key={l.lid} l={l} parId={parId} onSource={setSrc} onRetirer={retirerLigne} />
+                        ))}
+                    </ul>
+                  ) : (
+                    <p className="cat-muted">Pas encore de synthèse validée pour cette rubrique.{props.some((c) => c.rubrique === r) ? " Des propositions t'attendent dans « Propositions à relire »." : ""}</p>
+                  )}
+                </section>
                 {sous.map((s) => {
                   const l = parRub[r]?.[s] ?? [];
                   if (!l.length && (s === "Produits cités à trier" || s === "Autres infos retenues")) return null;
