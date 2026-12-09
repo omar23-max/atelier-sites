@@ -5967,3 +5967,41 @@ html.atl-skin .cat:has(.rp-shell) .rp-tel.rp-tel--vrai.is-full .rp-tel__page::-w
 .psf-types h4 small { font-weight: 400; opacity: .7; }
 .psf-variante__type { display: block; font-size: 12.5px; margin: 4px 0; opacity: .85; }
 .psf-variante__type select { font: inherit; padding: 1px 4px; }
+
+/* Lot 3 (2026-12-08) : informations classées de la fiche */
+.psf-onglets { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid #e6dfd3; }
+.psf-onglets button { border: 0; background: none; padding: 10px 14px; font: inherit; font-weight: 600; color: #6f665b; cursor: pointer; border-bottom: 2px solid transparent; }
+.psf-onglets button.is-on { color: #a3402a; border-bottom-color: #a3402a; }
+.psi-barre { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+.psi-encours { color: #a8641a; font-weight: 600; }
+.psi-corps { display: grid; grid-template-columns: 230px 1fr; gap: 20px; align-items: start; }
+.psi-menu { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
+.psi-menu h5 { margin: 12px 8px 4px; font-size: 12px; letter-spacing: .06em; text-decoration: underline; text-underline-offset: 4px; }
+.psi-menu button { display: flex; justify-content: space-between; gap: 8px; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 8px; font: inherit; cursor: pointer; }
+.psi-menu button.is-on { background: #f6e3dc; color: #a3402a; font-weight: 600; }
+.psi-menu small { opacity: .7; font-weight: 400; }
+.psi-sous ul { list-style: none; margin: 0; padding: 0; }
+.psi-info { padding: 9px 0; border-bottom: 1px solid #f0ebe2; }
+.psi-info:last-child { border-bottom: 0; }
+.psi-info p { margin: 0 0 4px; }
+.psi-info__meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.psi-tag { font-size: 11.5px; padding: 1px 7px; border-radius: 999px; background: #eee8dc; color: #6f665b; }
+.psi-tag.is-suggestion { background: #e8eef6; color: #2f4f7a; }
+.psi-tag.is-estimation { background: #f6ead8; color: #a8641a; }
+.psi-tag.is-alerte { background: #f6e3dc; color: #a3402a; font-weight: 600; }
+.psi-src { font: inherit; font-size: 12px; padding: 1px 8px; border: 1px solid #e6dfd3; border-radius: 6px; background: #fbf8f3; color: #5b4a3a; cursor: pointer; }
+.psi-src:hover { border-color: #a3402a; }
+.psi-vide { color: #a8641a; margin: 0; }
+.psi-ecart { padding: 10px 0; border-bottom: 1px solid #f0ebe2; }
+.psi-ecart__vals { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 6px; }
+.psi-ecart__vals > div { background: #faf7f1; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.psi-ecart__val { font-size: 17px; font-weight: 700; }
+.psi-docs { list-style: none; padding: 0; margin: 0; }
+.psi-docs li { padding: 7px 0; border-bottom: 1px solid #f0ebe2; }
+.psi-panneau { position: fixed; top: 0; right: 0; width: 440px; max-width: 100vw; height: 100vh; overflow: auto; background: #fff; border-left: 1px solid #e6dfd3; box-shadow: -8px 0 30px rgba(0,0,0,.1); padding: 20px; z-index: 80; }
+.psi-panneau.is-large { width: 760px; }
+.psi-panneau__fermer { float: right; }
+.psi-panneau blockquote { margin: 10px 0; padding: 10px 12px; background: #faf7f1; border-left: 3px solid #a3402a; }
+.psi-doc { margin-top: 12px; max-height: 70vh; overflow: auto; border: 1px solid #e6dfd3; border-radius: 8px; padding: 12px; }
+.psi-doc__texte { white-space: pre-wrap; font: 13px/1.5 system-ui, sans-serif; margin: 0; }
+.psi-doc mark { background: #ffe08a; }

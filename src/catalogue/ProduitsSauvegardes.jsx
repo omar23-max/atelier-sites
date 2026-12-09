@@ -7,6 +7,7 @@ import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
 import { RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
+import { InfosFiche } from "./InfosFiche.jsx";
 
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -742,6 +743,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const [recherche, setRecherche] = useState(x.recherche ?? "");
   const [editRech, setEditRech] = useState(false);
   const [rechComplet, setRechComplet] = useState(false);
+  const [onglet, setOnglet] = useState(() => localStorage.getItem("atl-fiche-onglet") || "fiche");
+  useEffect(() => localStorage.setItem("atl-fiche-onglet", onglet), [onglet]);
   const [agent, setAgent] = useState(agentsChat[0]?.slug ?? "");
   const [msg, setMsg] = useState(null);
   const lien = lienWeb(x.lien || x.boutique);
@@ -905,6 +908,21 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           {msg && <p className="psf-msg">{msg}</p>}
         </div>
 
+        {/* Lot 3 (2026-12-08) : les mêmes sources rangées en 8 rubriques, à côté de la fiche (rien n'est retiré). */}
+        <div className="psf-onglets" role="tablist">
+          <button type="button" role="tab" aria-selected={onglet === "fiche"} className={onglet === "fiche" ? "is-on" : ""} onClick={() => setOnglet("fiche")}>
+            Fiche
+          </button>
+          <button type="button" role="tab" aria-selected={onglet === "infos"} className={onglet === "infos" ? "is-on" : ""} onClick={() => setOnglet("infos")}>
+            Informations classées
+          </button>
+        </div>
+        {onglet === "infos" && (
+          <div className="psf-corps">
+            <InfosFiche cid={grille ? grille.c.id : cand?.id ?? (/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null)} sid={grille ? null : x.id} />
+          </div>
+        )}
+        {onglet === "fiche" && (
         <div className="psf-corps">
           {cartes.length > 0 && (
             <div className="psf-kpis">
@@ -1077,6 +1095,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           </section>
           )}
         </div>
+        )}
       </div>
     </div>
   );

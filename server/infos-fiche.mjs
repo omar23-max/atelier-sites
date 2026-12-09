@@ -1,0 +1,386 @@
+// Informations sourcées d'une fiche produit (2026-12-08, lot 3 de la refonte Recherche).
+// Chaque source de la fiche devient des informations rangées dans 8 rubriques ; chacune
+// remonte à un extrait exact. Sans IA : chiffres relevés, Teemdrop, avis des agents, pubs +
+// angles, « Retenu des conversations », produits cités triés. Avec IA (un appel par
+// document, sur demande) : rapports d'agents, détails de la recherche, collages, notes.
+// Stockage : agents/fiches/<id>.json (à part de _candidats.json). Rien n'est retiré ailleurs.
+//   GET  /api/candidats/infos?cid=&sid=        → { schema, infos, documents, ecarts, enCours }
+//   GET  /api/candidats/infos/doc?cid=&sid=&doc= → texte du document (pour le surlignage)
+//   POST /api/candidats/infos { cid, sid, id }  → lance l'extraction des documents nouveaux
+import { readFile, readdir, mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+
+export const SCHEMA = [
+  ["COMPRENDRE", "Produit et mécanisme", ["Caractéristiques", "Fonctionnement", "Limites et compatibilité", "Vraies variantes", "Fournisseur et coût", "Autres infos retenues"]],
+  ["COMPRENDRE", "Clients et problème", ["Avatars", "Frustrations", "Résultat recherché", "Objections", "Avis rapportés", "Verbatims clients"]],
+  ["COMPRENDRE", "Marché et alternatives", ["Demande et tendance", "Pays", "Concurrents directs", "Substituts", "Produits cités à trier", "Prix observés", "Chiffres de la boutique"]],
+  ["DÉCIDER", "Validation", ["Verdicts des agents", "Conditions", "Infos manquantes"]],
+  ["DÉCIDER", "Économie et risques", ["Prix conseillé", "Marge et coûts", "CPA et AOV", "Livraison, retours, SAV", "Risques", "Conformité (Meta, Canada/US)"]],
+  ["DÉCIDER", "Offre et message", ["Offres observées", "Offre proposée et bundle", "Accessoires et consommables", "Positionnement", "Affirmations à éviter"]],
+  ["AGIR", "Angles et brief créatif", ["Angles observés (pubs)", "Angles proposés", "Angles à éviter", "Prompts prêts"]],
+  ["AGIR", "Pages et lancement", ["Structure de page / funnel", "Première pub", "Plan de lancement", "KPI et règles d'arrêt"]],
+];
+const RUB = new Map(SCHEMA.map(([, r, s]) => [r, s]));
+const MESURES = ["ventes_30j_boutique", "visites_mois", "pubs_actives", "trustpilot", "prix_vente", "cout_livre", "marge_brute", "cpa_cible", "aov_cible", "recherches_mois"];
+const ORIGINES = ["agent", "WinningHunter", "Whitelabeler", "Trustpilot", "Amazon", "Reddit", "site du concurrent", "autre site web", "utilisateur"];
+const NATURES = ["observation", "estimation", "suggestion"];
+const VERSION = "infos-v1|gpt-5.5"; // dans l'empreinte : un changement de consigne retraite tout
+const FICHIER_RAPPORT = /^[0-9T-]+-[a-z0-9-]+\.md$/;
+const TITRES = { "whitelabeler-niche-analyser-v-1": "Niche Analyser", "whitelabeler-product-validator-v-1": "Product Validator", "shopfunnels-ai-product-research-analyst": "AI Product Research Analyst", "shopfunnels-winning-hunter-assistant-v-1": "Winning Hunter Assistant", "whitelabeler-ai-supplier-scout-v-2": "Supplier Scout" };
+const ID = /^[pms]-[a-z0-9-]{1,90}$/;
+
+const court = (t, n) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+const empreinte = (t) => createHash("sha1").update(`${VERSION}\n${t}`).digest("hex").slice(0, 16);
+// Comparaison d'extraits : sans gras/italique, guillemets et espaces unifiés, minuscules.
+export const nv = (s) =>
+  String(s ?? "")
+    .replace(/\*\*|__|`|\\(?=[|*_])/g, "")
+    .replace(/[“”«»„]/g, '"')
+    .replace(/[‘’`]/g, "'")
+    .replace(/[–—]/g, "-")
+    .replace(/[\s  ]+/g, " ")
+    .trim()
+    .toLowerCase();
+const chiffres = (s) => String(s ?? "").replace(/[^0-9]/g, "");
+const dateCourte = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+// ---- Les documents d'une fiche (traités par l'IA) ----
+async function documents(root, c, s) {
+  const out = [];
+  const vus = new Set();
+  const ajouter = (d) => {
+    const t = String(d.texte ?? "").trim();
+    if (t.length < 40) return;
+    const e = empreinte(t);
+    if (vus.has(e)) return; // même texte à deux endroits (ex. relevé copié en fichier joint)
+    vus.add(e);
+    out.push({ ...d, texte: t, empreinte: e });
+  };
+  for (const id of [c?.id, s?.id].filter(Boolean)) {
+    const dir = join(root, "agents", "rapports", id);
+    if (!existsSync(dir)) continue;
+    for (const f of (await readdir(dir)).filter((x) => FICHIER_RAPPORT.test(x)).sort()) {
+      const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(.+)\.md$/.exec(f);
+      const agent = m ? TITRES[m[5]] ?? m[5].replace(/^claude-/, "Claude · ").replace(/-/g, " ") : f;
+      ajouter({ cle: `rapport:${id}/${f}`, titre: agent, le: m ? `${m[1]}T${m[2]}:${m[3]}:${m[4]}Z` : null, type: "rapport", texte: await readFile(join(dir, f), "utf8") });
+    }
+  }
+  if (s?.recherche) ajouter({ cle: `recherche:${s.id}`, titre: "Détails de la recherche", le: s.le, type: "recherche", texte: s.recherche });
+  for (const x of c?.collages ?? []) ajouter({ cle: `collage:${c.id}:${empreinte(x.texte ?? "")}`, titre: `${x.type === "descriptif" ? "Descriptif" : "Avis"} ${x.source} collé`, le: x.le, type: "collage", texte: x.texte });
+  const notes = [s?.notes, c?.notes].filter((n) => String(n ?? "").trim().length >= 40).join("\n\n");
+  if (notes) ajouter({ cle: `notes:${c?.id ?? s?.id}`, titre: "Tes notes", le: null, type: "notes", texte: notes });
+  return out;
+}
+
+// ---- Infos sans IA ----
+const MESURE_DE = [
+  [/vente/i, "ventes_30j_boutique", "Chiffres de la boutique"],
+  [/visite/i, "visites_mois", "Chiffres de la boutique"],
+  [/pubs? actives/i, "pubs_actives", "Chiffres de la boutique"],
+  [/trustpilot/i, "trustpilot", "Chiffres de la boutique"],
+  [/recherches/i, "recherches_mois", "Demande et tendance"],
+  [/^prix$/i, "prix_vente", "Prix observés"],
+];
+const ANCIENNES = { Concurrents: ["Marché et alternatives", "Concurrents directs"], Marché: ["Marché et alternatives", "Demande et tendance"], "Prix du marché": ["Marché et alternatives", "Prix observés"], "Mots des clients": ["Clients et problème", "Avis rapportés"], "Angles et accroches": ["Angles et brief créatif", "Angles proposés"], Risques: ["Économie et risques", "Risques"], "Conditions et inconnues": ["Validation", "Conditions"], Autre: ["Produit et mécanisme", "Autres infos retenues"] };
+const TYPES_VAR = { concurrent: ["Marché et alternatives", "Concurrents directs"], substitut: ["Marché et alternatives", "Substituts"], offre: ["Offre et message", "Accessoires et consommables"], variante: ["Produit et mécanisme", "Vraies variantes"] };
+
+async function infosFixes(root, c, s) {
+  const l = [];
+  const info = (rubrique, sous, texte, source, extra = {}) => l.push({ rubrique, sous, texte, nature: extra.nature ?? "observation", origine: extra.origine ?? "agent", sources: [{ doc: source.doc, titre: source.titre, le: source.le ?? null, extraits: [source.extrait ?? texte] }], ...(extra.mesure ? { mesure: extra.mesure } : {}), fixe: true });
+  // Chiffres relevés
+  const mesures = s?.mesures?.length ? s.mesures : c?.mesures ?? [];
+  const srcMes = { doc: "mesures", titre: s?.source?.agent ? `Chiffres relevés · ${s.source.agent}` : c?.sources?.[0]?.titre ? `Chiffres relevés · ${c.sources[0].titre}` : "Chiffres relevés", le: s?.le ?? c?.le };
+  const orig = /whitelabeler/i.test(srcMes.titre) ? "Whitelabeler" : "WinningHunter";
+  for (const [k, v] of mesures) {
+    if (/^teemdrop$/i.test(k)) continue;
+    if (/score prometteur/i.test(k)) {
+      info("Validation", "Verdicts des agents", `Score de repérage ${orig} : ${v} (repérage, pas une validation)`, { ...srcMes, extrait: `${k} : ${v}` }, { origine: orig });
+      continue;
+    }
+    const m = MESURE_DE.find(([re]) => re.test(k));
+    const sous = /pays/i.test(k) ? "Pays" : m?.[2] ?? "Chiffres de la boutique";
+    info("Marché et alternatives", sous, `${k} : ${v}`, { ...srcMes, extrait: `${k} : ${v}` }, { origine: orig, ...(m ? { mesure: { cle: m[1], valeur: v, entite: s?.boutique || "boutique étudiée", statut: "estimé", le: srcMes.le } } : {}) });
+  }
+  // Teemdrop
+  if (s?.teemdropInfo) {
+    const src = { doc: "teemdrop", titre: "Fournisseur Teemdrop", le: s.le, extrait: s.teemdropInfo };
+    info("Produit et mécanisme", "Fournisseur et coût", `Teemdrop : ${s.teemdropInfo}`, src, { origine: "utilisateur" });
+    info("Économie et risques", "Marge et coûts", `Coût et marge au prix de vente (Teemdrop) : ${s.teemdropInfo}`, src, { origine: "utilisateur", nature: "estimation" });
+  }
+  // Avis des agents
+  for (const a of c?.analyses ?? []) {
+    const t = `${a.agent} : ${a.verdict ?? "pas d'avis tranché"}${a.score != null ? ` · ${a.score}/10` : ""}${a.marche ? ` · marché ${a.marche}` : ""}${a.resume ? ` — ${a.resume}` : ""}`;
+    info("Validation", "Verdicts des agents", t, { doc: "analyses", titre: `Avis rangé · ${a.agent}`, le: a.le, extrait: a.resume || t }, { nature: "estimation" });
+  }
+  // Retenu des conversations
+  for (const a of c?.ajouts ?? []) {
+    const [r, so] = ANCIENNES[a.rubrique] ?? ANCIENNES.Autre;
+    info(r, so, a.texte, { doc: "ajouts", titre: `Retenu des conversations${a.agent ? ` · ${a.agent}` : ""}`, le: a.le, extrait: a.texte }, { origine: a.source === "WH" ? "WinningHunter" : a.source === "Moi" ? "utilisateur" : "agent" });
+  }
+  // Produits cités (triés au lot 2)
+  for (const v of c?.variantes ?? []) {
+    const [r, so] = TYPES_VAR[v.type] ?? ["Marché et alternatives", "Produits cités à trier"];
+    info(r, so, `${v.nom}${v.notes ? ` — ${v.notes}` : ""}`, { doc: "variantes", titre: `Produit cité · ${v.agent}`, le: v.le, extrait: v.notes || v.nom }, { nature: "suggestion" });
+  }
+  // Pubs relevées + angles (Gemini)
+  for (const id of [s?.id, c?.id].filter(Boolean)) {
+    const d = join(root, "agents", "rapports", id, "pubs");
+    if (!existsSync(d)) continue;
+    const fichiers = (await readdir(d)).filter((f) => /^releve-.*\.json$/.test(f)).sort();
+    const pubs = new Map();
+    for (const f of fichiers) {
+      const r = JSON.parse(await readFile(join(d, f), "utf8").catch(() => "{}"));
+      for (const p of r.pubs ?? []) pubs.set(p.cle, p);
+      const quoi = r.mode === "boutique" ? `boutique ${r.domaine}` : `mot-clé « ${r.motCle} »`;
+      const t = `Relevé WinningHunter (${quoi}) : ${r.trouvees ?? 0} pubs lues sur ${r.totalMarque ?? "?"} trouvées${r.visites ? ` ; ${r.visites} visites par mois estimées` : ""}`;
+      info("Marché et alternatives", "Chiffres de la boutique", t, { doc: `releve:${id}/${f}`, titre: `Relevé de pubs WinningHunter · ${dateCourte(r.le)}`, le: r.le, extrait: t }, { origine: "WinningHunter", ...(r.visites ? { mesure: { cle: "visites_mois", valeur: String(r.visites), entite: r.domaine || "boutique étudiée", statut: "estimé", le: r.le } } : {}) });
+    }
+    const angles = existsSync(join(d, "angles.json")) ? JSON.parse(await readFile(join(d, "angles.json"), "utf8").catch(() => "{}")) : {};
+    const parType = {};
+    for (const [cle, a] of Object.entries(angles)) (parType[a.type] = parType[a.type] ?? []).push({ cle, ...a, jours: Number(pubs.get(cle)?.jours) || 0 });
+    for (const [type, lst] of Object.entries(parType).sort((x, y) => y[1].length - x[1].length)) {
+      lst.sort((x, y) => y.jours - x.jours);
+      const acc = [...new Set(lst.map((a) => a.accroche).filter(Boolean))].slice(0, 3);
+      const t = `${type} : ${lst.length} pub${lst.length > 1 ? "s" : ""}${lst[0].jours ? ` ; la plus durable tourne depuis ${lst[0].jours} jours` : ""}${acc.length ? ` ; accroches : ${acc.map((x) => `« ${court(x, 90)} »`).join(", ")}` : ""}`;
+      const src = { doc: `angles:${id}`, titre: "Pubs relevées (WinningHunter) + angles (interprétation Gemini)", le: lst[0].le, extrait: lst.map((a) => a.angle).filter(Boolean).slice(0, 2).join(" / ") || t, pubs: lst.map((a) => a.cle) };
+      info("Angles et brief créatif", "Angles observés (pubs)", t, src, { origine: "WinningHunter", nature: "estimation" });
+      l[l.length - 1].sources[0].pubs = src.pubs;
+      if (/offre|promo/i.test(type)) {
+        info("Offre et message", "Offres observées", `Offres vues dans les pubs des concurrents : ${acc.map((x) => `« ${court(x, 90)} »`).join(", ")}`, src, { origine: "WinningHunter" });
+        l[l.length - 1].sources[0].pubs = src.pubs;
+      }
+    }
+  }
+  return l;
+}
+
+// ---- Extraction par l'IA ----
+function consigne(doc, nomProduit) {
+  const rubs = SCHEMA.map(([, r, s]) => `- ${r} : ${s.join(" · ")}`).join("\n");
+  return `Tu ranges les informations d'un document sur le produit « ${nomProduit} ». Réponds en JSON :
+{"infos": [{"rubrique": "...", "sous": "...", "texte": "une affirmation en français", "nature": "observation" | "estimation" | "suggestion", "entite": "produit étudié | nom du concurrent ou de la boutique", "origine": "${ORIGINES.join('" | "')}", "extraits": ["6 à 40 mots copiés MOT POUR MOT du document"], "mesure": {"cle": "${MESURES.join("|")}", "valeur": "telle quelle", "periode": "", "pays": "US, CA, US+CA… ou vide", "statut": "observé" | "estimé" | "cible"} ou null}]}
+Rubriques et sous-rubriques (utilise exactement ces noms) :
+${rubs}
+Règles :
+- Une info = une seule affirmation utile. Recopie les chiffres tels quels (valeur, unité, devise, période, pays). Ne calcule rien.
+- Garde les négations et les conditions (« GO avec conditions », « si le CPA dépasse 40 $… »).
+- N'attribue jamais au produit étudié ce que le document dit d'un concurrent : renseigne « entite ».
+- « origine » = d'où vient la donnée selon le document : un chiffre WinningHunter recopié par l'agent a l'origine "WinningHunter" ; l'avis ou la recommandation propre de l'agent a l'origine "agent".
+- Un lien cité n'est pas un contenu : ne dis pas « selon Amazon » si le document ne fait que donner un lien.
+- « extraits » : 1 ou 2 passages copiés exactement (sans les modifier) qui prouvent l'info.
+- « mesure » seulement pour les clés listées, sinon null. « recherches_mois » seulement si le document parle bien de recherches mensuelles.
+- Plans de lancement, prompts prêts, angles proposés : une info par élément (un angle, une étape, un prompt), sans résumer leur contenu au point de le perdre.
+- Au plus 45 infos. N'invente rien.
+
+Document : ${doc.titre}${doc.le ? ` (${doc.le.slice(0, 10)})` : ""}
+---
+${doc.texte.slice(0, 40000)}`;
+}
+
+function controler(brut, doc) {
+  const texteDoc = nv(doc.texte);
+  const ok = [];
+  let rejetees = 0;
+  for (const x of Array.isArray(brut?.infos) ? brut.infos : []) {
+    const sous = RUB.get(x.rubrique);
+    const extraits = (Array.isArray(x.extraits) ? x.extraits : [x.extrait]).map((e) => court(e, 400)).filter((e) => e && nv(e).split(" ").length >= 4 && texteDoc.includes(nv(e)));
+    const texte = court(x.texte, 600);
+    if (!sous || !sous.includes(x.sous) || !texte || !extraits.length) {
+      rejetees++;
+      continue;
+    }
+    const chExt = chiffres(extraits.join(" "));
+    const nombres = texte.match(/\d[\d.,\s]*\d|\d/g) ?? [];
+    const aVerifier = nombres.some((n) => !chExt.includes(chiffres(n)));
+    const m = x.mesure && MESURES.includes(x.mesure.cle) && x.mesure.valeur && chiffres(x.mesure.valeur) && chExt.includes(chiffres(x.mesure.valeur).slice(0, 4)) ? { cle: x.mesure.cle, valeur: court(x.mesure.valeur, 80), periode: court(x.mesure.periode, 40), pays: court(x.mesure.pays, 20).toUpperCase().replace(/\s+/g, ""), statut: ["observé", "estimé", "cible"].includes(x.mesure.statut) ? x.mesure.statut : "estimé", entite: court(x.entite, 80) || "produit étudié", le: doc.le } : null;
+    ok.push({
+      rubrique: x.rubrique,
+      sous: x.sous,
+      texte,
+      nature: NATURES.includes(x.nature) ? x.nature : "observation",
+      entite: court(x.entite, 80) || "produit étudié",
+      origine: ORIGINES.includes(x.origine) ? x.origine : "agent",
+      sources: [{ doc: doc.cle, titre: doc.titre, le: doc.le, extraits }],
+      ...(aVerifier ? { chiffreAVerifier: true } : {}),
+      ...(m ? { mesure: m } : {}),
+    });
+  }
+  return { ok, rejetees };
+}
+
+// ---- Stockage ----
+const fichierFiche = (root, id) => join(root, "agents", "fiches", `${id}.json`);
+async function lireFiche(root, ids) {
+  const l = ids.filter(Boolean);
+  let id = null;
+  const data = { documents: {}, infos: [] };
+  // Le premier fichier trouvé est le principal (écritures) ; un autre fichier n'apporte
+  // que les documents que le principal n'a pas encore lus.
+  for (const i of l) {
+    const f = fichierFiche(root, i);
+    if (!existsSync(f)) continue;
+    const d = JSON.parse(await readFile(f, "utf8"));
+    const couverts = new Set(Object.keys(data.documents));
+    id = id ?? i;
+    for (const [k, v] of Object.entries(d.documents ?? {})) if (!couverts.has(k)) data.documents[k] = v;
+    data.infos.push(...(d.infos ?? []).filter((x) => !x.sources.some((s) => couverts.has(s.doc))));
+    data.majLe = data.majLe ?? d.majLe;
+  }
+  return { id: id ?? l[0], data };
+}
+async function ecrireFiche(root, id, data) {
+  const { writeAtomic } = await import("./commun.mjs");
+  await mkdir(join(root, "agents", "fiches"), { recursive: true });
+  await writeAtomic(fichierFiche(root, id), JSON.stringify(data, null, 1) + "\n");
+}
+
+// Fusion d'affichage : même affirmation (texte normalisé) → une ligne, plusieurs sources.
+function fusionner(l) {
+  const m = new Map();
+  for (const x of l) {
+    const k = `${x.rubrique}|${x.sous}|${nv(x.entite ?? "")}|${nv(x.texte)}`;
+    const y = m.get(k);
+    if (y) y.sources.push(...x.sources);
+    else m.set(k, { ...x, sources: [...x.sources] });
+  }
+  return [...m.values()];
+}
+// Écarts : même mesure, même entité, même statut, valeurs différentes, documents différents.
+// « 1,4 M$ » → [1400000] ; « $198K à $396K » → [198000, 396000] ; « 38 637 » → [38637].
+function nombresDe(v) {
+  const out = [];
+  for (const m of String(v ?? "").matchAll(/((?<!\/\s?)\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*([kKmM](?![a-z]))?/g)) {
+    let s = m[1].replace(/[ \u00a0\u202f]/g, "");
+    s = /^\d{1,3},\d{3}$/.test(s) ? s.replace(",", "") : s.replace(",", ".");
+    out.push(Number(s) * (/k/i.test(m[2] ?? "") ? 1e3 : /m/i.test(m[2] ?? "") ? 1e6 : 1));
+  }
+  return out;
+}
+// Même valeur : chaque nombre de la valeur la plus courte se retrouve (à 2 % près) dans l autre
+// (« 12.2K ▲ 7% » = « 12.2K » ; « 4.5 / 5, 543 avis » ≠ « 4.5, 337 avis »).
+const proche = (x, y) => Math.abs(x - y) <= Math.max(Math.abs(x), Math.abs(y)) * 0.02;
+const memes = (a, b) => (a.length <= b.length ? a : b).every((x) => (a.length <= b.length ? b : a).some((y) => proche(x, y)));
+function ecarts(l) {
+  const g = {};
+  for (const x of l) {
+    // Pas les cibles (des options, pas des faits), ni les variations (« +941 », « ▲ 7% »).
+    if (!x.mesure || x.mesure.statut === "cible" || /^\s*[+▲▼]/.test(x.mesure.valeur)) continue;
+    const unite = /%/.test(x.mesure.valeur) ? "%" : /[$€]|usd|cad|dollar/i.test(x.mesure.valeur) ? "$" : "n";
+    // « Hatori Knives », « hatoriknives.com », « Hatori » : même entité ; « produit étudié » à part.
+    const e0 = nv(x.mesure.entite).replace(/^(la |le )?boutique (étudiée )?/, "").replace(/^https?:\/\/(www\.)?/, "");
+    const ent = /^produit/.test(e0) ? "produit" : e0.replace(/[^a-z0-9]/g, "").replace(/(knives|com|shop|store)+$/, "").slice(0, 12) || "produit";
+    const k = `${x.mesure.cle}|${ent}|${unite}|${x.mesure.pays || ""}`;
+    (g[k] = g[k] ?? []).push(x);
+  }
+  const out = [];
+  for (const [k, lst] of Object.entries(g)) {
+    const vals = [];
+    for (const x of lst) {
+      const n = nombresDe(x.mesure.valeur);
+      if (!n.length) continue;
+      let v = vals.find((y) => memes(y.n, n));
+      if (!v) vals.push((v = { n, valeur: x.mesure.valeur, sources: [], le: x.mesure.le }));
+      v.sources.push(...x.sources.map((s) => ({ ...s, origine: x.origine })));
+    }
+    const docs = new Set(vals.flatMap((v) => v.sources.map((s) => s.doc)));
+    if (vals.length > 1 && docs.size > 1) out.push({ cle: k.split("|")[0], entite: lst[0].mesure.entite, pays: lst[0].mesure.pays || "", statut: [...new Set(lst.map((x) => x.mesure.statut))].join(" / "), valeurs: vals.map(({ n, ...v }) => v) });
+  }
+  return out;
+}
+
+const enCours = new Map(); // id → { total, faits, erreurs, debut }
+const verrous = new Set(); // cid / sid en cours d'extraction (posé avant tout await)
+async function contexte(root, cid, sid) {
+  const { listerCandidats, etatGrille } = await import("./candidats.mjs");
+  const c = cid ? (await listerCandidats(root)).find((x) => x.id === cid) ?? null : null;
+  const s = sid ? (await etatGrille(root)).sauvegardes.find((x) => x.id === sid) ?? null : null;
+  return { c, s };
+}
+
+export async function infosRoute(req, res, parts, { root, readBody, json }) {
+  const u = new URL(req.url, "http://x");
+  const lireIds = (o) => [o.cid, o.sid].map((v) => (ID.test(String(v ?? "")) ? String(v) : null));
+  if (req.method === "GET") {
+    const [cid, sid] = lireIds(Object.fromEntries(u.searchParams));
+    if (!cid && !sid) return json(res, 400, { error: "Produit inconnu." });
+    const { c, s } = await contexte(root, cid, sid);
+    const docs = await documents(root, c, s);
+    if (parts[2] === "doc") {
+      const k = u.searchParams.get("doc") ?? "";
+      const d = docs.find((x) => x.cle === k);
+      if (d) return json(res, 200, { titre: d.titre, le: d.le, texte: d.texte });
+      if (k === "mesures") return json(res, 200, { titre: "Chiffres relevés", texte: (s?.mesures?.length ? s.mesures : c?.mesures ?? []).map(([a, b]) => `${a} : ${b}`).join("\n") });
+      if (k === "teemdrop") return json(res, 200, { titre: "Fournisseur Teemdrop", texte: s?.teemdropInfo ?? "" });
+      return json(res, 404, { error: "Document introuvable." });
+    }
+    const { id, data } = await lireFiche(root, [cid, sid]);
+    const prix = JSON.parse(await readFile(join(root, "couts", "prix.json"), "utf8").catch(() => "{}"))["gpt-5.5"];
+    const aLire = docs.filter((d) => data.documents?.[d.cle]?.empreinte !== d.empreinte);
+    // Mesuré sur Hatori (8 déc.) : ~1 500 tokens de consigne + texte/3,5 en entrée ; ~2 000 + texte/3 en sortie (max 8 000).
+    const estimation = prix && aLire.length ? Math.round(aLire.reduce((n, d) => n + ((1500 + d.texte.length / 3.5) * prix.entree + Math.min(8000, 2000 + d.texte.length / 3) * prix.sortie) / 1e6, 0) * 100) / 100 : null;
+    const actuels = new Map(docs.map((d) => [d.cle, d]));
+    const stockees = (data.infos ?? []).filter((x) => x.sources.some((so) => actuels.get(so.doc)?.empreinte === data.documents?.[so.doc]?.empreinte));
+    const toutes = [...(await infosFixes(root, c, s)), ...stockees];
+    return json(res, 200, {
+      schema: SCHEMA,
+      estimation,
+      infos: fusionner(toutes),
+      ecarts: ecarts(toutes),
+      documents: docs.map((d) => ({ cle: d.cle, titre: d.titre, le: d.le, type: d.type, taille: d.texte.length, etat: data.documents?.[d.cle]?.empreinte === d.empreinte ? "traité" : data.documents?.[d.cle] ? "modifié" : "nouveau", nbInfos: data.documents?.[d.cle]?.nbInfos ?? null, rejetees: data.documents?.[d.cle]?.rejetees ?? null })),
+      enCours: enCours.get(id) ?? enCours.get(cid) ?? enCours.get(sid) ?? null,
+    });
+  }
+  if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
+  const b = (await readBody(req).catch(() => ({}))) || {};
+  const [cid, sid] = lireIds(b);
+  if (!cid && !sid) return json(res, 400, { error: "Produit inconnu." });
+  const cles = [cid, sid].filter(Boolean);
+  if (cles.some((k) => verrous.has(k))) return json(res, 409, { error: "Extraction déjà en cours." });
+  cles.forEach((k) => verrous.add(k));
+  let lance = false;
+  try {
+  const { c, s } = await contexte(root, cid, sid);
+  if (!c && !s) return json(res, 404, { error: "Produit introuvable." });
+  const { id } = await lireFiche(root, [cid, sid]);
+  const docs = await documents(root, c, s);
+  const { data: avant } = await lireFiche(root, [cid, sid]);
+  const aFaire = docs.filter((d) => avant.documents?.[d.cle]?.empreinte !== d.empreinte);
+  if (!aFaire.length) return json(res, 200, { ok: true, total: 0 });
+  const { loadEnv } = await import("vite");
+  const env = loadEnv("development", root, "");
+  if (!env.OPENAI_API_KEY) return json(res, 400, { error: "Clé ChatGPT absente." });
+  const { ia } = await import("./recherche.mjs");
+  const etat = { total: aFaire.length, faits: 0, erreurs: 0, debut: new Date().toISOString() };
+  enCours.set(id, etat);
+  lance = true;
+  // En arrière-plan : la fiche relit l'avancement toutes les quelques secondes.
+  (async () => {
+    try {
+      for (const d of aFaire) {
+        etat.doc = d.titre;
+        try {
+          const r = await ia(env, consigne(d, c?.nom ?? s?.nom ?? "produit"));
+          const { ok, rejetees } = controler(r, d);
+          const { data } = await lireFiche(root, [cid, sid]);
+          data.infos = [...(data.infos ?? []).filter((x) => !x.sources.some((so) => so.doc === d.cle)), ...ok];
+          data.documents = { ...(data.documents ?? {}), [d.cle]: { titre: d.titre, empreinte: d.empreinte, le: new Date().toISOString(), nbInfos: ok.length, rejetees } };
+          data.majLe = new Date().toISOString();
+          await ecrireFiche(root, id, data);
+        } catch (e) {
+          etat.erreurs++;
+          etat.derniereErreur = court(e.message, 200);
+        }
+        etat.faits++;
+      }
+    } finally {
+      enCours.delete(id);
+      cles.forEach((k) => verrous.delete(k));
+    }
+  })();
+  return json(res, 202, { ok: true, total: aFaire.length });
+  } finally {
+    if (!lance) cles.forEach((k) => verrous.delete(k));
+  }
+}

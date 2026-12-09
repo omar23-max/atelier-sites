@@ -191,6 +191,7 @@ function analyser(brut) {
   }
 }
 const lireEtat = async (root) => analyser(await lireBrut(root));
+export const etatGrille = (root) => lireEtat(root);
 // Écritures en série (un seul processus Node) + écriture atomique + copie
 // de la version précédente (_candidats.json.bak).
 let file = Promise.resolve();
@@ -696,6 +697,11 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (parts[1] === "pubs") {
     const { pubsRoute } = await import("./pubs-produit.mjs");
     return pubsRoute(req, res, parts, { root, readBody, json });
+  }
+  // Informations sourcées d une fiche (2026-12-08, lot 3) : server/infos-fiche.mjs.
+  if (parts[1] === "infos") {
+    const { infosRoute } = await import("./infos-fiche.mjs");
+    return infosRoute(req, res, parts, { root, readBody, json });
   }
   // GET /api/candidats/rapports/<id> → liste ; /api/candidats/rapport/<id>/<fichier> → texte.
   if (req.method === "GET" && parts[1] === "rapports" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "")) {
