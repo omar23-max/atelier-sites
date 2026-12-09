@@ -355,6 +355,9 @@ export async function listerCandidats(root) {
 // déclinaisons qu'il suggère. L'avis s'ajoute à la cellule (le plus récent
 // devient le verdict affiché) ; les idées deviennent des cellules « Mes produits ».
 const TITRES_CHAT = { "whitelabeler-niche-analyser-v-1": "Niche Analyser", "whitelabeler-product-validator-v-1": "Product Validator", "shopfunnels-ai-product-research-analyst": "AI Product Research Analyst", "shopfunnels-winning-hunter-assistant-v-1": "Winning Hunter Assistant", "whitelabeler-ai-supplier-scout-v-2": "Supplier Scout" };
+// Produits nommés (2026-12-08, lot 2) : tri variante / offre / concurrent / substitut.
+const TYPES_PRODUIT = ["variante", "offre", "concurrent", "substitut"];
+const CONSIGNE_TYPES = `- type de chaque produit : "variante" = autre version du MÊME produit (taille, matière, public, modèle) ; "offre" = pack, bundle, lot, accessoire ou pièce de rechange à vendre AVEC le produit ; "concurrent" = le même type de produit vendu par une autre marque (y compris ses gammes) ; "substitut" = un autre type de produit qui répond au même besoin.`;
 export async function suivreAnalyse(root, id, texte, slug, marche, extra = {}) {
   const c = (await listerCandidats(root)).find((x) => x.id === id);
   if (!c || !String(texte ?? "").trim()) return undefined;
@@ -367,9 +370,10 @@ export async function suivreAnalyse(root, id, texte, slug, marche, extra = {}) {
   const r = await ia(
     env,
     `Voici la réponse d'un agent d'analyse sur le produit « ${c.nom} ». Réponds en JSON :
-{"verdict": "feu vert" | "à surveiller" | "écarté" | null, "score": nombre sur 10 ou null, "resume": "une phrase : l'avis de l'agent et sa raison principale", "produits": [{"nom": "nom court", "notes": "une phrase : pourquoi l'agent le suggère", "lien": "adresse https://… du produit ou du site qui le vend, CITÉE dans la réponse, sinon \"\""}]}
+{"verdict": "feu vert" | "à surveiller" | "écarté" | null, "score": nombre sur 10 ou null, "resume": "une phrase : l'avis de l'agent et sa raison principale", "produits": [{"nom": "nom court", "type": "variante" | "offre" | "concurrent" | "substitut", "notes": "une phrase : pourquoi l'agent le suggère", "lien": "adresse https://… du produit ou du site qui le vend, CITÉE dans la réponse, sinon \"\""}]}
 - verdict : "feu vert" = l'agent conseille d'y aller (GO, même avec conditions) ; "à surveiller" = attendre, tester prudemment, avis mitigé ; "écarté" = ne pas y aller (NO GO) ; null si la réponse ne donne pas d'avis (simple question, demande de précision).
 - produits : les AUTRES produits, déclinaisons ou variantes que l'agent suggère comme produits à part (pack, version pour un autre public, alternative), pas « ${c.nom} » lui-même ni ses simples options de couleur/taille. Au plus 6. [] s'il n'y en a pas.
+${CONSIGNE_TYPES}
 N'invente rien.
 
 ---
@@ -392,7 +396,7 @@ ${String(texte).slice(0, 20000)}`,
     const dom = sans.replace(/^https?:\/\/(www\.)?/, "").split("/")[0];
     return cite.includes(sans) || (dom && cite.includes(dom)) ? court(sans, 400) : "";
   };
-  const idees = (Array.isArray(r.produits) && !/supplier-scout/.test(slug) ? r.produits : []).map((x) => ({ nom: court(x.nom, 90), notes: court(x.notes, 600), lien: lienCite(x.lien) })).filter((x) => x.nom && !existants.has(norm(x.nom))).slice(0, 6);
+  const idees = (Array.isArray(r.produits) && !/supplier-scout/.test(slug) ? r.produits : []).map((x) => ({ nom: court(x.nom, 90), ...(TYPES_PRODUIT.includes(x.type) ? { type: x.type } : {}), notes: court(x.notes, 600), lien: lienCite(x.lien) })).filter((x) => x.nom && !existants.has(norm(x.nom))).slice(0, 6);
   const copieP = id.startsWith("p-") ? (({ statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, ...reste }) => ({ ...reste, verdict: verdictTrouve ?? reste.verdict }))(c) : null;
   await muter(root, (e) => {
     if (analyse) {
@@ -1006,6 +1010,47 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       return true;
     });
     return ok ? json(res, 200, { ok: true }) : json(res, 409, { error: "Ce collage a changé entre-temps : recharge la page." });
+  }
+  if (b.action === "typeVariante") {
+    const n = Number(b.index);
+    const type = TYPES_PRODUIT.includes(b.type) ? b.type : null;
+    const ok = await muter(root, (e) => {
+      const m = e.mes.find((x) => x.id === id);
+      const l = m ? m.variantes ?? [] : e.etats[id]?.variantes ?? [];
+      if (!Number.isInteger(n) || n < 0 || n >= l.length || (b.nom && l[n].nom !== b.nom)) return false;
+      if (type) l[n].type = type;
+      else delete l[n].type;
+      return true;
+    });
+    return ok ? json(res, 200, { ok: true }) : json(res, 409, { error: "Ce produit a changé entre-temps : recharge la page." });
+  }
+  if (b.action === "trierVariantes") {
+    const c = (await listerCandidats(root)).find((x) => x.id === id);
+    const aTrier = (c?.variantes ?? []).filter((v) => !TYPES_PRODUIT.includes(v.type));
+    if (!aTrier.length) return json(res, 200, { ok: true, tries: 0 });
+    const { loadEnv } = await import("vite");
+    const env = loadEnv("development", root, "");
+    if (!env.OPENAI_API_KEY) return json(res, 400, { error: "Clé ChatGPT absente : tri impossible." });
+    const { ia } = await import("./recherche.mjs");
+    const r = await ia(
+      env,
+      `Produit étudié : « ${c.nom} ». Classe chacun des produits ci-dessous, cités par des agents d'analyse. Réponds en JSON : {"types": [{"n": numéro, "type": "variante" | "offre" | "concurrent" | "substitut"}]}
+${CONSIGNE_TYPES}
+N'invente rien ; en cas de doute, choisis le type le plus probable d'après le nom et la note.
+
+${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).join("\n")}`,
+    ).catch(() => null);
+    const choix = new Map();
+    for (const t of Array.isArray(r?.types) ? r.types : []) {
+      const v = aTrier[Number(t.n) - 1];
+      if (v && TYPES_PRODUIT.includes(t.type)) choix.set(norm(v.nom), t.type);
+    }
+    if (!choix.size) return json(res, 502, { error: "Le tri n'a rien donné : réessaie." });
+    await muter(root, (e) => {
+      const m = e.mes.find((x) => x.id === id);
+      for (const v of m ? m.variantes ?? [] : e.etats[id]?.variantes ?? []) if (!TYPES_PRODUIT.includes(v.type) && choix.has(norm(v.nom))) v.type = choix.get(norm(v.nom));
+    });
+    return json(res, 200, { ok: true, tries: choix.size });
   }
   if (b.action === "variante") {
     const n = Number(b.index);

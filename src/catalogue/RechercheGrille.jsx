@@ -1,4 +1,4 @@
-import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensVariante } from "./ProduitsSauvegardes.jsx";
+import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensVariante, Fiche } from "./ProduitsSauvegardes.jsx";
 // Grille des résultats de la Recherche produits (2026-11-25).
 // En haut : les agents (un clic ouvre leurs réglages ou leur chat). Au centre :
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
@@ -323,9 +323,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
         />
         </PleinePage>
       ) : cur ? (
-        <PleinePage titre={cur.nom} onFermer={() => setSel(null)}>
-          <Detail key={cur.id} c={cur} origine={(data?.sauvegardes ?? []).find((x) => x.source?.candidat === cur.id && x.source?.type !== "grille") ?? null} agentsChat={agentsChat} onDiscuter={onDiscuter} onOuvrir={onOuvrir} recharger={charger} onRetire={() => (setSel(null), charger())} />
-        </PleinePage>
+        <FicheGrille key={cur.id} c={cur} origine={(data?.sauvegardes ?? []).find((x) => x.source?.candidat === cur.id && x.source?.type !== "grille") ?? null} agentsChat={agentsChat} onDiscuter={onDiscuter} onOuvrir={onOuvrir} recharger={charger} onFermer={() => setSel(null)} onRetire={() => (setSel(null), charger())} />
       ) : (
         <p className="cat-muted rg__aide">Clique sur une cellule pour voir son détail.</p>
       )}
@@ -541,6 +539,97 @@ function FormProduit({ c = null, onFini }) {
   );
 }
 
+// Fiche unique (2026-12-08, lot 2) : un produit de la grille s'ouvre dans la même
+// fiche que les dossiers ; ses textes et ses boutons propres y sont ajoutés.
+function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger, onFermer, onRetire }) {
+  const moi = c.id.startsWith("m-");
+  const [edit, setEdit] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const ORDRE_ANALYSE = ["whitelabeler-product-validator-v-1", "whitelabeler-niche-analyser-v-1", "shopfunnels-ai-product-research-analyst", "whitelabeler-ai-supplier-scout-v-2"];
+  const analyse = [...agentsChat].filter((a) => !/winning-hunter-assistant/.test(a.slug)).sort((x, y) => (ORDRE_ANALYSE.indexOf(x.slug) + 1 || 99) - (ORDRE_ANALYSE.indexOf(y.slug) + 1 || 99));
+  async function action(corps) {
+    setMsg(null);
+    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: c.id, ...corps }) }).catch(() => null);
+    const b = await r?.json().catch(() => ({}));
+    if (!r?.ok) return setMsg(`⚠ ${b?.error ?? "Échec"}`), null;
+    return b;
+  }
+  if (edit)
+    return (
+      <PleinePage titre={c.nom} onFermer={() => setEdit(false)}>
+        <FormProduit c={c} onFini={async () => (setEdit(false), recharger())} />
+      </PleinePage>
+    );
+  const prix = c.prix || (c.mesures ?? []).find(([k]) => /^prix/i.test(k))?.[1] || "";
+  const x = { id: c.id, nom: c.nom, image: c.image, lien: c.lien, boutique: c.boutique, prix, mesures: c.mesures ?? [], verdict: c.verdict, ecarte: ecarte(c), le: c.le, sources: [] };
+  const origineTexte =
+    origine && moi && !c.agent ? (
+      <>
+        Venu de {origine.source?.agent || "Whitelabeler"}
+        {origine.dossier === "whitelabeler" ? " · dossier Produits Whitelabeler à valider" : " · dossier Produits à lancer"} · source{" "}
+        {/whitelabeler/i.test(origine.source?.agent ?? "") || origine.dossier === "whitelabeler" ? "[Whitelabeler]" : "[" + (origine.source?.type === "claude" ? "Claude" : origine.source?.type === "winninghunter" ? "WH" : "fiche") + "]"}
+      </>
+    ) : (
+      <>
+        {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : "Proposé par toi") : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"} · grille des résultats
+      </>
+    );
+  const texte = [c.produitConcret, c.pourquoi, c.angle, c.risques?.length, c.prochaineEtape, c.notes, c.parent, c.ancien].some(Boolean);
+  const infos = (
+    <>
+      {texte && (
+        <section className="psf-carte">
+          <h3>Ce que dit la recherche</h3>
+          <div className="rg__texte">
+            {c.parent && <p className="cat-muted">Idée suggérée par {c.agentTitre || c.agent} en analysant « {c.parent.nom} ».</p>}
+            {c.ancien && <p className="cat-muted">Piste gardée parce que tu l'as travaillée : elle n'est plus dans les 3 derniers résultats de l'agent (chiffres de sa dernière apparition).</p>}
+            {c.produitConcret && <p><b>Produit :</b> {c.produitConcret}</p>}
+            {c.pourquoi && <p><b>Pourquoi (IA) :</b> {c.pourquoi}</p>}
+            {c.angle && <p><b>Angle (IA) :</b> {c.angle}</p>}
+            {c.risques?.length > 0 && <p><b>Risques :</b> {c.risques.join(" · ")}</p>}
+            {c.prochaineEtape && <p><b>Prochaine étape conseillée :</b> {c.prochaineEtape}</p>}
+            {c.notes && <p><b>{c.agent ? "Pourquoi l'agent le propose" : "Ce que tu sais"} :</b> {c.notes}</p>}
+          </div>
+        </section>
+      )}
+      {!moi && <p className="cat-muted">Chiffres relevés par WinningHunter à la date du résultat, sur un échantillon ; verdict et textes = interprétation de l'IA, à vérifier.</p>}
+      {msg && <p className="psf-msg">{msg}</p>}
+    </>
+  );
+  const boutons = (
+    <div className="psf-boutons">
+      {c.lance ? <span className="rg__ok">✓ Lancé dans le projet <b>{c.lance}</b> (Projets → ce projet)</span> : <Lancer c={c} onFait={recharger} />}
+      {!moi && c.sources[0] && (
+        <button type="button" className="psf-btn" onClick={() => onOuvrir(c.sources[0].agent, { fichier: c.sources[0].fichier, pid: c.sources[0].pid, nom: c.nom })}>
+          Voir le résultat complet de l'agent
+        </button>
+      )}
+      {moi && (
+        <button type="button" className="psf-btn" onClick={() => setEdit(true)}>
+          Modifier
+        </button>
+      )}
+      {moi ? (
+        <button type="button" className="psf-btn is-danger" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "retirer" })) && onRetire()}>
+          Retirer
+        </button>
+      ) : (
+        <>
+          <button type="button" className="psf-btn" onClick={async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger()}>
+            {c.statut === "écarté" ? "Remettre dans la grille" : "Écarter"}
+          </button>
+          <button type="button" className="psf-btn is-danger" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider) et ne reviendra pas, même si un agent le retrouve. Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "supprimer" })) && onRetire()}>
+            Supprimer
+          </button>
+        </>
+      )}
+    </div>
+  );
+  return <Fiche x={x} cand={c} grille={{ c, origine: origineTexte, boutons, infos }} onFermer={onFermer} onChange={recharger} onDiscuter={onDiscuter} agentsChat={analyse.concat(agentsChat.filter((a) => !analyse.includes(a)))} />;
+}
+
+// Ancienne fiche de la grille, gardée (non utilisée) le temps de valider la fiche unique.
+// eslint-disable-next-line no-unused-vars
 function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger, onRetire }) {
   const moi = c.id.startsWith("m-");
   const [edit, setEdit] = useState(false);

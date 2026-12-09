@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
 import { RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
+import { CoutsPanneau } from "./Couts.jsx";
 
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -277,13 +278,39 @@ export async function candidatPour(x) {
 // Avis des agents et variantes suggérées, dans la fiche du dossier (2026-12-03) : le produit
 // n'est plus dans la grille, ses infos de grille s'affichent ici.
 const VERDICTS = { "feu vert": "is-vert", "à surveiller": "is-orange", "écarté": "is-rouge" };
+// Produits nommés par les agents (2026-12-08, lot 2) : triés en vraies variantes,
+// éléments d'offre, concurrents directs et substituts ; tri corrigible à la main.
+const TYPES_PRODUIT = [
+  ["variante", "Vraies variantes du produit", "Autre version du même produit (taille, matière, public)"],
+  ["offre", "Éléments d'offre", "Pack, bundle, accessoire ou pièce de rechange à vendre avec le produit"],
+  ["concurrent", "Concurrents directs", "Le même type de produit vendu par une autre marque"],
+  ["substitut", "Produits de substitution", "Un autre type de produit qui répond au même besoin"],
+];
 function AvisEtVariantes({ c, onChange }) {
   const [err, setErr] = useState(null);
+  const [tri, setTri] = useState(false);
   const analyses = [...(c.analyses ?? [])].reverse();
   const variantes = c.variantes ?? [];
+  const trouve = c.verdictTrouve && !c.id.startsWith("m-");
+  const nbAgents = new Set(analyses.map((a) => a.agent).filter(Boolean)).size;
+  const nonClasses = variantes.filter((v) => !TYPES_PRODUIT.some(([t]) => t === v.type)).length;
+  async function classer(i, v, type) {
+    setErr(null);
+    const r = await post({ action: "typeVariante", id: c.id, index: i, nom: v.nom, type });
+    if (r.error) return setErr(r.error);
+    onChange();
+  }
+  async function trierIA() {
+    setErr(null);
+    setTri(true);
+    const r = await post({ action: "trierVariantes", id: c.id }).catch(() => ({ error: "Échec du tri" }));
+    setTri(false);
+    if (r.error) return setErr(r.error);
+    onChange();
+  }
   // « Retenu des conversations » (2026-12-08) : comme dans la fiche de la grille.
   const parRubrique = (c.ajouts ?? []).reduce((m, a, i) => ((m[a.rubrique] = [...(m[a.rubrique] ?? []), { ...a, i }]), m), {});
-  if (!analyses.length && !variantes.length && !Object.keys(parRubrique).length) return null;
+  if (!analyses.length && !trouve && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
   async function retirerAjout(a) {
     setErr(null);
     const r = await post({ action: "retirerAjout", id: c.id, index: a.i, texte: a.texte });
@@ -298,9 +325,14 @@ function AvisEtVariantes({ c, onChange }) {
   }
   return (
     <section className="psf-carte psf-avis">
-      {analyses.length > 0 && (
+      {c.desaccord && (
+        <p className="rg__alerte">
+          ⚠ Les agents ne sont pas d'accord : {c.desaccord.map((d) => `${d.titre} (${date(d.le)}) : ${d.verdict}`).join(" · ")}. Le verdict affiché est le plus récent.
+        </p>
+      )}
+      {(analyses.length > 0 || trouve) && (
         <>
-          <h3>Avis des agents</h3>
+          <h3>Avis des agents {nbAgents > 0 && <small>({nbAgents} agent{nbAgents > 1 ? "s" : ""})</small>}</h3>
           <ul className="psf-avis__liste">
             {analyses.map((a, i) => (
               <li key={i}>
@@ -311,30 +343,64 @@ function AvisEtVariantes({ c, onChange }) {
                 {a.resume ? <p>{a.resume}</p> : null}
               </li>
             ))}
+            {trouve && (
+              <li>
+                <b>{c.sources?.[0]?.titre ?? "Agent de recherche"}</b> <span className="psf-avis__date">piste trouvée · {date(c.sources?.[0]?.le)}</span> <span className={`psf-avis__verdict ${VERDICTS[c.verdictTrouve] ?? ""}`}>{c.verdictTrouve}</span>
+              </li>
+            )}
           </ul>
         </>
       )}
       {variantes.length > 0 && (
         <>
-          <h3>Variantes suggérées <small>({variantes.length})</small></h3>
-          <div className="psf-variantes">
-            {variantes.map((v, i) => (
-              <div key={`${v.nom}-${i}`} className="psf-variante">
-                <b>{v.nom}</b>
-                <small>idée de {v.agent} · {date(v.le)}</small>
-                {v.notes && <p>{v.notes}</p>}
-                <LiensVariante v={v} />
-                <span className="psf-variante__btns">
-                  <button type="button" className="psf-lien" onClick={() => variante("produit", i, v)} title="La variante devient un produit de la grille (Mes produits), pour la creuser à son tour">
-                    En faire un produit de la grille
-                  </button>
-                  <button type="button" className="psf-lien psf-lien--gris" onClick={() => variante("retirer", i, v)} title="Retirer cette variante">
-                    Retirer
-                  </button>
-                </span>
+          <h3>
+            Produits cités par les agents <small>({variantes.length})</small>
+            {nonClasses > 0 && (
+              <button type="button" className="psf-lien" disabled={tri} onClick={trierIA} title="Un petit appel ChatGPT propose un classement ; tu peux corriger chaque produit ensuite">
+                {tri ? "Tri en cours…" : `Trier avec l'IA (${nonClasses} non classé${nonClasses > 1 ? "s" : ""})`}
+              </button>
+            )}
+          </h3>
+          {[...TYPES_PRODUIT, ["", "Non classés", "Pas encore triés"]].map(([type, titre, aide]) => {
+            const l = variantes.map((v, i) => ({ v, i })).filter(({ v }) => (type ? v.type === type : !TYPES_PRODUIT.some(([t]) => t === v.type)));
+            if (!l.length) return null;
+            return (
+              <div key={type || "non"} className="psf-types">
+                <h4 title={aide}>
+                  {titre} <small>({l.length})</small>
+                </h4>
+                <div className="psf-variantes">
+                  {l.map(({ v, i }) => (
+                    <div key={`${v.nom}-${i}`} className="psf-variante">
+                      <b>{v.nom}</b>
+                      <small>idée de {v.agent} · {date(v.le)}</small>
+                      {v.notes && <p>{v.notes}</p>}
+                      <LiensVariante v={v} />
+                      <label className="psf-variante__type">
+                        Classé en{" "}
+                        <select value={v.type ?? ""} onChange={(e) => classer(i, v, e.target.value)} aria-label={`Classement de ${v.nom}`}>
+                          <option value="">non classé</option>
+                          {TYPES_PRODUIT.map(([t]) => (
+                            <option key={t} value={t}>
+                              {{ variante: "Variante", offre: "Élément d'offre", concurrent: "Concurrent direct", substitut: "Substitut" }[t]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <span className="psf-variante__btns">
+                        <button type="button" className="psf-lien" onClick={() => variante("produit", i, v)} title="Le produit devient un produit de la grille (Mes produits), pour le creuser à son tour">
+                          En faire un produit de la grille
+                        </button>
+                        <button type="button" className="psf-lien psf-lien--gris" onClick={() => variante("retirer", i, v)} title="Retirer ce produit de la fiche">
+                          Retirer
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
+            );
+          })}
         </>
       )}
       {Object.keys(parRubrique).length > 0 && (
@@ -669,7 +735,9 @@ function lireTeemdrop(info) {
 
 // Fiche complète d'un produit sauvegardé (2026-12-01) : tout le détail, les
 // recherches faites (Claude, WinningHunter, agents) et les suites possibles.
-function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
+// Fiche unique (2026-12-08, lot 2) : la même fiche s'ouvre depuis la grille (prop `grille` :
+// produit de la grille, ses boutons et ses textes) et depuis les dossiers.
+export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const [recherche, setRecherche] = useState(x.recherche ?? "");
   const [editRech, setEditRech] = useState(false);
@@ -687,6 +755,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
   const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
   // Le produit doit exister dans la grille (Mes produits) pour parler aux agents : créé et relié au besoin.
   async function assurerCandidat() {
+    if (grille) return grille.c.id;
     let id = x.source?.candidat;
     if (!id) {
       // Les chiffres relevés partent avec le produit : l'agent les lit dans sa fiche.
@@ -727,10 +796,10 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
   ];
   const mes = new Map((x.mesures ?? []).map(([k, v]) => [k, v]));
   const cartes = KPI.filter(([k]) => mes.has(k)).map(([k, l]) => ({ label: l, ...decouperChiffre(mes.get(k)) }));
-  const masques = new Set([...KPI.map(([k]) => k), "Score prometteur", "Prix", "Teemdrop"]);
+  const masques = new Set([...KPI.map(([k]) => k), "Prix", ...(grille ? [] : ["Score prometteur", "Teemdrop"])]);
   const autres = (x.mesures ?? []).filter(([k]) => !(cartes.length && masques.has(k)));
   const teem = lireTeemdrop(x.teemdropInfo);
-  const agentsUtiles = (x.source?.candidat || wl) && onDiscuter && agentsChat.length > 0;
+  const agentsUtiles = (grille || x.source?.candidat || wl) && onDiscuter && agentsChat.length > 0;
   return (
     <div className="ps-fiche" onMouseDown={(e) => e.target === e.currentTarget && onFermer()}>
       <div className="ps-fiche__panneau psf" role="dialog" aria-label={`Fiche « ${x.nom} »`}>
@@ -762,8 +831,14 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
               )}
             </div>
             <p className="psf-source">
-              {SOURCES[x.source?.type] ?? "Autre"}
-              {x.source?.agent ? ` · ${x.source.agent}` : ""} · sauvegardé le {date(x.le)}
+              {grille ? (
+                grille.origine
+              ) : (
+                <>
+                  {SOURCES[x.source?.type] ?? "Autre"}
+                  {x.source?.agent ? ` · ${x.source.agent}` : ""} · sauvegardé le {date(x.le)}
+                </>
+              )}
             </p>
           </div>
           <button type="button" className="psf-fermer" onClick={onFermer} aria-label="Fermer">
@@ -772,7 +847,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
         </header>
 
         <div className="psf-actions">
-          {agentsUtiles && <ValidationAgents x={x} agentsChat={agentsChat} assurerCandidat={assurerCandidat} onDiscuter={onDiscuter} onFini={() => (onChange(), setVersionFichiers((v) => v + 1))} />}
+          {agentsUtiles && <ValidationAgents x={x} {...(grille ? { candidat: grille.c.id } : {})} agentsChat={agentsChat} assurerCandidat={assurerCandidat} onDiscuter={onDiscuter} onFini={() => (onChange(), setVersionFichiers((v) => v + 1))} />}
           {agentsUtiles && (
             <div className="psf-valider psf-valider--un">
               <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
@@ -787,6 +862,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
               </button>
             </div>
           )}
+          {grille ? grille.boutons : (
           <div className="psf-boutons">
             {wl ? (
               <button type="button" className="psf-btn is-plein" onClick={deplacer} title="Le produit passe dans « Produits à lancer »">
@@ -825,6 +901,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
               Supprimer
             </button>
           </div>
+          )}
           {msg && <p className="psf-msg">{msg}</p>}
         </div>
 
@@ -891,12 +968,17 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
             </section>
           )}
 
+          {grille?.infos}
+
+          {(!grille || x.recherche) && (
           <section className="psf-carte">
             <h3>
               Détails de la recherche
-              <button type="button" className="psf-lien" onClick={() => setEditRech(!editRech)}>
-                {editRech ? "Fermer" : x.recherche ? "Modifier" : "Ajouter des détails"}
-              </button>
+              {!grille && (
+                <button type="button" className="psf-lien" onClick={() => setEditRech(!editRech)}>
+                  {editRech ? "Fermer" : x.recherche ? "Modifier" : "Ajouter des détails"}
+                </button>
+              )}
             </h3>
             {editRech ? (
               <>
@@ -956,6 +1038,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
               </div>
             )}
           </section>
+          )}
 
           {cand && <AvisEtVariantes c={cand} onChange={onChange} />}
           {cand && (
@@ -964,17 +1047,35 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
             </section>
           )}
 
-          <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
+          {grille ? (
+            !grille.c.variante && <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} />
+          ) : (
+            <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
+          )}
 
           <div className="psf-carte psf-fichiers">
-            {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} candidat={cand} onRange={onChange} />}
-            <FichiersJoints id={x.id} />
+            {grille ? (
+              <FichiersJoints key={`${grille.c.id}-${versionFichiers}-${grille.c.nbRapports ?? 0}`} id={grille.c.id} candidat={cand} onRange={onChange} lance={grille.c.lance || null} />
+            ) : (
+              <>
+                {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} candidat={cand} onRange={onChange} />}
+                <FichiersJoints id={x.id} />
+              </>
+            )}
           </div>
 
+          {cand && (
+            <section className="psf-carte">
+              <CoutsPanneau key={`couts-${cand.id}`} cle={`produit-${cand.id}`} titre="Dépense IA sur ce produit" compact />
+            </section>
+          )}
+
+          {!grille && (
           <section className="psf-carte">
             <h3>Tes notes</h3>
             <textarea className="psf-zone" rows={4} value={notes} placeholder="Idée, fournisseur, prix visé…" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
           </section>
+          )}
         </div>
       </div>
     </div>
@@ -988,7 +1089,7 @@ const nomRapport = (r) =>
     .replace(/^claude-/, "Claude · ")
     .replace(/-/g, " ")
     .replace(/^\w/, (c) => c.toUpperCase());
-function FichiersJoints({ id, candidat = null, onRange = null }) {
+function FichiersJoints({ id, candidat = null, onRange = null, lance = undefined }) {
   const [liste, setListe] = useState(null);
   const [ouvert, setOuvert] = useState({}); // fichier → texte
   useEffect(() => {
@@ -1000,23 +1101,25 @@ function FichiersJoints({ id, candidat = null, onRange = null }) {
   if (!liste || (!liste.rapports?.length && !liste.autres?.length)) return null;
   async function lire(f) {
     if (ouvert[f] != null) return setOuvert((o) => ({ ...o, [f]: undefined }));
-    const t = await fetch(`/api/candidats/rapport/${id}/${encodeURIComponent(f)}`).then((r) => r.text());
+    const r0 = (liste?.rapports ?? []).find((r) => r.fichier === f);
+    const t = await fetch(`/api/candidats/rapport/${r0?.candidat ?? id}/${encodeURIComponent(f)}`).then((r) => r.text());
     setOuvert((o) => ({ ...o, [f]: t }));
   }
   const ko = (n) => `${Math.max(1, Math.round(n / 1024))} Ko`;
   return (
     <section>
       <h4>Fichiers joints ({(liste.rapports?.length ?? 0) + (liste.autres?.length ?? 0)})</h4>
+      {lance !== undefined && liste.rapports?.length > 0 && <p className="cat-muted">Chaque réponse d'un agent sur ce produit, gardée telle quelle{lance ? ` ; ils suivent le produit dans les Fondations du projet ${lance}` : " ; ils suivront le produit dans les Fondations quand tu le lanceras"}.</p>}
       <ul className="ps-fiche__fichiers">
         {(liste.rapports ?? []).map((r) => (
           <li key={r.fichier}>
             <div className="ps-fiche__fichier">
-              <span>📄 <b>{nomRapport(r)}</b> <small className="cat-muted">{r.le ? date(r.le) : ""} · {ko(r.taille)}</small></span>
+              <span>📄 <b>{nomRapport(r)}</b> <small className="cat-muted">{r.le ? new Date(r.le).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""} · {ko(r.taille)}</small></span>
               <span>
                 <button type="button" className="cat-linkbtn" onClick={() => lire(r.fichier)}>
                   {ouvert[r.fichier] != null ? "Replier" : "Lire"}
                 </button>{" "}
-                <a className="cat-linkbtn" href={`/api/candidats/rapport/${id}/${encodeURIComponent(r.fichier)}?telecharger`}>
+                <a className="cat-linkbtn" href={`/api/candidats/rapport/${r.candidat ?? id}/${encodeURIComponent(r.fichier)}?telecharger`}>
                   Télécharger
                 </a>
               </span>
