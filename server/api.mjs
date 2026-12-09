@@ -185,6 +185,10 @@ export function atelierApi() {
           }
 
           // ---- Pages ----
+          if (parts[0] === "usages-sections" && req.method === "GET") {
+            const { usagesSections } = await import("./usages.mjs");
+            return json(res, 200, await usagesSections(pagesDir));
+          }
           if (parts[0] === "pages") {
             const name = parts[1];
             if (!name && req.method === "GET") {

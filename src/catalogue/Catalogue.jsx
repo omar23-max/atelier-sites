@@ -154,6 +154,7 @@ function SectionViewer({ section, position, onPrev, onNext, onClose, onStatus, o
     setBusy(true);
     try {
       const id = await addToCurrentPage(section, page);
+      oublierUsages();
       setNotice({ text: `« ${section.meta.label ?? section.id} » ajoutée à la fin de « ${page} ».`, href: `/?page=${encodeURIComponent(page)}&section=${encodeURIComponent(id)}` });
     } catch (e) {
       setNotice({ error: true, text: `Échec : ${e.message}` });
@@ -206,6 +207,7 @@ function SectionViewer({ section, position, onPrev, onNext, onClose, onStatus, o
         />
       </div>
       {section.meta.source?.note && <p className="cat-note">{section.meta.source.note}</p>}
+      <UsageSection id={section.id} />
     </Viewer>
   );
 }
@@ -311,6 +313,130 @@ function SectionCard({ section, onPreview, onStatus, onTrash, onMessage }) {
   );
 }
 
+// Pages qui utilisent une section (lot 7) : lu une fois par ouverture du catalogue.
+// Relu au plus toutes les 30 s, et tout de suite après un ajout à une page.
+let usagesPromesse = null;
+let usagesLe = 0;
+const lireUsages = () => {
+  if (!usagesPromesse || Date.now() - usagesLe > 30000) {
+    usagesLe = Date.now();
+    usagesPromesse = fetch("/api/usages-sections").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  }
+  return usagesPromesse;
+};
+const oublierUsages = () => (usagesPromesse = null);
+function UsageSection({ id }) {
+  const [u, setU] = useState(undefined);
+  useEffect(() => {
+    let off = false;
+    lireUsages().then((d) => !off && setU(d ? d[id] ?? [] : null));
+    return () => {
+      off = true;
+    };
+  }, [id]);
+  if (u === undefined) return null;
+  if (u === null) return <p className="cat-note">Pages qui l'utilisent : impossible de les lire pour l'instant.</p>;
+  return (
+    <p className="cat-note cat-usage">
+      {u.length ? (
+        <>
+          Utilisée dans {u.length} page{u.length > 1 ? "s" : ""} :{" "}
+          {u.slice(0, 12).map((p, i) => (
+            <span key={p}>
+              {i ? ", " : ""}
+              <a href={`/?page=${encodeURIComponent(p)}`} target="_blank" rel="noopener noreferrer">
+                {p}
+              </a>
+            </span>
+          ))}
+          {u.length > 12 ? ` et ${u.length - 12} autre(s)` : ""}
+        </>
+      ) : (
+        "Utilisée dans aucune page pour l'instant."
+      )}
+    </p>
+  );
+}
+
+// Recherche dans tout le catalogue (lot 7) : résultats rangés par type, chacun menant à son écran habituel.
+function RechercheGlobale({ q, trouvees, total, cardProps, onView }) {
+  const [tpl, setTpl] = useState(null);
+  const [pgs, setPgs] = useState(null);
+  useEffect(() => {
+    listTemplates().then(setTpl).catch(() => setTpl([]));
+    listPages().then(setPgs).catch(() => setPgs([]));
+  }, []);
+  const mots = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const ok = (...champs) => mots.length > 0 && mots.every((w) => champs.join(" ").toLowerCase().includes(w));
+  const t = (tpl ?? []).filter((x) => ok(x.id, x.nom, x.url, x.type));
+  const p = (pgs ?? []).map((x) => (typeof x === "string" ? { name: x } : x)).filter((x) => ok(x.name, x.type, x.produit, x.projet));
+  const d = designs.filter((x) => ok(x.id, x.name, x.nom, x.label, x.description));
+  if (!mots.length) return <div className="cat-empty">Tape un mot dans « Chercher dans tout le catalogue » (menu de gauche).</div>;
+  return (
+    <>
+      <h1>Recherche : « {q.trim()} »</h1>
+      <p className="cat-lead">
+        {total} section(s) · {tpl ? t.length : "…"} template(s) · {pgs ? p.length : "…"} page(s) · {d.length} design(s).
+      </p>
+      <h2 className="cat-h2">Sections {total > trouvees.length ? `(les ${trouvees.length} premières sur ${total})` : `(${total})`}</h2>
+      {trouvees.length ? (
+        <div className="cat-grid">
+          {trouvees.map((s) => (
+            <SectionCard key={s.id} section={s} {...cardProps} />
+          ))}
+        </div>
+      ) : (
+        <p className="cat-muted">Aucune section.</p>
+      )}
+      <h2 className="cat-h2">Templates ({tpl ? t.length : "…"})</h2>
+      {t.length ? (
+        <ul className="cat-res">
+          {t.slice(0, 60).map((x) => (
+            <li key={x.id}>
+              <b>{x.nom ?? x.id}</b> <span className="cat-muted">{x.url ? hostOf(x.url) : ""}</span>{" "}
+              <button type="button" className="cat-link" onClick={() => onView("templates")}>
+                Voir dans Templates
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        tpl && <p className="cat-muted">Aucun template.</p>
+      )}
+      <h2 className="cat-h2">Pages ({pgs ? p.length : "…"})</h2>
+      {p.length ? (
+        <ul className="cat-res">
+          {p.slice(0, 60).map((x) => (
+            <li key={x.name}>
+              <b>{x.name}</b> <span className="cat-muted">{[x.type, x.produit].filter(Boolean).join(" · ")}</span>{" "}
+              <a className="cat-link" href={`/?page=${encodeURIComponent(x.name)}`}>
+                Ouvrir
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        pgs && <p className="cat-muted">Aucune page.</p>
+      )}
+      <h2 className="cat-h2">Designs ({d.length})</h2>
+      {d.length ? (
+        <ul className="cat-res">
+          {d.map((x) => (
+            <li key={x.id}>
+              <b>{x.name ?? x.nom ?? x.label ?? x.id}</b>{" "}
+              <button type="button" className="cat-link" onClick={() => onView("designs")}>
+                Voir dans Designs
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="cat-muted">Aucun design.</p>
+      )}
+    </>
+  );
+}
+
 export default function Catalogue() {
   const [view, setView] = useState(() => location.hash.slice(1) || (location.search.includes("page=") ? "designs" : "tout"));
   // Projets et un projet ouvert : plein écran, sans le menu de gauche du
@@ -368,6 +494,7 @@ export default function Catalogue() {
     return () => window.removeEventListener("atl-ouvrir-canvas", aller);
   });
   const [query, setQuery] = useState("");
+  const [gq, setGq] = useState(""); // recherche dans tout le catalogue (lot 7)
   // Menu replié sur écran étroit ; refermé à chaque changement de vue.
   const [navOpen, setNavOpen] = useState(false);
   const [origin, setOrigin] = useState("");
@@ -605,11 +732,14 @@ export default function Catalogue() {
     }
   }
 
+  // Recherche dans tout le catalogue (lot 7) : mêmes champs que la recherche des sections.
+  const gqs = gq.trim().toLowerCase();
+  const matchGlobal = (s) => Boolean(gqs) && gqs.split(/\s+/).every((w) => [s.id, s.meta.label, s.meta.fonction, s.schema.name, s.meta.source?.url, familyOf(s).label, originLabel(originOf(s.id)), s.meta.family].join(" ").toLowerCase().includes(w));
   const cardProps = { onPreview: (s) => setPreviewId(s.id), onStatus: changeStatus, onTrash: trashSection, onMessage: setMessage };
   const currentFamily = FAMILIES.find((f) => f.id === view);
   // Sections affichées, dans l'ordre de la page (filtres compris) : l'aperçu circule dedans.
   const visibleSections =
-    view === "tout" ? FAMILIES.flatMap((f) => (grouped[f.id] ?? []).filter(matches)) : currentFamily ? (grouped[currentFamily.id] ?? []).filter(matches) : [];
+    view === "chercher" ? sections.filter(matchGlobal).slice(0, 120) : view === "tout" ? FAMILIES.flatMap((f) => (grouped[f.id] ?? []).filter(matches)) : currentFamily ? (grouped[currentFamily.id] ?? []).filter(matches) : [];
   const previewIndex = visibleSections.findIndex((s) => s.id === previewId);
   const previewed = previewIndex >= 0 ? visibleSections[previewIndex] : null;
   // Menu de gauche : un seul sous-menu ouvert, celui de la vue affichée.
@@ -764,13 +894,34 @@ export default function Catalogue() {
 
       <div className={`cat-layout${dansProjets ? " cat-layout--plein" : ""}`}>
         <nav className={`cat-nav${navOpen ? " is-open" : ""}`} id="cat-nav" hidden={dansProjets}>
-          <p className="cat-nav__title cat-nav__title--first">Catalogue</p>
+          <input type="search" className="cat-nav__search" value={gq} onChange={(e) => { setGq(e.target.value); if (e.target.value.trim() && view !== "chercher") setView("chercher"); }} placeholder="Chercher dans tout le catalogue" aria-label="Chercher dans tout le catalogue" />
+          <p className="cat-nav__title cat-nav__title--first">PROJETS</p>
           <button type="button" className={view === "projets" || view.startsWith("projet-") ? "is-on" : ""} onClick={() => setView("projets")}>
             Projets <em>{counts.projets ?? "…"}</em>
           </button>
-          <button type="button" className={view === "pages" ? "is-on" : ""} onClick={() => setView("pages")}>
-            Pages <em>{counts.pages ?? "…"}</em>
-          </button>
+          <p className="cat-nav__title">PARCOURIR</p>
+          {/* Sections : sous-menu « Toutes les sections » puis chaque famille. */}
+          <NavGroup
+            label="Sections"
+            count={sections.length}
+            active={inSections}
+            open={openGroup === "sections"}
+            onToggle={() => toggleGroup("sections", "tout")}
+          >
+            <button type="button" className={view === "tout" ? "is-on" : ""} onClick={() => setView("tout")}>
+              Toutes les sections <em>{sections.length}</em>
+            </button>
+            {FAMILIES.map((f) => (
+              <button
+                type="button"
+                key={f.id}
+                className={`${view === f.id ? "is-on" : ""}${grouped[f.id]?.length ? "" : " is-empty"}`}
+                onClick={() => setView(f.id)}
+              >
+                {f.label} <em>{grouped[f.id]?.length ?? 0}</em>
+              </button>
+            ))}
+          </NavGroup>
           {/* Templates : sous-menu « Tous les templates » puis chaque type de page. */}
           <NavGroup
             label="Templates"
@@ -796,38 +947,20 @@ export default function Catalogue() {
               );
             })}
           </NavGroup>
-          {/* Sections : sous-menu « Toutes les sections » puis chaque famille. */}
-          <NavGroup
-            label="Sections"
-            count={sections.length}
-            active={inSections}
-            open={openGroup === "sections"}
-            onToggle={() => toggleGroup("sections", "tout")}
-          >
-            <button type="button" className={view === "tout" ? "is-on" : ""} onClick={() => setView("tout")}>
-              Toutes les sections <em>{sections.length}</em>
-            </button>
-            {FAMILIES.map((f) => (
-              <button
-                type="button"
-                key={f.id}
-                className={`${view === f.id ? "is-on" : ""}${grouped[f.id]?.length ? "" : " is-empty"}`}
-                onClick={() => setView(f.id)}
-              >
-                {f.label} <em>{grouped[f.id]?.length ?? 0}</em>
-              </button>
-            ))}
-          </NavGroup>
+          <button type="button" className={view === "pages" ? "is-on" : ""} onClick={() => setView("pages")}>
+            Pages <em>{counts.pages ?? "…"}</em>
+          </button>
           <button type="button" className={view === "designs" ? "is-on" : ""} onClick={() => setView("designs")}>
             Designs (design.md) <em>{designs.length}</em>
           </button>
+          <p className="cat-nav__title">IMPORTER ET DEMANDER</p>
           <button type="button" className={view === "enrichir" ? "is-on" : ""} onClick={() => setView("enrichir")}>
-            Importer une page
+            Nouvel import
           </button>
           <button type="button" className={view === "demandes" ? "is-on" : ""} onClick={() => setView("demandes")}>
-            Demandes {pending > 0 && <em className="cat-dot">{pending}</em>}
+            Demandes à Claude (imports compris) {pending > 0 && <em className="cat-dot">{pending}</em>}
           </button>
-          <p className="cat-nav__title">Gestion</p>
+          <p className="cat-nav__title">GÉRER</p>
           <button type="button" className={view === "corbeille" ? "is-on" : ""} onClick={() => setView("corbeille")}>
             Corbeille <em>{trash.length + bin.length}</em>
           </button>
@@ -894,6 +1027,7 @@ export default function Catalogue() {
             </>
           )}
 
+          {view === "chercher" && <RechercheGlobale q={gq} trouvees={visibleSections} total={gqs ? sections.filter(matchGlobal).length : 0} cardProps={cardProps} onView={setView} />}
           {view === "designs" && <DesignsView targetPage={targetPage} onMessage={setMessage} />}
           {(view === "templates" || view.startsWith("templates-")) && (
             <TemplatesView key={view} typeLabels={TYPE_MENU} initialType={view.startsWith("templates-") ? view.slice(10) : "tous"} onMessage={(m) => (setMessage(m), refresh())} />
