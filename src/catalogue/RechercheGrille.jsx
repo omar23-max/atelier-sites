@@ -1026,6 +1026,13 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
       {etat && <span className="cat-muted"> {etat}</span>}
       {items?.length > 0 && (
         <div className="rg-ranger__liste">
+          {items.length > 1 && (
+            <span className="rg-ranger__tout">
+              <button type="button" className="cat-link" onClick={() => setCoches(coches.length === items.length ? [] : items.map((_, i) => i))}>
+                {coches.length === items.length ? "Tout décocher" : `Tout cocher (${items.length})`}
+              </button>
+            </span>
+          )}
           {items.map((x, i) => (
             <label key={i}>
               <input type="checkbox" checked={coches.includes(i)} onChange={() => setCoches((c) => (c.includes(i) ? c.filter((y) => y !== i) : [...c, i]))} />
