@@ -224,7 +224,7 @@ async function lireFiche(root, ids) {
     const d = JSON.parse(await readFile(f, "utf8"));
     const couverts = new Set(Object.keys(data.documents));
     id = id ?? i;
-    if (i === id) for (const k of ["synthese", "proposition", "ecartees", "retraitsRefuses", "historique"]) if (d[k]) data[k] = d[k];
+    if (i === id) for (const k of ["synthese", "proposition", "ecartees", "retraitsRefuses", "historique", "envois"]) if (d[k]) data[k] = d[k];
     for (const [k, v] of Object.entries(d.documents ?? {})) if (!couverts.has(k)) data.documents[k] = v;
     data.infos.push(...(d.infos ?? []).filter((x) => !x.sources.some((s) => couverts.has(s.doc))));
     data.majLe = data.majLe ?? d.majLe;
@@ -398,6 +398,50 @@ function controlerSynthese(r, parId, data) {
   return { le: new Date().toISOString(), changements, rejetees, inchangees, dejaEcartees };
 }
 
+// ---- Passage au projet (2026-12-09, lot 5) ----
+// Les lignes de synthèse validées et les infos classées choisies partent en PROPOSITIONS
+// dans les Fondations (brouillonsAgents) : rien n'est écrit dans un champ, l'utilisateur
+// accepte (ajouté au champ) ou rejette dans le projet. Aucun appel IA.
+const PROJET_ID = /^[a-z0-9][a-z0-9-]{1,90}$/;
+// Destination par défaut (modifiable ligne par ligne) ; « collecteAutres » quand rien de précis.
+const CHAMP_RUBRIQUE = { "Produit et mécanisme": "role", "Clients et problème": "douleur", "Offre et message": "offre.promesse", "Angles et brief créatif": "offre.angles" };
+const CHAMP_SOUS = {
+  Caractéristiques: "role", Fonctionnement: "message.mecanisme",
+  Avatars: "resultats.avatars", Frustrations: "resultats.douleurs", "Résultat recherché": "resultats.promesse", Objections: "resultats.objections", "Avis rapportés": "resultats.mots", "Verbatims clients": "resultats.mots",
+  "Prix conseillé": "offre.prix", "Offre proposée et bundle": "offre.packs", "Accessoires et consommables": "offre.bonus", Positionnement: "offre.promesse",
+  "Angles proposés": "offre.angles", "Première pub": "brief.promessePub",
+};
+const versionDe = (x) => createHash("sha1").update(`${x.texte}|${(x.refs ?? []).join(",")}`).digest("hex").slice(0, 8);
+const CODE_ORIGINE = { WinningHunter: "WH", Amazon: "Amazon", Reddit: "Reddit", utilisateur: "Moi", Trustpilot: "Web", Whitelabeler: "Web", "site du concurrent": "Web", "autre site web": "Web" };
+// Source affichée dans les Fondations : une seule origine → son code ; un avis d'agent dedans → « Est » ; sinon « Web ».
+function codeSource(infos) {
+  const k = new Set(infos.map((x) => (x.origine && x.origine !== "agent" ? CODE_ORIGINE[x.origine] ?? "Web" : x.nature === "observation" ? "Web" : "Est")));
+  return k.has("Est") ? "Est" : k.size === 1 ? [...k][0] : "Web";
+}
+const sourcesDe = (infos) => [...new Map(infos.flatMap((x) => x.sources).map((s) => [`${s.titre}|${s.le ?? ""}`, { titre: String(s.titre ?? ""), le: s.le ? String(s.le).slice(0, 10) : null, doc: s.doc }])).values()];
+async function infoPassage(root, { c, s, data, parId, projet }) {
+  const { CHAMPS_BROUILLON } = await import("./brouillons.mjs");
+  const p = PROJET_ID.test(projet ?? "") ? projet : PROJET_ID.test(s.projet ?? "") ? s.projet : null;
+  const out = { projetLie: s.projet ?? null, projet: p, nom: null, champs: Object.fromEntries(Object.entries(CHAMPS_BROUILLON).filter(([k]) => k !== "offreFiche")), defauts: { rubrique: CHAMP_RUBRIQUE, sous: CHAMP_SOUS }, envois: (data.envois ?? []).slice(-20), etats: {}, actuels: {}, auto: null };
+  if (!p || !existsSync(join(root, "projets", `${p}.json`))) return { ...out, projet: null };
+  const pj = JSON.parse(await readFile(join(root, "projets", `${p}.json`), "utf8"));
+  out.nom = pj.nom ?? p;
+  const rep = pj.fondations?.reponses ?? {};
+  const versions = new Map([...(data.synthese ?? []).map((l) => [l.lid, versionDe(l)]), ...[...parId.values()].map((x) => [x.id, versionDe(x)])]);
+  for (const b of rep.brouillonsAgents ?? []) if (b.origine?.type === "fiche" && b.origine.cle && b.origine.sauvegarde === s.id) out.etats[b.origine.cle] = { statut: b.statut, champ: b.champ, le: b.le, aJour: versions.get(b.origine.cle) === b.origine.version };
+  for (const k of Object.keys(out.champs)) if (typeof rep[k] === "string" && rep[k].trim()) out.actuels[k] = court(rep[k], 240);
+  try {
+    const { dossierDepuisFiche, preRemplissage } = await import("../src/engine/dossier-produit.js");
+    const cid = s.source?.candidat;
+    const cG = c ?? (cid ? (await (await import("./candidats.mjs")).listerCandidats(root)).find((y) => y.id === cid) ?? null : null);
+    const pr = preRemplissage(dossierDepuisFiche({ sauvegarde: s, candidat: cG }), rep, pj.dossier?.deposes ?? []);
+    out.auto = { rempli: pr.rempli, complete: pr.complete, conflits: pr.conflits.map((x) => x.texte), dejaTransfere: Boolean(pj.dossier) };
+  } catch {
+    out.auto = null;
+  }
+  return out;
+}
+
 const enCours = new Map(); // id → { total, faits, erreurs, debut }
 const erreursSynthese = new Map(); // id → dernier échec de synthèse (affiché dans la fiche)
 const verrous = new Set(); // cid / sid en cours d'extraction (posé avant tout await)
@@ -444,6 +488,7 @@ export async function infosRoute(req, res, parts, { root, readBody, json }) {
       proposition: data.proposition ?? null,
       erreurSynthese: erreursSynthese.get(id) ?? null,
       historique: (data.historique ?? []).slice(-40),
+      passage: s ? await infoPassage(root, { c, s, data, parId, projet: u.searchParams.get("projet") }) : null,
       infos,
       ecarts: ecarts(toutes),
       documents: docs.map((d) => ({ cle: d.cle, titre: d.titre, le: d.le, type: d.type, taille: d.texte.length, etat: data.documents?.[d.cle]?.empreinte === d.empreinte ? "traité" : data.documents?.[d.cle] ? "modifié" : "nouveau", nbInfos: data.documents?.[d.cle]?.nbInfos ?? null, rejetees: data.documents?.[d.cle]?.rejetees ?? null })),
@@ -456,6 +501,65 @@ export async function infosRoute(req, res, parts, { root, readBody, json }) {
   if (!cid && !sid) return json(res, 400, { error: "Produit inconnu." });
   const cles = [cid, sid].filter(Boolean);
   if (cles.some((k) => verrous.has(k))) return json(res, 409, { error: "Une lecture ou une synthèse est déjà en cours." });
+  if (b.action === "envoyerProjet") {
+    const projet = String(b.projet ?? "");
+    if (!sid) return json(res, 400, { error: "Lance d'abord ce produit (« Produits à lancer »)." });
+    if (!PROJET_ID.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
+    cles.forEach((k) => verrous.add(k));
+    try {
+      const { c, s } = await contexte(root, cid, sid);
+      if (!s) return json(res, 404, { error: "Produit introuvable." });
+      const docs = await documents(root, c, s);
+      const { id, data } = await lireFiche(root, [cid, sid]);
+      const actuels = new Map(docs.map((d) => [d.cle, d]));
+      const stockees = (data.infos ?? []).filter((x) => x.sources.some((so) => actuels.get(so.doc)?.empreinte === data.documents?.[so.doc]?.empreinte));
+      const parId = new Map(fusionner([...(await infosFixes(root, c, s)), ...stockees]).map((x) => [x.id, x]));
+      const lignes = new Map((data.synthese ?? []).map((l) => [l.lid, l]));
+      const { CHAMPS_BROUILLON, ajouterBrouillons } = await import("./brouillons.mjs");
+      const pj = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
+      const deja = new Map((pj.fondations?.reponses?.brouillonsAgents ?? []).filter((x) => x.origine?.type === "fiche" && x.origine.sauvegarde === s.id).map((x) => [`${x.origine.cle}|${x.origine.version}`, x.statut]));
+      const le = new Date().toISOString();
+      const items = [];
+      let refus = 0;
+      let dejaLa = 0;
+      // Une source lue par l'IA a changé depuis : l'info (et toute ligne qui la cite) attend une remise à jour.
+      const perimee = (y) => y.sources.some((so) => data.documents?.[so.doc] && actuels.get(so.doc)?.empreinte !== data.documents[so.doc].empreinte);
+      for (const e of Array.isArray(b.elements) ? b.elements.slice(0, 300) : []) {
+        if (!e || typeof e !== "object") {
+          refus++;
+          continue;
+        }
+        const ligne = e.type === "ligne" ? lignes.get(String(e.id)) : null;
+        const info = e.type === "info" ? parId.get(String(e.id)) : null;
+        const x = ligne ?? info;
+        const champ = String(e.champ ?? "");
+        const preuves = ligne ? ligne.refs.map((r) => parId.get(r)) : [info];
+        // Ligne dont une source a changé depuis la validation : refusée (à revalider d'abord).
+        if (!x || !CHAMPS_BROUILLON[champ] || champ === "offreFiche" || preuves.some((y) => !y || perimee(y))) {
+          refus++;
+          continue;
+        }
+        const version = versionDe(x);
+        const st = deja.get(`${ligne ? ligne.lid : info.id}|${version}`);
+        // Déjà dans le projet (en attente, acceptée OU rejetée) : jamais renvoyée telle quelle.
+        if (st) {
+          dejaLa++;
+          continue;
+        }
+        const sources = sourcesDe(preuves);
+        const prefixe = ligne && ligne.rubrique === VUE ? `${ligne.sous} : ` : "";
+        const texte = `${prefixe}${x.texte}${ligne?.desaccord ? " [désaccord entre sources]" : ""} (fiche produit${ligne ? ", synthèse validée" : ""} ; sources : ${sources.slice(0, 4).map((so) => `${so.titre}${so.le ? ` ${so.le}` : ""}`).join(", ")}${sources.length > 4 ? "…" : ""})`;
+        items.push({ champ, texte, source: codeSource(preuves), agent: ligne ? "Fiche produit · synthèse validée" : "Fiche produit · info classée", le, origine: { cle: ligne ? ligne.lid : info.id, version, rubrique: x.rubrique, sous: x.sous, sources } });
+      }
+      if (!items.length) return json(res, 400, { error: dejaLa ? "Tout ce que tu as coché est déjà dans le projet." : "Rien d'envoyable : coche des éléments et choisis leur champ." });
+      const n = await ajouterBrouillons(projet, items, { type: "fiche", sauvegarde: s.id, candidat: s.source?.candidat ?? cid ?? null });
+      data.envois = [...(data.envois ?? []), { le, projet, nom: pj.nom ?? projet, n, cles: items.map((x) => x.origine.cle) }].slice(-50);
+      await ecrireFiche(root, id, data);
+      return json(res, 200, { ok: true, n, dejaLa: dejaLa + items.length - n, refus });
+    } finally {
+      cles.forEach((k) => verrous.delete(k));
+    }
+  }
   if (b.action === "decider" || b.action === "retirerLigne") {
     cles.forEach((k) => verrous.add(k));
     try {

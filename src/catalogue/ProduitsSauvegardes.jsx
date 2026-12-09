@@ -47,7 +47,8 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   const wl = dossier === "whitelabeler";
   const validations = useValidations();
   const [liste, setListe] = useState(null);
-  const [ouvert, setOuvert] = useState(null); // id du produit dont la fiche est ouverte
+  // ?fiche=<id> (lien « Ouvrir la fiche produit » du projet, lot 5) : la fiche s'ouvre directement.
+  const [ouvert, setOuvert] = useState(() => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("fiche") : null)); // id du produit dont la fiche est ouverte
   const [filtre, setFiltre] = useState("tous");
   const [vueEcartes, setVueEcartes] = useState(false); // « Écartés » du dossier
   const [ajout, setAjout] = useState(false);
@@ -919,7 +920,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
         </div>
         {onglet === "infos" && (
           <div className="psf-corps">
-            <InfosFiche cid={grille ? grille.c.id : cand?.id ?? (/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null)} sid={grille ? null : x.id} />
+            <InfosFiche cid={grille ? grille.c.id : cand?.id ?? (/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null)} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => setOnglet("fiche")} />
           </div>
         )}
         {onglet === "fiche" && (

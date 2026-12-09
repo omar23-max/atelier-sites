@@ -486,6 +486,11 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
             {busy ? "Reprise…" : d ? "Mettre à jour depuis la fiche" : "Reprendre la fiche"}
           </button>
         )}
+        {d?.produit?.sauvegarde && (
+          <a className="cat-btn cat-btn--ghost" href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(d.produit.sauvegarde)}`} target="_blank" rel="noopener noreferrer" title="La fiche complète : informations classées, synthèse, sources ; « Passer au projet » y renvoie de nouvelles infos">
+            Ouvrir la fiche produit ↗
+          </a>
+        )}
       </div>
       {d && (
         <details className="cat-fdv__analyse">

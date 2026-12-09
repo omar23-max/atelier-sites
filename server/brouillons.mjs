@@ -68,7 +68,7 @@ export async function ajouterBrouillons(projet, items, origine = {}) {
       const texte = court(x.texte);
       if (!texte || vus.has(`${champ}|${cle(texte)}`)) continue;
       vus.add(`${champ}|${cle(texte)}`);
-      l.push({ id: `b${Date.now().toString(36)}${n}${Math.random().toString(36).slice(2, 5)}`, champ, texte, ...(champ === "offreFiche" && x.valeur && typeof x.valeur === "object" ? { valeur: x.valeur } : {}), source: ["WH", "Web", "Est", "Moi", "Amazon", "Reddit"].includes(x.source) ? x.source : "Est", agent: court(x.agent ?? origine.agent, 90), le: x.le ?? le, statut: "proposé", origine });
+      l.push({ id: `b${Date.now().toString(36)}${n}${Math.random().toString(36).slice(2, 5)}`, champ, texte, ...(champ === "offreFiche" && x.valeur && typeof x.valeur === "object" ? { valeur: x.valeur } : {}), source: ["WH", "Web", "Est", "Moi", "Amazon", "Reddit"].includes(x.source) ? x.source : "Est", agent: court(x.agent ?? origine.agent, 90), le: x.le ?? le, statut: "proposé", origine: x.origine ? { ...origine, ...x.origine } : origine });
       n++;
     }
     pj.fondations.reponses.brouillonsAgents = l;

@@ -127,12 +127,179 @@ function LigneSynthese({ l, parId, onSource, onRetirer }) {
 }
 const TYPE_CH = { ajout: "Ajout", modification: "Modification", retrait: "Retrait" };
 
-export function InfosFiche({ cid = null, sid = null }) {
+const ETAT_PROJET = { "proposé": "en attente dans le projet", "prérempli": "préremplie dans le projet", "accepté": "acceptée dans le projet", "rejeté": "rejetée dans le projet" };
+const NOM_AUTO = { lien: "lien du fournisseur", sites: "concurrents", pays: "où vivent les clients", collecteAutres: "bloc Recherche (chiffres et avis des agents)" };
+// Passage au projet (lot 5) : aperçu par champ de destination, choix, envoi en propositions.
+function Passage({ data, sid, parId, setProjetP, charger, onAllerFiche, onSource }) {
+  const p = data.passage;
+  const [projets, setProjets] = useState([]);
+  const [choix, setChoix] = useState({});
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch("/api/projects").then((r) => r.json()).then((l) => setProjets(Array.isArray(l) ? l : [])).catch(() => {});
+  }, []);
+  useEffect(() => setChoix({}), [p?.projet]);
+  if (!sid || !p)
+    return (
+      <section className="psf-carte">
+        <h3>Passage au projet</h3>
+        <p className="cat-muted">Ce produit est encore dans la grille : « Lancer ce produit » le met dans « Produits à lancer », d'où il passe à un projet.</p>
+      </section>
+    );
+  const VUE = data.vue?.[0] ?? "Vue d'ensemble";
+  const elements = [
+    ...(data.synthese ?? []).map((l) => ({ type: "ligne", id: l.lid, rubrique: l.rubrique, sous: l.sous, texte: l.texte, desaccord: l.desaccord, perime: l.refsManquantes > 0, refs: l.refs })),
+    ...data.infos.map((x) => ({ type: "info", id: x.id, rubrique: x.rubrique, sous: x.sous, texte: x.texte, refs: [x.id] })),
+  ];
+  const defaut = (e) => (e.type === "ligne" ? (e.rubrique === VUE ? (e.sous === "Première pub à lancer" ? "brief.promessePub" : "collecteAutres") : p.defauts.rubrique[e.rubrique]) : p.defauts.sous[e.sous]) ?? "collecteAutres";
+  // Cochées par défaut : lignes « En bref » jamais envoyées, sans désaccord ni source changée (Vue d'ensemble : décochée, elle recoupe les rubriques).
+  const cocheDefaut = (e) => !p.etats[e.id] && e.type === "ligne" && e.rubrique !== VUE && !e.desaccord && !e.perime;
+  const etat = (e) => choix[e.id] ?? { coche: cocheDefaut(e), champ: defaut(e) };
+  const changer = (e, patch) => setChoix((m) => ({ ...m, [e.id]: { ...etat(e), ...patch } }));
+  const choisis = elements.filter((e) => etat(e).coche && !e.perime && !(p.etats[e.id]?.statut === "rejeté" && p.etats[e.id].aJour));
+  const visibles = elements.filter((e) => e.type === "ligne" || etat(e).coche);
+  const parChamp = [...new Set(visibles.map((e) => etat(e).champ))].map((ch) => [ch, visibles.filter((e) => etat(e).champ === ch)]);
+  async function envoyer() {
+    setBusy(true);
+    setMsg(null);
+    const r = await fetch("/api/candidats/infos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "envoyerProjet", cid: data.cid ?? undefined, sid, projet: p.projet, elements: choisis.map((e) => ({ type: e.type, id: e.id, champ: etat(e).champ })) }) }).then((x) => x.json()).catch(() => ({ error: "Échec" }));
+    setBusy(false);
+    if (r.error) return setMsg(`⚠ ${r.error}`);
+    setMsg(`${r.n} proposition(s) ajoutée(s) aux Fondations de « ${p.nom} » : accepte-les ou rejette-les dans le projet.${r.dejaLa ? ` ${r.dejaLa} déjà présente(s), pas renvoyée(s).` : ""}${r.refus ? ` ${r.refus} refusée(s) (source changée ou champ invalide).` : ""}`);
+    setChoix({});
+    charger();
+  }
+  async function reprendre() {
+    setBusy(true);
+    setMsg(null);
+    const r = await fetch("/api/candidats/fiche", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reprendreFiche", projet: p.projet, sid }) }).then((x) => x.json()).catch(() => ({ error: "Échec" }));
+    setBusy(false);
+    if (r.error) return setMsg(`⚠ ${r.error}`);
+    const n = (r.bilan?.rempli?.length ?? 0) + (r.bilan?.complete?.length ?? 0);
+    setMsg(n ? `Fiche reprise : ${n} case(s) remplie(s) ou complétée(s), rien d'écrasé.` : "Fiche reprise : rien de nouveau à remplir.");
+    charger();
+  }
+  const Ligne = ({ e }) => {
+    const et = etat(e);
+    const ep = p.etats[e.id];
+    return (
+      <li className="psi-prop">
+        <label className="psi-coche">
+          <input type="checkbox" checked={et.coche && !e.perime && !(ep?.statut === "rejeté" && ep.aJour)} disabled={e.perime || (ep?.statut === "rejeté" && ep.aJour)} onChange={(ev) => changer(e, { coche: ev.target.checked })} />
+          <span>{e.rubrique === VUE ? `${e.sous} : ` : ""}{e.texte}</span>
+        </label>
+        <div className="psi-info__meta">
+          <span className="psi-tag">{e.type === "ligne" ? (e.rubrique === VUE ? VUE : `${e.rubrique} · en bref`) : `${e.rubrique} · ${e.sous}`}</span>
+          {e.desaccord && <span className="psi-tag is-alerte">désaccord : à envoyer seulement si tu l'assumes</span>}
+          {e.perime && <span className="psi-tag is-alerte">une source a changé : remets la synthèse à jour avant</span>}
+          {ep && <span className={`psi-tag${ep.statut === "rejeté" ? " is-alerte" : " is-valide"}`}>{ETAT_PROJET[ep.statut] ?? ep.statut}{ep.aJour ? "" : " · modifiée depuis l'envoi"}</span>}
+          <Refs refs={e.refs} parId={parId} onSource={onSource} />
+          {et.coche && !e.perime && (
+            <select value={et.champ} onChange={(ev) => changer(e, { champ: ev.target.value })} aria-label="Champ de destination">
+              {Object.entries(p.champs).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          )}
+        </div>
+      </li>
+    );
+  };
+  const rubriquesInfos = [...new Set(data.infos.map((x) => x.rubrique))];
+  return (
+    <section className="psf-carte">
+      <h3>Passage au projet</h3>
+      <p className="cat-muted">Rien n'est écrit directement dans les Fondations : chaque élément arrive en proposition, avec ses sources, que tu acceptes (ajoutée au champ, jamais à la place) ou rejettes dans le projet. Aucun appel IA.</p>
+      <div className="psi-tout">
+        <label>
+          Projet :{" "}
+          <select value={p.projet ?? ""} onChange={(ev) => setProjetP(ev.target.value)}>
+            <option value="">— choisir —</option>
+            {projets.map((x) => (
+              <option key={x.id} value={x.id}>{x.nom ?? x.id}{x.id === p.projetLie ? " (lié à cette fiche)" : ""}</option>
+            ))}
+          </select>
+        </label>
+        {p.projet && <a className="psf-lien" href={`/catalogue.html#projet-${encodeURIComponent(p.projet)}`} target="_blank" rel="noopener noreferrer">Ouvrir le projet ↗</a>}
+        {!p.projetLie && onAllerFiche && (
+          <button type="button" className="psf-btn" onClick={onAllerFiche} title="Crée le projet avec « Envoyer vers un projet » (onglet Fiche), puis reviens ici">
+            Créer un projet…
+          </button>
+        )}
+      </div>
+      {msg && <p className="psf-msg">{msg}</p>}
+      {!p.projet ? (
+        <p className="cat-muted">Choisis un projet pour voir ce qui irait dans chaque champ de ses Fondations.</p>
+      ) : (
+        <>
+          {p.auto && (
+            <div className="psi-synth">
+              <h4>Repris sans IA par « {p.auto.dejaTransfere ? "Mettre à jour depuis la fiche" : "Reprendre la fiche"} » (cases vides seulement)</h4>
+              <p>
+                {p.auto.rempli.length || p.auto.complete.length ? `Remplirait : ${[...p.auto.rempli, ...p.auto.complete].map((k) => NOM_AUTO[k] ?? p.champs[k] ?? k).join(", ")}.` : "Rien de nouveau à remplir."}
+                {p.auto.conflits.length > 0 && <span className="cat-muted"> À trancher : {p.auto.conflits.join(" ")}</span>}{" "}
+                <button type="button" className="psf-btn" disabled={busy} onClick={reprendre}>
+                  {p.auto.dejaTransfere ? "Mettre à jour depuis la fiche" : "Reprendre la fiche dans ce projet"}
+                </button>
+              </p>
+            </div>
+          )}
+          {!(data.synthese ?? []).length && <p className="cat-muted">Pas encore de synthèse validée : « Mettre à jour la synthèse », relis et accepte les lignes ; elles apparaîtront ici. Tu peux déjà choisir des informations classées plus bas.</p>}
+          {parChamp.map(([ch, l]) => (
+            <div key={ch} className="psi-synth">
+              <h4>→ {p.champs[ch] ?? ch}</h4>
+              {p.actuels[ch] && <p className="cat-muted">Déjà dans le projet : « {p.actuels[ch]} »</p>}
+              <ul>
+                {l.map((e) => (
+                  <Ligne key={e.id} e={e} />
+                ))}
+              </ul>
+            </div>
+          ))}
+          <details className="psi-synth">
+            <summary>Ajouter des informations classées ({data.infos.length})</summary>
+            {rubriquesInfos.map((r) => (
+              <div key={r}>
+                <h4>{r}</h4>
+                <ul>
+                  {data.infos.filter((x) => x.rubrique === r && !etat({ id: x.id, type: "info", sous: x.sous }).coche).map((x) => (
+                    <Ligne key={x.id} e={{ type: "info", id: x.id, rubrique: x.rubrique, sous: x.sous, texte: x.texte, refs: [x.id] }} />
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </details>
+          <div className="psi-tout">
+            <button type="button" className="psf-btn is-primaire" disabled={busy || !choisis.length} onClick={envoyer}>
+              Envoyer {choisis.length} proposition{choisis.length > 1 ? "s" : ""} à « {p.nom} »
+            </button>
+          </div>
+          {p.envois.length > 0 && (
+            <>
+              <h4>Envois précédents</h4>
+              <ul className="psi-docs">
+                {[...p.envois].reverse().map((x, i) => (
+                  <li key={i}>
+                    {date(x.le)} · « {x.nom ?? x.projet} » · {x.n} proposition(s)
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function InfosFiche({ cid = null, sid = null, onAllerFiche = null }) {
   const [data, setData] = useState(null);
   const [vue, setVue] = useState("ensemble");
   const [src, setSrc] = useState(null);
   const [msg, setMsg] = useState(null);
-  const q = new URLSearchParams({ ...(cid ? { cid } : {}), ...(sid ? { sid } : {}) }).toString();
+  const [projetP, setProjetP] = useState("");
+  const q = new URLSearchParams({ ...(cid ? { cid } : {}), ...(sid ? { sid } : {}), ...(projetP ? { projet: projetP } : {}) }).toString();
   async function charger() {
     const d = await fetch(`/api/candidats/infos?${q}`).then((r) => r.json()).catch(() => null);
     if (d?.error) setMsg(`⚠ ${d.error}`);
@@ -211,6 +378,12 @@ export function InfosFiche({ cid = null, sid = null }) {
           <small>3 · Décider</small>
           <button type="button" className="psf-btn" onClick={() => setVue("historique")}>
             {synth.length} ligne{synth.length > 1 ? "s" : ""} validée{synth.length > 1 ? "s" : ""} · historique
+          </button>
+        </div>
+        <div>
+          <small>4 · Passer au projet</small>
+          <button type="button" className="psf-btn" onClick={() => setVue("passage")} title="Aperçu par champ des Fondations, puis envoi en propositions (aucun appel IA)">
+            {data.passage?.projetLie ? "Préparer le passage au projet" : "Choisir un projet"}
           </button>
         </div>
         {data.erreurSynthese && <p className="psf-msg">⚠ {data.erreurSynthese}</p>}
@@ -348,6 +521,7 @@ export function InfosFiche({ cid = null, sid = null }) {
               })}
             </section>
           )}
+          {vue === "passage" && <Passage data={{ ...data, cid }} sid={sid} parId={parId} setProjetP={setProjetP} charger={charger} onAllerFiche={onAllerFiche} onSource={setSrc} />}
           {vue === "historique" && (
             <section className="psf-carte">
               <h3>Historique des décisions</h3>
