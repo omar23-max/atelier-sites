@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
-import { RangerReponse } from "./RechercheGrille.jsx";
+import { RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
 
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -958,6 +958,11 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
           </section>
 
           {cand && <AvisEtVariantes c={cand} onChange={onChange} />}
+          {cand && (
+            <section className="psf-carte">
+              <ContenusColles c={cand} recharger={onChange} action={async (corps) => { const r = await post({ id: cand.id, ...corps }).catch(() => null); return r && !r.error ? r : null; }} />
+            </section>
+          )}
 
           <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
 

@@ -652,52 +652,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
       </div>
       <CoutsPanneau key={`couts-${c.id}`} cle={`produit-${c.id}`} titre="Dépense IA sur ce produit" compact />
       <RapportsAgents id={c.id} nb={c.nbRapports} lance={c.lance} candidat={c} onRange={recharger} />
-      <div className="rg__collages">
-        <b>Contenus collés (Amazon, Reddit)</b>{" "}
-        <span className="cat-muted">Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit{c.lance ? ", et copié dans les Fondations de son projet" : ""}.</span>
-        {(c.collages ?? []).map((x, i) => (
-          <details key={i} className="rg__collage">
-            <summary>
-              <b>{x.type === "descriptif" ? `Descriptif ${x.source}` : x.source === "Amazon" ? "Avis Amazon" : x.source}</b> · {date(x.le)} · {x.texte.length.toLocaleString("fr-FR")} car. — {x.texte.slice(0, 80)}…
-              <button type="button" className="rg__suppr" aria-label="Retirer ce collage" title="Retirer ce collage de la fiche (déjà copié dans un projet, il y reste)" onClick={async (e) => (e.preventDefault(), (await action({ action: "retirerCollage", index: i, debut: x.texte.slice(0, 40) })) && recharger())}>
-                ✕
-              </button>
-            </summary>
-            <div className="rg__collagetxt">{x.texte}</div>
-          </details>
-        ))}
-        {c.imagesAmazon?.length > 0 && (
-          <div className="rg__imgsamazon">
-            {c.imagesAmazon.map((x) => (
-              <span key={x.url}>
-                <a href={x.url} target="_blank" rel="noopener noreferrer">
-                  <img src={x.url} alt="Image Amazon" />
-                </a>
-                <button type="button" className="rg__suppr" aria-label="Retirer cette image" onClick={async () => (await action({ action: "retirerImage", url: x.url })) && recharger()}>
-                  ✕
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-        <CollerAvis
-          compact
-          onImages={async (fichiers) => {
-            const urls = [];
-            for (const f of fichiers) urls.push(await televerser(`recherche-${c.id}`.slice(0, 80), f));
-            const b = await action({ action: "images", urls });
-            if (!b) return { erreur: "Échec de l'enregistrement." };
-            recharger();
-            return { message: `✓ ${urls.length} image(s) ajoutée(s) à la fiche${c.lance ? " et aux médias du projet" : ""} : tu peux les joindre à un message dans le chat (bouton Images).` };
-          }}
-          onColler={async (x) => {
-            const b = await action({ action: "coller", ...x });
-            if (!b) return { erreur: "Échec de l'enregistrement." };
-            recharger();
-            return { message: b.projet ? `✓ Ajouté à la fiche et aux Fondations du projet ${b.projet}.` : "✓ Ajouté à la fiche : les agents le liront." };
-          }}
-        />
-      </div>
+      <ContenusColles c={c} action={action} recharger={recharger} />
       {c.variantes?.length > 0 && (
         <div className="rg__variantes">
           <b>Variantes suggérées</b> <span className="cat-muted">(gardées ici pour ne pas charger la grille)</span>
@@ -1058,5 +1013,59 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
         </div>
       )}
     </div>
+  );
+}
+
+// Contenus collés (Amazon, Reddit) et images Amazon d'un produit de la grille : bloc partagé
+// par la fiche de la grille et celle de « Produits à lancer » (2026-12-08).
+export function ContenusColles({ c, action, recharger }) {
+  const date = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
+  return (
+  <div className="rg__collages">
+    <b>Contenus collés (Amazon, Reddit)</b>{" "}
+    <span className="cat-muted">Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit{c.lance ? ", et copié dans les Fondations de son projet" : ""}.</span>
+    {(c.collages ?? []).map((x, i) => (
+      <details key={i} className="rg__collage">
+        <summary>
+          <b>{x.type === "descriptif" ? `Descriptif ${x.source}` : x.source === "Amazon" ? "Avis Amazon" : x.source}</b> · {date(x.le)} · {x.texte.length.toLocaleString("fr-FR")} car. — {x.texte.slice(0, 80)}…
+          <button type="button" className="rg__suppr" aria-label="Retirer ce collage" title="Retirer ce collage de la fiche (déjà copié dans un projet, il y reste)" onClick={async (e) => (e.preventDefault(), (await action({ action: "retirerCollage", index: i, debut: x.texte.slice(0, 40) })) && recharger())}>
+            ✕
+          </button>
+        </summary>
+        <div className="rg__collagetxt">{x.texte}</div>
+      </details>
+    ))}
+    {c.imagesAmazon?.length > 0 && (
+      <div className="rg__imgsamazon">
+        {c.imagesAmazon.map((x) => (
+          <span key={x.url}>
+            <a href={x.url} target="_blank" rel="noopener noreferrer">
+              <img src={x.url} alt="Image Amazon" />
+            </a>
+            <button type="button" className="rg__suppr" aria-label="Retirer cette image" onClick={async () => (await action({ action: "retirerImage", url: x.url })) && recharger()}>
+              ✕
+            </button>
+          </span>
+        ))}
+      </div>
+    )}
+    <CollerAvis
+      compact
+      onImages={async (fichiers) => {
+        const urls = [];
+        for (const f of fichiers) urls.push(await televerser(`recherche-${c.id}`.slice(0, 80), f));
+        const b = await action({ action: "images", urls });
+        if (!b) return { erreur: "Échec de l'enregistrement." };
+        recharger();
+        return { message: `✓ ${urls.length} image(s) ajoutée(s) à la fiche${c.lance ? " et aux médias du projet" : ""} : tu peux les joindre à un message dans le chat (bouton Images).` };
+      }}
+      onColler={async (x) => {
+        const b = await action({ action: "coller", ...x });
+        if (!b) return { erreur: "Échec de l'enregistrement." };
+        recharger();
+        return { message: b.projet ? `✓ Ajouté à la fiche et aux Fondations du projet ${b.projet}.` : "✓ Ajouté à la fiche : les agents le liront." };
+      }}
+    />
+  </div>
   );
 }
