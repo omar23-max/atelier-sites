@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
+import { RangerReponse } from "./RechercheGrille.jsx";
 
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
@@ -928,7 +929,7 @@ function Fiche({ x, cand = null, wl = false, onFermer, onChange, onDiscuter, age
           <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
 
           <div className="psf-carte psf-fichiers">
-            {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} />}
+            {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} candidat={cand} onRange={onChange} />}
             <FichiersJoints id={x.id} />
           </div>
 
@@ -949,7 +950,7 @@ const nomRapport = (r) =>
     .replace(/^claude-/, "Claude · ")
     .replace(/-/g, " ")
     .replace(/^\w/, (c) => c.toUpperCase());
-function FichiersJoints({ id }) {
+function FichiersJoints({ id, candidat = null, onRange = null }) {
   const [liste, setListe] = useState(null);
   const [ouvert, setOuvert] = useState({}); // fichier → texte
   useEffect(() => {
@@ -987,6 +988,7 @@ function FichiersJoints({ id }) {
                 <Markdown text={ouvert[r.fichier]} />
               </div>
             )}
+            {candidat && ouvert[r.fichier] && <RangerReponse texte={ouvert[r.fichier]} agent={nomRapport(r)} candidat={candidat} onFait={onRange} />}
           </li>
         ))}
         {(liste.autres ?? []).map((a) => (

@@ -356,7 +356,7 @@ function PleinePage({ titre, onFermer, children }) {
   );
 }
 
-export function RapportsAgents({ id, nb, lance = null, liste = null }) {
+export function RapportsAgents({ id, nb, lance = null, liste = null, candidat = null, onRange = null }) {
   const [l, setL] = useState(liste);
   const [ouverts, setOuverts] = useState({});
   useEffect(() => {
@@ -391,6 +391,7 @@ export function RapportsAgents({ id, nb, lance = null, liste = null }) {
               </a>
             </summary>
             <div className="rg__rapporttxt">{ouverts[k] === undefined ? "Chargement…" : <Markdown text={ouverts[k]} />}</div>
+            {candidat && ouverts[k] && ouverts[k] !== "Rapport introuvable." && <RangerReponse texte={ouverts[k]} agent={r.agent} candidat={candidat} onFait={onRange} />}
           </details>
         );
       })}
@@ -650,7 +651,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
         {!moi && <p className="cat-muted">Chiffres relevés par WinningHunter à la date du résultat, sur un échantillon ; verdict et textes = interprétation de l'IA, à vérifier.</p>}
       </div>
       <CoutsPanneau key={`couts-${c.id}`} cle={`produit-${c.id}`} titre="Dépense IA sur ce produit" compact />
-      <RapportsAgents id={c.id} nb={c.nbRapports} lance={c.lance} />
+      <RapportsAgents id={c.id} nb={c.nbRapports} lance={c.lance} candidat={c} onRange={recharger} />
       <div className="rg__collages">
         <b>Contenus collés (Amazon, Reddit)</b>{" "}
         <span className="cat-muted">Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit{c.lance ? ", et copié dans les Fondations de son projet" : ""}.</span>
@@ -947,7 +948,7 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
 
 // auto (2026-12-01) : « envoie vers produits sauvegardés » tapé dans la
 // discussion → l'aperçu à cocher s'ouvre tout seul sur la dernière réponse.
-export function RangerReponse({ texte, agent, candidat, auto = false }) {
+export function RangerReponse({ texte, agent, candidat, auto = false, onFait = null }) {
   const [mode, setMode] = useState(null);
   const [items, setItems] = useState(null);
   const [coches, setCoches] = useState([]);
@@ -1002,6 +1003,7 @@ export function RangerReponse({ texte, agent, candidat, auto = false }) {
     setBusy(false);
     if (!r?.ok) return setEtat(`⚠ ${b?.error ?? "Échec"}`);
     setItems(null);
+    onFait?.();
     setEtat(mode === "produits" ? `✓ ${b.n} produit(s) ajouté(s) à la grille (Mes produits).` : b.projet ? `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} » et au projet ${b.projet} (notes de recherche + ${b.brouillons ?? 0} proposition(s) à accepter dans Fondations).` : `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} ».`);
   }
   return (
