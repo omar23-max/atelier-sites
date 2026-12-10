@@ -6283,3 +6283,10 @@ html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres { flex: 0 1 auto; min-w
 html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres button { padding: 4px 10px; font-size: 13.5px; }
 html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres2 { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 html.atl-skin .cat--agents .rg__bar select { min-height: 32px; padding: 3px 8px; font-size: 13.5px; }
+/* Menus Dates et Fiches sur la même ligne que les onglets */
+html.atl-skin .cat--agents .rg__bar-filtres { flex-wrap: nowrap; }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres { flex: 0 1 auto; overflow-x: auto; scrollbar-width: thin; }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres2 { flex: none; }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres2 select { width: auto; max-width: 170px; }
+@media (max-width: 900px) { html.atl-skin .cat--agents .rg__bar-filtres { flex-wrap: wrap; } }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres button { padding: 4px 8px; } html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres2 select { max-width: 150px; }
