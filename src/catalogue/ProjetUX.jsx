@@ -640,6 +640,9 @@ function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null, o
           <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}`}>
             Ouvrir dans l'éditeur « Page » ↗
           </a>
+          <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}&remplir=claude`} title="Ouvre la page dans l'éditeur avec « Écrire avec Claude » déjà ouvert">
+            ✍️ Écrire avec Claude
+          </a>
           <button type="button" className="cat-btn" disabled={!nb} onClick={enregistrer}>
             Enregistrer{nb ? ` (${nb})` : ""}
           </button>
@@ -841,6 +844,9 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
           </button>
           <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}`}>
             Éditeur ↗
+          </a>
+          <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}&remplir=claude`} title="Ouvre la page dans l'éditeur avec « Écrire avec Claude » déjà ouvert">
+            ✍️ Écrire avec Claude
           </a>
         </span>
         {parAngle && n !== mere && (

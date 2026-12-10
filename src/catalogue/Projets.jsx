@@ -912,6 +912,9 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
                     <a className="cat-btn cat-btn--ghost" href={`/?page=${info.name}`}>
                       Ouvrir
                     </a>
+                    <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}&remplir=claude`} title="Ouvre la page avec « Écrire avec Claude » déjà ouvert">
+                      ✍️ Claude
+                    </a>
                     <button
                       type="button"
                       className="cat-btn cat-btn--ghost"
@@ -1436,14 +1439,20 @@ function EditedTextsTab({ pages }) {
           <section key={info.name} className="cat-panel">
             <div className="cat-panel__head">
               <strong>{info.title}</strong>
-              <a className="cat-link" href={`/?page=${info.name}`}>
-                Ouvrir la page
-              </a>
+              <span>
+                <a className="cat-link" href={`/?page=${info.name}`}>
+                  Ouvrir la page
+                </a>
+                {" · "}
+                <a className="cat-link" href={`/?page=${encodeURIComponent(info.name)}&remplir=claude`}>
+                  ✍️ Écrire avec Claude
+                </a>
+              </span>
             </div>
             {originData && (
               <p className={left ? "cat-texts__note is-todo" : "cat-texts__note is-done"}>
                 {left === all.length
-                  ? "Pas encore réécrite : tous les textes sont encore ceux du template, qui parle d'un autre produit. Pour les remplacer : ouvre la page, puis ✨ IA → Textes → « Remplir depuis les Fondations »."
+                  ? "Pas encore réécrite : tous les textes sont encore ceux du template, qui parle d'un autre produit. Pour les remplacer : « ✍️ Écrire avec Claude » ci-dessus, ou ✨ IA → Textes → « Remplir depuis les Fondations »."
                   : left
                     ? `${all.length - left} texte(s) réécrit(s), ${left} encore ceux du template (un autre produit) : à remplacer avec ✨ IA → Textes → « Remplir depuis les Fondations ».`
                     : "Tous les textes ont été réécrits."}

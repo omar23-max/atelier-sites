@@ -282,13 +282,14 @@ export async function savePageWith(getPuck, replacements) {
 
 // ---- Panneau ----
 // Lot 3 : lu dès le chargement du fichier, avant que l éditeur ne réécrive l adresse.
-if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("remplir") === "fondations") {
+const OUTIL_ARRIVEE = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("remplir") : null;
+if (["fondations", "claude"].includes(OUTIL_ARRIVEE)) {
   // Le menu ✨ IA ouvre ses outils par l'événement « atl-ai-page » : on le renvoie
   // chaque seconde jusqu'à ce que la fenêtre soit là (l'éditeur se monte en plusieurs temps).
   let essais = 0;
   const t = setInterval(() => {
     if (document.querySelector(".atl-aidlg") || ++essais > 20) return clearInterval(t);
-    if (essais > 2) window.dispatchEvent(new CustomEvent("atl-ai-page", { detail: "fondations" }));
+    if (essais > 2) window.dispatchEvent(new CustomEvent("atl-ai-page", { detail: OUTIL_ARRIVEE }));
   }, 1000);
 }
 export function Inspector({ children }) {
