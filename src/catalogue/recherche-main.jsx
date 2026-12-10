@@ -11,6 +11,18 @@ import "./catalogue.css";
 import { WorkspaceSwitch } from "../workspace-switch.jsx";
 import { AgentsArmy } from "./AgentsArmy.jsx";
 
+// Charte du Projet (2026-12-09) : même habillage que Projets ; ?v=ancien garde l ancien (retenu dans ce navigateur).
+{
+  const v = new URLSearchParams(location.search).get("v");
+  let garde = null;
+  try {
+    if (v === "ancien") localStorage.setItem("atl-skin", "ancien");
+    if (v === "nouveau") localStorage.removeItem("atl-skin");
+    garde = localStorage.getItem("atl-skin");
+  } catch {}
+  if (!(v === "ancien" || (v !== "nouveau" && garde === "ancien"))) document.documentElement.classList.add("atl-skin");
+}
+
 const page = new URLSearchParams(location.search).get("page") ?? (() => { try { return localStorage.getItem("atl-last-page"); } catch { return null; } })();
 
 createRoot(document.getElementById("root")).render(

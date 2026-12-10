@@ -6112,3 +6112,131 @@ html.atl-skin .cat:has(.rp-shell) .rp-resume__liste .is-todo i { background: #ff
 html.atl-skin .cat:has(.rp-shell) .rp-resume__liste b { grid-column: 2; font-size: 15.5px; }
 html.atl-skin .cat:has(.rp-shell) .rp-resume__liste span { grid-column: 2; line-height: 1.4; }
 html.atl-skin .cat:has(.rp-shell) .rp-resume__liste span:empty { display: none; }
+
+/* ===== Charte du Projet appliquée à Recherche produits (2026-12-09) =====
+   Même fond, polices, couleurs, cartes et menu que la page Projet. ?v=ancien garde l'ancien habillage. */
+html.atl-skin .cat--agents {
+  --cat-bg: #f5f3ee; --cat-card: #fff; --cat-text: #292c25; --cat-muted: #5b5f55; --cat-line: #dedfd5;
+  --cat-black: #292c25; --cat-navy: #a94c31; --cat-blue: #a94c31; --cat-blue-bg: #f6e8df;
+  --cat-green: #276248; --cat-green-bg: #eaf3ed; --cat-amber: #805112; --cat-amber-bg: #fff3d9; --rp-tint: #f6e8df;
+  background: #f5f3ee; color: #292c25; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+html.atl-skin .cat--agents .cat-agents-main { font-size: 15px; line-height: 1.55; }
+html.atl-skin .cat--agents .cat-muted { color: #5b5f55; }
+html.atl-skin .cat--agents a, html.atl-skin .cat--agents .cat-link { color: #a94c31; }
+/* Coque : menu en carte blanche à gauche, contenu sur fond beige */
+html.atl-skin .cat--agents .cat-army { grid-template-columns: 270px minmax(0, 1fr); gap: 24px; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+html.atl-skin .cat--agents .cat-army__side { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 14px 10px; border-right: 1px solid #dedfd5; min-height: 0; overflow: auto; }
+html.atl-skin .cat--agents .cat-army__head h2, html.atl-skin .cat--agents .cat-army__head h1 { font: 400 22px/1.2 Georgia, "Times New Roman", serif; color: #292c25; margin: 2px 10px 2px; }
+html.atl-skin .cat--agents .cat-army__head .cat-muted { font-size: 13px; margin: 0 10px 10px; }
+html.atl-skin .cat--agents .cat-army__head input { border: 1px solid #dedfd5; border-radius: 9px; min-height: 38px; font: inherit; font-size: 14px; background: #fff; }
+html.atl-skin .cat--agents .cat-army__main { background: transparent; overflow: auto; }
+/* Menu : groupes soulignés, élément ouvert rosé, compteurs en pastilles */
+html.atl-skin .cat--agents .rpm-groupe { margin-bottom: 14px; }
+html.atl-skin .cat--agents .rpm-groupe__titre { font-size: 14px; font-weight: 700; letter-spacing: 0; text-underline-offset: 4px; color: #292c25; margin: 0 0 4px; }
+html.atl-skin .cat--agents .rpm-sous { font-size: 12.5px; color: #5b5f55; margin: 6px 10px 2px; }
+html.atl-skin .cat--agents .rpm-btn { border-radius: 8px; padding: 6px 10px; font-size: 14.5px; color: #292c25; background: transparent; }
+html.atl-skin .cat--agents .rpm-btn:hover { background: #eeece5; }
+html.atl-skin .cat--agents .rpm-btn.is-on { background: #f6e8df; color: #a94c31; font-weight: 600; }
+html.atl-skin .cat--agents .rpm-btn i { font-style: normal; font-size: 12.5px; color: #5b5f55; background: #f1efe9; border-radius: 999px; padding: 0 7px; }
+html.atl-skin .cat--agents .rpm-btn.is-on i { background: #fff; color: #a94c31; }
+/* Contenu : grand titre Georgia, blocs en cartes blanches */
+html.atl-skin .cat--agents .cat-army__main h1, html.atl-skin .cat--agents .rg__head h2, html.atl-skin .cat--agents .rpi > header h2 { font: 400 32px/1.18 Georgia, "Times New Roman", serif; letter-spacing: -0.5px; color: #292c25; margin: 0 0 6px; }
+html.atl-skin .cat--agents .cat-army__main h3 { font: 400 22px/1.3 Georgia, "Times New Roman", serif; color: #292c25; }
+html.atl-skin .cat--agents .rg { padding: 4px 4px 40px; }
+html.atl-skin .cat--agents .rg__head p { font-size: 15px; margin-bottom: 18px; }
+html.atl-skin .cat--agents .rg__agents { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 14px; gap: 10px; }
+html.atl-skin .cat--agents .rg__agent { border: 1px solid #dedfd5; border-radius: 10px; background: #fff; }
+html.atl-skin .cat--agents .rg__agent:hover { border-color: #a94c31; background: #fdf8f5; }
+html.atl-skin .cat--agents .rg__agent b, html.atl-skin .cat--agents .rg__agent strong { font-size: 14px; color: #292c25; }
+html.atl-skin .cat--agents .rg__agent small, html.atl-skin .cat--agents .rg__agent span { font-size: 12.5px; color: #5b5f55; }
+html.atl-skin .cat--agents .rg__bar { border: 1px solid #dedfd5; border-radius: 12px; }
+html.atl-skin .cat--agents .rg__bar-tete > b { font: 400 22px/1.3 Georgia, "Times New Roman", serif; }
+html.atl-skin .cat--agents .rg__bar-filtres { border-top-color: #efece6; }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres { background: #eeece5; }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres button { color: #5b5f55; font-size: 14px; }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres button:hover { background: #e6e3da; }
+html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres button.is-on { background: #fff; color: #292c25; font-weight: 600; }
+html.atl-skin .cat--agents .rg__filtres button small { color: #6f7366; }
+html.atl-skin .cat--agents .rg__bar select, html.atl-skin .cat--agents .cat-army__main select, html.atl-skin .cat--agents .cat-army__main input:not([type=checkbox]):not([type=radio]) { border: 1px solid #dedfd5; border-radius: 9px; min-height: 38px; font-family: inherit; font-size: 14px; background: #fff; color: #292c25; }
+html.atl-skin .cat--agents .cat-army__main input[type=checkbox], html.atl-skin .cat--agents .cat-army__main input[type=radio] { accent-color: #a94c31; }
+html.atl-skin .cat--agents .rg__grid { gap: 14px; }
+html.atl-skin .cat--agents .rg__cell { border: 1px solid #dedfd5; border-radius: 12px; background: #fff; padding: 10px 10px 14px; }
+html.atl-skin .cat--agents .rg__cell:hover { border-color: #bdbfb1; box-shadow: 0 2px 10px rgba(41, 44, 37, .06); }
+html.atl-skin .cat--agents .rg__cell--add { border: 1.5px dashed #cfc7ba; background: transparent; color: #5b5f55; }
+html.atl-skin .cat--agents .rg__cell--add:hover { border-color: #a94c31; background: #fdf8f5; }
+html.atl-skin .cat--agents .rg__cell--add b, html.atl-skin .cat--agents .rg__cell--add strong { color: #a94c31; }
+/* Boutons et pastilles comme dans le Projet */
+html.atl-skin .cat--agents .cat-btn { font-family: inherit; font-size: 14px; font-weight: 600; border-radius: 9px; border-color: #a94c31; background: #a94c31; color: #fff; }
+html.atl-skin .cat--agents .cat-btn:hover:not(:disabled) { background: #8f3f28; border-color: #8f3f28; }
+html.atl-skin .cat--agents .cat-btn--ghost { border-color: #dedfd5; background: #fff; color: #292c25; }
+html.atl-skin .cat--agents .cat-btn--ghost:hover:not(:disabled) { background: #f5f3ee; border-color: #bdbfb1; }
+html.atl-skin .cat--agents .psf-btn.is-primaire { background: #a94c31; border-color: #a94c31; color: #fff; }
+html.atl-skin .cat--agents .cat-badge { font-size: 13px; font-weight: 500; border-radius: 6px; text-transform: none; letter-spacing: 0; }
+html.atl-skin .cat--agents .cat-panel, html.atl-skin .cat--agents .psf-carte, html.atl-skin .cat--agents .rpi__tuile { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; box-shadow: none; }
+html.atl-skin .cat--agents .rpi__tuile b { font: 400 30px/1 Georgia, serif; color: #292c25; }
+/* Petits écrans : le menu passe au-dessus, rien n'est masqué */
+@media (max-width: 1000px) {
+  html.atl-skin .cat--agents .cat-army { grid-template-columns: 1fr; height: auto; }
+  html.atl-skin .cat--agents .cat-army__side { max-height: none; }
+}
+html.atl-skin .cat--agents .cat-army__vues { background: #eeece5; border-radius: 10px; padding: 3px; margin: 0 10px 12px; }
+html.atl-skin .cat--agents .cat-army__vues button { border: 0; background: transparent; color: #5b5f55; border-radius: 8px; font-size: 13.5px; }
+html.atl-skin .cat--agents .cat-army__vues button.is-on { background: #fff; color: #292c25; font-weight: 600; border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+html.atl-skin .cat--agents .ps__arech, html.atl-skin .cat--agents .ps__plus, html.atl-skin .cat--agents .ps__src.is-grille { color: #a94c31; border-color: #e3c3b5; }
+
+/* ===== Charte du Projet appliquée au Catalogue (2026-12-09) : même fond, polices, couleurs, menu ===== */
+
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) {
+  --cat-bg: #f5f3ee; --cat-card: #fff; --cat-text: #292c25; --cat-muted: #5b5f55; --cat-line: #dedfd5;
+  --cat-black: #292c25; --cat-navy: #a94c31; --cat-blue: #a94c31; --cat-blue-bg: #f6e8df;
+  --cat-green: #276248; --cat-green-bg: #eaf3ed; --cat-amber: #805112; --cat-amber-bg: #fff3d9;
+  background: #f5f3ee; color: #292c25;
+}
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main { font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; font-size: 15px; line-height: 1.55; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-layout { grid-template-columns: 236px minmax(0, 1fr); gap: 24px; max-width: 1500px; padding: 22px 26px 40px; }
+/* Menu : carte blanche, titres de groupe soulignés, élément ouvert rosé */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 14px 10px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__search { border: 1px solid #dedfd5; border-radius: 9px; min-height: 38px; font: inherit; font-size: 14px; background: #fff; margin-bottom: 4px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__title { margin: 14px 10px 4px; font-size: 14px; font-weight: 700; letter-spacing: 0; color: #292c25; text-decoration: underline; text-underline-offset: 4px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__title--first { margin-top: 8px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button { font-size: 14.5px; padding: 6px 10px; color: #292c25; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button:hover { background: #eeece5; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button.is-on, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button.cat-nav__group.is-active { background: #f6e8df; color: #a94c31; font-weight: 600; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button.is-on.is-empty { color: #a94c31; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav em { font-size: 12.5px; color: #5b5f55; background: #f1efe9; border-radius: 999px; padding: 0 7px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button.is-on em, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button.cat-nav__group.is-active em { background: #fff; color: #a94c31; opacity: 1; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__sub { border-left-color: #e7dccd; }
+/* Titres et textes comme dans le Projet */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main h1 { font: 400 32px/1.18 Georgia, "Times New Roman", serif; letter-spacing: -0.5px; color: #292c25; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main h2 { font: 400 22px/1.3 Georgia, "Times New Roman", serif; letter-spacing: -0.2px; color: #292c25; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main h3 { font-size: 17px; font-weight: 600; color: #292c25; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-lead { font-size: 15px; color: #5b5f55; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-muted { color: #5b5f55; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main a, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-link { color: #a94c31; text-underline-offset: 3px; }
+/* Cartes, panneaux, chiffres */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-panel, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-card, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-overview { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; box-shadow: none; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-card:hover { border-color: #bdbfb1; box-shadow: 0 2px 10px rgba(41, 44, 37, .06); }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-overview__stats strong, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-stats strong { font-family: Georgia, serif; font-weight: 400; color: #292c25; }
+/* Boutons et pastilles */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-btn { font-family: inherit; font-size: 14px; font-weight: 600; border-radius: 9px; border-color: #a94c31; background: #a94c31; color: #fff; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-btn:hover:not(:disabled) { background: #8f3f28; border-color: #8f3f28; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-btn--ghost { border-color: #dedfd5; background: #fff; color: #292c25; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-btn--ghost:hover:not(:disabled) { background: #f5f3ee; border-color: #bdbfb1; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-btn--danger { border-color: #efc6c2; background: #fff; color: #b42318; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-badge { font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; border-radius: 6px; padding: 2px 8px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-badge--blue { background: #f6e8df; color: #a94c31; }
+/* Recherche et filtres : en carte blanche, onglets sur bande beige */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-filters { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main select, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main textarea { border: 1px solid #dedfd5; border-radius: 9px; font-family: inherit; font-size: 14px; background: #fff; color: #292c25; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main input[type=checkbox], html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main input[type=radio] { accent-color: #a94c31; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main input:focus-visible, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main select:focus-visible, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main textarea:focus-visible, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main button:focus-visible { outline: 3px solid #a94c31; outline-offset: 2px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-origins > span { font-size: 13px; letter-spacing: 0; text-transform: none; color: #5b5f55; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-origins button { border: 1px solid #dedfd5; background: #fff; color: #5b5f55; border-radius: 8px; font-size: 14px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-origins button:hover { background: #f5f3ee; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-origins button.is-on { background: #f6e8df; border-color: #e3c3b5; color: #a94c31; font-weight: 600; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-tabs button { font-size: 15px; border-radius: 7px; color: #5b5f55; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-tabs button.is-active, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-tabs button[aria-selected=true] { background: #e8e5dc; color: #292c25; font-weight: 600; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-more__btn { border: 1px solid #dedfd5; background: #fff; color: #292c25; border-radius: 9px; font-weight: 600; }
+@media (max-width: 1000px) { html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-layout { grid-template-columns: 1fr; padding: 16px; } html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav { position: static; max-height: none; } }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-tpl__pill.is-origin { background: #f6e8df; color: #a94c31; border-color: #e3c3b5; }
