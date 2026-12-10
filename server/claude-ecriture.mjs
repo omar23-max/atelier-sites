@@ -182,6 +182,9 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
   const textes = sections.flatMap((s) => s.textes ?? []);
   if (!textes.length) throw new Error("Aucun texte à écrire.");
   if (textes.length > 400) throw new Error("Trop de textes d'un coup (400 au plus) : coche moins de sections.");
+  // Plan renvoyé par le navigateur : nettoyé, limité aux sections envoyées.
+  const planPropre = plan && typeof plan === "object" && !Array.isArray(plan) && JSON.stringify(plan).length < 80_000 ? normaliserPlan(plan, sections.map((x) => x.id), stade) : null;
+  if (plan && !planPropre?.sections.length) throw new Error("Plan illisible ou trop gros : refais le plan.");
   return enFile(async () => {
     const { faits, stade: stadeBrief } = await faitsDuProjet(projet, typeDePage);
     const faitsComplets = sansNotes({ ...faits, page_settings: contexte });
@@ -190,13 +193,13 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
     const dossier = await dossierDeTravail({
       "facts.json": faitsComplets,
       "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: s.textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined })) })) },
-      ...(plan && typeof plan === "object" && { "page_plan.json": plan }),
+      ...(planPropre && { "page_plan.json": planPropre }),
     });
     const ordre = `Use the ${skill} skill (Impact Conversion) to write the copy of a landing page built in the owner's page builder.
 This is a NON-INTERACTIVE run: nobody can answer, so never ask questions and never stop at a checkpoint; treat every phase as approved and go straight to the finished copy.
 - ./facts.json is the owner's complete answer to the intake questions (product, buyer, pain, mechanism, offer, proof). Some of it may be in French: use it, but write the page in ${langue || "English"}.
 - ./page.json is the page: its sections in order, each with its texts (id, current_text, role). The current texts come from a template about ANOTHER product: keep only each text's job in the page and its approximate length; never reuse its facts, names, numbers or reviews.
-- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${plan ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}
+- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${planPropre ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}
 Follow the skill's copy rules fully. Never invent a fact: anything not in facts.json (review counts, ratings, customer quotes, studies, press, experts, numbers, guarantee or shipping terms) becomes a bracketed placeholder such as [REVIEW COUNT] or [CUSTOMER QUOTE ABOUT EDGE RETENTION]. A customer review or quote is copied word for word from facts.json or becomes a placeholder. Keep any HTML tags of a text (<b>, <em>, <br>…). Buttons stay short. Prices, counts and guarantee lengths must match everywhere. Return a text for EVERY id in page.json.
 Your final answer is ONLY this JSON object, nothing before or after it:
 {"items":[{"id":"<id from page.json>","text":"<new text>"}],"stage_used":"Unaware|Problem-aware|Solution-aware","assumptions":["…"],"claims_needing_proof":["…"],"placeholders_to_fill":["…"]}`;
@@ -220,6 +223,31 @@ Your final answer is ONLY this JSON object, nothing before or after it:
 // l'atelier : Fondations (recherche, mécanisme choisi) puis ce plan, que
 // l'utilisateur relit avant de lancer l'écriture Impact Conversion.
 const txt = (v, n = 600) => (typeof v === "string" ? v.slice(0, n) : "");
+// Plan nettoyé et borné : à sa création (réponse de Claude) et quand le
+// navigateur le renvoie pour l'écriture (il ne passe jamais tel quel).
+function normaliserPlan(r, idsSections, stadeDefaut = "") {
+  const connues = new Set(idsSections);
+  const vues = new Set();
+  const plan = {
+        angle: { title: txt(r.angle?.title, 300), why: txt(r.angle?.why) },
+        stage: (String(r.stage ?? "").match(/Unaware|Problem-aware|Solution-aware/) ?? [stadeDefaut])[0],
+        big_idea: txt(r.big_idea),
+        mechanism: { name: txt(r.mechanism?.name, 200), ump: txt(r.mechanism?.ump), ums: txt(r.mechanism?.ums) },
+        avatar: txt(r.avatar),
+        beliefs: liste(r.beliefs).slice(0, 8),
+        pains: liste(r.pains).slice(0, 8),
+        dreams: liste(r.dreams).slice(0, 8),
+        promises: liste(r.promises).slice(0, 8),
+        objections: (Array.isArray(r.objections) ? r.objections : []).filter((o) => o && typeof o.objection === "string").slice(0, 8).map((o) => ({ objection: txt(o.objection, 300), answer: txt(o.answer) })),
+        language_use: liste(r.language_use).slice(0, 15),
+        language_avoid: liste(r.language_avoid).slice(0, 15),
+        tone: txt(r.tone, 300),
+        sections: (Array.isArray(r.sections) ? r.sections : []).filter((x) => x && connues.has(x.section_id) && !vues.has(x.section_id) && vues.add(x.section_id)).map((x) => ({ section_id: x.section_id, job: txt(x.job, 300), belief: txt(x.belief, 300), key_message: txt(x.key_message), proof_needed: txt(x.proof_needed, 300) })),
+        missing: liste(r.missing).slice(0, 20),
+      };
+  return plan;
+}
+
 export async function planifierPage({ page, projet, typeDePage, format, stade, angle, consigne, contexte = {}, sections = [], modele }, signal) {
   if (!sections.length) throw new Error("Aucune section à planifier.");
   return enFile(async () => {
@@ -241,25 +269,7 @@ Ta réponse finale est UNIQUEMENT cet objet JSON :
     try {
       const out = await lancer(dossier, ordre, { modele, delai: 7 * 60_000, signal });
       const r = objet(jsonDe(out.result));
-      const connues = new Set(sections.map((s) => s.id));
-      const vues = new Set();
-      const plan = {
-        angle: { title: txt(r.angle?.title, 300), why: txt(r.angle?.why) },
-        stage: (String(r.stage ?? "").match(/Unaware|Problem-aware|Solution-aware/) ?? [stade || stadeBrief || ""])[0],
-        big_idea: txt(r.big_idea),
-        mechanism: { name: txt(r.mechanism?.name, 200), ump: txt(r.mechanism?.ump), ums: txt(r.mechanism?.ums) },
-        avatar: txt(r.avatar),
-        beliefs: liste(r.beliefs).slice(0, 8),
-        pains: liste(r.pains).slice(0, 8),
-        dreams: liste(r.dreams).slice(0, 8),
-        promises: liste(r.promises).slice(0, 8),
-        objections: (Array.isArray(r.objections) ? r.objections : []).filter((o) => o && typeof o.objection === "string").slice(0, 8).map((o) => ({ objection: txt(o.objection, 300), answer: txt(o.answer) })),
-        language_use: liste(r.language_use).slice(0, 15),
-        language_avoid: liste(r.language_avoid).slice(0, 15),
-        tone: txt(r.tone, 300),
-        sections: (Array.isArray(r.sections) ? r.sections : []).filter((x) => x && connues.has(x.section_id) && !vues.has(x.section_id) && vues.add(x.section_id)).map((x) => ({ section_id: x.section_id, job: txt(x.job, 300), belief: txt(x.belief, 300), key_message: txt(x.key_message), proof_needed: txt(x.proof_needed, 300) })),
-        missing: liste(r.missing).slice(0, 20),
-      };
+      const plan = normaliserPlan(r, sections.map((x) => x.id), stade || stadeBrief || "");
       if (!plan.sections.length) throw new Error("Plan de Claude sans sections reconnues.");
       console.log(`[claude] plan ${page} : ${plan.sections.length}/${sections.length} sections, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
       return { plan, cout: cout(out) };

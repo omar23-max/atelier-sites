@@ -4455,6 +4455,9 @@ function ClaudeWritePage({ content, root, onApply }) {
     .filter((r) => r.texts.length);
   const chosen = rows.filter((r) => !off.has(r.item.props.id));
   const total = chosen.reduce((n, r) => n + r.texts.length, 0);
+  // Réglages du plan : s'ils changent après coup, le plan n'est plus valable.
+  const cleDuPlan = JSON.stringify([format, stade, angle, consigne.trim(), chosen.map((r) => r.item.props.id)]);
+  const planPerime = !!plan && plan.cle !== cleDuPlan;
   const toggle = (id) => setOff((s) => {
     const n = new Set(s);
     if (n.has(id)) n.delete(id);
@@ -4484,7 +4487,7 @@ function ClaudeWritePage({ content, root, onApply }) {
         }),
       });
       const body = await iaJson(res);
-      setPlan({ ...body.plan, cout: body.cout });
+      setPlan({ ...body.plan, cout: body.cout, cle: cleDuPlan });
       setState(null);
     } catch (e) {
       setState({ error: e.message });
@@ -4522,7 +4525,7 @@ function ClaudeWritePage({ content, root, onApply }) {
           consigne: consigne.trim(),
           contexte: contexte(),
           sections,
-          ...(avecPlan && plan && { plan: { ...plan, cout: undefined } }),
+          ...(avecPlan && plan && !planPerime && { plan: { ...plan, cout: undefined, cle: undefined } }),
         }),
       });
       const body = await iaJson(res);
@@ -4601,8 +4604,9 @@ function ClaudeWritePage({ content, root, onApply }) {
         {plan ? "Refaire le plan" : "1. Préparer le plan (Jeffrey + Arsh)"}
       </button>
       {plan && <ClaudePlan plan={plan} rows={rows} />}
+      {planPerime && <p className="atl-topbar__error">Tu as changé les sections, le format, le stade, l'angle ou la consigne depuis ce plan : refais le plan avant d'écrire.</p>}
       {plan && (
-        <button type="button" className="atl-aibox__go" disabled={state?.busy || !total} onClick={() => run(true)}>
+        <button type="button" className="atl-aibox__go" disabled={state?.busy || !total || planPerime} onClick={() => run(true)}>
           {state?.busy ? "Claude travaille…" : `2. Écrire ${total} textes avec ce plan (Impact Conversion)`}
         </button>
       )}
