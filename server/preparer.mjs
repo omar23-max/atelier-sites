@@ -84,6 +84,7 @@ const ETAPES = {
     agentNom: "Master Advertising Copywriter",
     schema: `{"angles":[{"titre":"…","lentille":"douleur|désir|identité|mécanisme|preuve|curiosité|cadeau|autre","avatar":"…","douleur":"…","promesse":"…","pageType":"landing|advertorial|listicle|produit|offre"}]}`,
     consigneSortie: "Propose 5 à 8 angles vraiment différents (avatar, douleur ou désir, promesse, lentille), chacun avec une accroche qui donne envie de lire.",
+    anglesPubs: true, // lit les angles des pubs WinningHunter analysées dans la fiche produit (2026-12-09)
   },
 };
 
@@ -105,6 +106,15 @@ const lireJson = async (f, d) => {
   }
 };
 const enCours = new Map(); // projet → { etape, depuis }
+
+// Angles des pubs WinningHunter analysées dans la fiche du produit lancé (2026-12-09).
+async function anglesPubsProjet(root, projet) {
+  const { listerCandidats, etatGrille } = await import("./candidats.mjs");
+  const ids = (await listerCandidats(root)).filter((x) => x.lance === projet).map((x) => x.id);
+  for (const s of (await etatGrille(root)).sauvegardes ?? []) if (s.projet === projet) ids.push(s.id, s.source?.candidat);
+  const { anglesPubsTexte } = await import("./pubs-produit.mjs");
+  return anglesPubsTexte(root, ids.filter(Boolean));
+}
 
 // Sources longues (recherche client, mécanisme) : rapports complets du produit lancé + avis collés.
 async function sourcesProduit(root, projet) {
@@ -144,7 +154,12 @@ async function lancer(root, projet, etape, web) {
     }
     const instructions = base + PREPARATION(E.schema, E.consigneSortie);
     const sources = E.sourcesLongues ? await sourcesProduit(root, projet) : "";
-    const input = `${contexteProjet(p, { limite: 18000 }).texte}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}`;
+    const pubsVues = E.anglesPubs ? await anglesPubsProjet(root, projet).catch(() => "") : "";
+    const input = `${contexteProjet(p, { limite: 18000 }).texte}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}${pubsVues ? `
+
+---
+ANGLES OBSERVÉS DANS LES PUBS CONCURRENTES (pubs actives relevées par WinningHunter, angle et accroche interprétés par Gemini ; une pub qui tourne depuis longtemps est un indice, pas une preuve, et rien ne prouve que ces angles marchent pour notre produit). Inspire-toi des angles qui durent, trouve aussi des angles que les concurrents n'utilisent pas, ne recopie aucune accroche mot pour mot :
+${pubsVues}` : ""}`;
     const tools = [];
     if (web) tools.push({ type: "web_search" });
     const res = await fetch("https://api.openai.com/v1/responses", {

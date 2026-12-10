@@ -428,3 +428,28 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     return json(res, e.status ?? 500, { error: e.message });
   }
 }
+
+// Angles des pubs analysées d'un produit (2026-12-09), en texte pour l'étape « Angles » d'un projet.
+// ids : les fiches liées au projet. Observations de concurrents (interprétation Gemini), pas des preuves.
+export async function anglesPubsTexte(root, ids) {
+  const lignes = [];
+  for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
+    const angles = await lireAngles(root, id);
+    if (!Object.keys(angles).length) continue;
+    const jours = new Map();
+    const d = dossier(root, id);
+    for (const f of existsSync(d) ? (await readdir(d)).filter((x) => /^releve-.*\.json$/.test(x)) : []) {
+      try {
+        for (const p of JSON.parse(await readFile(join(d, f), "utf8")).pubs ?? []) jours.set(String(p.cle), Math.max(jours.get(String(p.cle)) ?? 0, Number(p.jours) || 0));
+      } catch {}
+    }
+    const parType = {};
+    for (const [cle, a] of Object.entries(angles)) if (a?.angle || a?.accroche) (parType[a.type || "Autre"] = parType[a.type || "Autre"] ?? []).push({ ...a, jours: jours.get(String(cle)) ?? 0 });
+    for (const [type, l] of Object.entries(parType).sort((x, y) => y[1].length - x[1].length)) {
+      l.sort((x, y) => y.jours - x.jours);
+      lignes.push(`[${type}] ${l.length} pub(s)${l[0].jours ? `, la plus durable active depuis ${l[0].jours} jours` : ""} :`);
+      for (const a of l.slice(0, 5)) lignes.push(`  - ${a.angle ?? ""}${a.accroche ? ` — accroche « ${String(a.accroche).slice(0, 140)} »` : ""}${a.jours ? ` (${a.jours} j)` : ""}`);
+    }
+  }
+  return lignes.join("\n").slice(0, 8000);
+}
