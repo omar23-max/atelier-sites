@@ -65,8 +65,10 @@ export function MenuRecherche({ cur, agents, onPick }) {
       </div>
       <div className="rpm-groupe">
         <p className="rpm-groupe__titre">EXPLORER</p>
-        <B id="__grille" titre="La grille des résultats des agents et de tes produits">Tous les produits</B>
+        <B id="__grille" titre="La grille des résultats des agents et de tes produits">Grille</B>
         <B id="__wl" titre="Produits trouvés par Whitelabeler, à trier : garder, écarter, passer à lancer">Whitelabeler à valider</B>
+        <B id="__sauves" titre="Les produits gardés pour un lancement (avec leur fiche complète)">Produits à lancer</B>
+        <B id="__projets" titre="Produits déjà envoyés dans un projet">Passés en projet</B>
       </div>
       <div className="rpm-groupe">
         <p className="rpm-groupe__titre">ANALYSER</p>
@@ -83,11 +85,6 @@ export function MenuRecherche({ cur, agents, onPick }) {
           </B>
         ))}
       </div>
-      <div className="rpm-groupe">
-        <p className="rpm-groupe__titre">TRANSMETTRE</p>
-        <B id="__sauves" titre="Les produits gardés pour un lancement (avec leur fiche complète)">Produits à lancer</B>
-        <B id="__projets" titre="Produits déjà envoyés dans un projet">Passés en projet</B>
-      </div>
     </>
   );
 }
@@ -97,7 +94,7 @@ export function VueEnsembleRecherche({ onPick }) {
   if (!t) return <p className="cat-muted" style={{ padding: 20 }}>Chargement…</p>;
   const enCours = t.validations.filter((v) => v.statut !== "terminée");
   const tuiles = [
-    ["__grille", t.grille, "Tous les produits", `dans la grille${t.ecartes ? ` (+ ${t.ecartes} écartés)` : ""}`],
+    ["__grille", t.grille, "Grille", `dans la grille${t.ecartes ? ` (+ ${t.ecartes} écartés)` : ""}`],
     ["__wl", t.aValider, "Whitelabeler à valider", "à trier : garder ou écarter"],
     ["__sauves", t.aLancer, "Produits à lancer", "gardés, pas encore en projet"],
     ["__projets", t.projets.length, "Passés en projet", "déjà envoyés dans un projet"],
