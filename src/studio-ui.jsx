@@ -218,8 +218,22 @@ function StudioDialog({ onClose }) {
     }
   });
   const [dernierRetrait, setDernierRetrait] = useState(null); // { target, index }
-  const [targets, setTargets] = useState(() => originalPhotoTargets(data.content ?? []).filter((t) => !retirees.has(t.key)));
-  const [chosen, setChosen] = useState(() => new Set(targets.map((t) => t.key)));
+  // Briefs écrits par Claude (« Écrire avec Claude », étape 3), gardés 7 jours :
+  // ils remplacent les briefs du catalogue ; les cadres « preuve » sont décochés.
+  const [claudeImg] = useState(() => {
+    try {
+      const x = JSON.parse(localStorage.getItem(`atl-claude-images-${pageName}`) ?? "null");
+      return x && Date.now() - x.at < 7 * 864e5 ? x : null;
+    } catch {
+      return null;
+    }
+  });
+  const [targets, setTargets] = useState(() =>
+    originalPhotoTargets(data.content ?? [])
+      .filter((t) => !retirees.has(t.key))
+      .map((t) => (claudeImg?.briefs?.[t.key] ? { ...t, brief: claudeImg.briefs[t.key], preuve: (claudeImg.preuves ?? []).includes(t.key) } : t)),
+  );
+  const [chosen, setChosen] = useState(() => new Set(targets.filter((t) => !t.preuve).map((t) => t.key)));
   const [refs, setRefs] = useState([]);
   const [notes, setNotes] = useState({});
   const [form, setForm] = useState({ produit: root.produit ?? "", description: root.infos ?? "", mode: "fidele", format: "4:5", accroche: "", cta: "", textes: "", modele: "auto", autopilot: true, rythme: "tout", n: 8, agent: "" });
@@ -411,7 +425,8 @@ function StudioDialog({ onClose }) {
         if (conc.length) {
           const ajout = conc.map((v) => ({ key: `concurrent:${v.url}`, sectionId: null, concurrent: true, sectionLabel: "Image du concurrent", settingLabel: v.source || "site du concurrent", source: v.url, brief: "" }));
           setTargets((t) => [...t, ...ajout.filter((a) => !t.some((x) => x.key === a.key) && !retirees.has(a.key))]);
-          setChosen((c) => new Set([...c, ...ajout.filter((a) => !retirees.has(a.key)).map((a) => a.key)]));
+          // Venu de « Écrire avec Claude » : seules les images de la page sont cochées.
+          if (!claudeImg) setChosen((c) => new Set([...c, ...ajout.filter((a) => !retirees.has(a.key)).map((a) => a.key)]));
         }
         const brand = project.marque ?? {};
         const list = [...(brand.logos ?? []).map((u) => [u, "Logo"]), ...(brand.brandBoard ? [[brand.brandBoard, "Brand board"]] : [])].slice(0, 4);

@@ -7,10 +7,10 @@
 // reçoit des propositions que l'utilisateur coche avant d'appliquer.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import { projectsDir, NAME } from "./commun.mjs";
+import { extname, join, resolve, sep } from "node:path";
+import { importsDir, mediasDir, projectsDir, NAME } from "./commun.mjs";
 
 const CLAUDE = join(homedir(), ".local", "bin", "claude");
 const SKILLS = join(homedir(), ".claude", "skills");
@@ -273,6 +273,71 @@ Ta réponse finale est UNIQUEMENT cet objet JSON :
       if (!plan.sections.length) throw new Error("Plan de Claude sans sections reconnues.");
       console.log(`[claude] plan ${page} : ${plan.sections.length}/${sections.length} sections, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
       return { plan, cout: cout(out) };
+    } finally {
+      await rm(dossier, { recursive: true, force: true }).catch(() => {});
+    }
+  }, signal);
+}
+
+// ---- Images : un brief par cadre, d'après le plan (étape 3) ----
+// Claude regarde chaque image d'origine (copiée dans le dossier de la demande)
+// et dit à quoi elle sert dans la page. Les images qui seraient des preuves
+// (avis clients, avant/après, presse, expert, certificat) ne sont pas générées :
+// en inventer serait inventer une preuve ; elles restent « à fournir ».
+const IMG_OK = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
+function fichierLocal(url) {
+  const u = String(url ?? "").split(/[?#]/)[0];
+  const m = u.match(/^\/(imports|medias)\/(.+)$/);
+  if (!m) return null;
+  const base = m[1] === "imports" ? importsDir : mediasDir;
+  let rel;
+  try {
+    rel = decodeURIComponent(m[2]);
+  } catch {
+    return null;
+  }
+  const f = resolve(base, rel);
+  return f.startsWith(base + sep) && IMG_OK.has(extname(f).toLowerCase()) && existsSync(f) ? f : null;
+}
+const GENRES = ["product", "lifestyle", "illustration", "proof"];
+export async function briefsImages({ page, projet, typeDePage, plan, images = [], modele }, signal) {
+  const liste0 = (Array.isArray(images) ? images : []).filter((x) => x && typeof x.key === "string").slice(0, 40);
+  if (!liste0.length) throw new Error("Aucune image d'origine à refaire dans cette page.");
+  return enFile(async () => {
+    const { faits } = await faitsDuProjet(projet, typeDePage);
+    const dossier = await dossierDeTravail({ "facts.json": faits });
+    try {
+      const entrees = [];
+      for (const [i, x] of liste0.entries()) {
+        const f = fichierLocal(x.source);
+        let fichier = null;
+        if (f && (await stat(f)).size < 6 * 1024 * 1024) {
+          fichier = `image-${i + 1}${extname(f).toLowerCase()}`;
+          await copyFile(f, join(dossier, fichier));
+        }
+        entrees.push({ key: x.key.slice(0, 200), section_id: String(x.sectionId ?? "").slice(0, 80), section: String(x.section ?? "").slice(0, 120), slot: String(x.slot ?? "").slice(0, 80), nearby_texts: liste(x.textes).slice(0, 4).map((t) => t.replace(/<[^>]+>/g, "").slice(0, 200)), original_image_file: fichier });
+      }
+      const planPropre = plan && typeof plan === "object" && !Array.isArray(plan) && JSON.stringify(plan).length < 80_000 ? normaliserPlan(plan, [...new Set(entrees.map((e) => e.section_id))], "") : null;
+      await writeFile(join(dossier, "images.json"), JSON.stringify({ page, page_type: typeDePage || null, images: entrees }, null, 2), "utf8");
+      if (planPropre) await writeFile(join(dossier, "page_plan.json"), JSON.stringify(planPropre, null, 2), "utf8");
+      const ordre = `You prepare the images of a sales page for the owner's product. NON-INTERACTIVE run: never ask questions.
+- ./facts.json: the owner's product, buyer, offer and proof. ./images.json: every image frame of the page, in order, with its section, the texts around it, and original_image_file: the ORIGINAL image of that frame, taken from a template about ANOTHER product (open each one with Read to see it).${planPropre ? "\n- ./page_plan.json: the page strategy the owner approved (angle, mechanism, beliefs, each section's job). Each image must serve its section's job in this plan." : ""}
+An image tool will recreate each original image with the owner's product (same composition and framing), guided by your brief. For EACH key in images.json give:
+- kind: "product" (the product itself, packshot, in use, close-up), "lifestyle" (people, setting, mood, the problem or the result shown as a scene), "illustration" (icon, diagram, drawing), or "proof" (customer photo or avatar of a reviewer, before/after, user-generated content, press or media logo, expert or doctor portrait, certificate, badge, award, lab or test result, screenshot of reviews or ratings).
+- brief: in English, 1 to 3 sentences for the image tool: what this image must show for THIS product and THIS section (scene, action, who, setting, mood), adapted from the original. No numbers, ratings, prices, claims or brand names other than the owner's product. For "proof": write what real proof the owner should provide here instead (for example "a real customer photo using the sharpener").
+- why: one short sentence in French for the owner: the role of this image on the page.
+Never invent proof: proof images are never generated, the owner provides real ones.
+Your final answer is ONLY this JSON object: {"items":[{"key":"<key from images.json>","kind":"product|lifestyle|illustration|proof","brief":"…","why":"…"}]}`;
+      const out = await lancer(dossier, ordre, { modele, delai: 6 * 60_000, signal });
+      const r = objet(jsonDe(out.result));
+      if (!Array.isArray(r.items)) throw new Error("Réponse de Claude sans liste d'images.");
+      const connues = new Set(entrees.map((e) => e.key));
+      const vues = new Set();
+      const items = r.items
+        .filter((x) => x && connues.has(x.key) && typeof x.brief === "string" && !vues.has(x.key) && vues.add(x.key))
+        .map((x) => ({ key: x.key, kind: GENRES.includes(x.kind) ? x.kind : "lifestyle", brief: x.brief.slice(0, 700), why: txt(x.why, 300) }));
+      console.log(`[claude] images ${page} : ${items.length}/${entrees.length} briefs, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
+      return { items, cout: cout(out) };
     } finally {
       await rm(dossier, { recursive: true, force: true }).catch(() => {});
     }

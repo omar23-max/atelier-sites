@@ -20,6 +20,7 @@ import { pageTypeById } from "./engine/page-types.js";
 import { fondationsPourAudit, localFidelity, knownNumbers, hasUnknownFigure, knownClaims, hasUnknownClaim } from "./engine/fidelite.js";
 import { isAngleZone, pageRole, zonesFromMother } from "./angle-zones.js";
 import { getPage } from "./projects.js";
+import { originalPhotoTargets } from "./engine/photos.js";
 import { AJOUT_NOM, GROUP_ICON, TYPE, aiTargets, applyValues, isImageType, leavesOf, orderOf, parseOrders, pathTo, plain, runHtml, sameNode, splitRun, textRuns, treeForItem, withAjouts, writeOrders } from "./engine/arbre-section.js";
 export { aiTargets, applyValues } from "./engine/arbre-section.js";
 
@@ -4443,6 +4444,8 @@ function ClaudeWritePage({ content, root, onApply }) {
   const [angles, setAngles] = useState([]);
   const [angle, setAngle] = useState("");
   const [plan, setPlan] = useState(null);
+  const [imgs, setImgs] = useState(null); // étape 3 : briefs d'images par Claude
+  const cadres = useMemo(() => originalPhotoTargets(content), [content]);
   useEffect(() => {
     if (!root.projet) return;
     fetch("/api/ia/claude-angles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet: root.projet }) })
@@ -4492,6 +4495,42 @@ function ClaudeWritePage({ content, root, onApply }) {
     } catch (e) {
       setState({ error: e.message });
     }
+  }
+  async function imagesRun() {
+    if (!cadres.length) return setState({ error: "Aucune image d'origine à refaire dans cette page (elles sont peut-être déjà remplacées)." });
+    if (sansFaits()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
+    setState({ busy: true, step: `Claude regarde les ${cadres.length} images d'origine et écrit un brief pour chacune (1 à 3 min)…` });
+    try {
+      const parId = new Map(content.map((it) => [it.props.id, it]));
+      const res = await fetch("/api/ia/claude-images", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          page: pageName,
+          projet: root.projet ?? "",
+          typeDePage: root.pageType ?? "",
+          ...(plan && !planPerime && { plan: { ...plan, cout: undefined, cle: undefined } }),
+          images: cadres.map((t) => {
+            const it = parId.get(t.sectionId);
+            return { key: t.key, source: t.source, sectionId: t.sectionId, section: t.sectionLabel, slot: t.settingLabel, textes: it && byId[it.type] ? aiTargets(it).texts.slice(0, 4).map((x) => x.text) : [] };
+          }),
+        }),
+      });
+      const body = await iaJson(res);
+      setImgs(body);
+      setState(null);
+    } catch (e) {
+      setState({ error: e.message });
+    }
+  }
+  // Studio d'images ouvert avec les briefs de Claude ; les cadres « preuve » décochés.
+  function ouvrirStudio() {
+    const items = imgs?.items ?? [];
+    const briefs = Object.fromEntries(items.map((x) => [x.key, x.kind === "proof" ? `PREUVE À FOURNIR (ne pas générer) : ${x.brief}` : x.brief]));
+    try {
+      localStorage.setItem(`atl-claude-images-${pageName}`, JSON.stringify({ at: Date.now(), briefs, preuves: items.filter((x) => x.kind === "proof").map((x) => x.key) }));
+    } catch {}
+    window.dispatchEvent(new Event("atl-open-studio"));
   }
   async function run(avecPlan) {
     if (!total) return setState({ error: "Coche au moins une section qui a des textes." });
@@ -4614,6 +4653,30 @@ function ClaudeWritePage({ content, root, onApply }) {
         <button type="button" className="atl-claude__alt" disabled={state?.busy || !total} onClick={() => run(false)}>
           Écrire sans plan (Impact Conversion seul)
         </button>
+      )}
+      <button type="button" className="atl-claude__alt" disabled={state?.busy || !cadres.length} onClick={imagesRun} title="Claude écrit un brief par image d'après le plan, puis le Studio d'images les refait avec les photos de ton produit">
+        {imgs ? "Refaire les briefs d'images" : `3. Images : briefs par Claude pour ${cadres.length} image${cadres.length > 1 ? "s" : ""}, puis Studio`}
+      </button>
+      {imgs && (
+        <div className="atl-claude__plan">
+          <p className="atl-claude__plantitre">Images : {imgs.items.filter((x) => x.kind !== "proof").length} à générer, {imgs.items.filter((x) => x.kind === "proof").length} preuves à fournir par toi</p>
+          <ul className="atl-claude__plansec">
+            {imgs.items.map((x) => {
+              const c = cadres.find((t) => t.key === x.key);
+              return (
+                <li key={x.key}>
+                  <b>{c ? `${c.sectionLabel} · ${c.settingLabel}` : x.key}</b> {x.kind === "proof" ? <em>(preuve : à fournir, pas générée)</em> : <small>({x.kind})</small>} : {x.why || x.brief}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="atl-claude__cout">
+            Briefs : {imgs.cout?.duree_s ?? "?"} s · {imgs.cout?.usd ?? "?"} $ au prix catalogue. La génération se fait ensuite dans le Studio, avec les photos de ton produit (coût de l'image selon le modèle choisi).
+          </p>
+          <button type="button" className="atl-aibox__go" onClick={ouvrirStudio}>
+            Ouvrir le Studio d'images avec ces briefs
+          </button>
+        </div>
       )}
       {state?.busy && <p className="atl-aidlg__step">{state.step}</p>}
       {state?.error && <p className="atl-topbar__error">{state.error}</p>}
