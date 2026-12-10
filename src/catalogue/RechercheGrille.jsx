@@ -197,8 +197,16 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
       </div>
 
       <div className="rg__bar">
+        <div className="rg__bar-tete">
         <b>Résultats</b>
         {ailleurs.size > 0 && <span className="rg__alancer" title="Retirés de la grille : chacun est dans son dossier (Produits à lancer en priorité, sinon Whitelabeler à valider)">📁 {aLancer.size} dans Produits à lancer{ailleurs.size > aLancer.size ? ` · ${ailleurs.size - aLancer.size} dans Whitelabeler à valider` : ""}</span>}
+        <select className="rg__tri" value={tri} onChange={(e) => setTri(e.target.value)} aria-label="Trier">
+          <option value="verdict">Trier : verdict</option>
+          <option value="recent">Trier : plus récent</option>
+          <option value="nom">Trier : nom</option>
+        </select>
+        </div>
+        <div className="rg__bar-filtres">
         <span className="rg__filtres" role="group" aria-label="Filtrer">
           {FILTRES.map(([k, l]) => (
             <button key={k} type="button" className={filtre === k ? "is-on" : ""} onClick={() => setFiltre(k)}>
@@ -236,11 +244,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
             Supprimer les {nb("écartés")} écartés
           </button>
         )}
-        <select value={tri} onChange={(e) => setTri(e.target.value)} aria-label="Trier">
-          <option value="verdict">Trier : verdict</option>
-          <option value="recent">Trier : plus récent</option>
-          <option value="nom">Trier : nom</option>
-        </select>
+        </div>
       </div>
       {err && <p className="cat-flash is-error">⚠ {err}</p>}
       {info && (
