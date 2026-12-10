@@ -122,6 +122,16 @@ export function FloatingViewportBar() {
 export function UndoRedo() {
   const getPuck = useGetPuck();
   const hasPast = usePuckSelect((s) => s.history.hasPast);
+  // Retravail IA suivi d'un rechargement (2026-12-10) : la copie d'avant reste annulable.
+  const [annulIA] = useState(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem("atl-annuler-ia") ?? "null");
+      const page = new URLSearchParams(location.search).get("page");
+      return v && v.page === page && Date.now() - v.le < 6 * 3600e3 ? v : null;
+    } catch {
+      return null;
+    }
+  });
   const hasFuture = usePuckSelect((s) => s.history.hasFuture);
   const [slot, setSlot] = useState(null);
   useEffect(() => {
@@ -133,7 +143,22 @@ export function UndoRedo() {
   if (!slot) return null;
   return createPortal(
     <div className="atl-undo" role="group" aria-label="Historique des modifications">
-      <button type="button" disabled={!hasPast} onClick={() => getPuck().history.back()} title="Annuler (Ctrl+Z)" aria-label="Annuler">
+      <button
+        type="button"
+        disabled={!hasPast && !annulIA}
+        onClick={async () => {
+          if (hasPast) return getPuck().history.back();
+          if (!confirm("Revenir à la page d'avant le retravail par l'IA ?")) return;
+          const r = await fetch(`/api/pages/${encodeURIComponent(annulIA.page)}/restore`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file: annulIA.file }) }).catch(() => null);
+          if (!r?.ok) return alert("Impossible de revenir en arrière : utilise Historique, à gauche.");
+          try {
+            sessionStorage.removeItem("atl-annuler-ia");
+          } catch {}
+          location.reload();
+        }}
+        title={hasPast || !annulIA ? "Annuler (Ctrl+Z)" : "Annuler le retravail par l'IA (revenir à la page d'avant)"}
+        aria-label="Annuler"
+      >
         ↶
       </button>
       <button type="button" disabled={!hasFuture} onClick={() => getPuck().history.forward()} title="Rétablir (Ctrl+Y)" aria-label="Rétablir">

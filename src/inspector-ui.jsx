@@ -220,7 +220,9 @@ export async function createSectionFromImage(getPuck, index, image, instruction 
 // (2026-11-16) : copie de sécurité, sections chargées, puis remplacement dans
 // Puck (Ctrl+Z l'annule ; la page s'enregistre toute seule).
 export async function applyReplacements(getPuck, replacements) {
-  await fetch(`/api/pages/${pageName}/snapshot`, { method: "POST" }).catch(() => {});
+  const snap = await fetch(`/api/pages/${pageName}/snapshot`, { method: "POST" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
   await addSections(replacements.map((r) => r.item.type));
   // Puck applique la nouvelle config après le rendu d'App : attendre un
   // court instant avant de poser la section, sinon elle reste invisible.
@@ -242,6 +244,13 @@ export async function applyReplacements(getPuck, replacements) {
   for (let i = 0; i < 20 && !shown(); i++) await new Promise((r) => setTimeout(r, 200));
   if (!shown()) {
     goToAfterReload(replacements[0]?.item.props.id);
+    // Rechargement = historique de Puck perdu (2026-12-10) : la copie d'avant le
+    // retravail est retenue, le bouton ↶ la restaure après le rechargement.
+    const file = snap?.file?.split("/").pop();
+    if (file)
+      try {
+        sessionStorage.setItem("atl-annuler-ia", JSON.stringify({ page: pageName, file, le: Date.now() }));
+      } catch {}
     await savePageWith(getPuck, []);
     location.reload();
   }
