@@ -6090,3 +6090,11 @@ html.atl-skin .cat:has(.rp-shell) .rp-dec__groupe .rp-dec__btns .cat-btn { font-
 
 /* Angles (2026-12-09) : les cartes restent masquées hors de la vue « Cartes » (display:grid annulait hidden) */
 .cat-angles__grid[hidden] { display: none !important; }
+
+/* Étapes de travail (2026-12-09) : chaque étape liste ses écrans, noms du menu */
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4__phase { border-top: 2px solid #dccbb8; padding-top: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4 .rp-etapes4__tete { border-top: 0; padding: 10px 0 4px; }
+.rp-etapes4__ecrans { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4__ecrans button { border-top: 0; padding: 7px 8px; margin: 0 -8px; border-radius: 8px; gap: 2px; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4__ecrans button:hover { background: #f6efe6; }
+html.atl-skin .cat:has(.rp-shell) .rp-etapes4__ecrans b { font-size: 15px; font-weight: 600; }

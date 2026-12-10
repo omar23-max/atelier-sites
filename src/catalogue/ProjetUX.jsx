@@ -226,6 +226,8 @@ const ETAPES_TRAVAIL = [
   ["3 · Produire", "Contenus, textes, médias et publicités", "pages", ["contenus", "textes", "pages", "images", "publicites"]],
   ["4 · Exporter", "Contrôle et téléchargement HTML", "publication", ["publication"]],
 ];
+// Écrans du menu de chaque étape (mêmes noms que le menu de gauche).
+const ECRANS_PHASE = { "1 · Valider": ["produit", "recherche"], "2 · Décider": ["message", "angles", "marque"], "3 · Produire": ["pages", "images", "publicites"], "4 · Exporter": ["publication"] };
 const ICONE = { done: "✓", doing: "◐", todo: "○", none: "" };
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 export function ouvrirChef(onGo) {
@@ -294,13 +296,31 @@ export function VueEnsemble({ project, pages, onGo }) {
       <section className="cat-panel rp-carte">
         <h2>Les étapes de travail</h2>
         <div className="rp-etapes4">
-          {ETAPES_TRAVAIL.map(([n, t, id, ids]) => (
-            <button key={n} type="button" onClick={() => onGo(id)}>
-              <span>{n}</span>
-              <b>{t}</b>
-              <small>{ids.map((i) => st[i]?.[1]).filter(Boolean).slice(0, 2).join(" · ")}</small>
-            </button>
-          ))}
+          {ETAPES_TRAVAIL.map(([n, t, id]) => {
+            // Chaque écran du menu de l'étape, avec son nom du menu et son état (2026-12-09).
+            const ecrans = (ECRANS_PHASE[n] ?? []).map((i) => UX_NAV.flatMap(([, l]) => l).find((m) => m.id === i)).filter(Boolean);
+            return (
+              <div key={n} className="rp-etapes4__phase">
+                <button type="button" className="rp-etapes4__tete" onClick={() => onGo(id)}>
+                  <span>{n}</span>
+                  <b>{t}</b>
+                </button>
+                <ul className="rp-etapes4__ecrans">
+                  {ecrans.map((m) => {
+                    const detail = m.groupe ? m.groupe.map((i) => st[i]?.[1]).filter(Boolean).join(" · ") : st[m.id]?.[1];
+                    return (
+                      <li key={m.id}>
+                        <button type="button" onClick={() => onGo(m.id)}>
+                          <b>{m.label}</b>
+                          {detail ? <small>{detail}</small> : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       </section>
       <section className="cat-panel rp-carte">
