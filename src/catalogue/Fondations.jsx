@@ -1098,6 +1098,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
   const [edits, setEdits] = useState({});
   const [filtreD, setFiltreD] = useState(null); // écran Décisions IA
   const [voirHisto, setVoirHisto] = useState(false);
+  const [ouverts, setOuverts] = useState(() => new Set()); // questions ouvertes dans Décisions IA
   const maj = (id, patch) => set("brouillonsAgents", l.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   const champDe = (b) => edits[b.id]?.champ ?? b.champ;
   const texteDe = (b) => edits[b.id]?.texte ?? b.texte;
@@ -1292,34 +1293,27 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
     // Le filtre reste sur l état choisi après une décision (sinon il sauterait à « tous »).
     const fige = (f) => (...args) => (setFiltreD(filtre), f(...args));
     const quand = (x) => (x ? new Date(x).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" }) : "");
-    return (
-      <div className="rp-dec">
-        <div className="rp-dec__filtre">
-          <label>
-            <span>État des propositions</span>
-            <select value={filtre} onChange={(e) => setFiltreD(e.target.value)}>
-              {Object.keys(groupes).map((k) => (
-                <option key={k} value={k}>
-                  {k} ({groupes[k].length})
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="rp-dec__total">
-            {l.length} au total : {l.filter((b) => b.statut === "accepté").length} acceptée(s), {tousProposes.length} à décider{groupes.rejeté.length ? `, ${groupes.rejeté.length} rejetée(s)` : ""}
-          </span>
-        </div>
-        {cochees.length > 0 && (
-          <p className="rp-dec__cochees">
-            {cochees.length} proposition(s) viennent d'infos que tu as déjà cochées dans la fiche produit.{" "}
-            <button type="button" className="psf-btn is-primaire" onClick={accepterCochees}>
-              Accepter les {cochees.length} infos déjà cochées dans la fiche
-            </button>
-          </p>
-        )}
-        {err && <p className="cat-flash is-error">⚠ {err}</p>}
-        {!liste.length && <p className="cat-muted">Aucune proposition dans cet état.</p>}
-        {liste.map((b) => {
+    // Regroupement par question (2026-12-09) : une ligne repliable par champ, dans l'ordre des Fondations.
+    const ordreQ = Object.keys(CHAMPS_BROUILLON);
+    const parQ = {};
+    for (const x of liste) {
+      const c = etatDe(x) === "proposé" ? champDe(x) : x.champ;
+      (parQ[c] = parQ[c] ?? []).push(x);
+    }
+    const groupesQ = Object.entries(parQ)
+      .map(([champ, items]) => ({ champ, items }))
+      .sort((x, y) => (ordreQ.indexOf(x.champ) + 1 || 999) - (ordreQ.indexOf(y.champ) + 1 || 999));
+    // Recherche : sous-groupes selon le début du texte (« Marché : … », « Mots des clients : … »).
+    const sousGroupes = (items) => {
+      const m = {};
+      for (const x of items) {
+        const r = /^([A-ZÉÈÀ][^:]{1,40}) : /.exec(String(x.ajoute ?? x.texte ?? ""));
+        const k = r ? r[1] : "Autres";
+        (m[k] = m[k] ?? []).push(x);
+      }
+      return Object.entries(m).sort((x, y) => y[1].length - x[1].length);
+    };
+    const carteDecision = (b) => {
           const e = etatDe(b);
           const ouvrable = e === "proposé";
           const etape = etapeDeChampFd(ouvrable ? champDe(b) : b.champ);
@@ -1419,6 +1413,67 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
                 </div>
               )}
             </article>
+          );
+    };
+    return (
+      <div className="rp-dec">
+        <div className="rp-dec__filtre">
+          <label>
+            <span>État des propositions</span>
+            <select value={filtre} onChange={(e) => setFiltreD(e.target.value)}>
+              {Object.keys(groupes).map((k) => (
+                <option key={k} value={k}>
+                  {k} ({groupes[k].length})
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="rp-dec__total">
+            {l.length} au total : {l.filter((b) => b.statut === "accepté").length} acceptée(s), {tousProposes.length} à décider{groupes.rejeté.length ? `, ${groupes.rejeté.length} rejetée(s)` : ""}
+          </span>
+        </div>
+        {cochees.length > 0 && (
+          <p className="rp-dec__cochees">
+            {cochees.length} proposition(s) viennent d'infos que tu as déjà cochées dans la fiche produit.{" "}
+            <button type="button" className="psf-btn is-primaire" onClick={accepterCochees}>
+              Accepter les {cochees.length} infos déjà cochées dans la fiche
+            </button>
+          </p>
+        )}
+        {err && <p className="cat-flash is-error">⚠ {err}</p>}
+        {!liste.length && <p className="cat-muted">Aucune proposition dans cet état.</p>}
+        {liste.length > 0 && (
+          <p className="rp-dec__outils">
+            {groupesQ.length} question(s).{" "}
+            <button type="button" className="cat-link" onClick={() => setOuverts(ouverts.size ? new Set() : new Set(groupesQ.map((g) => g.champ)))}>
+              {ouverts.size ? "Tout replier" : "Tout ouvrir"}
+            </button>
+          </p>
+        )}
+        {groupesQ.map((g) => {
+          const ouvert = ouverts.has(g.champ);
+          const nbAttente = g.items.filter((b) => etatDe(b) === "proposé").length;
+          const nbAcc = g.items.filter((b) => etatDe(b) === "accepté").length;
+          const sous = g.champ === "collecteAutres" ? sousGroupes(g.items) : [["", g.items]];
+          return (
+            <section key={g.champ} className={`rp-dec__groupe${ouvert ? " is-ouvert" : ""}`}>
+              <button type="button" className="rp-dec__groupe-tete" aria-expanded={ouvert} onClick={() => setOuverts((s) => { const n = new Set(s); n.has(g.champ) ? n.delete(g.champ) : n.add(g.champ); return n; })}>
+                <span className="rp-dec__chev">{ouvert ? "▾" : "▸"}</span>
+                <b>{CHAMPS_BROUILLON[g.champ] ?? g.champ}</b>
+                <span className="rp-dec__compte">
+                  {nbAttente > 0 && <i className="is-attente">{nbAttente} à décider</i>}
+                  {nbAcc > 0 && <i>{nbAcc} acceptée(s)</i>}
+                  {g.items.length - nbAttente - nbAcc > 0 && <i>{g.items.length - nbAttente - nbAcc} autre(s)</i>}
+                </span>
+              </button>
+              {ouvert &&
+                sous.map(([titre, items]) => (
+                  <div key={titre || "tout"} className="rp-dec__sous">
+                    {titre && <p className="rp-dec__sous-titre">{titre} <small>({items.length})</small></p>}
+                    {items.map(carteDecision)}
+                  </div>
+                ))}
+            </section>
           );
         })}
       </div>
