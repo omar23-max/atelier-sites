@@ -54,6 +54,7 @@ export function MenuRecherche({ cur, agents, onPick }) {
       {n > 0 && <i>{n}</i>}
     </button>
   );
+  const court = (s = "") => s.replace(/^Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/i, "").replace(/^Whitelabeler\s+/i, "") || s;
   const omar = agents.filter((a) => a.omar);
   const wl = agents.filter((a) => !a.omar);
   return (
@@ -74,14 +75,14 @@ export function MenuRecherche({ cur, agents, onPick }) {
         <p className="rpm-groupe__titre">ANALYSER</p>
         {omar.length > 0 && <p className="rpm-sous">Agents WinningHunter (recherche payante)</p>}
         {omar.map((a) => (
-          <B key={a.slug} id={a.slug} titre={a.accroche}>
-            {a.titre}
+          <B key={a.slug} id={a.slug} titre={`${a.titre} : ${a.accroche ?? ""}`}>
+            {court(a.titre)}
           </B>
         ))}
         {wl.length > 0 && <p className="rpm-sous">Agents Whitelabeler (conversation)</p>}
         {wl.map((a) => (
-          <B key={a.slug} id={a.slug} titre={a.accroche}>
-            {a.titre}
+          <B key={a.slug} id={a.slug} titre={`${a.titre} : ${a.accroche ?? ""}`}>
+            {court(a.titre)}
           </B>
         ))}
       </div>

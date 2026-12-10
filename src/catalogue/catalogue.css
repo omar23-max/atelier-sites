@@ -6240,3 +6240,27 @@ html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases
 html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-more__btn { border: 1px solid #dedfd5; background: #fff; color: #292c25; border-radius: 9px; font-weight: 600; }
 @media (max-width: 1000px) { html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-layout { grid-template-columns: 1fr; padding: 16px; } html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav { position: static; max-height: none; } }
 html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-tpl__pill.is-origin { background: #f6e8df; color: #a94c31; border-color: #e3c3b5; }
+
+/* Menus retravaillés (2026-12-09) */
+html.atl-skin .cat--agents .cat-army__side { overflow: hidden; display: flex; flex-direction: column; }
+html.atl-skin .cat--agents .cat-army__list { padding: 2px 0 10px; gap: 1px; overflow-y: auto; overflow-x: hidden; }
+html.atl-skin .cat--agents .cat-army__list .rpm-btn { font-size: 14px; line-height: 1.35; padding: 7px 10px; gap: 8px; }
+html.atl-skin .cat--agents .cat-army__list .rpm-btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.atl-skin .cat--agents .rpm-groupe { margin-bottom: 16px; }
+html.atl-skin .cat--agents .rpm-sous { margin: 12px 10px 4px; padding-top: 10px; border-top: 1px solid #efece6; font-size: 12px; font-weight: 600; color: #5b5f55; }
+html.atl-skin .cat--agents .rpm-groupe__titre + .rpm-sous { margin-top: 4px; padding-top: 0; border-top: 0; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav { overflow-x: hidden; min-width: 0; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__search { width: 100%; box-sizing: border-box; min-width: 0; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button { padding-left: 24px; min-width: 0; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__group i { left: 9px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__title { margin-left: 10px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__sub { margin-left: 16px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__sub button { padding-left: 10px; font-size: 14px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-origins button.is-on em, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-origins button.is-on span { color: #a94c31; background: #fff; opacity: 1; }
+/* Familles : titre sur le fond beige, cartes dessous (pas de cadre qui colle au titre) */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main .cat-panel.cat-family { background: transparent; border: 0; padding: 18px 0 0; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-family .cat-panel__head { padding-bottom: 8px; border-bottom: 1px solid #e7dccd; margin-bottom: 14px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-family .cat-panel__head h2 { font-size: 22px; }
+html.atl-skin .cat--agents .cat-army__list .rpm-btn > span { white-space: normal; overflow: visible; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button, html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button > span:first-child { white-space: normal; overflow: visible; text-align: left; line-height: 1.35; }
