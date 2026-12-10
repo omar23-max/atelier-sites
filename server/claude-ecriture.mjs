@@ -78,6 +78,23 @@ export const skillPour = (format) => SKILL_PAR_FORMAT[String(format ?? "").toLow
 
 // Faits du projet donnés à Claude : ce que l'utilisateur a validé dans les
 // Fondations et l'offre. Pas les rapports bruts des agents (trop longs, non triés).
+// Angles du projet (Projet → Angles) : ceux choisis par l'utilisateur d'abord,
+// puis ceux prévus pour ce type de page, puis les autres ; 8 au plus.
+function anglesDe(p, typeDePage) {
+  const tous = (Array.isArray(p.angles) ? p.angles : []).filter((a) => a && typeof a.titre === "string");
+  const rang = (a) => (a.choisi ? 0 : 2) + (typeDePage && a.pageType === typeDePage ? 0 : 1);
+  return [...tous].sort((a, b) => rang(a) - rang(b)).slice(0, 8);
+}
+
+// Liste des angles pour la fenêtre (sans IA).
+export async function anglesProjet({ projet }) {
+  if (!NAME.test(projet ?? "")) return { angles: [] };
+  const f = join(projectsDir, `${projet}.json`);
+  if (!existsSync(f)) return { angles: [] };
+  const p = JSON.parse(await readFile(f, "utf8"));
+  return { angles: anglesDe(p, null).map((a) => ({ id: a.id ?? a.titre, titre: a.titre, lentille: a.lentille ?? "", pageType: a.pageType ?? "", choisi: !!a.choisi })) };
+}
+
 async function faitsDuProjet(projet, typeDePage) {
   if (!NAME.test(projet ?? "")) return { faits: {}, stade: "" };
   const f = join(projectsDir, `${projet}.json`);
@@ -86,6 +103,7 @@ async function faitsDuProjet(projet, typeDePage) {
   const fd = p.fondations ?? {};
   const r = fd.reponses ?? {};
   const meca = (fd.mecanismes ?? []).find((m) => m?.id && m.id === fd.mecanismeChoisi?.id) ?? null;
+  const res = fd.resultats ?? {};
   const faits = sansNotes({
     product: p.produit,
     brand: p.marque,
@@ -98,6 +116,9 @@ async function faitsDuProjet(projet, typeDePage) {
     buyer: { who: r.qui, ages: r.ages, usage: r.usage, pain: r.douleur, what_failed_before: r.echec, curiosity: r.curiosite, what_makes_it_worse: r.aggravation },
     proof_available: r.preuves,
     registered_facts: fd.faits,
+    angles: anglesDe(p, typeDePage).map((a) => ({ title: a.titre, lens: a.lentille, avatar: a.avatar, pain: a.douleur, promise: a.promesse, page_type: a.pageType, chosen_by_owner: a.choisi || undefined })),
+    ad_angles: p.offre?.angles,
+    research: { avatars: res.avatars, pains: res.douleurs, buyer_words: res.mots, objections: res.objections, promise: res.promesse },
     prepared_content_for_this_page_type: typeDePage ? fd.contenus?.[typeDePage] : undefined,
   });
   return { faits, stade: stadeDuBrief(fd.brief?.conscience) };
@@ -157,7 +178,7 @@ const cout = (out) => ({ usd: Math.round((out.total_cost_usd ?? 0) * 100) / 100,
 
 // ---- Toute la page (ou les sections cochées) ----
 // sections : [{ id, nom, textes: [{ id, texte, role }] }] dans l'ordre de la page.
-export async function ecrirePage({ page, projet, typeDePage, format, stade, langue, consigne, contexte = {}, sections = [], modele }, signal) {
+export async function ecrirePage({ page, projet, typeDePage, format, stade, langue, consigne, contexte = {}, sections = [], plan, modele }, signal) {
   const textes = sections.flatMap((s) => s.textes ?? []);
   if (!textes.length) throw new Error("Aucun texte à écrire.");
   if (textes.length > 400) throw new Error("Trop de textes d'un coup (400 au plus) : coche moins de sections.");
@@ -169,12 +190,13 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
     const dossier = await dossierDeTravail({
       "facts.json": faitsComplets,
       "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: s.textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined })) })) },
+      ...(plan && typeof plan === "object" && { "page_plan.json": plan }),
     });
     const ordre = `Use the ${skill} skill (Impact Conversion) to write the copy of a landing page built in the owner's page builder.
 This is a NON-INTERACTIVE run: nobody can answer, so never ask questions and never stop at a checkpoint; treat every phase as approved and go straight to the finished copy.
 - ./facts.json is the owner's complete answer to the intake questions (product, buyer, pain, mechanism, offer, proof). Some of it may be in French: use it, but write the page in ${langue || "English"}.
 - ./page.json is the page: its sections in order, each with its texts (id, current_text, role). The current texts come from a template about ANOTHER product: keep only each text's job in the page and its approximate length; never reuse its facts, names, numbers or reviews.
-- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}
+- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${plan ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}
 Follow the skill's copy rules fully. Never invent a fact: anything not in facts.json (review counts, ratings, customer quotes, studies, press, experts, numbers, guarantee or shipping terms) becomes a bracketed placeholder such as [REVIEW COUNT] or [CUSTOMER QUOTE ABOUT EDGE RETENTION]. A customer review or quote is copied word for word from facts.json or becomes a placeholder. Keep any HTML tags of a text (<b>, <em>, <br>…). Buttons stay short. Prices, counts and guarantee lengths must match everywhere. Return a text for EVERY id in page.json.
 Your final answer is ONLY this JSON object, nothing before or after it:
 {"items":[{"id":"<id from page.json>","text":"<new text>"}],"stage_used":"Unaware|Problem-aware|Solution-aware","assumptions":["…"],"claims_needing_proof":["…"],"placeholders_to_fill":["…"]}`;
@@ -187,6 +209,60 @@ Your final answer is ONLY this JSON object, nothing before or after it:
       const items = r.items.filter((x) => x && connus.has(x.id) && typeof x.text === "string" && !vus.has(x.id) && vus.add(x.id));
       console.log(`[claude] page ${page} : ${items.length}/${textes.length} textes, ${skill}, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
       return { items, manquants: textes.length - items.length, skill, stade: (String(r.stage_used ?? "").match(/Unaware|Problem-aware|Solution-aware/) ?? [stade || stadeBrief || ""])[0], hypotheses: liste(r.assumptions), aProuver: liste(r.claims_needing_proof), aRemplir: liste(r.placeholders_to_fill), cout: cout(out) };
+    } finally {
+      await rm(dossier, { recursive: true, force: true }).catch(() => {});
+    }
+  }, signal);
+}
+
+// ---- Plan de la page (méthode Jeffrey + Arsh), à valider avant l'écriture ----
+// Les étapes du skill qui demandent une validation sont déjà faites dans
+// l'atelier : Fondations (recherche, mécanisme choisi) puis ce plan, que
+// l'utilisateur relit avant de lancer l'écriture Impact Conversion.
+const txt = (v, n = 600) => (typeof v === "string" ? v.slice(0, n) : "");
+export async function planifierPage({ page, projet, typeDePage, format, stade, angle, consigne, contexte = {}, sections = [], modele }, signal) {
+  if (!sections.length) throw new Error("Aucune section à planifier.");
+  return enFile(async () => {
+    const { faits, stade: stadeBrief } = await faitsDuProjet(projet, typeDePage);
+    const dossier = await dossierDeTravail({
+      "facts.json": sansNotes({ ...faits, page_settings: contexte }),
+      "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section_id: s.id, section: s.nom, current_texts: (s.textes ?? []).slice(0, 12).map((t) => ({ text: String(t.texte ?? "").replace(/<[^>]+>/g, "").slice(0, 160), role: t.role || undefined })) })) },
+    });
+    const ordre = `Utilise le skill landing-page-jeffrey-arsh pour préparer la STRATÉGIE d'une page (Étape 2, Blocs 1, 3 et 4, puis le plan section par section de l'Étape 3). Tu n'écris PAS le texte final de la page : un autre outil l'écrira à partir de ton plan.
+Exécution NON INTERACTIVE : personne ne peut répondre. Ne pose aucune question et ne t'arrête à aucun checkpoint. Dans cet atelier, les checkpoints sont déjà faits ailleurs : les 4 questions d'entrée et la recherche sont dans ./facts.json (Fondations validées par le propriétaire), le mécanisme choisi y est (chosen_mechanism), et le propriétaire relira ton plan avant l'écriture.
+- ./facts.json : produit, acheteur, douleurs, mots de l'acheteur, objections, mécanisme, offre, preuves, angles du projet (angles, chosen_by_owner = choisi par le propriétaire). Ne fais pas le Bloc 2 (pas d'accès au web) : appuie-toi sur research et angles.
+- ./page.json : les sections de la page dans l'ordre. Leurs textes actuels viennent d'un modèle sur un AUTRE produit : ils ne servent qu'à voir le rôle de chaque section.
+- Type de page : ${typeDePage || "landing"}. Format : ${format || "long-form"}. Stade de conscience : ${stade || stadeBrief || "à déduire des faits"}.
+- Angle : ${angle ? `celui choisi par le propriétaire : « ${String(angle).slice(0, 300)} »` : "prends l'angle choisi par le propriétaire s'il y en a un (chosen_by_owner), sinon le meilleur des angles du projet pour ce type de page et ce stade, et dis pourquoi"}.${consigne ? `\n- Consigne du propriétaire : ${String(consigne).slice(0, 800)}` : ""}
+N'invente aucun fait : pas d'avis, de chiffre, d'étude, d'expert ni de presse qui ne soit pas dans facts.json. Ce qu'il faudrait prouver va dans proof_needed ou missing. Reprends le mécanisme choisi tel quel s'il existe (tu peux en affiner les mots).
+Écris le plan EN FRANÇAIS (le propriétaire le relit), phrases courtes. Donne un élément de "sections" pour CHAQUE section_id de page.json, dans le même ordre.
+Ta réponse finale est UNIQUEMENT cet objet JSON :
+{"angle":{"title":"…","why":"…"},"stage":"Unaware|Problem-aware|Solution-aware","big_idea":"…","mechanism":{"name":"…","ump":"…","ums":"…"},"avatar":"…","beliefs":["5 croyances que le lecteur doit avoir avant d'acheter, dans l'ordre"],"pains":["…"],"dreams":["…"],"promises":["…"],"objections":[{"objection":"…","answer":"…"}],"language_use":["…"],"language_avoid":["…"],"tone":"…","sections":[{"section_id":"…","job":"rôle de la section","belief":"croyance qu'elle installe","key_message":"ce qu'elle doit dire","proof_needed":"preuve à fournir ou vide"}],"missing":["ce qui manque dans les faits pour une page solide"]}`;
+    try {
+      const out = await lancer(dossier, ordre, { modele, delai: 7 * 60_000, signal });
+      const r = objet(jsonDe(out.result));
+      const connues = new Set(sections.map((s) => s.id));
+      const vues = new Set();
+      const plan = {
+        angle: { title: txt(r.angle?.title, 300), why: txt(r.angle?.why) },
+        stage: (String(r.stage ?? "").match(/Unaware|Problem-aware|Solution-aware/) ?? [stade || stadeBrief || ""])[0],
+        big_idea: txt(r.big_idea),
+        mechanism: { name: txt(r.mechanism?.name, 200), ump: txt(r.mechanism?.ump), ums: txt(r.mechanism?.ums) },
+        avatar: txt(r.avatar),
+        beliefs: liste(r.beliefs).slice(0, 8),
+        pains: liste(r.pains).slice(0, 8),
+        dreams: liste(r.dreams).slice(0, 8),
+        promises: liste(r.promises).slice(0, 8),
+        objections: (Array.isArray(r.objections) ? r.objections : []).filter((o) => o && typeof o.objection === "string").slice(0, 8).map((o) => ({ objection: txt(o.objection, 300), answer: txt(o.answer) })),
+        language_use: liste(r.language_use).slice(0, 15),
+        language_avoid: liste(r.language_avoid).slice(0, 15),
+        tone: txt(r.tone, 300),
+        sections: (Array.isArray(r.sections) ? r.sections : []).filter((x) => x && connues.has(x.section_id) && !vues.has(x.section_id) && vues.add(x.section_id)).map((x) => ({ section_id: x.section_id, job: txt(x.job, 300), belief: txt(x.belief, 300), key_message: txt(x.key_message), proof_needed: txt(x.proof_needed, 300) })),
+        missing: liste(r.missing).slice(0, 20),
+      };
+      if (!plan.sections.length) throw new Error("Plan de Claude sans sections reconnues.");
+      console.log(`[claude] plan ${page} : ${plan.sections.length}/${sections.length} sections, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
+      return { plan, cout: cout(out) };
     } finally {
       await rm(dossier, { recursive: true, force: true }).catch(() => {});
     }

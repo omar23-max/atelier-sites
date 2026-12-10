@@ -4439,6 +4439,17 @@ function ClaudeWritePage({ content, root, onApply }) {
   const [consigne, setConsigne] = useState("");
   const [off, setOff] = useState(() => new Set(content.filter(estNav).map((i) => i.props.id)));
   const [state, setState] = useState(null);
+  // Plan Jeffrey + Arsh (étape 1), relu par l'utilisateur avant l'écriture (étape 2).
+  const [angles, setAngles] = useState([]);
+  const [angle, setAngle] = useState("");
+  const [plan, setPlan] = useState(null);
+  useEffect(() => {
+    if (!root.projet) return;
+    fetch("/api/ia/claude-angles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet: root.projet }) })
+      .then((r) => (r.ok ? r.json() : { angles: [] }))
+      .then((b) => setAngles(Array.isArray(b.angles) ? b.angles : []))
+      .catch(() => {});
+  }, [root.projet]);
   const rows = content
     .map((item, i) => ({ item, i, label: (byId[item.type]?.meta?.label ?? item.type).split(" — ")[0], texts: byId[item.type] ? aiTargets(item).texts : [] }))
     .filter((r) => r.texts.length);
@@ -4450,10 +4461,39 @@ function ClaudeWritePage({ content, root, onApply }) {
     else n.add(id);
     return n;
   });
-  async function run() {
+  const contexte = () => ({ brand: root.marque ?? "", product: root.produit ?? "", buyer_profile: root.profil ?? "", product_notes: String(root.infos ?? "").slice(0, 8000) });
+  const sansFaits = () => !root.projet && !String(root.infos ?? "").trim();
+  async function planRun() {
     if (!total) return setState({ error: "Coche au moins une section qui a des textes." });
-    if (!root.projet && !String(root.infos ?? "").trim()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
-    if (!confirm(`Claude va écrire ${total} textes dans ${chosen.length} section(s).\n\nCompte 2 à 8 minutes. C'est pris sur ton forfait Claude.\nRien n'est mis dans la page avant que tu coches les propositions.`)) return;
+    if (sansFaits()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
+    setState({ busy: true, step: "Claude prépare le plan avec la méthode Jeffrey + Arsh : angle, mécanisme, croyances, rôle de chaque section (1 à 4 min)…" });
+    try {
+      const res = await fetch("/api/ia/claude-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          page: pageName,
+          projet: root.projet ?? "",
+          typeDePage: root.pageType ?? "",
+          format,
+          stade,
+          angle,
+          consigne: consigne.trim(),
+          contexte: contexte(),
+          sections: chosen.map((r) => ({ id: r.item.props.id, nom: r.label, textes: r.texts.map((t) => ({ texte: t.text, role: t.role || undefined })) })),
+        }),
+      });
+      const body = await iaJson(res);
+      setPlan({ ...body.plan, cout: body.cout });
+      setState(null);
+    } catch (e) {
+      setState({ error: e.message });
+    }
+  }
+  async function run(avecPlan) {
+    if (!total) return setState({ error: "Coche au moins une section qui a des textes." });
+    if (sansFaits()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
+    if (!confirm(`Claude va écrire ${total} textes dans ${chosen.length} section(s)${avecPlan ? ", en suivant le plan" : ""}.\n\nCompte 2 à 8 minutes. C'est pris sur ton forfait Claude.\nRien n'est mis dans la page avant que tu coches les propositions.`)) return;
     const ref = new Map();
     const sections = chosen.map((r) => {
       const avis = avisDeSection(r.texts, r.label);
@@ -4480,8 +4520,9 @@ function ClaudeWritePage({ content, root, onApply }) {
           stade,
           langue: langueClaude(root),
           consigne: consigne.trim(),
-          contexte: { brand: root.marque ?? "", product: root.produit ?? "", buyer_profile: root.profil ?? "", product_notes: String(root.infos ?? "").slice(0, 8000) },
+          contexte: contexte(),
           sections,
+          ...(avecPlan && plan && { plan: { ...plan, cout: undefined } }),
         }),
       });
       const body = await iaJson(res);
@@ -4501,7 +4542,7 @@ function ClaudeWritePage({ content, root, onApply }) {
     <div className="atl-aibox atl-claude">
       <p className="atl-aibox__title">✍️ Écrire avec Claude</p>
       <p className="atl-aibox__hint">
-        Claude écrit la page avec la méthode Impact Conversion (règles de rédaction et guide du format), à partir des Fondations du projet et de la fiche « Ma marque et mon produit ». Un fait qui manque devient un trou à remplir comme [REVIEW COUNT] : rien n'est inventé.
+        En deux temps, à partir des Fondations, de l'offre, des angles du projet et de la fiche « Ma marque et mon produit ». 1. Claude prépare le plan avec la méthode Jeffrey + Arsh (angle, mécanisme, croyances, rôle de chaque section) : tu le relis. 2. Claude écrit les textes avec la méthode Impact Conversion en suivant ce plan. Un fait qui manque devient un trou à remplir comme [REVIEW COUNT] : rien n'est inventé.
       </p>
       <div className="atl-claude__choix">
         <label>
@@ -4525,6 +4566,21 @@ function ClaudeWritePage({ content, root, onApply }) {
           </select>
         </label>
       </div>
+      {angles.length > 0 && (
+        <label className="atl-claude__angle">
+          <span>Angle</span>
+          <select value={angle} onChange={(e) => setAngle(e.target.value)} disabled={state?.busy}>
+            <option value="">Claude choisit (l'angle retenu du projet s'il y en a un)</option>
+            {angles.map((a) => (
+              <option key={a.id} value={a.titre}>
+                {a.choisi ? "★ " : ""}
+                {a.titre}
+                {a.pageType ? ` · ${a.pageType}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <textarea rows={2} value={consigne} onChange={(e) => setConsigne(e.target.value)} placeholder="Consigne en plus (facultatif) : ex. ton chaleureux, insister sur la garantie…" disabled={state?.busy} />
       <details className="atl-claude__sections">
         <summary>
@@ -4541,9 +4597,20 @@ function ClaudeWritePage({ content, root, onApply }) {
           ))}
         </ul>
       </details>
-      <button type="button" className="atl-aibox__go" disabled={state?.busy || !total} onClick={run}>
-        {state?.busy ? "Claude écrit…" : `Écrire ${total} textes avec Claude`}
+      <button type="button" className={plan ? "atl-claude__alt" : "atl-aibox__go"} disabled={state?.busy || !total} onClick={planRun}>
+        {plan ? "Refaire le plan" : "1. Préparer le plan (Jeffrey + Arsh)"}
       </button>
+      {plan && <ClaudePlan plan={plan} rows={rows} />}
+      {plan && (
+        <button type="button" className="atl-aibox__go" disabled={state?.busy || !total} onClick={() => run(true)}>
+          {state?.busy ? "Claude travaille…" : `2. Écrire ${total} textes avec ce plan (Impact Conversion)`}
+        </button>
+      )}
+      {!plan && (
+        <button type="button" className="atl-claude__alt" disabled={state?.busy || !total} onClick={() => run(false)}>
+          Écrire sans plan (Impact Conversion seul)
+        </button>
+      )}
       {state?.busy && <p className="atl-aidlg__step">{state.step}</p>}
       {state?.error && <p className="atl-topbar__error">{state.error}</p>}
       {d && (
@@ -4574,6 +4641,83 @@ function ClaudeWritePage({ content, root, onApply }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Plan Jeffrey + Arsh affiché pour relecture avant l'écriture.
+function ClaudePlan({ plan, rows }) {
+  const nomDe = new Map(rows.map((r) => [r.item.props.id, `${r.i + 1}. ${r.label}`]));
+  const liste = (titre, l) =>
+    l?.length ? (
+      <details>
+        <summary>
+          {titre} ({l.length})
+        </summary>
+        <ul>
+          {l.map((x, i) => (
+            <li key={i}>{typeof x === "string" ? x : `${x.objection} → ${x.answer}`}</li>
+          ))}
+        </ul>
+      </details>
+    ) : null;
+  return (
+    <div className="atl-claude__plan">
+      <p className="atl-claude__plantitre">Plan à relire</p>
+      {plan.angle?.title && (
+        <p>
+          <b>Angle :</b> {plan.angle.title}
+          {plan.angle.why && <small> — {plan.angle.why}</small>}
+        </p>
+      )}
+      {plan.stage && (
+        <p>
+          <b>Stade :</b> {plan.stage}
+        </p>
+      )}
+      {plan.big_idea && (
+        <p>
+          <b>Grande idée :</b> {plan.big_idea}
+        </p>
+      )}
+      {(plan.mechanism?.name || plan.mechanism?.ump) && (
+        <p>
+          <b>Mécanisme{plan.mechanism.name ? ` « ${plan.mechanism.name} »` : ""} :</b> pourquoi ça a échoué avant : {plan.mechanism.ump} · pourquoi ça marche : {plan.mechanism.ums}
+        </p>
+      )}
+      {plan.beliefs?.length > 0 && (
+        <>
+          <p>
+            <b>Croyances à installer, dans l'ordre :</b>
+          </p>
+          <ol>
+            {plan.beliefs.map((b, i) => (
+              <li key={i}>{b}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      <details open>
+        <summary>Rôle de chaque section ({plan.sections.length})</summary>
+        <ul className="atl-claude__plansec">
+          {plan.sections.map((x) => (
+            <li key={x.section_id}>
+              <b>{nomDe.get(x.section_id) ?? x.section_id}</b> : {x.job}
+              {x.key_message && <> — {x.key_message}</>}
+              {x.proof_needed && <small> (preuve à fournir : {x.proof_needed})</small>}
+            </li>
+          ))}
+        </ul>
+      </details>
+      {liste("Douleurs", plan.pains)}
+      {liste("Promesses", plan.promises)}
+      {liste("Objections et réponses", plan.objections)}
+      {liste("Mots à utiliser", plan.language_use)}
+      {liste("Mots à éviter", plan.language_avoid)}
+      {liste("Ce qui manque dans les faits", plan.missing)}
+      <p className="atl-claude__cout">
+        Plan : {plan.cout?.duree_s ?? "?"} s · {plan.cout?.usd ?? "?"} $ au prix catalogue. Pas d'accord avec le plan ? Change l'angle ou la consigne, puis « Refaire le plan ».
+      </p>
     </div>
   );
 }

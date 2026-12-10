@@ -769,14 +769,16 @@ export function atelierApi() {
               // Auditer la page (menu ✨ IA) : grille du skill, gains rapides.
               if (parts[1] === "audit") return json(res, 200, await auditPage({ key: env.OPENAI_API_KEY, page: b.page }));
               // Écriture par Claude avec les skills Impact Conversion (2026-12-10).
-              if (["claude-page", "claude-titres", "claude-banque"].includes(parts[1])) {
+              if (["claude-page", "claude-titres", "claude-banque", "claude-plan", "claude-angles"].includes(parts[1])) {
                 const ce = await import("./claude-ecriture.mjs");
                 if (!ce.claudePret()) return json(res, 503, { error: "Claude Code ou les skills Impact Conversion ne sont pas installés sur le serveur." });
                 if (parts[1] === "claude-banque") return json(res, 200, await ce.banqueTitres());
+                if (parts[1] === "claude-angles") return json(res, 200, await ce.anglesProjet(b));
                 // Onglet fermé : la demande sort de la file ou Claude s'arrête.
                 const stop = new AbortController();
                 res.on("close", () => !res.writableFinished && stop.abort());
                 if (parts[1] === "claude-titres") return json(res, 200, await ce.proposerTitres(b, stop.signal));
+                if (parts[1] === "claude-plan") return json(res, 200, await ce.planifierPage(b, stop.signal));
                 return json(res, 200, await ce.ecrirePage(b, stop.signal));
               }
               if (parts[1] === "textes") {
