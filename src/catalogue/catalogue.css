@@ -6087,3 +6087,6 @@ html.atl-skin .cat:has(.rp-shell) .rp-dec__groupe .rp-dec__meta .cat-muted { fon
 html.atl-skin .cat:has(.rp-shell) .rp-dec__groupe .rp-dec__btns { margin-top: 8px; gap: 8px; }
 html.atl-skin .cat:has(.rp-shell) .rp-dec__groupe .rp-dec__btns .cat-btn { font-size: 14px; padding: 6px 12px; }
 .rp-dec__groupe .rp-dec__carte h3 { display: none; }
+
+/* Angles (2026-12-09) : les cartes restent masquées hors de la vue « Cartes » (display:grid annulait hidden) */
+.cat-angles__grid[hidden] { display: none !important; }
