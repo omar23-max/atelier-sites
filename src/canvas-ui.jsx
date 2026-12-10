@@ -865,7 +865,7 @@ function CanvasBoard({ onClose, X }) {
                   <b className="atl-cv__whlogo">WH</b>
                   <span>WinningHunter</span>
                 </button>
-                <button type="button" className={`is-main${panel === "image" || panel === "video" ? " is-on" : ""}`} onClick={() => (panel === "image" || panel === "video" ? togglePanel(panel) : togglePanel("image"))} title="Créer une image ou une vidéo (avec l'IA)" aria-label="Créer une image ou une vidéo">
+                <button type="button" className={`is-main${panel === "image" || panel === "video" ? " is-on" : ""}`} onClick={() => (panel === "image" || panel === "video" ? togglePanel(panel) : togglePanel(selVid ? "video" : "image"))} title="Créer une image ou une vidéo (avec l'IA)" aria-label="Créer une image ou une vidéo">
                   <span>Créer image ou vidéo</span>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M11 3l1.6 4.4L17 9l-4.4 1.6L11 15l-1.6-4.4L5 9l4.4-1.6zM18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8zM6 15l.6 1.4L8 17l-1.4.6L6 19l-.6-1.4L4 17l1.4-.6z" fill="#facc15" />
@@ -952,11 +952,9 @@ function CanvasBoard({ onClose, X }) {
 
       {selVid && api && !picking && !mirror && (
         <div className="atl-cv__bar is-video" style={{ left: Math.min(Math.max(selVid.left, Math.min(570, window.innerWidth / 2)), window.innerWidth - Math.min(570, window.innerWidth / 2)), top: Math.max(70, selVid.top - 50) }}>
+          <span className="atl-cv__grp">Adapter</span>
           <button type="button" className="is-main" onClick={() => setMirror({ url: selVid.url, poster: selVid.poster })}>
             Mirror : adapter à mon produit
-          </button>
-          <button type="button" onClick={() => setExportUrls([selVid.url])} title="Placer cette vidéo dans une page (à la place d une image ou dans un cadre vide)">
-            Exporter vers une page
           </button>
           <button
             type="button"
@@ -969,6 +967,8 @@ function CanvasBoard({ onClose, X }) {
           >
             Prolonger
           </button>
+          <span className="atl-cv__sep" aria-hidden="true" />
+          <span className="atl-cv__grp">Outils gratuits</span>
           <button type="button" onClick={() => setVidOutil({ outil: "couper", v: selVid })} title="Garder seulement un passage (gratuit, l'original reste)">
             Couper
           </button>
@@ -977,6 +977,10 @@ function CanvasBoard({ onClose, X }) {
           </button>
           <button type="button" onClick={() => setVidOutil({ outil: "texte", v: selVid })} title="Encadre le texte incrusté : il est flouté (gratuit)">
             Retirer le texte
+          </button>
+          <span className="atl-cv__sep" aria-hidden="true" />
+          <button type="button" onClick={() => setExportUrls([selVid.url])} title="Placer cette vidéo dans une page (à la place d une image ou dans un cadre vide)">
+            Exporter vers une page
           </button>
           <button type="button" onClick={() => videoEnReference(selVid)} disabled={!!busy[selVid.id]} title="Prend une image de la vidéo comme référence pour une nouvelle vidéo">
             {busy[selVid.id] === "Image en cours…" ? busy[selVid.id] : "Utiliser comme référence"}
@@ -1029,7 +1033,7 @@ function CanvasBoard({ onClose, X }) {
         </div>
       )}
 
-      {api && panel === "video" && <VideoPanel onglets={ongletsCreer(panel, setPanel)} projet={root.projet ?? null} selVid={selVid} refs={refs} setRefs={setRefs} makeVideo={makeVideo} addVideosAtCenter={addVideosAtCenter} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => setPanel(null)} />}
+      {api && panel === "video" && <VideoPanel onglets={ongletsCreer(panel, setPanel)} projet={root.projet ?? null} selVid={selVid} refs={refs} setRefs={setRefs} makeVideo={makeVideo} addVideosAtCenter={addVideosAtCenter} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onClose={() => setPanel(null)} onMirror={(v) => setMirror({ url: v.url, poster: v.poster })} />}
       {api && panel === "image" && <CreatePanel onglets={ongletsCreer(panel, setPanel)} projet={root.projet ?? null} refs={refs} setRefs={setRefs} makeImage={makeImage} addImagesAtCenter={addImagesAtCenter} setFlash={setFlash} onSections={() => togglePanel("sections")} onClose={() => setPanel(null)} />}
       <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={(e) => (addVideo(e.target.files[0]), (e.target.value = ""))} />
       {api && whOpen && <WhImport page={pageName} title="Importer depuis WinningHunter → ce tableau" onImported={(items) => placeGrid(items)} onClose={() => setWhOpen(false)} />}
@@ -1892,29 +1896,90 @@ const BESOINS_VIDEO = [
   { id: "ugcVideo", label: "Vidéo UGC", agent: "Claude UGC Video Producer V2", video: true, aide: "Façon client filmé au téléphone (démonstration, jamais présentée comme un vrai avis). Clique tes photos produit." },
   { id: "pubVideo", label: "Pub vidéo depuis le projet", agent: "AI Video Ad Generator", video: true, aide: "L'agent part de ton offre et de tes preuves. Clique tes photos produit." },
   { id: "prolonger", label: "Prolonger une vidéo", aide: "Sélectionne une vidéo sur le tableau (15 s au plus) : Omni continue la scène de 3 à 10 s." },
+  { id: "mirror", label: "Adapter une vidéo à mon produit (Mirror)", agent: "4 agents Mirror (argument, personnages, scènes, prompts)", aide: "Clique la vidéo à reprendre sur le tableau : on analyse ce qui la fait vendre, puis on écrit les prompts pour la refaire avec ton produit." },
 ];
-function VideoPanel({ onglets = null, projet, selVid, refs, setRefs, makeVideo, addVideosAtCenter, addImagesAtCenter, setFlash, onClose }) {
+// Cartes du panneau (2026-12-09) : ce qu'on fait d'une vidéo du tableau, puis ce qu'on crée de zéro.
+const VIDEO_DEPUIS = ["mirror", "prolonger"];
+const VIDEO_NOUVELLE = ["pubVideo", "ugcVideo", "animer", "libre"];
+const VIDEO_COURT = { mirror: "Analyse argument, personnages, scènes, puis prompts vidéo", prolonger: "Quelques secondes de plus dans la même scène", pubVideo: "Part de ton offre et de tes preuves", ugcVideo: "Façon client filmé au téléphone", animer: "Une photo du tableau qui bouge", libre: "Ta propre consigne, sans agent" };
+const VIDEO_AGENT = { mirror: "4 agents Mirror", prolonger: "outil vidéo", pubVideo: "AI Video Ad Generator", ugcVideo: "Claude UGC Video Producer V2", animer: "outil vidéo", libre: "sans agent" };
+function VideoPanel({ onglets = null, projet, selVid: selVidTableau, refs, setRefs, makeVideo, addVideosAtCenter, addImagesAtCenter, setFlash, onClose, onMirror = null }) {
   const [besoin, setBesoin] = useState(() => localStorage.getItem("atl-cv-besoin-video") || "libre");
+  const [ignorerSel, setIgnorerSel] = useState(false);
+  useEffect(() => setIgnorerSel(false), [selVidTableau?.id]);
+  const selVid = ignorerSel ? null : selVidTableau; // « Ignorer » : la vidéo cliquée n est plus utilisée
   const b = BESOINS_VIDEO.find((x) => x.id === besoin) ?? BESOINS_VIDEO[0];
+  const choisir = (id) => (localStorage.setItem("atl-cv-besoin-video", id), setBesoin(id));
+  const avecVideo = Boolean(selVid) && !ignorerSel;
+  const cartes = (titre, ids) => (
+    <div className="atl-cb__groupe">
+      <p className="atl-cb__groupe-titre">{titre}</p>
+      <div className="atl-cb__cartes">
+        {ids.map((id) => {
+          const x = BESOINS_VIDEO.find((y) => y.id === id);
+          if (!x) return null;
+          return (
+            <button key={id} type="button" className={`atl-cb__carte${b.id === id ? " is-on" : ""}`} onClick={() => choisir(id)} title={x.aide}>
+              <b>{x.label}</b>
+              <small>{VIDEO_COURT[id]}</small>
+              <em>{VIDEO_AGENT[id]}</em>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
   const bar = (
-    <div className="atl-cb__bar">
+    <div className="atl-cb__bar atl-cb__bar--cartes">
       {onglets}
-      <label>
-        <span>Ce que tu veux obtenir</span>
-        <select value={b.id} onChange={(e) => (localStorage.setItem("atl-cv-besoin-video", e.target.value), setBesoin(e.target.value))}>
-          {BESOINS_VIDEO.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      {avecVideo && (
+        <div className="atl-cb__selvid">
+          {selVid.poster ? <img src={selVid.poster} alt="" /> : <span className="atl-cb__selvid-mini" aria-hidden="true" />}
+          <div>
+            <b>Tu as sélectionné une vidéo</b>
+            <small>Choisis ce que tu veux en faire, ou pars de zéro.</small>
+          </div>
+          <button type="button" onClick={() => setIgnorerSel(true)}>Ignorer, partir de zéro</button>
+        </div>
+      )}
+      {avecVideo ? (
+        <>
+          {cartes("À partir de cette vidéo", VIDEO_DEPUIS)}
+          {cartes("Créer une nouvelle vidéo", VIDEO_NOUVELLE)}
+        </>
+      ) : (
+        <>
+          {cartes("Créer une nouvelle vidéo", VIDEO_NOUVELLE)}
+          {cartes("À partir d'une vidéo du tableau", VIDEO_DEPUIS)}
+        </>
+      )}
       <p>
         {b.aide}
         {b.agent && <em> · agent : {b.agent}</em>}
       </p>
     </div>
   );
+  if (b.id === "mirror")
+    return (
+      <section className="atl-cv__dock" aria-label="Mirror">
+        <div className="atl-cv__head">
+          <h3>Créer une vidéo</h3>
+          <button type="button" onClick={onClose} aria-label="Fermer">
+            ×
+          </button>
+        </div>
+        {bar}
+        {selVid ? (
+          <div className="atl-cv__opts" style={{ justifyContent: "flex-end" }}>
+            <button type="button" className="atl-cv__go" onClick={() => (onClose(), onMirror && onMirror(selVid))}>
+              Adapter cette vidéo à mon produit (Mirror)
+            </button>
+          </div>
+        ) : (
+          <p className="atl-cv__muted">Aucune vidéo sélectionnée : clique la vidéo à reprendre sur le tableau (bord du cadre), puis le bouton « Mirror » qui apparaît, ou rouvre cette carte.</p>
+        )}
+      </section>
+    );
   if (b.video) return <AgentPicture key={b.id} besoin={b} projet={projet} refs={refs} setRefs={setRefs} addImagesAtCenter={addImagesAtCenter} addVideosAtCenter={addVideosAtCenter} setFlash={setFlash} onClose={onClose} bar={bar} titre="Créer une vidéo" />;
   return <NewVideo key={b.id} mode={b.id} selVid={selVid} refs={refs} setRefs={setRefs} makeVideo={makeVideo} setFlash={setFlash} onClose={onClose} bar={bar} />;
 }
