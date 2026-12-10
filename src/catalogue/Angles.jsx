@@ -166,8 +166,7 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
         </span>
         <span className="cat-angles__vue" role="radiogroup" aria-label="Affichage">
           {[
-            ...(ux ? [["liste", "Liste et fiche"]] : []),
-            ["cartes", "Cartes"],
+            ...(ux ? [["liste", "Liste et fiche"]] : [["cartes", "Cartes"]]), // « Cartes » faisait double emploi (2026-12-09) : seulement dans l ancien habillage
             ["tableau", "Tableau comparatif"],
           ].map(([id, label]) => (
             <button key={id} type="button" role="radio" aria-checked={vue === id} className={vue === id ? "is-on" : ""} onClick={() => setVue(id)}>
