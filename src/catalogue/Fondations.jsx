@@ -1276,6 +1276,17 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
       rejeté: l.filter((b) => b.statut === "rejeté"),
       tous: l,
     };
+    // Infos cochées dans la fiche avant le 2026-12-09 : revenues « proposé » par erreur.
+    const cochees = tousProposes.filter((b) => b.origine?.type === "cellule" && !String(b.champ).includes("."));
+    function accepterCochees() {
+      const le = new Date().toISOString();
+      const parChamp = {};
+      for (const b of cochees) parChamp[b.champ] = [...(parChamp[b.champ] ?? []), String(b.texte).trim()];
+      const dejaLa = new Set(cochees.filter((b) => String(rep[b.champ] ?? "").includes(String(b.texte).trim())).map((b) => b.id));
+      for (const [k, textes] of Object.entries(parChamp)) set(k, [...new Set(textes)].filter((x) => !String(rep[k] ?? "").includes(x)).reduce((cur, x) => ajouterTexte(cur, x), rep[k]));
+      const ids = new Set(cochees.map((b) => b.id));
+      set("brouillonsAgents", l.map((b) => (ids.has(b.id) ? { ...b, statut: "accepté", ...(dejaLa.has(b.id) ? {} : { ajoute: String(b.texte).trim() }), decideLe: le } : b)));
+    }
     const filtre = filtreD ?? (groupes.proposé.length ? "proposé" : pre.length ? "prérempli" : "tous");
     const liste = groupes[filtre] ?? [];
     // Le filtre reste sur l état choisi après une décision (sinon il sauterait à « tous »).
@@ -1294,8 +1305,18 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
               ))}
             </select>
           </label>
-          <span className="rp-dec__total">{l.length} propositions conservées</span>
+          <span className="rp-dec__total">
+            {l.length} au total : {l.filter((b) => b.statut === "accepté").length} acceptée(s), {tousProposes.length} à décider{groupes.rejeté.length ? `, ${groupes.rejeté.length} rejetée(s)` : ""}
+          </span>
         </div>
+        {cochees.length > 0 && (
+          <p className="rp-dec__cochees">
+            {cochees.length} proposition(s) viennent d'infos que tu as déjà cochées dans la fiche produit.{" "}
+            <button type="button" className="psf-btn is-primaire" onClick={accepterCochees}>
+              Accepter les {cochees.length} infos déjà cochées dans la fiche
+            </button>
+          </p>
+        )}
         {err && <p className="cat-flash is-error">⚠ {err}</p>}
         {!liste.length && <p className="cat-muted">Aucune proposition dans cet état.</p>}
         {liste.map((b) => {

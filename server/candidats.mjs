@@ -1112,7 +1112,7 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
         pj.fondations.reponses.notesAgents = [...(pj.fondations.reponses.notesAgents ?? []), { texte, agent: items[0].agent || "recherche-grille", le: items[0].le, origine: { candidat: id, ajouts: items } }];
       });
       const { ajouterBrouillons, depuisAjouts } = await import("./brouillons.mjs");
-      const nb = await ajouterBrouillons(lance, depuisAjouts(items), { type: "cellule", candidat: id });
+      const nb = await ajouterBrouillons(lance, depuisAjouts(items), { type: "cellule", candidat: id, dejaValide: true });
       return json(res, 200, { ok: true, n: items.length, projet: lance, brouillons: nb });
     }
     return json(res, 200, { ok: true, n: items.length });

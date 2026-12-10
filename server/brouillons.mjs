@@ -68,6 +68,17 @@ export async function ajouterBrouillons(projet, items, origine = {}) {
       const texte = court(x.texte);
       if (!texte || vus.has(`${champ}|${cle(texte)}`)) continue;
       vus.add(`${champ}|${cle(texte)}`);
+      // Déjà validé par l'utilisateur (infos cochées dans la fiche, 2026-12-09) :
+      // arrive acceptée, texte ajouté au champ, sans seconde validation.
+      if (origine.dejaValide && !champ.includes(".")) {
+        const cur = String(pj.fondations.reponses[champ] ?? "");
+        const deja = cur.includes(texte); // déjà dans le champ : rien n'est ajouté (et « Annuler » n'enlève rien)
+        if (!deja) pj.fondations.reponses[champ] = cur.trim() ? `${cur.replace(/\s+$/, "")}
+${texte}` : texte;
+        l.push({ id: `b${Date.now().toString(36)}${n}${Math.random().toString(36).slice(2, 5)}`, champ, texte, source: ["WH", "Web", "Est", "Moi", "Amazon", "Reddit"].includes(x.source) ? x.source : "Est", agent: court(x.agent ?? origine.agent, 90), le: x.le ?? le, statut: "accepté", ...(deja ? {} : { ajoute: texte }), decideLe: le, origine: x.origine ? { ...origine, ...x.origine } : origine });
+        n++;
+        continue;
+      }
       l.push({ id: `b${Date.now().toString(36)}${n}${Math.random().toString(36).slice(2, 5)}`, champ, texte, ...(champ === "offreFiche" && x.valeur && typeof x.valeur === "object" ? { valeur: x.valeur } : {}), source: ["WH", "Web", "Est", "Moi", "Amazon", "Reddit"].includes(x.source) ? x.source : "Est", agent: court(x.agent ?? origine.agent, 90), le: x.le ?? le, statut: "proposé", origine: x.origine ? { ...origine, ...x.origine } : origine });
       n++;
     }
