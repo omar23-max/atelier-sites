@@ -256,7 +256,7 @@ export function AgentsArmy({ espace = null }) {
               </div>
             </header>
             {vue === "chat" ? (
-              <AgentChat key={`${agent.slug}|${candidatChat?.id ?? ""}`} agent={agent} recherche={Boolean(espace)} candidat={candidatChat} onGrille={() => choisir("__grille")} onProduit={(c, message) => discuter(agent.slug, c, message)} />
+              <AgentChat key={`${agent.slug}|${candidatChat?.id ?? ""}`} agent={agent} recherche={Boolean(espace)} candidat={candidatChat} onGrille={() => choisir("__grille")} onProduit={(c, message) => discuter(agent.slug, c, message)} onPresentation={() => setVue("presentation")} />
             ) : vue === "consigne" ? (
               <div className="cat-army__cons">
                 <div className="cat-army__consbar">
@@ -303,7 +303,24 @@ export function AgentsArmy({ espace = null }) {
 // ---- Lancer l'agent (2026-11-22) : conversation dans l'atelier ----
 // L'IA choisie (ChatGPT ou Claude) suit la consigne de l'agent, avec les
 // Fondations du projet choisi, les photos jointes et la recherche web.
-function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProduit = null }) {
+function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProduit = null, onPresentation = null }) {
+  // Résumé de l agent (2026-12-10) : 1er paragraphe long de sa présentation, montré avant la conversation.
+  const [resume, setResume] = useState("");
+  useEffect(() => {
+    let off = false;
+    fetch(`/api/agents/${agent.slug}`)
+      .then((r) => (r.ok ? r.text() : ""))
+      .then((t) => {
+        if (off || !t) return;
+        const doc = new DOMParser().parseFromString(t, "text/html");
+        const p = [...doc.querySelectorAll("p")].map((x) => x.textContent.replace(/\s+/g, " ").trim()).find((x) => x.length > 80);
+        setResume(p ?? "");
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [agent.slug]);
   const [projets, setProjets] = useState([]);
   // 1) Depuis la Recherche, aucun projet d'office (2026-12-03) : on travaille sur un produit.
   const [projetChoisi, setProjet] = useState(() => (recherche ? "" : localStorage.getItem("atl-agents-projet") ?? ""));
@@ -632,6 +649,12 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
           <div className="cat-chat__vide">
             <b>{agent.titre}</b>
             <p className="cat-muted">{agent.accroche}</p>
+            {resume && <p className="cat-chat__resume">{resume}</p>}
+            {onPresentation && (
+              <button type="button" className="cat-chat__lien" onClick={onPresentation}>
+                Voir la présentation complète
+              </button>
+            )}
             <p className="cat-muted">Écris « Bonjour » pour lancer l'agent : il suivra sa consigne{projet ? " avec les Fondations du projet choisi" : ""}. Tu lui réponds ici.</p>
           </div>
         )}
