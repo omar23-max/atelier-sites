@@ -580,7 +580,7 @@ function StudioDialog({ onClose }) {
   };
 
   return (
-    <div className="atl-mirror" role="dialog" aria-modal="true" aria-label="Studio d'images">
+    <div className={`atl-mirror${(() => { try { return localStorage.getItem("atl-skin") !== "ancien"; } catch { return true; } })() ? " is-charte" : ""}`} role="dialog" aria-modal="true" aria-label="Studio d'images">
       <header className="atl-mirror__top">
         <div>
           <h2>Studio d'images</h2>
