@@ -233,9 +233,17 @@ function TemplateCard({ template, onUse, onDelete, onMessage, onPreview }) {
           <span className="cat-tpl__pill is-origin" title={`Origine : ${originLabel(originOf(template.id))}`}>
             {originLabel(originOf(template.id)).replace(/^Daydreamer /, "DD ")}
           </span>
-          {niche && <span className="cat-tpl__pill is-niche" title={niche}>{niche}</span>}
+          {template.ic && (
+            <>
+              <span className="cat-tpl__pill is-ic" title={`Impact Conversion #${template.ic.num}`}>IC {String(template.ic.num).padStart(2, "0")}</span>
+              <span className="cat-tpl__pill" title="Stage of awareness">{template.ic.stage}</span>
+              <span className="cat-tpl__pill" title={template.ic.pageType}>{template.ic.format}</span>
+            </>
+          )}
+          {template.ic ? <span className="cat-tpl__pill is-niche" title={template.ic.niche}>{template.ic.niche}</span> : niche && <span className="cat-tpl__pill is-niche" title={niche}>{niche}</span>}
           {extracted > 0 && <span className="cat-tpl__pill">{extracted} section{extracted > 1 ? "s" : ""}</span>}
         </div>
+        {template.ic?.useWhen && <p className="cat-tpl__when" title={`Use when it ${template.ic.useWhen}`}>Use when it {template.ic.useWhen}</p>}
       </div>
       <div className="cat-tpl__actions">
         <div className={`cat-tpl__use${canReplace ? " has-more" : ""}`}>
@@ -385,16 +393,19 @@ function UseTemplate({ template, onClose, onMessage }) {
   );
 }
 
-export function TemplatesView({ onMessage, initialType = "tous", typeLabels = {} }) {
+export function TemplatesView({ onMessage, initialType = "tous", initialOrigin = "", typeLabels = {} }) {
   const [templates, setTemplates] = useState(null);
   const [type, setType] = useState(initialType);
-  const [origin, setOriginFilter] = useState("");
+  const [origin, setOriginFilter] = useState(initialOrigin);
+  // Modèles Impact Conversion : filtres du pack (stade de conscience, format, niche), en anglais.
+  const [ic, setIc] = useState({ stage: "", format: "", niche: "" });
   const [q, setQ] = useState("");
   const { originOf } = useOrigins();
   const shown = (t) =>
     (type === "tous" || t.pageType === type) &&
     (!origin || originOf(t.id) === origin) &&
-    (!q.trim() || q.toLowerCase().split(/\s+/).every((w) => [t.id, t.nom, t.marque, t.niche, t.url, t.produit, originLabel(originOf(t.id))].join(" ").toLowerCase().includes(w)));
+    (origin !== "impact-conversion" || ["stage", "format", "niche"].every((k) => !ic[k] || t.ic?.[k] === ic[k])) &&
+    (!q.trim() || q.toLowerCase().split(/\s+/).every((w) => [t.id, t.nom, t.marque, t.niche, t.url, t.produit, originLabel(originOf(t.id)), t.ic?.useWhen, t.ic?.pageType, t.ic?.stage, t.ic?.format, t.ic?.angle].join(" ").toLowerCase().includes(w)));
   const [using, setUsing] = useState(null);
   // Aperçu ouvert : on circule dans les templates affichés (filtres compris).
   const [previewId, setPreviewId] = useState(null);
@@ -462,6 +473,7 @@ export function TemplatesView({ onMessage, initialType = "tous", typeLabels = {}
               })}
             </div>
             <OriginBar ids={templates.map((t) => t.id)} value={origin} onChange={setOriginFilter} />
+            {origin === "impact-conversion" && <IcFilters templates={templates.filter((t) => t.ic)} value={ic} onChange={setIc} />}
           </div>
         {templates.some(shown) ? (
           <div className="cat-grid">
@@ -496,6 +508,34 @@ export function TemplatesView({ onMessage, initialType = "tous", typeLabels = {}
       {using && <UseTemplate template={using} onClose={() => setUsing(null)} onMessage={onMessage} />}
     </>
   );
+}
+
+// Filtres des modèles Impact Conversion : une ligne par critère du pack.
+const IC_ORDER = { stage: ["Unaware", "Problem-aware", "Solution-aware"] };
+function IcFilters({ templates, value, onChange }) {
+  const rows = [
+    ["stage", "Stage"],
+    ["format", "Format"],
+    ["niche", "Niche"],
+  ];
+  return rows.map(([k, label]) => {
+    const counts = {};
+    for (const t of templates) counts[t.ic[k]] = (counts[t.ic[k]] ?? 0) + 1;
+    const keys = IC_ORDER[k] ? IC_ORDER[k].filter((x) => counts[x]) : Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+    return (
+      <div key={k} className="cat-origins" role="group" aria-label={label}>
+        <span>{label}</span>
+        <button type="button" className={!value[k] ? "is-on" : ""} onClick={() => onChange({ ...value, [k]: "" })}>
+          All <em>{templates.length}</em>
+        </button>
+        {keys.map((x) => (
+          <button key={x} type="button" className={value[k] === x ? "is-on" : ""} onClick={() => onChange({ ...value, [k]: value[k] === x ? "" : x })}>
+            {x} <em>{counts[x]}</em>
+          </button>
+        ))}
+      </div>
+    );
+  });
 }
 
 // Aperçu d'un template en grand, avec sa barre d'actions : template précédent /

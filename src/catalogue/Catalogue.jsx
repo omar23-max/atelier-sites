@@ -533,6 +533,7 @@ export default function Catalogue() {
           projets: p.length,
           pages: pg.filter((p) => p.projet).length,
           templates: t.length,
+          ic: t.filter((tp) => tp.ic).length,
           parType: Object.fromEntries(PAGE_TYPES.map((x) => [x.id, t.filter((tp) => tp.pageType === x.id).length])),
         })),
       )
@@ -939,6 +940,11 @@ export default function Catalogue() {
             <button type="button" className={view === "templates" ? "is-on" : ""} onClick={() => setView("templates")}>
               Tous les templates <em>{counts.templates ?? "…"}</em>
             </button>
+            {counts.ic > 0 && (
+              <button type="button" className={view === "templates-ic" ? "is-on" : ""} onClick={() => setView("templates-ic")}>
+                Impact Conversion <em>{counts.ic}</em>
+              </button>
+            )}
             {PAGE_TYPES.map((t) => {
               const n = counts.parType?.[t.id] ?? 0;
               return (
@@ -1036,7 +1042,7 @@ export default function Catalogue() {
           {view === "chercher" && <RechercheGlobale q={gq} trouvees={visibleSections} total={gqs ? sections.filter(matchGlobal).length : 0} cardProps={cardProps} onView={setView} />}
           {view === "designs" && <DesignsView targetPage={targetPage} onMessage={setMessage} />}
           {(view === "templates" || view.startsWith("templates-")) && (
-            <TemplatesView key={view} typeLabels={TYPE_MENU} initialType={view.startsWith("templates-") ? view.slice(10) : "tous"} onMessage={(m) => (setMessage(m), refresh())} />
+            <TemplatesView key={view} typeLabels={TYPE_MENU} initialOrigin={view === "templates-ic" ? "impact-conversion" : ""} initialType={view.startsWith("templates-") && view !== "templates-ic" ? view.slice(10) : "tous"} onMessage={(m) => (setMessage(m), refresh())} />
           )}
           {view === "pages" && <PagesView onOpenProject={(id) => setView(`projet-${id}`)} onMessage={(m) => (setMessage(m), refresh())} />}
           {view === "projets" && <ProjectsView onOpen={(id) => setView(`projet-${id}`)} onMessage={(m) => (setMessage(m), refresh())} />}

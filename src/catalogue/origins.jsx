@@ -10,6 +10,7 @@ export const ORIGINS = [
   { id: "daydreamer-vault", label: "Daydreamer Vault" },
   { id: "whitelabeler", label: "Whitelabeler" },
   { id: "replo", label: "Replo" },
+  { id: "impact-conversion", label: "Impact Conversion" },
   { id: "autres", label: "Autres" },
 ];
 export const originLabel = (id) => ORIGINS.find((o) => o.id === id)?.label ?? "Autres";
@@ -34,6 +35,7 @@ export function OriginProvider({ children }) {
     const chosen = data.choix[id] ?? data.choix[tpl];
     if (chosen) return chosen;
     if (/^wll?-/.test(tpl)) return "whitelabeler";
+    if (/^ic-\d{2}-/.test(tpl)) return "impact-conversion";
     if (excel.has(tpl)) return "daydreamer-excel";
     return "autres";
   };
