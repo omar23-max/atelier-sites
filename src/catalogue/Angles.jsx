@@ -162,7 +162,7 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
       </datalist>
       <div className="cat-angles__bar">
         <span>
-          <b>{chosen.length}</b> angle(s) choisi(s) · {chosen.filter((a) => statutOf(a) === "retenu").length} retenu(s), {chosen.filter((a) => statutOf(a) === "hypothese").length} hypothèse(s) à tester
+          <b>{angles.length}</b> angle(s) au total · <b>{chosen.length}</b> choisi(s) · {chosen.filter((a) => statutOf(a) === "retenu").length} retenu(s), {chosen.filter((a) => statutOf(a) === "hypothese").length} hypothèse(s) à tester
         </span>
         <span className="cat-angles__vue" role="radiogroup" aria-label="Affichage">
           {[
