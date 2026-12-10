@@ -6290,3 +6290,10 @@ html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres2 { flex: none; }
 html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres2 select { width: auto; max-width: 170px; }
 @media (max-width: 900px) { html.atl-skin .cat--agents .rg__bar-filtres { flex-wrap: wrap; } }
 html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres button { padding: 4px 8px; } html.atl-skin .cat--agents .rg__bar-filtres .rg__filtres2 select { max-width: 150px; }
+/* Menu Catalogue resserré comme celui de Recherche produits (2026-12-09) */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav { gap: 0; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav button { padding-top: 4px; padding-bottom: 4px; font-size: 14px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__sub { gap: 0; margin: 0 0 6px 16px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__sub button { padding-top: 3px; padding-bottom: 3px; font-size: 13.5px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__title { margin-top: 12px; margin-bottom: 4px; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__search { font-size: 13.5px; min-height: 34px; padding: 6px 10px; }
