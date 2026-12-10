@@ -1343,6 +1343,7 @@ function AiTool() {
       <div className="atl-choices">
         {item("Remplir depuis les Fondations", "Chaque section reçoit le contenu préparé dans les Fondations du projet pour ce type de page (partie 9). Une section ou toute la page.", () => open("atl-ai-page", "fondations"))}
         {item("Réécrire pour mon produit", "Tous les textes, consignes entre crochets comprises, pour ta marque et ton produit.", () => open("atl-ai-page", "reecrire"))}
+        {item("Écrire avec Claude (Impact Conversion)", "Claude écrit toute la page avec la méthode Impact Conversion (règles de rédaction, guide du format, stade du lecteur), à partir des Fondations. Propositions à cocher, rien n'est inventé.", () => open("atl-ai-page", "claude"))}
       </div>
       <p className="atl-tool-panel__group">Style</p>
       <div className="atl-choices">

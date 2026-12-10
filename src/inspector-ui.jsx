@@ -2545,6 +2545,8 @@ function AiDialog({ target, item, onClose, onApply, root, onRebuild, onAdapt, on
   // Un élément image choisi (même vide) : onglet Images d'office (2026-11-23).
   const [tab, setTab] = useState(target.tab ?? (target.keys && !texts.length && nbImages ? "images" : onRebuild ? "design" : texts.length ? "textes" : nbImages ? "images" : "design"));
   const doTexts = tab === "textes";
+  // Titres par Claude : le texte choisi, ou le titre principal de la section.
+  const titreCible = texts.length === 1 ? texts[0] : texts.find((t) => /h1|h2|titre|title|heading/i.test(t.role ?? "")) ?? null;
   const doImages = tab === "images";
   const [designRef, setDesignRef] = useState(target.reference ?? null);
   const [refs, setRefs] = useState(() => {
@@ -2707,6 +2709,9 @@ ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.p
               placeholder="ex. Pour ma crème au collagène, une maman de 35 ans raconte, ton rassurant. / Montre le produit dans la main d'une femme, salle de bain lumineuse."
             />
           </label>
+          {tab === "textes" && titreCible && (
+            <ClaudeTitres texte={titreCible} root={root} busy={state?.busy} onPick={(t) => (onApply({ [titreCible.id]: { text: t } }), setState({ done: true }), setTimeout(onClose, 700))} />
+          )}
           <div className="atl-aidlg__chips">
             {(QUICK[tab] ?? QUICK.textes).map((q) => (
               <button key={q} type="button" onClick={() => setPrompt((p) => (p ? `${p} ${q}.` : `${q}.`))}>
@@ -4064,7 +4069,7 @@ function PageAiDialog({ tool, content, root, onApplyMany, onRoot, onAdaptAll, on
     if (pending && !confirm("Fermer sans appliquer les propositions ? Elles seront perdues.")) return;
     close();
   };
-  const titles = { reecrire: "✍️ Réécrire pour mon produit", traduire: "🌐 Traduire la page", adapter: "🎨 Adapter toute la page à son style", auditer: "🔍 Auditer la page", decliner: "🎯 Décliner pour cet angle", fondations: "📐 Remplir depuis les Fondations" };
+  const titles = { reecrire: "✍️ Réécrire pour mon produit", traduire: "🌐 Traduire la page", adapter: "🎨 Adapter toute la page à son style", auditer: "🔍 Auditer la page", decliner: "🎯 Décliner pour cet angle", fondations: "📐 Remplir depuis les Fondations", claude: "✍️ Écrire avec Claude" };
   return createPortal(
     <div className="atl-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && !state?.busy && onClose()}>
       <div className="atl-modal__panel atl-aidlg">
@@ -4078,6 +4083,7 @@ function PageAiDialog({ tool, content, root, onApplyMany, onRoot, onAdaptAll, on
           {tool === "reecrire" && <RewritePage content={content} root={root} onApply={onApply} onRoot={onRoot} />}
           {tool === "decliner" && <DeclinePage content={content} root={root} onApply={onApply} />}
           {tool === "fondations" && <FillFromFoundations content={content} root={root} onApply={onApply} />}
+          {tool === "claude" && <ClaudeWritePage content={content} root={root} onApply={onApply} />}
           {tool === "auditer" && <AuditPage content={content} root={root} onClose={onClose} />}
           {tool === "traduire" && <TranslatePage content={content} root={root} onApply={onApply} onLangue={(code) => onRoot({ langue: code })} />}
           {pending > 0 && (
@@ -4393,6 +4399,268 @@ function RewritePage({ content, root, onApply, onRoot }) {
       {state?.busy && <p className="atl-aidlg__step">{state.step}</p>}
       {state?.done && <p className="atl-topbar__ok">{state.done}</p>}
       {state?.error && <p className="atl-topbar__error">{state.error}</p>}
+    </div>
+  );
+}
+
+// ---- Écrire avec Claude (2026-12-10) ----
+// Claude Code sur le serveur, avec les skills Impact Conversion (copy rules,
+// guides par format). Toute la page (ou les sections cochées) en une fois :
+// le texte reste cohérent d'une section à l'autre. Les textes arrivent en
+// propositions, comme les autres outils de page : rien n'est écrit sans
+// validation. Pris sur le forfait Claude de l'utilisateur.
+const IC_FORMATS = [
+  ["", "Auto (from the page type)"],
+  ["long-form", "Long-form"],
+  ["advertorial", "Advertorial"],
+  ["editorial", "Editorial"],
+  ["listicle", "Listicle"],
+  ["pdp-style", "PDP-style"],
+  ["vsl", "VSL"],
+  ["quiz", "Quiz"],
+];
+const IC_STADES = [
+  ["", "Auto (from the Fondations brief)"],
+  ["Unaware", "Unaware"],
+  ["Problem-aware", "Problem-aware"],
+  ["Solution-aware", "Solution-aware"],
+];
+const formatDuType = (t) => ({ advertorial: "advertorial", listicle: "listicle", produit: "pdp-style", landing: "long-form" })[t] ?? "";
+const langueClaude = (root) => (langueOf(root).code === "fr" ? "French" : "American English");
+const estNav = (item) => {
+  const label = byId[item.type]?.meta?.label ?? item.type;
+  return ["entete", "pied-de-page"].includes(byId[item.type]?.meta?.family) || /^(header|footer|en-?t[êe]te|pied de page|menu)/i.test(label);
+};
+
+function ClaudeWritePage({ content, root, onApply }) {
+  const [format, setFormat] = useState(() => formatDuType(root.pageType));
+  const [stade, setStade] = useState("");
+  const [consigne, setConsigne] = useState("");
+  const [off, setOff] = useState(() => new Set(content.filter(estNav).map((i) => i.props.id)));
+  const [state, setState] = useState(null);
+  const rows = content
+    .map((item, i) => ({ item, i, label: (byId[item.type]?.meta?.label ?? item.type).split(" — ")[0], texts: byId[item.type] ? aiTargets(item).texts : [] }))
+    .filter((r) => r.texts.length);
+  const chosen = rows.filter((r) => !off.has(r.item.props.id));
+  const total = chosen.reduce((n, r) => n + r.texts.length, 0);
+  const toggle = (id) => setOff((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  });
+  async function run() {
+    if (!total) return setState({ error: "Coche au moins une section qui a des textes." });
+    if (!root.projet && !String(root.infos ?? "").trim()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
+    if (!confirm(`Claude va écrire ${total} textes dans ${chosen.length} section(s).\n\nCompte 2 à 8 minutes. C'est pris sur ton forfait Claude.\nRien n'est mis dans la page avant que tu coches les propositions.`)) return;
+    const ref = new Map();
+    const sections = chosen.map((r) => {
+      const avis = avisDeSection(r.texts, r.label);
+      return {
+        id: r.item.props.id,
+        nom: r.label,
+        textes: r.texts.map((t, k) => {
+          const id = `t${ref.size}`;
+          ref.set(id, { sec: r.item.props.id, tid: t.id });
+          return { id, texte: t.text, role: avis(t) ? "customer review: verbatim from facts.json or a placeholder" : t.role || undefined };
+        }),
+      };
+    });
+    setState({ busy: true, step: "Claude lit le skill et les faits du projet, puis écrit la page (2 à 8 min)…" });
+    try {
+      const res = await fetch("/api/ia/claude-page", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          page: pageName,
+          projet: root.projet ?? "",
+          typeDePage: root.pageType ?? "",
+          format,
+          stade,
+          langue: langueClaude(root),
+          consigne: consigne.trim(),
+          contexte: { brand: root.marque ?? "", product: root.produit ?? "", buyer_profile: root.profil ?? "", product_notes: String(root.infos ?? "").slice(0, 8000) },
+          sections,
+        }),
+      });
+      const body = await iaJson(res);
+      const parSection = {};
+      for (const x of Array.isArray(body.items) ? body.items : []) {
+        const r = ref.get(x.id);
+        if (r) (parSection[r.sec] ??= {})[r.tid] = { text: x.text };
+      }
+      for (const [sec, vals] of Object.entries(parSection)) onApply(sec, vals);
+      setState({ done: body });
+    } catch (e) {
+      setState({ error: e.message });
+    }
+  }
+  const d = state?.done;
+  return (
+    <div className="atl-aibox atl-claude">
+      <p className="atl-aibox__title">✍️ Écrire avec Claude</p>
+      <p className="atl-aibox__hint">
+        Claude écrit la page avec la méthode Impact Conversion (règles de rédaction et guide du format), à partir des Fondations du projet et de la fiche « Ma marque et mon produit ». Un fait qui manque devient un trou à remplir comme [REVIEW COUNT] : rien n'est inventé.
+      </p>
+      <div className="atl-claude__choix">
+        <label>
+          <span>Format</span>
+          <select value={format} onChange={(e) => setFormat(e.target.value)} disabled={state?.busy}>
+            {IC_FORMATS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>Stage</span>
+          <select value={stade} onChange={(e) => setStade(e.target.value)} disabled={state?.busy}>
+            {IC_STADES.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <textarea rows={2} value={consigne} onChange={(e) => setConsigne(e.target.value)} placeholder="Consigne en plus (facultatif) : ex. ton chaleureux, insister sur la garantie…" disabled={state?.busy} />
+      <details className="atl-claude__sections">
+        <summary>
+          {chosen.length} / {rows.length} sections cochées · {total} textes
+        </summary>
+        <ul>
+          {rows.map((r) => (
+            <li key={r.item.props.id}>
+              <label>
+                <input type="checkbox" checked={!off.has(r.item.props.id)} onChange={() => toggle(r.item.props.id)} disabled={state?.busy} />
+                {r.i + 1}. {r.label} <small>({r.texts.length})</small>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <button type="button" className="atl-aibox__go" disabled={state?.busy || !total} onClick={run}>
+        {state?.busy ? "Claude écrit…" : `Écrire ${total} textes avec Claude`}
+      </button>
+      {state?.busy && <p className="atl-aidlg__step">{state.step}</p>}
+      {state?.error && <p className="atl-topbar__error">{state.error}</p>}
+      {d && (
+        <div className="atl-claude__bilan">
+          <p className="atl-topbar__ok">
+            {d.items.length} textes écrits ({d.skill}, {d.stade}){d.manquants ? ` · ${d.manquants} sans proposition` : ""}. Vérifie les propositions ci-dessous, puis applique celles que tu gardes.
+          </p>
+          <p className="atl-claude__cout">
+            Durée {d.cout?.duree_s ?? "?"} s · {d.cout?.usd ?? "?"} $ au prix catalogue (pris sur ton forfait) · {d.cout?.modele}
+          </p>
+          {[
+            ["Trous à remplir", d.aRemplir],
+            ["Affirmations qui demandent une preuve", d.aProuver],
+            ["Ce que Claude a supposé", d.hypotheses],
+          ].map(([t, l]) =>
+            l?.length ? (
+              <details key={t}>
+                <summary>
+                  {t} ({l.length})
+                </summary>
+                <ul>
+                  {l.map((x, i) => (
+                    <li key={i}>{String(x)}</li>
+                  ))}
+                </ul>
+              </details>
+            ) : null,
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Titres par Claude (skill headline-writer) pour UN texte choisi, et la banque
+// de titres Impact Conversion (gratuite : lecture du fichier du skill).
+let banqueCache = null;
+function ClaudeTitres({ texte, root, busy, onPick }) {
+  const [state, setState] = useState(null);
+  const [banque, setBanque] = useState(null);
+  const [filtre, setFiltre] = useState("hero:Problem-aware");
+  async function proposer() {
+    setState({ busy: true });
+    try {
+      const res = await fetch("/api/ia/claude-titres", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ page: pageName, projet: root.projet ?? "", typeDePage: root.pageType ?? "", langue: langueClaude(root), texte: plain(texte.text), role: texte.role ?? "", contexte: { brand: root.marque ?? "", product: root.produit ?? "", product_notes: String(root.infos ?? "").slice(0, 4000) } }),
+      });
+      const body = await iaJson(res);
+      setState({ options: body.options ?? [], cout: body.cout });
+    } catch (e) {
+      setState({ error: e.message });
+    }
+  }
+  async function ouvrirBanque() {
+    if (banque) return setBanque(null);
+    try {
+      banqueCache ??= await fetch("/api/ia/claude-banque", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(iaJson);
+      setBanque(banqueCache);
+    } catch (e) {
+      setState({ error: e.message });
+    }
+  }
+  const lignes = banque ? [...banque.titres, ...banque.formules] : [];
+  const groupes = [...new Set(lignes.map((l) => `${l.type}:${l.stage_or_section}`))];
+  const vus = new Set();
+  const montrees = lignes.filter((l) => `${l.type}:${l.stage_or_section}` === filtre && !vus.has(l.formula) && vus.add(l.formula));
+  const off = busy || state?.busy;
+  return (
+    <div className="atl-ctitres">
+      <div className="atl-ctitres__bar">
+        <button type="button" onClick={proposer} disabled={off}>
+          {state?.busy ? "Claude cherche des titres (≈ 1 min)…" : `💡 5 titres par Claude pour « ${plain(texte.text).slice(0, 40)}${plain(texte.text).length > 40 ? "…" : ""} »`}
+        </button>
+        <button type="button" onClick={ouvrirBanque} disabled={off}>
+          📚 {banque ? "Fermer la banque" : "Banque de titres"}
+        </button>
+      </div>
+      {state?.error && <p className="atl-topbar__error">{state.error}</p>}
+      {state?.options && (
+        <ul className="atl-ctitres__opts">
+          {state.options.map((o, i) => (
+            <li key={i}>
+              <button type="button" onClick={() => onPick(o.text)} title="Mettre ce titre dans la page">
+                <b>{o.text}</b>
+                {o.subhead && <span>{o.subhead}</span>}
+                <small>
+                  {o.score != null ? `Score ${o.score} · ` : ""}
+                  {o.why}
+                </small>
+              </button>
+            </li>
+          ))}
+          {state.cout && <li className="atl-claude__cout">{state.cout.usd} $ au prix catalogue (pris sur ton forfait)</li>}
+        </ul>
+      )}
+      {banque && (
+        <div className="atl-ctitres__banque">
+          <select value={filtre} onChange={(e) => setFiltre(e.target.value)}>
+            {groupes.map((g) => (
+              <option key={g} value={g}>
+                {g.replace(":", " · ")}
+              </option>
+            ))}
+          </select>
+          <ul>
+            {montrees.map((l, i) => (
+              <li key={i}>
+                <b>{l.formula}</b>
+                <span>
+                  {l.example_from_pack} <small>({l.angle}{l.template ? ` · IC ${l.template}` : ""})</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
