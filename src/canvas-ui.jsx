@@ -951,7 +951,7 @@ function CanvasBoard({ onClose, X }) {
       )}
 
       {selVid && api && !picking && !mirror && (
-        <div className="atl-cv__bar is-video" style={{ left: Math.min(Math.max(selVid.left, Math.min(570, window.innerWidth / 2)), window.innerWidth - Math.min(570, window.innerWidth / 2)), top: Math.max(70, selVid.top - 50) }}>
+        <div className="atl-cv__bar is-video" style={{ left: Math.min(Math.max(selVid.left, Math.min(650, window.innerWidth / 2)), window.innerWidth - Math.min(650, window.innerWidth / 2)), top: Math.max(70, selVid.top - 50) }}>
           <span className="atl-cv__grp">Adapter</span>
           <button type="button" className="is-main" onClick={() => setMirror({ url: selVid.url, poster: selVid.poster })}>
             Mirror : adapter à mon produit
