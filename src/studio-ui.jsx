@@ -223,7 +223,9 @@ function StudioDialog({ onClose }) {
   const [claudeImg] = useState(() => {
     try {
       const x = JSON.parse(localStorage.getItem(`atl-claude-images-${pageName}`) ?? "null");
-      return x && Date.now() - x.at < 7 * 864e5 ? x : null;
+      if (!x || typeof x !== "object" || !(Date.now() - Number(x.at) < 7 * 864e5)) return null;
+      const briefs = x.briefs && typeof x.briefs === "object" && !Array.isArray(x.briefs) ? Object.fromEntries(Object.entries(x.briefs).filter(([, v]) => typeof v === "string")) : {};
+      return { briefs, preuves: Array.isArray(x.preuves) ? x.preuves.filter((k) => typeof k === "string") : [] };
     } catch {
       return null;
     }

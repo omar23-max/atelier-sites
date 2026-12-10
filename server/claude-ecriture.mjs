@@ -7,7 +7,7 @@
 // reçoit des propositions que l'utilisateur coche avant d'appliquer.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { importsDir, mediasDir, projectsDir, NAME } from "./commun.mjs";
@@ -297,7 +297,27 @@ function fichierLocal(url) {
     return null;
   }
   const f = resolve(base, rel);
-  return f.startsWith(base + sep) && IMG_OK.has(extname(f).toLowerCase()) && existsSync(f) ? f : null;
+  return f.startsWith(base + sep) && IMG_OK.has(extname(f).toLowerCase()) && existsSync(f) ? { f, base } : null;
+}
+// Copie bornée : chemin réel (liens suivis) resté dans son dossier, 6 Mo au plus lus.
+const MAX_IMG = 6 * 1024 * 1024;
+async function copieImage(loc, dest) {
+  try {
+    const vrai = await realpath(loc.f);
+    if (!vrai.startsWith((await realpath(loc.base)) + sep)) return false;
+    const h = await open(vrai, "r");
+    try {
+      const buf = Buffer.alloc(MAX_IMG + 1);
+      const { bytesRead } = await h.read(buf, 0, MAX_IMG + 1, 0);
+      if (!bytesRead || bytesRead > MAX_IMG) return false;
+      await writeFile(dest, buf.subarray(0, bytesRead));
+      return true;
+    } finally {
+      await h.close();
+    }
+  } catch {
+    return false;
+  }
 }
 const GENRES = ["product", "lifestyle", "illustration", "proof"];
 export async function briefsImages({ page, projet, typeDePage, plan, images = [], modele }, signal) {
@@ -309,12 +329,9 @@ export async function briefsImages({ page, projet, typeDePage, plan, images = []
     try {
       const entrees = [];
       for (const [i, x] of liste0.entries()) {
-        const f = fichierLocal(x.source);
-        let fichier = null;
-        if (f && (await stat(f)).size < 6 * 1024 * 1024) {
-          fichier = `image-${i + 1}${extname(f).toLowerCase()}`;
-          await copyFile(f, join(dossier, fichier));
-        }
+        const loc = fichierLocal(x.source);
+        let fichier = loc ? `image-${i + 1}${extname(loc.f).toLowerCase()}` : null;
+        if (fichier && !(await copieImage(loc, join(dossier, fichier)))) fichier = null;
         entrees.push({ key: x.key.slice(0, 200), section_id: String(x.sectionId ?? "").slice(0, 80), section: String(x.section ?? "").slice(0, 120), slot: String(x.slot ?? "").slice(0, 80), nearby_texts: liste(x.textes).slice(0, 4).map((t) => t.replace(/<[^>]+>/g, "").slice(0, 200)), original_image_file: fichier });
       }
       const planPropre = plan && typeof plan === "object" && !Array.isArray(plan) && JSON.stringify(plan).length < 80_000 ? normaliserPlan(plan, [...new Set(entrees.map((e) => e.section_id))], "") : null;
