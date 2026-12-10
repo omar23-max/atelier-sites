@@ -72,8 +72,8 @@ export function MenuRecherche({ cur, agents, onPick }) {
         <B id="__projets" titre="Produits déjà envoyés dans un projet">Passés en projet</B>
       </div>
       <div className="rpm-groupe">
-        <p className="rpm-groupe__titre">ANALYSER</p>
-        {omar.length > 0 && <p className="rpm-sous">Agents WinningHunter (recherche payante)</p>}
+        <p className="rpm-groupe__titre">ANALYSER AVEC AGENTS IA</p>
+        {omar.length > 0 && <p className="rpm-sous">Agents WinningHunter (payant)</p>}
         {omar.map((a) => (
           <B key={a.slug} id={a.slug} titre={`${a.titre} : ${a.accroche ?? ""}`}>
             {court(a.titre)}
