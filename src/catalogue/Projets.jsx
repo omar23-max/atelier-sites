@@ -129,6 +129,11 @@ export function ProjectsView({ onOpen, onMessage }) {
               </article>
             );
           })}
+          <button type="button" className="cat-card cat-project cat-project--nouveau" onClick={() => setCreating(true)}>
+            <span aria-hidden="true">+</span>
+            <b>Nouveau projet</b>
+            <small>un produit ou une gamme</small>
+          </button>
         </div>
       )}
       {creating && (

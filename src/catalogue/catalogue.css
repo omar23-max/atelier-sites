@@ -6297,3 +6297,11 @@ html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases
 html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__sub button { padding-top: 3px; padding-bottom: 3px; font-size: 13.5px; }
 html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__title { margin-top: 12px; margin-bottom: 4px; }
 html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-nav__search { font-size: 13.5px; min-height: 34px; padding: 6px 10px; }
+/* Projets : grille sur toute la largeur quand le menu est masqué (2026-12-09) */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-layout.cat-layout--plein { grid-template-columns: minmax(0, 1fr); }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-main:has(.cat-project) .cat-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.cat-project--nouveau { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 180px; border: 1.5px dashed #cfc7ba !important; background: transparent !important; cursor: pointer; font: inherit; color: #5b5f55; }
+.cat-project--nouveau:hover { border-color: #a94c31 !important; background: #fdf8f5 !important; }
+.cat-project--nouveau span { font-size: 30px; line-height: 1; color: #a94c31; }
+.cat-project--nouveau b { font-size: 15px; color: #a94c31; }
+.cat-project--nouveau small { font-size: 13px; }
