@@ -10763,3 +10763,18 @@ html.atl-rp-open .atl-phone-pane { right: 200px; }
 .atl-claude__plan small { color: #77746d; }
 .atl-claude__plantitre { font-weight: 700; font-size: 13px; }
 .atl-claude__plansec li { margin-bottom: 4px; }
+
+/* Nouveau projet (2026-12-10) : 4 points de départ (dont « À partir d une fiche produit »). */
+.atl-starts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.atl-fiches { display: grid; gap: 8px; }
+.atl-fiches > input[type="search"] { width: 100%; padding: 8px 10px; border: 1px solid #d9d4cc; border-radius: 8px; font: inherit; }
+.atl-fiches__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 300px; overflow-y: auto; }
+.atl-fiche { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid #e3ded6; border-radius: 10px; cursor: pointer; background: #fff; }
+.atl-fiche.is-on { border: 2px solid #1d1b19; padding: 5px 9px; }
+.atl-fiche input { position: absolute; opacity: 0; pointer-events: none; }
+.atl-fiche__img { flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; background: #f3f0eb; display: grid; place-items: center; }
+.atl-fiche__img img { width: 100%; height: 100%; object-fit: cover; }
+.atl-fiche__txt { display: grid; min-width: 0; }
+.atl-fiche__txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atl-fiche__txt small { color: #6f6a63; }
+.atl-fiches__prep { display: flex; gap: 8px; align-items: flex-start; }

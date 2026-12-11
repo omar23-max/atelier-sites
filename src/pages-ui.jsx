@@ -707,6 +707,7 @@ function TemplateGrid({ templates, value, onChange }) {
 const STARTS = [
   { id: "site", label: "À partir d'un site", hint: "URL ou captures d'écran : le site est reproduit page par page" },
   { id: "template", label: "À partir d'un template", hint: "un template du catalogue, choisi par sa miniature" },
+  { id: "fiche", label: "À partir d'une fiche produit", hint: "une fiche de la Recherche produits : elle part dans les Fondations" },
   { id: "plus-tard", label: "Je créerai les pages plus tard", hint: "le projet seul, vide pour l'instant" },
 ];
 
@@ -715,10 +716,22 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
   const [produit, setProduit] = useState("");
   const [description, setDescription] = useState("");
   const [start, setStart] = useState("site");
+  // « À partir d'une fiche produit » (2026-12-10) : même envoi que « Envoyer vers un projet ».
+  const [fiches, setFiches] = useState(null);
+  const [fiche, setFiche] = useState("");
+  const [ficheQ, setFicheQ] = useState("");
+  const [preparer, setPreparer] = useState(false);
+  useEffect(() => {
+    if (start !== "fiche" || fiches) return;
+    fetch("/api/candidats")
+      .then((r) => r.json())
+      .then((d) => setFiches((d.sauvegardes ?? []).filter((x) => !x.projet)))
+      .catch(() => setFiches([]));
+  }, [start, fiches]);
   const [site, setSite] = useState({ on: true, mode: "url", url: "", template: "", images: [] });
   const chooseStart = (s) => {
     setStart(s);
-    if (s === "plus-tard") setSite({ ...site, on: false });
+    if (s === "plus-tard" || s === "fiche") setSite({ ...site, on: false });
     else setSite({ ...site, on: true, mode: s === "template" ? "template" : site.mode === "template" ? "url" : site.mode });
   };
   const [extras, setExtras] = useState(EXTRA_PAGES.map((pageType) => ({ pageType, checked: false, mode: "vide", template: "", url: "", images: [] })));
@@ -728,7 +741,8 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
 
   const setExtra = (i, patch) => setExtras(extras.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const tplById = Object.fromEntries(templates.map((t) => [t.id, t]));
-  const chosen = start === "plus-tard" ? [] : extras.filter((x) => x.checked && !(site.on && SITE_PAGES.includes(x.pageType)));
+  // « Pages en plus » retiré du formulaire (2026-12-10) : les pages s'ajoutent depuis le projet.
+  const chosen = [];
   const siteTemplate = site.on && site.mode === "template" ? tplById[site.template] : null;
   const count = chosen.length + (siteTemplate ? (siteTemplate.pages ?? [siteTemplate.page]).length : 0);
 
@@ -736,6 +750,25 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
     setError(null);
     if (!nom.trim() || !NAME.test(id)) return setError("Donne un nom au projet.");
     if (projects.some((p) => p.id === id)) return setError(`Le projet « ${nom} » existe déjà.`);
+    if (start === "fiche") {
+      if (!fiche) return setError("Choisis la fiche produit.");
+      setBusy(true);
+      const r = await fetch("/api/candidats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "lancerSauve", sid: fiche, nouveau: nom.trim(), preparer }),
+      })
+        .then((x) => x.json())
+        .catch(() => ({ error: "Échec de la création." }));
+      if (r.error) {
+        setBusy(false);
+        return setError(r.error);
+      }
+      if (r.preparation?.error) window.alert(`Le projet est créé avec la fiche, mais la préparation par l'IA n'a pas démarré : ${r.preparation.error}`);
+      if (onCreated) onCreated(r.projet, { created: [], imports: 0 });
+      else location.href = `/catalogue.html#projet-${r.projet}`;
+      return;
+    }
     if (site.on && site.mode === "url" && !isUrl(site.url)) return setError("Indique l'URL du site à reproduire (https://…).");
     if (site.on && site.mode === "captures" && !site.images.length) return setError("Ajoute les captures d'écran du site.");
     if (site.on && site.mode === "template" && !siteTemplate) return setError("Choisis le template du site.");
@@ -747,7 +780,7 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
     setBusy(true);
     try {
       const produitNom = produit.trim() || nom.trim();
-      await saveProject({ id, nom: nom.trim(), produit: produit.trim(), description: description.trim(), creeLe: new Date().toISOString() });
+      await saveProject({ id, nom: nom.trim(), produit: produit.trim(), description: "", creeLe: new Date().toISOString() });
       const known = [...pages];
       const created = [];
       let imports = 0;
@@ -847,14 +880,12 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
           <span>Nom du projet</span>
           <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="ex. Clearflow" autoFocus />
         </label>
-        <label>
-          <span>Produit ou gamme</span>
-          <input value={produit} onChange={(e) => setProduit(e.target.value)} placeholder="ex. Clearflow Cayenne Complex" />
-        </label>
-        <label style={{ gridColumn: "1 / -1" }}>
-          <span>Notes (facultatif) : marché, cible, offre…</span>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="ex. Canada / US, femmes 45+, pack 3+2" />
-        </label>
+        {start !== "fiche" && (
+          <label>
+            <span>Produit ou gamme</span>
+            <input value={produit} onChange={(e) => setProduit(e.target.value)} placeholder="ex. Clearflow Cayenne Complex" />
+          </label>
+        )}
       </fieldset>
 
       <fieldset>
@@ -888,6 +919,53 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
           </div>
         )}
         {start === "template" && <TemplateGrid templates={templates} value={site.template} onChange={(template) => setSite({ ...site, template })} />}
+        {start === "fiche" && (
+          <div className="atl-fiches">
+            <input
+              type="search"
+              value={ficheQ}
+              onChange={(e) => setFicheQ(e.target.value)}
+              placeholder="Chercher une fiche : produit, boutique…"
+              aria-label="Chercher une fiche produit"
+            />
+            {!fiches ? (
+              <p className="atl-newpage__hint">Chargement des fiches…</p>
+            ) : (
+              <ul className="atl-fiches__list" role="radiogroup">
+                {fiches
+                  .filter((x) => `${x.nom} ${x.boutique ?? ""}`.toLowerCase().includes(ficheQ.trim().toLowerCase()))
+                  .map((x) => (
+                    <li key={x.id}>
+                      <label className={`atl-fiche${fiche === x.id ? " is-on" : ""}`}>
+                        <input
+                          type="radio"
+                          name="atl-fiche"
+                          checked={fiche === x.id}
+                          onChange={() => {
+                            setFiche(x.id);
+                            if (!nom.trim() || fiches.some((y) => y.nom.replace(/[™®©]/g, "").slice(0, 80) === nom)) setNom(x.nom.replace(/[™®©]/g, "").slice(0, 80));
+                          }}
+                        />
+                        <span className="atl-fiche__img">{x.image ? <img src={x.image} alt="" loading="lazy" /> : "📦"}</span>
+                        <span className="atl-fiche__txt">
+                          <b>{x.nom}</b>
+                          <small>
+                            {[x.boutique, x.prix, x.dossier === "whitelabeler" ? "Whitelabeler à valider" : "Produits à lancer"].filter(Boolean).join(" · ")}
+                          </small>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                {fiches.length === 0 && <li className="atl-newpage__hint">Aucune fiche libre : toutes sont déjà dans un projet.</li>}
+              </ul>
+            )}
+            <label className="atl-fiches__prep">
+              <input type="checkbox" checked={preparer} onChange={(e) => setPreparer(e.target.checked)} /> Tout préparer par l'IA (≈ 2,45 $ au plus) :
+              produit, clients, offre, mécanisme, message, angles, brief
+            </label>
+            <p className="atl-newpage__hint">Toute la fiche part dans les Fondations du projet, comme avec « Envoyer vers un projet ».</p>
+          </div>
+        )}
         {start === "plus-tard" && (
           <p className="atl-newpage__hint">
             Le projet est créé vide. Ajoute ses pages quand tu veux, depuis sa fiche dans le catalogue (« Ajouter une page au projet ») ou
@@ -896,28 +974,6 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
         )}
       </fieldset>
 
-      {start !== "plus-tard" && (
-      <fieldset>
-        <legend>3. Pages en plus (facultatif)</legend>
-        <ul className="atl-starters">
-          {extras.map((x, i) => {
-            const type = pageTypeById[x.pageType];
-            const covered = site.on && SITE_PAGES.includes(x.pageType);
-            return (
-              <li key={x.pageType} className={x.checked && !covered ? "is-on" : covered ? "is-covered" : ""}>
-                <label>
-                  <input type="checkbox" disabled={covered} checked={x.checked && !covered} onChange={(e) => setExtra(i, { checked: e.target.checked })} />
-                  <b>{type.label}</b>
-                  <small>{covered ? "inclus dans le site" : type.achat ? "achat" : "pas d'achat"}</small>
-                </label>
-                {x.checked && !covered && <PageSourceFields value={x} onChange={(v) => setExtra(i, v)} templates={templates} />}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="atl-newpage__hint">Toutes ces pages sont rangées dans le projet. Tu pourras en ajouter d'autres plus tard (« + Nouvelle »).</p>
-      </fieldset>
-      )}
     </Modal>
   );
 }
