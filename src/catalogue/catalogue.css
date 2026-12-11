@@ -6434,3 +6434,13 @@ html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases
 .cat-pv .cat-pv__nav { flex: none; }
 .cat-pv .cat-pv__actions { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .cat-pv .cat-pv__actions::-webkit-scrollbar { display: none; }
+
+/* Bouton « Utiliser ce template » (2026-12-10) : un seul bouton fendu, sans bloc
+   noir dessous (le conteneur s étirait à 60 px) ; la flèche ▾ en orange plus foncé. */
+html.atl-skin .cat .cat-tpl .cat-tpl__use { flex: 0 0 auto; height: 40px; align-self: stretch; background: #a94c31; border-radius: 10px; overflow: hidden; }
+html.atl-skin .cat .cat-tpl .cat-tpl__use:hover { background: #a94c31; }
+html.atl-skin .cat .cat-tpl .cat-tpl__primary { height: 40px; }
+html.atl-skin .cat .cat-tpl .cat-tpl__primary:hover:not(:disabled) { background: #93412a !important; }
+html.atl-skin .cat .cat-tpl .cat-tpl__usemore { display: flex; }
+html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__trigger { height: 40px; width: 40px; border: 0; border-left: 1px solid rgba(255,255,255,.28); border-radius: 0; background: #8f3f28; color: #fff; }
+html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__trigger:hover { background: #7a3421; }

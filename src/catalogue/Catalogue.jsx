@@ -907,28 +907,7 @@ export default function Catalogue() {
             Projets <em>{counts.projets ?? "…"}</em>
           </button>
           <p className="cat-nav__title">PARCOURIR</p>
-          {/* Sections : sous-menu « Toutes les sections » puis chaque famille. */}
-          <NavGroup
-            label="Sections"
-            count={sections.length}
-            active={inSections}
-            open={openGroup === "sections"}
-            onToggle={() => toggleGroup("sections", "tout")}
-          >
-            <button type="button" className={view === "tout" ? "is-on" : ""} onClick={() => setView("tout")}>
-              Toutes les sections <em>{sections.length}</em>
-            </button>
-            {FAMILIES.map((f) => (
-              <button
-                type="button"
-                key={f.id}
-                className={`${view === f.id ? "is-on" : ""}${grouped[f.id]?.length ? "" : " is-empty"}`}
-                onClick={() => setView(f.id)}
-              >
-                {f.label} <em>{grouped[f.id]?.length ?? 0}</em>
-              </button>
-            ))}
-          </NavGroup>
+          {/* Ordre (2026-12-10) : Templates avant Sections. */}
           {/* Templates : sous-menu « Tous les templates » puis chaque type de page. */}
           <NavGroup
             label="Templates"
@@ -958,6 +937,28 @@ export default function Catalogue() {
                 </button>
               );
             })}
+          </NavGroup>
+          {/* Sections : sous-menu « Toutes les sections » puis chaque famille. */}
+          <NavGroup
+            label="Sections"
+            count={sections.length}
+            active={inSections}
+            open={openGroup === "sections"}
+            onToggle={() => toggleGroup("sections", "tout")}
+          >
+            <button type="button" className={view === "tout" ? "is-on" : ""} onClick={() => setView("tout")}>
+              Toutes les sections <em>{sections.length}</em>
+            </button>
+            {FAMILIES.map((f) => (
+              <button
+                type="button"
+                key={f.id}
+                className={`${view === f.id ? "is-on" : ""}${grouped[f.id]?.length ? "" : " is-empty"}`}
+                onClick={() => setView(f.id)}
+              >
+                {f.label} <em>{grouped[f.id]?.length ?? 0}</em>
+              </button>
+            ))}
           </NavGroup>
           <button type="button" className={view === "pages" ? "is-on" : ""} onClick={() => setView("pages")}>
             Pages <em>{counts.pages ?? "…"}</em>
