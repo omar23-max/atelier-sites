@@ -742,10 +742,12 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
               <section key={ty} className="cat-panel rp-famille">
                 <Telephone name={de(ty)[0]?.info.name} />
                 <h3>{pageTypeById[ty]?.label ?? ty}</h3>
-                <span className="rp-compte">{de(ty).length} page{de(ty).length > 1 ? "s" : ""}</span>
-                <button type="button" className="cat-btn" onClick={() => setOu({ niveau: "famille", type: ty })}>
-                  Ouvrir la famille
-                </button>
+                <div className="rp-famille__pied">
+                  <button type="button" className="cat-btn" onClick={() => setOu({ niveau: "famille", type: ty })}>
+                    Ouvrir la famille
+                  </button>
+                  <span className="rp-compte">{de(ty).length} page{de(ty).length > 1 ? "s" : ""}</span>
+                </div>
               </section>
             ))}
           </div>

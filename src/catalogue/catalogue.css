@@ -6344,3 +6344,7 @@ html.atl-skin .cat:has(.rp-shell) .rp-side { top: 51px; height: calc(100vh - 51p
   html.atl-skin .cat:has(.rp-shell) .rp-famille h3 { font-size: 18px; }
   html.atl-skin .cat:has(.rp-shell) .rp-famille .cat-btn { width: 100%; max-width: 100%; white-space: normal; padding: 8px 10px; font-size: 14px; text-align: center; justify-content: center; }
 }
+/* Carte de famille : bouton « Ouvrir la famille » et nombre de pages sur une ligne. */
+html.atl-skin .cat:has(.rp-shell) .rp-famille__pied { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille__pied .rp-compte { margin-left: 0; }
+@media (max-width: 700px) { html.atl-skin .cat:has(.rp-shell) .rp-famille__pied .cat-btn { width: auto; flex: 1 1 auto; } }
