@@ -36,6 +36,11 @@ async function attendre(base, cand, max = 25 * 60000) {
   return { statut: "erreur", erreur: "Délai dépassé (25 min)." };
 }
 
+// Validation automatique (2026-12-11) : personne n'est là pour répondre. Certains
+// agents Whitelabeler (Winning Hunter Assistant) demandent d'abord « ready ? » :
+// on leur dit de répondre tout de suite, sans question préalable.
+const SANS_QUESTION = "\n\n(Validation automatique : je ne suis pas là pour répondre, ne me pose aucune question préalable. J'ai le plan WinningHunter nécessaire, il est connecté et tu peux utiliser ses crédits de recherche. Fais l'analyse complète maintenant et termine par ton avis.)";
+
 export async function validationRoute(req, res, parts, { root, readBody, json, port }) {
   // GET /api/agents/validation → résumé de toutes les validations (repères des cartes,
   // notification « terminée ») : candidat, statut, faits / total / erreurs, nom, dossier.
@@ -91,7 +96,7 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
         await ecrire(root, cand, e);
         try {
           const base = `http://127.0.0.1:${port}/api/agents/${a.slug}/chat`;
-          const envoyer = () => fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: cand, message: a.message, marche: e.marche, web: true, wh: true }) });
+          const envoyer = () => fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: cand, message: a.message + SANS_QUESTION, marche: e.marche, web: true, wh: true }) });
           let r = await envoyer();
           if (r.status === 409) {
             await attendre(base, cand); // l'agent répondait déjà sur ce produit : on attend puis on envoie
