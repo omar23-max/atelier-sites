@@ -819,6 +819,15 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
   const noms = pages.map((p) => p.info.name);
   const angleDe = (name) => angles.find((a) => a.page === name);
   const sansPage = angles.filter((a) => a.choisi && (!a.page || !noms.includes(a.page)));
+  // Angles pas encore retenus (2026-12-10) : visibles sur demande, « Retenir » les
+  // coche comme dans « Angles & campagne » (ils passent alors dans la liste du dessus).
+  const nonRetenus = angles.filter((a) => !a.choisi && !(a.page && noms.includes(a.page)));
+  const [voirAutres, setVoirAutres] = useState(false);
+  const retenir = (a) =>
+    agir(`ret-${a.id}`, async () => {
+      await onSave({ angles: angles.map((x) => (x.id === a.id ? { ...x, choisi: true } : x)) }, true);
+      onMessage?.({ text: `Angle « ${a.titre} » retenu : tu peux maintenant créer sa page.` });
+    });
   const aRattacher = liste.filter((p) => p.info.name !== mere && !angleDe(p.info.name));
   const label = pageTypeById[type]?.label ?? type;
   async function agir(cle, f) {
@@ -972,6 +981,23 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
               </button>
             </div>
           ))}
+          {nonRetenus.length > 0 && (
+            <button type="button" className="cat-link rp-autres-angles" onClick={() => setVoirAutres((v) => !v)} aria-expanded={voirAutres}>
+              {voirAutres ? "Masquer les angles non retenus" : `Voir les ${nonRetenus.length} autres angle${nonRetenus.length > 1 ? "s" : ""} (non retenus)`}
+            </button>
+          )}
+          {voirAutres &&
+            nonRetenus.map((a) => (
+              <div key={a.id} className="rp-ligne is-non-retenu">
+                <div>
+                  <b>{a.titre}</b>
+                  <span>{[a.avatar, a.douleur].filter(Boolean).join(" · ").slice(0, 160) || "Pas encore retenu"}</span>
+                </div>
+                <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null} onClick={() => retenir(a)}>
+                  {busy === `ret-${a.id}` ? "…" : "Retenir"}
+                </button>
+              </div>
+            ))}
           {aRattacher.length > 0 && (
             <>
               <h3 className="rp-carte__sous">
