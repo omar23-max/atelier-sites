@@ -548,7 +548,13 @@ export default function Catalogue() {
   useEffect(() => {
     const onHash = () => setView(location.hash.slice(1) || "tout");
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    // Bouton « retour » du navigateur (2026-12-10) : quand l adresse a aussi changé
+    // de paramètres (étape du projet), Chrome n envoie que « popstate ».
+    window.addEventListener("popstate", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("popstate", onHash);
+    };
   }, []);
   useEffect(() => {
     location.hash = view;
