@@ -6444,3 +6444,9 @@ html.atl-skin .cat .cat-tpl .cat-tpl__primary:hover:not(:disabled) { background:
 html.atl-skin .cat .cat-tpl .cat-tpl__usemore { display: flex; }
 html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__trigger { height: 40px; width: 40px; border: 0; border-left: 1px solid rgba(255,255,255,.28); border-radius: 0; background: #8f3f28; color: #fff; }
 html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__trigger:hover { background: #7a3421; }
+/* Le menu ▾ s ouvre hors du bouton : pas de coupe ; arrondis portés par chaque moitié. */
+html.atl-skin .cat .cat-tpl .cat-tpl__use { overflow: visible; }
+html.atl-skin .cat .cat-tpl .cat-tpl__use .cat-tpl__primary { border-radius: 10px; }
+html.atl-skin .cat .cat-tpl .cat-tpl__use.has-more .cat-tpl__primary { border-radius: 10px 0 0 10px; }
+html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__trigger { border-radius: 0 10px 10px 0; }
+html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__list { z-index: 30; }
