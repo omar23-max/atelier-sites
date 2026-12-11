@@ -6461,3 +6461,9 @@ html.atl-skin .cat--agents a.psf-btn.is-plein[href][target]:hover { background: 
 /* Sources dans la grille des détails de la recherche (2026-12-11) */
 .psf-tableau__sources ul { margin: 0; padding-left: 18px; }
 .psf-tableau__sources li { margin: 2px 0; }
+
+/* Produits cités par les agents : 4 par ligne (2026-12-11), moins sur écran étroit */
+.psf-variantes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1400px) { .psf-variantes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1050px) { .psf-variantes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .psf-variantes { grid-template-columns: 1fr; } }
