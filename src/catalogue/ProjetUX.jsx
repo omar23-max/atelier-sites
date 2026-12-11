@@ -893,7 +893,8 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
         </div>
         {/* « Sans angle » répétait le titre « Page sans angle rattaché » : badge seulement pour une page mère ou d'angle. */}
         {(n === mere || a) && <span className={`cat-badge rp-etat ${n === mere ? "is-prérempli" : "is-accepté"}`}>{n === mere ? (parAngle ? "Page mère" : "Page unique · tous les angles") : "Page d'angle"}</span>}
-        <h3>{a?.titre ?? (n === mere ? "Mère" : roleDe(p.info, project))}</h3>
+        {/* Page mère sans angle : le badge « Page mère » suffit (le titre « Mère » le répétait). */}
+        {(a?.titre || n !== mere) && <h3>{a?.titre ?? roleDe(p.info, project)}</h3>}
         <span className="rp-compte">{n}</span>
       </section>
     );
