@@ -6337,3 +6337,10 @@ html.atl-skin .cat:has(.rp-shell) .rp-side { top: 51px; height: calc(100vh - 51p
   html.atl-skin .cat:has(.rp-shell) .rp-bande { flex-wrap: wrap; padding: 4px 12px; }
   html.atl-skin .cat:has(.rp-shell) .rp-bande__outils { margin-left: 0; flex-wrap: wrap; }
 }
+/* Familles de pages sur petit écran : 2 colonnes, bouton « Ouvrir la famille »
+   qui tient dans sa carte (il débordait sur la voisine). */
+@media (max-width: 700px) {
+  html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  html.atl-skin .cat:has(.rp-shell) .rp-famille h3 { font-size: 18px; }
+  html.atl-skin .cat:has(.rp-shell) .rp-famille .cat-btn { width: 100%; max-width: 100%; white-space: normal; padding: 8px 10px; font-size: 14px; text-align: center; justify-content: center; }
+}
