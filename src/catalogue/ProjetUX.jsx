@@ -832,17 +832,16 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
     const n = p.info.name;
     const a = angleDe(n);
     return (
-      <section key={n} className={`cat-panel rp-famille${n === mere ? " is-mere" : ""}`}>
+      <section key={n} className={`cat-panel rp-famille rp-pagecarte${n === mere ? " is-mere" : ""}`}>
         <Telephone name={n} />
-        <span className={`cat-badge rp-etat ${n === mere ? "is-prérempli" : a ? "is-accepté" : "is-rejeté"}`}>{n === mere ? (parAngle ? "Page mère" : "Page unique · tous les angles") : a ? "Page d'angle" : "Sans angle"}</span>
+        <div className="rp-pagecarte__infos">
+        {/* « Sans angle » répétait le titre « Page sans angle rattaché » : badge seulement pour une page mère ou d'angle. */}
+        {(n === mere || a) && <span className={`cat-badge rp-etat ${n === mere ? "is-prérempli" : "is-accepté"}`}>{n === mere ? (parAngle ? "Page mère" : "Page unique · tous les angles") : "Page d'angle"}</span>}
         <h3>{a?.titre ?? (n === mere ? "Mère" : roleDe(p.info, project))}</h3>
         <span className="rp-compte">{n}</span>
         <span className="rp-famille__btns">
           <button type="button" className="cat-btn" onClick={() => onOpen(n)}>
             Ouvrir le contenu
-          </button>
-          <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null} onClick={() => dupliquer(p)}>
-            {busy === `dup-${n}` ? "Copie…" : "Dupliquer"}
           </button>
           <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}`}>
             Éditeur ↗
@@ -850,12 +849,16 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
           <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}&remplir=claude`} title="Ouvre la page dans l'éditeur avec « Écrire avec Claude » déjà ouvert">
             ✍️ Écrire avec Claude
           </a>
+          <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null} onClick={() => dupliquer(p)}>
+            {busy === `dup-${n}` ? "Copie…" : "Dupliquer"}
+          </button>
         </span>
         {parAngle && n !== mere && (
           <button type="button" className="cat-link" disabled={busy != null} onClick={() => definirMere(n)}>
             Définir comme page mère
           </button>
         )}
+        </div>
       </section>
     );
   };

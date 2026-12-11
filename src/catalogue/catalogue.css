@@ -6358,3 +6358,17 @@ html.atl-skin .cat:has(.rp-shell) .rp-famille:has(.rp-famille__btns) > .cat-link
 @media (max-width: 700px) { html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-famille__btns .cat-btn { white-space: normal; } }
 /* Vue des familles : le nom de la famille au-dessus du téléphone. */
 html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne .rp-famille:has(.rp-famille__pied) > h3 { order: -1; margin: 0 0 2px; }
+
+/* Carte d une page : téléphone à gauche, titre et actions à droite (2026-12-10). */
+html.atl-skin .cat:has(.rp-shell) .rp-familles:has(.rp-pagecarte) { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); }
+html.atl-skin .cat:has(.rp-shell) .rp-famille.rp-pagecarte { flex-direction: row; align-items: center; justify-content: flex-start; gap: 22px; text-align: left; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille.rp-pagecarte .rp-tel { flex: none; width: 190px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagecarte__infos { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; flex: 1 1 auto; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagecarte__infos .rp-compte { max-width: 100%; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-pagecarte__infos .rp-famille__btns { grid-template-columns: 1fr; max-width: 230px; margin-top: 4px; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-pagecarte__infos .rp-famille__btns .cat-btn { padding: 7px 10px; justify-content: flex-start; text-align: left; }
+@media (max-width: 700px) {
+  html.atl-skin .cat:has(.rp-shell) .rp-familles:has(.rp-pagecarte) { grid-template-columns: 1fr; }
+  html.atl-skin .cat:has(.rp-shell) .rp-famille.rp-pagecarte { gap: 14px; }
+  html.atl-skin .cat:has(.rp-shell) .rp-famille.rp-pagecarte .rp-tel { width: 130px; }
+}
