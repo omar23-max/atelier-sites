@@ -6466,3 +6466,7 @@ html.atl-skin .cat--agents a.psf-btn.is-plein[href][target]:hover { background: 
 .psf-variantes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1000px) { .psf-variantes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .psf-variantes { grid-template-columns: 1fr; } }
+
+/* Fiche produit : titres de bloc centrés, en gras, soulignés (2026-12-11) */
+html .psf-carte > h3, html .psf-avis > h3, html .sp-entete > div:first-child > h3 { justify-content: center; text-align: center; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+html .psf-carte > h3 small, html .psf-avis > h3 small, html .psf-carte > h3 button { text-decoration: none; display: inline-block; }
