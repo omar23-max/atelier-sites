@@ -502,8 +502,29 @@ function textesDe(data) {
   }
   return out;
 }
-const roleDe = (info, project) => {
+// Variantes (2026-12-10) : même numéro sur les cartes, le menu de gauche et le
+// titre de la page ouverte. La page « mère » d'une famille est la Variante 1 ;
+// un profil « Variante N » garde son numéro ; les autres prennent les suivants.
+export function numerosVariantes(pages, project, type) {
+  const liste = pages.filter((p) => p.info.pageType === type);
+  const mere = pageMenuGroups(pages.map((p) => p.info), project).find((g) => g.id === type)?.items.find((i) => i.mere)?.name ?? null;
+  const ordre = [...liste].sort((x, y) => (x.info.name === mere ? -1 : y.info.name === mere ? 1 : 0));
+  const numeros = new Map();
+  for (const x of ordre) {
+    const m = /^Variante (\d+)$/.exec(x.info.profil ?? "");
+    if (m) numeros.set(x.info.name, Number(m[1]));
+  }
+  let suivant = 1;
+  for (const x of ordre) {
+    if (numeros.has(x.info.name)) continue;
+    while ([...numeros.values()].includes(suivant)) suivant++;
+    numeros.set(x.info.name, suivant);
+  }
+  return numeros;
+}
+const roleDe = (info, project, pages = null) => {
   const a = (project.angles ?? []).find((x) => x.page === info.name);
+  if (pages && !declineParAngle(info.pageType)) return `Variante ${numerosVariantes(pages, project, info.pageType).get(info.name) ?? 1}${a ? ` · ${a.titre}` : ""}`;
   if (a?.mere) return `Mère · ${a.titre}`;
   if (a) return `Angle · ${a.titre}`;
   if (info.profil && info.profil !== "Tous les angles") return info.profil;
@@ -544,7 +565,7 @@ function ArbrePages({ project, pages, actif, onOpen, onRetour }) {
         return (
           <section key={ty} className="rp-arbre__famille">
             <h4>{pageTypeById[ty]?.label ?? ty}</h4>
-            {mere && item(mere, parAngle ? "Page mère" : "Variante 1", parAngle ? "Base commune des pages de ce type" : null)}
+            {mere && item(mere, parAngle ? "Page mère" : roleDe(pages.find((p) => p.info.name === mere)?.info ?? { name: mere, pageType: ty }, project, pages), parAngle ? "Base commune des pages de ce type" : null)}
             {parAngle && !mere && <p className="rp-arbre__vide">Pas encore de page mère</p>}
             {avecPage.length > 0 && (
               <div className="rp-arbre__angles">
@@ -561,7 +582,7 @@ function ArbrePages({ project, pages, actif, onOpen, onRetour }) {
             {autres.length > 0 && (
               <div className="rp-arbre__angles">
                 {(mere || avecPage.length > 0) && <p className="rp-arbre__sous">Autres pages</p>}
-                {autres.map((p) => item(p.info.name, roleDe(p.info, project), null))}
+                {autres.map((p) => item(p.info.name, roleDe(p.info, project, pages), null))}
               </div>
             )}
           </section>
@@ -644,7 +665,7 @@ function PageContenu({ project, page, pages, onOpen, onChanged, onSale = null, o
       </div>
       <div className="rp-pagevue__textes">
         <p className="rp-crumb">Contenu de cette page</p>
-        <h2>{roleDe(info, project)}</h2>
+        <h2>{roleDe(info, project, pages)}</h2>
         <div className="rp-pagevue__actions">
           <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}`}>
             Ouvrir dans l'éditeur « Page » ↗
@@ -848,18 +869,7 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
   };
   // Variantes (2026-12-10) : hors types par angle (landing, offre, advertorial),
   // pas de page mère : chaque page est « Variante N », la première étant la 1.
-  const ordre = [...liste].sort((x, y) => (x.info.name === mere ? -1 : y.info.name === mere ? 1 : 0));
-  const numeros = new Map();
-  for (const x of ordre) {
-    const m = /^Variante (\d+)$/.exec(x.info.profil ?? "");
-    if (m) numeros.set(x.info.name, Number(m[1]));
-  }
-  let suivant = 1;
-  for (const x of ordre) {
-    if (numeros.has(x.info.name)) continue;
-    while ([...numeros.values()].includes(suivant)) suivant++;
-    numeros.set(x.info.name, suivant);
-  }
+  const numeros = numerosVariantes(pages, project, type);
   const varianteDe = (name) => `Variante ${numeros.get(name) ?? 1}`;
   const dupliquer = (p) =>
     agir(`dup-${p.info.name}`, async () => {
