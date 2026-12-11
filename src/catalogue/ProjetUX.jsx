@@ -936,7 +936,7 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
         {pageTypeById[type]?.hint}{" "}
         {parAngle
           ? "La page mère porte la structure commune ; la page de chaque angle en est une copie, adaptée à cet angle."
-          : "Ce type de page ne se décline pas par angle : une seule page sert tous les angles."}
+          : "Pas de page mère ici : chaque page est une variante (Variante 1, 2…). « Dupliquer » dans le menu ☰ crée la suivante."}
       </p>
       {ajoutOuvert && ajout && <div className="rp-ajout">{ajout}</div>}
       {parAngle && !mere && liste.length > 0 && (
