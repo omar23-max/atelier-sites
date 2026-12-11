@@ -717,7 +717,9 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
   const [description, setDescription] = useState("");
   const [start, setStart] = useState("site");
   // « À partir d'une fiche produit » (2026-12-10) : même envoi que « Envoyer vers un projet ».
+  // Dossier d'abord (2026-12-10) : grille, Produits à lancer, Whitelabeler à valider.
   const [fiches, setFiches] = useState(null);
+  const [dossier, setDossier] = useState("");
   const [fiche, setFiche] = useState("");
   const [ficheQ, setFicheQ] = useState("");
   const [preparer, setPreparer] = useState(false);
@@ -725,8 +727,20 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
     if (start !== "fiche" || fiches) return;
     fetch("/api/candidats")
       .then((r) => r.json())
-      .then((d) => setFiches((d.sauvegardes ?? []).filter((x) => !x.projet)))
-      .catch(() => setFiches([]));
+      .then((d) => {
+        const sv = d.sauvegardes ?? [];
+        const libres = sv.filter((x) => !x.projet);
+        const lancer = libres.filter((x) => x.dossier !== "whitelabeler");
+        const dejaLancer = new Set(lancer.map((x) => x.source?.candidat).filter(Boolean));
+        const enProjet = new Set(sv.filter((x) => x.projet).map((x) => x.source?.candidat).filter(Boolean));
+        const fiche = (x, ref) => ({ ...x, key: ref ? `g:${x.id}` : x.id, ref });
+        setFiches({
+          grille: (d.candidats ?? []).filter((x) => !x.lance && !enProjet.has(x.id)).map((x) => fiche(x, x)),
+          lancer: lancer.map((x) => fiche(x)),
+          whitelabeler: libres.filter((x) => x.dossier === "whitelabeler" && !dejaLancer.has(x.source?.candidat)).map((x) => fiche(x)),
+        });
+      })
+      .catch(() => setFiches({ grille: [], lancer: [], whitelabeler: [] }));
   }, [start, fiches]);
   const [site, setSite] = useState({ on: true, mode: "url", url: "", template: "", images: [] });
   const chooseStart = (s) => {
@@ -753,13 +767,29 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
     if (start === "fiche") {
       if (!fiche) return setError("Choisis la fiche produit.");
       setBusy(true);
-      const r = await fetch("/api/candidats", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "lancerSauve", sid: fiche, nouveau: nom.trim(), preparer }),
-      })
-        .then((x) => x.json())
-        .catch(() => ({ error: "Échec de la création." }));
+      const postC = (body) =>
+        fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+          .then((x) => x.json())
+          .catch(() => ({ error: "Échec de la création." }));
+      let sid = fiche;
+      const g = fiche.startsWith("g:") ? fiches.grille.find((x) => x.key === fiche)?.ref : null;
+      if (g) {
+        const exist = await fetch("/api/candidats").then((x) => x.json()).catch(() => ({}));
+        const deja = (exist.sauvegardes ?? []).find((x) => x.source?.candidat === g.id && !x.projet);
+        const sv = deja
+          ? { id: deja.id }
+          : await postC({
+              action: "sauver",
+              produit: { nom: g.nom, image: g.image, lien: g.lien, prix: g.prix, verdict: g.verdict, mesures: g.mesures, notes: g.notes },
+              source: { type: "grille", candidat: g.id, agent: "Nouveau projet" },
+            });
+        if (sv.error || !sv.id) {
+          setBusy(false);
+          return setError(sv.error || "Impossible de reprendre ce produit de la grille.");
+        }
+        sid = sv.id;
+      }
+      const r = await postC({ action: "lancerSauve", sid, nouveau: nom.trim(), preparer });
       if (r.error) {
         setBusy(false);
         return setError(r.error);
@@ -921,6 +951,28 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
         {start === "template" && <TemplateGrid templates={templates} value={site.template} onChange={(template) => setSite({ ...site, template })} />}
         {start === "fiche" && (
           <div className="atl-fiches">
+            <div className="atl-fiches__dossiers" role="radiogroup" aria-label="Dossier">
+              {[
+                ["grille", "Grille des produits"],
+                ["lancer", "Produits à lancer"],
+                ["whitelabeler", "Whitelabeler à valider"],
+              ].map(([k, l]) => (
+                <button
+                  type="button"
+                  key={k}
+                  role="radio"
+                  aria-checked={dossier === k}
+                  className={`atl-fiches__dossier${dossier === k ? " is-on" : ""}`}
+                  onClick={() => (setDossier(k), setFiche(""), setFicheQ(""))}
+                >
+                  📁 {l} <em>{fiches ? fiches[k].length : "…"}</em>
+                </button>
+              ))}
+            </div>
+            {!dossier ? (
+              <p className="atl-newpage__hint">Choisis d'abord le dossier, puis la fiche produit.</p>
+            ) : (
+            <>
             <input
               type="search"
               value={ficheQ}
@@ -932,32 +984,34 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
               <p className="atl-newpage__hint">Chargement des fiches…</p>
             ) : (
               <ul className="atl-fiches__list" role="radiogroup">
-                {fiches
+                {fiches[dossier]
                   .filter((x) => `${x.nom} ${x.boutique ?? ""}`.toLowerCase().includes(ficheQ.trim().toLowerCase()))
                   .map((x) => (
-                    <li key={x.id}>
-                      <label className={`atl-fiche${fiche === x.id ? " is-on" : ""}`}>
+                    <li key={x.key}>
+                      <label className={`atl-fiche${fiche === x.key ? " is-on" : ""}`}>
                         <input
                           type="radio"
                           name="atl-fiche"
-                          checked={fiche === x.id}
+                          checked={fiche === x.key}
                           onChange={() => {
-                            setFiche(x.id);
-                            if (!nom.trim() || fiches.some((y) => y.nom.replace(/[™®©]/g, "").slice(0, 80) === nom)) setNom(x.nom.replace(/[™®©]/g, "").slice(0, 80));
+                            setFiche(x.key);
+                            if (!nom.trim() || fiches[dossier].some((y) => y.nom.replace(/[™®©]/g, "").slice(0, 80) === nom)) setNom(x.nom.replace(/[™®©]/g, "").slice(0, 80));
                           }}
                         />
                         <span className="atl-fiche__img">{x.image ? <img src={x.image} alt="" loading="lazy" /> : "📦"}</span>
                         <span className="atl-fiche__txt">
                           <b>{x.nom}</b>
                           <small>
-                            {[x.boutique, x.prix, x.dossier === "whitelabeler" ? "Whitelabeler à valider" : "Produits à lancer"].filter(Boolean).join(" · ")}
+                            {[x.boutique, x.prix, x.verdict].filter(Boolean).join(" · ")}
                           </small>
                         </span>
                       </label>
                     </li>
                   ))}
-                {fiches.length === 0 && <li className="atl-newpage__hint">Aucune fiche libre : toutes sont déjà dans un projet.</li>}
+                {fiches[dossier].length === 0 && <li className="atl-newpage__hint">Aucune fiche libre dans ce dossier.</li>}
               </ul>
+            )}
+            </>
             )}
             <label className="atl-fiches__prep">
               <input type="checkbox" checked={preparer} onChange={(e) => setPreparer(e.target.checked)} /> Tout préparer par l'IA (≈ 2,45 $ au plus) :
