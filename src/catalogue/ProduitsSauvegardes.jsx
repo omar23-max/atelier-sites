@@ -961,41 +961,6 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </div>
           )}
 
-          {x.teemdrop && (
-            <section className="psf-carte psf-teem">
-              <div className="psf-teem__tete">
-                <span className="psf-teem__logo">T</span>
-                <span className="psf-surtitre">Fournisseur · Teemdrop</span>
-              </div>
-              {teem?.nom && <p className="psf-teem__nom">{teem.nom}</p>}
-              <div className="psf-teem__ligne">
-                {teem ? (
-                  <div className="psf-teem__chiffres">
-                    <span>
-                      <b>{teem.unite} $</b>
-                      <small>l'unité</small>
-                    </span>
-                    <span>
-                      <b>{teem.livre} $</b>
-                      <small>livré aux États-Unis</small>
-                    </span>
-                    {teem.marge && (
-                      <span className="is-marge">
-                        <b>{teem.marge} %</b>
-                        <small>de marge au prix de vente</small>
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <p>{x.teemdropInfo || "Produit disponible sur Teemdrop."}</p>
-                )}
-                <a className="psf-btn is-plein" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
-                  Ouvrir sur Teemdrop ↗
-                </a>
-              </div>
-            </section>
-          )}
-
           {autres.length > 0 && (
             <section className="psf-carte">
               <h3>{cartes.length ? "Autres chiffres" : "Chiffres relevés"}</h3>
@@ -1115,6 +1080,44 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               <ImagesSite id={x.id} lien={x.lien || x.boutique} projet={x.projet || null} />
             </>
           )}
+
+          {/* Fournisseur en bas, sous les images du site (2026-12-11) */}
+          {x.teemdrop && (
+            <section className="psf-carte psf-teem">
+              <h3>Fournisseur</h3>
+              <div className="psf-teem__tete">
+                <span className="psf-teem__logo">T</span>
+                <span className="psf-surtitre">Fournisseur · Teemdrop</span>
+              </div>
+              {teem?.nom && <p className="psf-teem__nom">{teem.nom}</p>}
+              <div className="psf-teem__ligne">
+                {teem ? (
+                  <div className="psf-teem__chiffres">
+                    <span>
+                      <b>{teem.unite} $</b>
+                      <small>l'unité</small>
+                    </span>
+                    <span>
+                      <b>{teem.livre} $</b>
+                      <small>livré aux États-Unis</small>
+                    </span>
+                    {teem.marge && (
+                      <span className="is-marge">
+                        <b>{teem.marge} %</b>
+                        <small>de marge au prix de vente</small>
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p>{x.teemdropInfo || "Produit disponible sur Teemdrop."}</p>
+                )}
+                <a className="psf-btn is-plein" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
+                  Ouvrir sur Teemdrop ↗
+                </a>
+              </div>
+            </section>
+          )}
+
 
           <div className="psf-carte psf-fichiers">
             {grille ? (
