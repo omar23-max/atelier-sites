@@ -626,6 +626,7 @@ async function transfererFiche(root, projet, x) {
     x.notes ? `Tes notes : ${x.notes}` : "",
     x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
     x.recherche ? `\nDétails de la recherche :\n${x.recherche}` : "",
+    d?.variantes?.length ? `\nVariantes suggérées par les agents :\n${d.variantes.map((a) => `- ${a.nom}${a.notes ? ` — ${a.notes}` : ""}${a.agent ? ` (${a.agent})` : ""}`).join("\n")}` : "",
     x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
     "\nLimites : relevés et estimations (WinningHunter, Whitelabeler, agents) à leur date ; observations, pas preuves de ton produit.",
   ].filter(Boolean).join("\n");

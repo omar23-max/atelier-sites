@@ -91,6 +91,8 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   if (!verdicts.length && x.verdict) verdicts.push({ agent: origine, verdict: txt(x.verdict, 40), score: x.score ?? null, resume: "", le, marche: null });
   // Infos rangées dans la grille (rubrique + source) : observations d'agents.
   const ajouts = (c?.ajouts ?? []).filter((a) => a?.texte).map((a) => ({ rubrique: txt(a.rubrique || "Autre", 60), texte: txt(a.texte, 600), source: txt(a.source, 20), agent: txt(a.agent, 90), le: a.le || null }));
+  // Variantes suggérées par les agents (2026-12-10) : elles se perdaient au transfert.
+  const variantes = (c?.variantes ?? []).filter((a) => a?.nom).map((a) => ({ nom: txt(a.nom, 160), notes: txt(a.notes, 600), lien: a.lien || "", agent: txt(a.agent, 90), le: a.le || null, marche: a.marche || null }));
   const marche = v?.marche || verdicts.find((a) => a.marche)?.marche || null;
   return {
     version: 1,
@@ -100,6 +102,7 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
     infos,
     verdicts,
     ajouts,
+    variantes,
     sources: (x.sources ?? []).filter((s) => s?.url).map((s) => ({ titre: txt(s.titre, 120), url: s.url })),
     rapports: rapports.length,
     collages: (c?.collages ?? []).length,
@@ -131,6 +134,7 @@ export function blocRecherche(d) {
   }
   for (const a of d.verdicts) l.push(`- Avis de ${a.agent} : ${a.verdict}${a.score != null ? ` (${a.score}/10)` : ""}${a.resume ? ` — ${a.resume}` : ""} [suggestion]`);
   for (const a of d.ajouts) l.push(`- [${a.rubrique}] ${a.texte}${a.source ? ` [${a.source}]` : ""}${a.agent ? ` · ${a.agent}` : ""}`);
+  for (const a of d.variantes ?? []) l.push(`- Variante suggérée par ${a.agent || "un agent"} : ${a.nom}${a.notes ? ` — ${a.notes}` : ""} [suggestion]`);
   return l.join("\n");
 }
 
@@ -220,7 +224,7 @@ export function appliquerTransfert(pj, d, { sauvegarde = null, rattache = {}, ec
   const bilan = {
     le,
     sauvegarde: d.produit.sauvegarde,
-    rattache: { infos: d.infos.length, verdicts: d.verdicts.length, ajouts: d.ajouts.length, ...rattache },
+    rattache: { infos: d.infos.length, verdicts: d.verdicts.length, ajouts: d.ajouts.length, variantes: (d.variantes ?? []).length, ...rattache },
     rempli: pr.rempli,
     complete: pr.complete,
     rangees,

@@ -774,15 +774,7 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
       let sid = fiche;
       const g = fiche.startsWith("g:") ? fiches.grille.find((x) => x.key === fiche)?.ref : null;
       if (g) {
-        const exist = await fetch("/api/candidats").then((x) => x.json()).catch(() => ({}));
-        const deja = (exist.sauvegardes ?? []).find((x) => x.source?.candidat === g.id && !x.projet);
-        const sv = deja
-          ? { id: deja.id }
-          : await postC({
-              action: "sauver",
-              produit: { nom: g.nom, image: g.image, lien: g.lien, prix: g.prix, verdict: g.verdict, mesures: g.mesures, notes: g.notes },
-              source: { type: "grille", candidat: g.id, agent: "Nouveau projet" },
-            });
+        const sv = await postC({ action: "lancer", id: g.id });
         if (sv.error || !sv.id) {
           setBusy(false);
           return setError(sv.error || "Impossible de reprendre ce produit de la grille.");
