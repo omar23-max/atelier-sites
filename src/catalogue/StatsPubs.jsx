@@ -6,6 +6,25 @@
 import { useEffect, useState } from "react";
 import "./stats-pubs.css";
 
+// Aperçus des pubs (2026-12-11) : WinningHunter renvoie parfois des liens Facebook
+// (fbcdn) déjà expirés (paramètre oe = date limite) ; Facebook répond alors 403.
+// Lien expiré ou image qui ne charge pas = lien « voir la pub sur Facebook ».
+const expire = (u) => {
+  const m = /fbcdn\.net/.test(u || "") && /[?&]oe=([0-9A-Fa-f]{8})/.exec(u);
+  return !!m && parseInt(m[1], 16) * 1000 < Date.now();
+};
+const valide = (u) => (u && !expire(u) ? u : null);
+function SansApercu({ pub, court }) {
+  if (court) return pub ? <a href={pub} target="_blank" rel="noreferrer" title="Aperçu expiré ou non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>;
+  return <span className="sp-muted sp-sansapercu">Aperçu expiré ou non fourni par WinningHunter{pub ? <> · <a href={pub} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>;
+}
+function Apercu({ src, pub, court }) {
+  const [rate, setRate] = useState(false);
+  useEffect(() => setRate(false), [src]);
+  if (!src || rate) return <SansApercu pub={pub} court={court} />;
+  return <img src={src} alt="" loading="lazy" onError={() => setRate(true)} />;
+}
+
 const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const jourCourt = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short" }) : "");
 const ecart = (avant, apres) => (avant > 0 && apres != null ? Math.round(((apres - avant) / avant) * 100) : null);
@@ -345,7 +364,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           <ul className="sp-durees">
             {parDuree.map((p) => (
               <li key={p.cle}>
-                <span className="sp-mini">{p.poster || p.image ? <img src={p.poster || p.image} alt="" loading="lazy" /> : p.pub ? <a href={p.pub} target="_blank" rel="noreferrer" title="Aperçu non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>}</span>
+                <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} court /></span>
                 <span className="sp-duree-corps">
                 {angleDe(p)}
                 <span className="sp-piste">
@@ -427,11 +446,11 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           {affichees.map((p) => {
             const l = local(p);
             const video = l?.video || p.video;
-            const image = l?.image || p.poster || p.image;
+            const image = l?.image || valide(p.poster) || valide(p.image);
             return (
               <figure key={p.cle} className={`sp-pub${coches.includes(p.cle) ? " sp-pub--coche" : ""}`}>
                 <div className="sp-media">
-                  {video ? <video src={video} poster={image || undefined} controls preload="none" playsInline /> : image ? <img src={image} alt="" loading="lazy" /> : <span className="sp-muted sp-sansapercu">Aperçu non fourni par WinningHunter{p.pub ? <> · <a href={p.pub} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>}
+                  {video ? <video src={video} poster={image || undefined} controls preload="none" playsInline /> : <Apercu src={image} pub={p.pub} />}
                   {p.rang != null && <span className="sp-rang">n° {p.rang}</span>}
                 </div>
                 <figcaption>
