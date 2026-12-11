@@ -605,6 +605,55 @@ async function transfererFiche(root, projet, x) {
     nbRapports += rapports.length;
     if (rapports.length) await lierRapportsProjet(projet, dossierId, rapports).catch(() => echecs.push(`Fichiers joints de ${dossierId} non rattachés.`));
   }
+  // Tout le reste de la fiche (2026-12-11) : autres fichiers joints (maquette HTML, CSV, PDF,
+  // images…), angles des pubs (Gemini), infos classées de la fiche (8 rubriques).
+  const idsFiche = [x.id, x.source?.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""));
+  let nbFichiers = 0;
+  const anglesPubs = [];
+  const infosFiche = [];
+  for (const dossierId of idsFiche) {
+    const dir = dossierRapports(root, dossierId);
+    if (existsSync(dir)) {
+      const autres = (await readdir(dir)).filter((f) => FICHIER_JOINT.test(f) && !FICHIER_RAPPORT.test(f)).sort();
+      if (autres.length) {
+        try {
+          await muterProjet(projet, (pj) => {
+            pj.fondations = pj.fondations ?? {};
+            pj.fondations.reponses = pj.fondations.reponses ?? {};
+            const l = pj.fondations.reponses.rapportsAgents ?? [];
+            for (const f of autres) if (!l.some((y) => y.candidat === dossierId && y.fichier === f)) l.push({ id: `f-${dossierId}-${f}`.slice(0, 150), type: "fichier", candidat: dossierId, fichier: f, agent: "Fichier joint", le });
+            pj.fondations.reponses.rapportsAgents = l;
+          });
+          nbFichiers += autres.length;
+        } catch {
+          echecs.push(`Fichiers joints (maquettes, PDF, CSV…) de ${dossierId} non rattachés.`);
+        }
+        // Les images jointes rejoignent aussi les médias du projet.
+        const { mkdir: mk, copyFile } = await import("node:fs/promises");
+        const cible = join(root, "medias", "projets", projet, "televersees");
+        for (const f of autres.filter((y) => /\.(png|jpe?g|webp)$/i.test(y))) {
+          await mk(cible, { recursive: true });
+          if (!existsSync(join(cible, `joint-${f}`))) await copyFile(join(dir, f), join(cible, `joint-${f}`)).catch(() => echecs.push(`Image jointe ${f} non copiée.`));
+        }
+      }
+      try {
+        const fa = join(dir, "pubs", "angles.json");
+        if (existsSync(fa)) for (const a of Object.values(JSON.parse(await readFile(fa, "utf8")))) if (a?.angle) anglesPubs.push({ type: court(a.type, 60), angle: court(a.angle, 300), accroche: court(a.accroche, 200), modele: court(a.modele, 40), le: a.le || null });
+      } catch {
+        echecs.push("Angles des pubs illisibles : non repris.");
+      }
+    }
+    try {
+      const ff = join(root, "agents", "fiches", `${dossierId}.json`);
+      if (existsSync(ff)) {
+        const fj = JSON.parse(await readFile(ff, "utf8"));
+        for (const l of fj.synthese ?? []) if (l?.texte) infosFiche.push({ rubrique: court(l.rubrique || "Synthèse", 60), sous: court(l.sous || "Synthèse de la fiche", 60), texte: court(l.texte, 600), nature: court(l.nature || "synthèse", 20), origine: "synthèse" });
+        for (const i of fj.infos ?? []) if (i?.texte && !i.ecartee) infosFiche.push({ rubrique: court(i.rubrique, 60), sous: court(i.sous, 60), texte: court(i.texte, 600), nature: court(i.nature, 20), origine: court(i.origine, 40) });
+      }
+    } catch {
+      echecs.push("Infos classées de la fiche illisibles : non reprises.");
+    }
+  }
   // Pubs téléchargées depuis la fiche (2026-12-08) → médiathèque du projet (Références · WinningHunter).
   let nbPubs = 0;
   try {
@@ -614,6 +663,22 @@ async function transfererFiche(root, projet, x) {
     echecs.push("Pubs téléchargées non copiées dans la médiathèque du projet.");
   }
   const d = dossierDepuisFiche({ sauvegarde: x, candidat: cGrille, validation, rapports: Array(nbRapports).fill(0) });
+  let pubsReleves = [];
+  try {
+    const { pubsReleveesPourProjet } = await import("./pubs-produit.mjs");
+    pubsReleves = await pubsReleveesPourProjet(root, idsFiche);
+  } catch {
+    echecs.push("Pubs relevées (WinningHunter) non reprises.");
+  }
+  const nbPubsReleves = pubsReleves.reduce((n, r) => n + r.pubs.length, 0);
+  if (d) Object.assign(d, { anglesPubs, infosFiche, fichiers: nbFichiers, pubsReleves });
+  const parRubrique = new Map();
+  for (const i of infosFiche) {
+    const k = `${i.rubrique}${i.sous ? ` › ${i.sous}` : ""}`;
+    parRubrique.set(k, [...(parRubrique.get(k) ?? []), i]);
+  }
+  // Fiche de la grille à jour (avis, infos rangées, interprétations IA) si la copie sauvegardée est plus ancienne.
+  const grilleAJour = cGrille ? texteLancement(cGrille) : "";
   // Note complète (détails de la recherche, sources) : gardée une seule fois, pour la lecture.
   const texte = [
     `Produit envoyé depuis « Produits à lancer » : ${x.nom}`,
@@ -627,6 +692,11 @@ async function transfererFiche(root, projet, x) {
     x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
     x.recherche ? `\nDétails de la recherche :\n${x.recherche}` : "",
     d?.variantes?.length ? `\nVariantes suggérées par les agents :\n${d.variantes.map((a) => `- ${a.nom}${a.notes ? ` — ${a.notes}` : ""}${a.agent ? ` (${a.agent})` : ""}`).join("\n")}` : "",
+    grilleAJour && !String(x.recherche ?? "").includes(grilleAJour) ? `\nFiche dans la grille (à jour) :\n${grilleAJour}` : "",
+    anglesPubs.length ? `\nAngles observés dans les pubs (interprétation ${anglesPubs[0].modele || "IA"}, ${anglesPubs.length} pubs) :\n${anglesPubs.map((a) => `- [${a.type}] ${a.angle}${a.accroche ? ` — accroche : « ${a.accroche} »` : ""}`).join("\n")}` : "",
+    infosFiche.length ? `\nInformations classées de la fiche (${infosFiche.length}) :\n${[...parRubrique].map(([k, l]) => `${k} :\n${l.map((i) => `- ${i.texte} [${i.nature}${i.origine ? ` · ${i.origine}` : ""}]`).join("\n")}`).join("\n")}` : "",
+    ...pubsReleves.map((r) => `\nPubs relevées (${r.source}, ${r.mode === "mot-cle" ? `mot-clé « ${r.motCle} »` : `boutique ${r.domaine}`}, le ${String(r.le ?? "").slice(0, 10)}) : ${r.pubs.length} pubs${r.totalMarque ? ` sur ${r.totalMarque} au total` : ""}${r.marques.length ? `. Marques : ${r.marques.map((m) => `${m.nom}${m.domaine ? ` (${m.domaine})` : ""} ${m.pubs ?? "?"} pubs`).join(", ")}` : ""}\n${r.pubs.map((q) => `- ${q.titre || "(sans titre)"} · ${q.format}${q.jours != null ? ` · ${q.jours} j` : ""}${q.active ? " · active" : ""}${q.pays?.length ? ` · ${q.pays.join("/")}` : ""}${q.lien ? ` · ${q.lien}` : ""}`).join("\n")}`),
+    nbFichiers ? `\nFichiers joints rattachés au projet : ${nbFichiers} (maquettes, tableaux, PDF, images).` : "",
     x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
     "\nLimites : relevés et estimations (WinningHunter, Whitelabeler, agents) à leur date ; observations, pas preuves de ton produit.",
   ].filter(Boolean).join("\n");
@@ -675,7 +745,7 @@ async function transfererFiche(root, projet, x) {
     if (!notes.some((n) => n.origine?.sauvegarde === x.id)) notes.push({ texte, agent: "produits-a-lancer", le, origine: { sauvegarde: x.id, candidat: x.source?.candidat || null, sources: x.sources ?? [], mesures: x.mesures ?? [] } });
     pj.fondations.reponses.notesAgents = notes;
     if (!pj.produit) pj.produit = String(x.nom ?? "").slice(0, 120);
-    bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: nbRapports, collages: nbCollages, images: nbImages + nbPubs }, echecs, le });
+    bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: nbRapports, fichiers: nbFichiers, collages: nbCollages, images: nbImages + nbPubs, anglesPubs: anglesPubs.length, pubsReleves: nbPubsReleves, infosFiche: infosFiche.length }, echecs, le });
   });
   return bilan;
 }

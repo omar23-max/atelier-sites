@@ -2155,7 +2155,17 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         <section className="cat-panel">
           <h3>Rapports complets des agents</h3>
           <p className="cat-muted">Les rapports des agents de la Recherche sur ce produit, gardés tels quels (fichiers agents/rapports/). Observations et estimations : elles inspirent la recherche client et l'offre, elles ne prouvent rien. Claude les lit quand tu lui envoies une demande.</p>
-          {rep.rapportsAgents.map((r) => (
+          {rep.rapportsAgents.map((r) => r.type === "fichier" ? (
+            <p key={r.id ?? r.fichier} className="cat-fdv__analyse">
+              📎 {r.fichier}{" "}
+              <a className="cat-link" href={`/api/candidats/fichier/${r.candidat}/${r.fichier}`} target="_blank" rel="noreferrer">
+                ouvrir
+              </a>{" "}
+              <a className="cat-link" href={`/api/candidats/fichier/${r.candidat}/${r.fichier}?telecharger`}>
+                télécharger
+              </a>
+            </p>
+          ) : (
             <details key={r.id ?? r.fichier} className="cat-fdv__analyse" onToggle={(e) => {
               const d = e.currentTarget;
               if (!d.open || d.dataset.charge) return;

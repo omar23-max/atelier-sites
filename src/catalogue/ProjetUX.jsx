@@ -115,7 +115,8 @@ export function BandeProjet({ project, onBack, onGo }) {
   const rep = project.fondations?.reponses ?? {};
   const rapports = rep.rapportsAgents ?? [];
   const sources = project.dossier?.sources ?? [];
-  const lien = (r, dl) => (r.projet ? `/api/preparer/${r.projet}/rapport/${r.fichier}` : `/api/candidats/rapport/${r.candidat}/${r.fichier}`) + (dl ? "?telecharger" : "");
+  const lien = (r, dl) =>
+    (r.type === "fichier" ? `/api/candidats/fichier/${r.candidat}/${r.fichier}` : r.projet ? `/api/preparer/${r.projet}/rapport/${r.fichier}` : `/api/candidats/rapport/${r.candidat}/${r.fichier}`) + (dl ? "?telecharger" : "");
   return (
     <div className="rp-bande">
       <button type="button" className="rp-bande__retour" onClick={onBack} title="Tous les projets">

@@ -431,6 +431,27 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
 
 // Angles des pubs analysées d'un produit (2026-12-09), en texte pour l'étape « Angles » d'un projet.
 // ids : les fiches liées au projet. Observations de concurrents (interprétation Gemini), pas des preuves.
+// Pubs relevées d une fiche, pour son projet (2026-12-11) : dernier relevé par mode (boutique, mot-clé).
+export async function pubsReleveesPourProjet(root, ids) {
+  const out = [];
+  for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
+    const m = await derniersParMode(root, id);
+    for (const r of [m.boutique, m["mot-cle"]].filter(Boolean)) {
+      out.push({
+        le: r.le || null,
+        mode: r.mode,
+        motCle: r.motCle || "",
+        domaine: r.domaine || "",
+        source: r.source || "WinningHunter",
+        totalMarque: r.totalMarque ?? null,
+        marques: (r.marques ?? []).slice(0, 12).map((x) => ({ nom: x.nom, domaine: x.domaine, pubs: x.pubs })),
+        pubs: (r.pubs ?? []).map((p) => ({ cle: String(p.cle), debut: p.debut || null, jours: p.jours ?? null, active: p.active ?? null, pays: p.pays ?? [], score: p.score || "", format: p.format || "", titre: String(p.titre ?? "").slice(0, 200), texte: String(p.texte ?? "").slice(0, 600), lien: p.lien || "", page: p.page || "", pub: p.pub || "", image: p.image || p.poster || "" })),
+      });
+    }
+  }
+  return out;
+}
+
 export async function anglesPubsTexte(root, ids) {
   const lignes = [];
   for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
