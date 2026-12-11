@@ -104,6 +104,38 @@ export async function telechargerMedia(u) {
   return { buf, ext, court };
 }
 
+// Texte d'une page produit pour le résumé de la fiche (2026-12-11) : Shopify (product.js) d'abord, sinon la page.
+const sansBalises = (h) => String(h ?? "").replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/(p|li|h[1-6]|div|tr)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+export async function textePageProduit(u, max = 7000) {
+  const prod = String(u ?? "").match(/^(https?:\/\/[^/]+)(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/(?:collections\/[^/]+\/)?products\/([^/?#]+)/i);
+  if (prod) {
+    try {
+      const { r } = await chercher(`${prod[1]}/products/${prod[2]}.js`, 15000);
+      if (r.ok) {
+        const p = await r.json();
+        const variantes = (p.variants ?? []).slice(0, 12).map((v) => `${v.title} : ${(Number(v.price) / 100).toFixed(2)}`).join(" ; ");
+        const fiche = [`Titre : ${p.title}`, p.vendor ? `Marque : ${p.vendor}` : "", p.type ? `Type : ${p.type}` : "", variantes ? `Variantes et prix : ${variantes}` : "", `Description :\n${sansBalises(p.description)}`].filter(Boolean).join("\n");
+        // Description courte : on ajoute le texte de la page (ingrédients, avantages, FAQ…).
+        let reste = "";
+        if (fiche.length < 2500) {
+          try {
+            const { r: rp } = await chercher(String(u).trim());
+            if (rp.ok) reste = sansBalises(((await rp.text()).slice(0, 3_000_000).match(/<main[\s\S]*?<\/main>/i) ?? [""])[0]);
+          } catch {}
+        }
+        return [fiche, reste ? `Texte de la page :\n${reste}` : ""].filter(Boolean).join("\n\n").slice(0, max);
+      }
+    } catch {}
+  }
+  const { r } = await chercher(String(u ?? "").trim());
+  if (!r.ok) throw new Error(`la page répond ${r.status}`);
+  const html = (await r.text()).slice(0, 3_000_000);
+  const meta = (html.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']+)/i) ?? [])[1] ?? "";
+  const titre = (html.match(/<title[^>]*>([^<]+)/i) ?? [])[1] ?? "";
+  const corps = sansBalises((html.match(/<main[\s\S]*?<\/main>/i) ?? [html])[0]);
+  return [`Titre : ${titre.trim()}`, meta ? `Description : ${meta}` : "", corps].filter(Boolean).join("\n").slice(0, max);
+}
+
 export async function fondationsSite(req, res, parts, { readBody, json }) {
   const b = await readBody(req);
   if (parts[1] === "importer") {

@@ -5,6 +5,10 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
+import { ResumeFiche } from "./ResumeFiche.jsx";
+// Lignes du relevé reprises dans « Publicités, croissance, marchés » et mesures reprises dans le Résumé (2026-12-11).
+const LIGNE_PUB = /^(Pays visés|Budget pub|Pubs actives depuis)/i;
+const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
 import { ImagesSite } from "./ImagesSite.jsx";
 import { RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
@@ -17,7 +21,7 @@ const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Con
 // les sources y prennent la case vide (2026-12-11).
 function sourcesDansGrille(x) {
   const deja = new Set(["Boutique", "Prix", "Niche", "Page produit", ...(x.mesures ?? []).map(([k]) => k)]);
-  return [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].some(([, k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k));
+  return [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].some(([, k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k) && !LIGNE_PUB.test(k));
 }
 
 export function LiensVariante({ v }) {
@@ -824,7 +828,11 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const mes = new Map((x.mesures ?? []).map(([k, v]) => [k, v]));
   const cartes = KPI.filter(([k]) => mes.has(k)).map(([k, l]) => ({ label: l, ...decouperChiffre(mes.get(k)) }));
   const masques = new Set([...KPI.map(([k]) => k), "Prix", ...(grille ? [] : ["Score prometteur", "Teemdrop"])]);
-  const autres = (x.mesures ?? []).filter(([k]) => !(cartes.length && masques.has(k)));
+  const autres = (x.mesures ?? []).filter(([k]) => !(cartes.length && masques.has(k)) && (grille || !MESURES_RESUME.has(k)));
+  const infosResume = grille ? [] : (x.mesures ?? []).filter(([k]) => MESURES_RESUME.has(k));
+  // Lignes « publicités / marchés » du relevé, montées avec les autres chiffres (pas pour la grille).
+  const lignesPub = grille ? [] : [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].map((m) => [m[1], m[2]]).filter(([k, v]) => LIGNE_PUB.test(k) && v && v !== "—");
+  const chiffresPub = [...autres, ...lignesPub];
   const teem = lireTeemdrop(x.teemdropInfo);
   const agentsUtiles = (grille || x.source?.candidat || wl) && onDiscuter && agentsChat.length > 0;
   return (
@@ -961,11 +969,13 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </div>
           )}
 
-          {autres.length > 0 && (
+          {!grille && <ResumeFiche x={x} ids={[x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
+
+          {chiffresPub.length > 0 && (
             <section className="psf-carte">
-              <h3>{cartes.length ? "Autres chiffres" : "Chiffres relevés"}</h3>
+              <h3>{grille ? (cartes.length ? "Autres chiffres" : "Chiffres relevés") : "Publicités, croissance, marchés"}</h3>
               <dl className="psf-tableau">
-                {autres.map(([k, v], i) => (
+                {chiffresPub.map(([k, v], i) => (
                   <div key={i}>
                     <dt>{k}</dt>
                     <dd>{v}</dd>
@@ -1007,7 +1017,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 const deja = new Set(["Boutique", "Prix", "Niche", "Page produit", ...(x.mesures ?? []).map(([k]) => k)]);
                 const enPlus = [...x.recherche.matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)]
                   .map((m) => [m[1], m[2]])
-                  .filter(([k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k));
+                  .filter(([k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k) && (grille || !LIGNE_PUB.test(k)));
                 return (
                   <>
                     {enPlus.length > 0 && !rechComplet && (

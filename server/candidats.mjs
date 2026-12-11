@@ -920,6 +920,80 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     });
     return json(res, 200, { ok: true });
   }
+  // Résumé de la fiche (2026-12-11) : ChatGPT propose, l'utilisateur valide. Sources : page produit,
+  // relevé, chiffres, contenus Amazon/Reddit collés ; concurrents seulement s'ils y sont nommés.
+  if (b.action === "resumer" || b.action === "resumeValider" || b.action === "resumeEffacer") {
+    if (b.action !== "resumer") {
+      await muter(root, (e) => {
+        const x = e.sauvegardes.find((y) => y.id === b.sid);
+        if (!x?.resume) return;
+        if (b.action === "resumeValider") x.resume.valide = true;
+        else delete x.resume;
+      });
+      return json(res, 200, { ok: true });
+    }
+    const e0 = await lireEtat(root);
+    const x = e0.sauvegardes.find((y) => y.id === b.sid);
+    if (!x) return json(res, 404, { error: "Produit introuvable." });
+    const { loadEnv } = await import("vite");
+    const env = loadEnv("development", root, "");
+    if (!env.OPENAI_API_KEY) return json(res, 400, { error: "Clé ChatGPT absente." });
+    const cid = x.source?.candidat;
+    const cG = cid ? (await listerCandidats(root)).find((y) => y.id === cid) : null;
+    const sources = [];
+    let page = "";
+    if (x.lien) {
+      try {
+        const { textePageProduit } = await import("./fondations-site.mjs");
+        page = await textePageProduit(x.lien);
+        sources.push("page du produit");
+      } catch {}
+    }
+    const collages = (cG?.collages ?? []).map((y) => `[${y.type === "descriptif" ? `Contenu ${y.source}` : `Avis ${y.source}`}] ${String(y.texte ?? "").slice(0, 2500)}`).join("\n\n").slice(0, 9000);
+    if (collages) sources.push("contenus Amazon/Reddit collés");
+    if (x.recherche) sources.push("relevé de la recherche");
+    const corpus = [x.nom, x.lien, x.boutique, page, x.recherche, collages, x.teemdropInfo].join("\n").toLowerCase();
+    const consigne = [
+      `Tu résumes un produit e-commerce pour une fiche de recherche, en français simple. Produit : « ${x.nom} »${x.boutique ? `, vendu par ${x.boutique}` : ""}${x.prix ? ` à ${x.prix}` : ""}.`,
+      "Règle absolue : n'écris que ce que disent les SOURCES ci-dessous. N'invente aucun chiffre, aucune preuve, aucun avis, aucun concurrent. Si une information manque, laisse le champ vide.",
+      "Réponds uniquement en JSON : {\"produit\": \"ce que c'est, 1 à 2 phrases\", \"usage\": \"à quoi il sert et pour qui, 1 à 2 phrases\", \"caracteristiques\": [\"5 à 8 caractéristiques courtes (composition, dosage, format, quantité, goûts, etc.)\"], \"concurrents\": [{\"nom\": \"marque ou produit concurrent nommé dans les sources\", \"site\": \"domaine s'il apparaît dans les sources, sinon vide\", \"source\": \"Amazon, relevé ou page\"}]}",
+      "Les concurrents : seulement des marques ou produits concurrents explicitement nommés dans les sources (par ex. dans les contenus Amazon), pas le produit lui-même. 8 au plus.",
+      page ? `\nSOURCE — PAGE DU PRODUIT :\n${page}` : "",
+      x.recherche ? `\nSOURCE — RELEVÉ DE LA RECHERCHE :\n${String(x.recherche).slice(0, 5000)}` : "",
+      x.teemdropInfo ? `\nSOURCE — FOURNISSEUR : ${x.teemdropInfo}` : "",
+      collages ? `\nSOURCE — CONTENUS COLLÉS PAR L'UTILISATEUR :\n${collages}` : "",
+    ].filter(Boolean).join("\n");
+    let r;
+    try {
+      const { ia } = await import("./recherche.mjs");
+      r = await ia(env, consigne);
+    } catch (err) {
+      return json(res, 502, { error: `ChatGPT n'a pas répondu : ${court(err.message, 160)}` });
+    }
+    // Garde-fous en aval : concurrents nommés dans les sources seulement, site seulement s'il y figure.
+    const soi = String(x.boutique ?? "").toLowerCase().replace(/^www\./, "");
+    const concurrents = (Array.isArray(r?.concurrents) ? r.concurrents : [])
+      .map((c) => ({ nom: court(c?.nom, 80), site: court(String(c?.site ?? "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, ""), 80), source: court(c?.source, 40) }))
+      .filter((c) => c.nom && corpus.includes(c.nom.toLowerCase().slice(0, 24)) && c.nom.toLowerCase() !== String(x.nom).toLowerCase())
+      .map((c) => ({ ...c, site: c.site && corpus.includes(c.site) && c.site !== soi ? c.site : "" }))
+      .slice(0, 8);
+    const resume = {
+      le: new Date().toISOString(),
+      modele: "ChatGPT",
+      produit: court(r?.produit, 400),
+      usage: court(r?.usage, 400),
+      caracteristiques: (Array.isArray(r?.caracteristiques) ? r.caracteristiques : []).map((t) => court(t, 160)).filter(Boolean).slice(0, 8),
+      concurrents,
+      sources,
+      valide: false,
+    };
+    if (!resume.produit && !resume.caracteristiques.length) return json(res, 502, { error: "Résumé vide : les sources ne disent pas assez sur le produit." });
+    await muter(root, (e) => {
+      const y = e.sauvegardes.find((z) => z.id === b.sid);
+      if (y) y.resume = resume;
+    });
+    return json(res, 200, { ok: true, resume });
+  }
   if (b.action === "modifierSauve") {
     await muter(root, (e) => {
       const x = e.sauvegardes.find((y) => y.id === b.sid);
