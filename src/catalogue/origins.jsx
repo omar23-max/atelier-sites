@@ -5,12 +5,13 @@ import { createContext, useContext, useEffect, useState } from "react";
 // Kimi (docs/templates-pour-kimi.md) → Daydreamer Excel ; wl-… / wll-… →
 // Whitelabeler ; le reste → Autres. Un choix à la main (menu ⋯ d'un template)
 // est rangé dans origines.json (/api/origines).
+// Ordre des filtres (2026-12-11) : Impact Conversion et Whitelabeler en premier.
 export const ORIGINS = [
+  { id: "impact-conversion", label: "Impact Conversion" },
+  { id: "whitelabeler", label: "Whitelabeler" },
   { id: "daydreamer-excel", label: "Daydreamer Excel" },
   { id: "daydreamer-vault", label: "Daydreamer Vault" },
-  { id: "whitelabeler", label: "Whitelabeler" },
   { id: "replo", label: "Replo" },
-  { id: "impact-conversion", label: "Impact Conversion" },
   { id: "autres", label: "Autres" },
 ];
 export const originLabel = (id) => ORIGINS.find((o) => o.id === id)?.label ?? "Autres";
