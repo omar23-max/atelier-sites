@@ -6450,3 +6450,10 @@ html.atl-skin .cat .cat-tpl .cat-tpl__use .cat-tpl__primary { border-radius: 10p
 html.atl-skin .cat .cat-tpl .cat-tpl__use.has-more .cat-tpl__primary { border-radius: 10px 0 0 10px; }
 html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__trigger { border-radius: 0 10px 10px 0; }
 html.atl-skin .cat .cat-tpl .cat-tpl__usemore .cat-menu__list { z-index: 30; }
+
+/* Bouton plein en lien (« Ouvrir sur Teemdrop ») : la couleur des liens de l habillage
+   le rendait illisible (texte rouille sur fond noir). Même bouton que les autres (2026-12-11). */
+html.atl-skin .cat .cat-main a.psf-btn.is-plein[href][target],
+html.atl-skin .cat--agents a.psf-btn.is-plein[href][target] { background: #a94c31; border-color: #a94c31; color: #fff; text-decoration: none; }
+html.atl-skin .cat .cat-main a.psf-btn.is-plein[href][target]:hover,
+html.atl-skin .cat--agents a.psf-btn.is-plein[href][target]:hover { background: #8f3f28; border-color: #8f3f28; color: #fff; }
