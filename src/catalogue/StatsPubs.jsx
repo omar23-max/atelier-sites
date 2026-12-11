@@ -366,7 +366,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
 
       <div className="sp-grille2">
         {/* Durée des meilleures pubs en premier (2026-12-11, demande de l utilisateur) */}
-        <div className="sp-carte">
+        <div className="sp-carte sp-carte--durees">
           <h4>Depuis combien de temps tournent les meilleures pubs</h4>
           <ul className="sp-durees">
             {parDuree.map((p) => (
@@ -461,7 +461,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           {r.visites != null && <p className="sp-muted">Visites de la boutique : environ {r.visites.toLocaleString("fr-CA")} par mois (WinningHunter).</p>}
         </div>
         {/* Angles regroupés ici (2026-12-08) : ils suivent le relevé affiché (la boutique ou toutes les marques). */}
-        <div className="sp-carte">
+        <div className="sp-carte sp-carte--angles">
           <h4>Angles qui marchent le mieux</h4>
           {vues.some((p) => angles[p.cle]?.type) ? (
             <ResumeAngles pubs={vues} angles={angles} />

@@ -124,3 +124,11 @@
 .sp-lecteur__boite video, .sp-lecteur__boite img { display: block; max-width: 100%; max-height: 90vh; border-radius: 10px; background: #000; }
 .sp-lecteur__x { position: absolute; top: -14px; right: -14px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #fff; color: #111827; font-size: 16px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 .sp-pub .sp-lienpub { cursor: zoom-in; }
+/* Durées sur deux rangées, angles à côté (2026-12-11) */
+.sp-grille2 { grid-auto-flow: row dense; }
+.sp-carte--durees { grid-row: span 2; }
+.sp-carte--angles { grid-column: 2 / -1; }
+@media (max-width: 800px) {
+  .sp-carte--durees { grid-row: auto; }
+  .sp-carte--angles { grid-column: auto; }
+}

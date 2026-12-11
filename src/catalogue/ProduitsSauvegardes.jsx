@@ -12,6 +12,13 @@ import { InfosFiche } from "./InfosFiche.jsx";
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 // Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
+// La grille « Détails de la recherche » est affichée (au moins une ligne en plus des mesures) :
+// les sources y prennent la case vide (2026-12-11).
+function sourcesDansGrille(x) {
+  const deja = new Set(["Boutique", "Prix", "Niche", "Page produit", ...(x.mesures ?? []).map(([k]) => k)]);
+  return [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].some(([, k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k));
+}
+
 export function LiensVariante({ v }) {
   const q = encodeURIComponent(v.nom);
   const dom = v.lien ? v.lien.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "";
@@ -1045,6 +1052,18 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                             <dd>{v}</dd>
                           </div>
                         ))}
+                        {x.sources?.length > 0 && (
+                          <div className="psf-tableau__sources">
+                            <dt>Sources</dt>
+                            <dd>
+                              <ul>
+                                {x.sources.map((s, i) => (
+                                  <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.titre || s.url}</a> : s.titre}</li>
+                                ))}
+                              </ul>
+                            </dd>
+                          </div>
+                        )}
                       </dl>
                     )}
                     <button type="button" className="psf-lien psf-rech__plus" onClick={() => setRechComplet(!rechComplet)}>
@@ -1061,7 +1080,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             ) : (
               <p className="psf-vide">Pas encore de compte rendu détaillé pour ce produit. Tu peux en coller un avec « Ajouter des détails ».</p>
             )}
-            {x.sources?.length > 0 && (
+            {x.sources?.length > 0 && !(x.recherche && !editRech && !rechComplet && sourcesDansGrille(x)) && (
               <div className="psf-sources">
                 <h4>Sources</h4>
                 <ul>
