@@ -6397,3 +6397,8 @@ html.atl-skin .cat:has(.rp-shell) .rp-famille.rp-pagecarte--menu h3 { font-size:
 
 html.atl-skin .cat:has(.rp-shell) .rp-pagemenu__liste .rp-pagemenu__sup { color: #b3261e; border-top: 1px solid #eeede7; border-radius: 0 0 8px 8px; }
 html.atl-skin .cat:has(.rp-shell) .rp-pagemenu__liste .rp-pagemenu__sup:hover { background: #fbeceb; }
+/* Page ouverte : téléphone plus grand, proportions gardées (aspect-ratio), toute
+   la hauteur de la fenêtre sous la barre (2026-12-10). */
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__apercu { top: 56px; padding: 10px; gap: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-mobile .rp-tel.rp-tel--vrai { height: calc(100vh - 130px); min-height: 560px; max-height: 1100px; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-desktop .rp-tel { height: calc(100vh - 130px); }
