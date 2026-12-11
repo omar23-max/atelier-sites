@@ -498,6 +498,11 @@ export function ProjectDetail({ id, onBack, onMessage }) {
 // puis les templates de ce type classés selon ce plan ; tu choisis ; la page est
 // créée et l'éditeur s'ouvre sur « Remplir depuis les Fondations ».
 const PILOTES_LS = (type) => `atl-pilotes-${type}`;
+// Modèles Impact Conversion (2026-12-10) : leur stade de conscience comparé à
+// celui du brief (template-picker du pack, sans IA).
+const STADES_IC = ["Unaware", "Problem-aware", "Solution-aware"];
+const STADE_DU_BRIEF = { inconscient: "Unaware", probleme: "Problem-aware", solution: "Solution-aware", produit: "Solution-aware", pret: "Solution-aware" };
+const STADE_FR = { Unaware: "inconscient du problème", "Problem-aware": "conscient du problème", "Solution-aware": "conscient des solutions" };
 function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }) {
   const fd = project.fondations ?? {};
   const type = fd.brief?.typePage || "listicle";
@@ -522,6 +527,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
     localStorage.setItem(PILOTES_LS(type), JSON.stringify(l));
   };
   const plan = blueprintOf(type);
+  const stadeBrief = STADE_DU_BRIEF[fd.brief?.conscience] ?? null;
   const fondationsOk = fd.statut === "validée" || fd.statut === "modifiée";
   // Classement avec l'anatomie des templates (2026-12-01) : preuves exigées
   // par le template comparées aux preuves cochées dans les Fondations,
@@ -565,7 +571,13 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
         }
         let note = Math.round(couverture * decoupage * (0.4 + 0.6 * ratio));
         if (anat) note = Math.round(note * Math.max(0.3, 1 - 0.18 * preuvesManquantes.length) * (malDecoupe ? 0.3 : 1));
-        out.push({ tpl, couverture, remplissables, utiles: utiles.length, note, manque: plan.filter((b) => !couverts.includes(b)).map((b) => b.label), sections: page.content.length, peuDecoupee: decoupage < 1, analyse: Boolean(anat), exigees, preuvesManquantes, malDecoupe });
+        // Impact Conversion : même stade que le brief = bonus, un cran d'écart = baisse.
+        let ecartStade = null;
+        if (tpl.ic && stadeBrief && STADES_IC.includes(tpl.ic.stage)) {
+          ecartStade = Math.abs(STADES_IC.indexOf(tpl.ic.stage) - STADES_IC.indexOf(stadeBrief));
+          note = Math.round(note * [1.25, 0.8, 0.55][ecartStade]);
+        }
+        out.push({ tpl, couverture, remplissables, utiles: utiles.length, note, manque: plan.filter((b) => !couverts.includes(b)).map((b) => b.label), sections: page.content.length, peuDecoupee: decoupage < 1, analyse: Boolean(anat), exigees, preuvesManquantes, malDecoupe, ecartStade });
       }
       // Adéquation au produit (2026-12-01) : un appel IA pour tous les templates
       // (ton, public, sections hors sujet). Note × (0,2 + 0,08 × adéquation).
@@ -656,7 +668,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
           {classement && !classement.length && <p className="cat-muted">Aucun template de type « {typeLabel} » dans le catalogue.</p>}
           {liste.length > 0 && (
             <div className="cat-mereauto__grille">
-              {liste.map(({ tpl, couverture, note, manque, sections, peuDecoupee, remplissables, utiles, analyse, exigees, preuvesManquantes, malDecoupe, adequation, raison }, i) => (
+              {liste.map(({ tpl, couverture, note, manque, sections, peuDecoupee, remplissables, utiles, analyse, exigees, preuvesManquantes, malDecoupe, adequation, raison, ecartStade }, i) => (
                 <div key={tpl.id} className="cat-mereauto__carte">
                   {tpl.vignette && <img src={tpl.vignette} alt="" loading="lazy" />}
                   <b>
@@ -670,6 +682,16 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
                     <small className={adequation >= 6 ? "cat-mereauto__ok" : "cat-mereauto__alerte"}>
                       Adapté à ton produit : {adequation}/10{raison ? ` — ${raison}` : ""}
                     </small>
+                  )}
+                  {tpl.ic && (
+                    <>
+                      <small className={ecartStade === 0 ? "cat-mereauto__ok" : ecartStade ? "cat-mereauto__alerte" : "cat-muted"}>
+                        Impact Conversion IC {String(tpl.ic.num).padStart(2, "0")} · {tpl.ic.stage} · {tpl.ic.format}
+                        {stadeBrief ? (ecartStade === 0 ? ` — même stade que ton brief (${STADE_FR[stadeBrief]})` : ` — ton brief vise un lecteur ${STADE_FR[stadeBrief]}`) : ""}
+                      </small>
+                      {tpl.ic.useWhen && <small className="cat-muted">À utiliser quand ta pub {tpl.ic.useWhen}</small>}
+                      {tpl.ic.quiz && <small className="cat-mereauto__alerte">Quiz : la logique des questions est à vérifier après la création.</small>}
+                    </>
                   )}
                   {malDecoupe && <small className="cat-mereauto__alerte">⚠ Mal découpé à l'import (sections vides ou une section géante) : à éviter pour un remplissage section par section.</small>}
                   {analyse && !malDecoupe && (
