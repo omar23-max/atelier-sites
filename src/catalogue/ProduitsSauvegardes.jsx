@@ -969,7 +969,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </div>
           )}
 
-          {!grille && <ResumeFiche x={x} ids={[x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
+          {!grille && <ResumeFiche x={x} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={[x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
 
           {chiffresPub.length > 0 && (
             <section className="psf-carte">

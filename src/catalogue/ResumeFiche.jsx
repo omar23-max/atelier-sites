@@ -13,7 +13,7 @@ const domaine = (u) => {
   }
 };
 
-export function ResumeFiche({ x, ids = [], infos = [], onChange }) {
+export function ResumeFiche({ x, cites = [], ids = [], infos = [], onChange }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [marques, setMarques] = useState([]);
@@ -38,7 +38,8 @@ export function ResumeFiche({ x, ids = [], infos = [], onChange }) {
 
   const vus = new Set([soi]);
   const concurrents = [];
-  for (const c of [...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? [])]) {
+  const classes = cites.map((v) => ({ nom: v.nom, site: domaine(v.lien || ""), lien: v.lien || "", note: v.notes || "", source: `classé · ${v.agent || "agent"}` }));
+  for (const c of [...classes, ...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? [])]) {
     const cle = (c.site || c.nom || "").toLowerCase();
     if (!cle || vus.has(cle) || vus.has(String(c.nom).toLowerCase())) continue;
     vus.add(cle);
@@ -120,12 +121,13 @@ export function ResumeFiche({ x, ids = [], infos = [], onChange }) {
             {concurrents.map((c, i) => (
               <li key={i}>
                 {c.site ? (
-                  <a href={`https://${c.site}`} target="_blank" rel="noreferrer noopener">{c.nom || c.site}</a>
+                  <a href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener">{c.nom || c.site}</a>
                 ) : (
-                  c.nom
+                  <b>{c.nom}</b>
                 )}
                 {c.site && c.nom && c.site !== c.nom ? <span className="psf-resume__dom"> · {c.site}</span> : null}
-                <span className="psf-resume__dom"> · {c.source === "WinningHunter" ? `${c.pubs ?? "?"} pubs (WinningHunter)` : `cité : ${c.source || "sources"}`}</span>
+                <span className="psf-resume__dom"> · {c.source === "WinningHunter" ? `${c.pubs ?? "?"} pubs (WinningHunter)` : c.source?.startsWith("classé") ? `Concurrent direct (${c.source.slice(9)})` : `cité : ${c.source || "sources"}`}</span>
+                {c.note && <div className="psf-resume__note">{c.note}</div>}
               </li>
             ))}
           </ul>

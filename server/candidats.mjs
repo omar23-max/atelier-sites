@@ -952,16 +952,36 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const collages = (cG?.collages ?? []).map((y) => `[${y.type === "descriptif" ? `Contenu ${y.source}` : `Avis ${y.source}`}] ${String(y.texte ?? "").slice(0, 2500)}`).join("\n\n").slice(0, 9000);
     if (collages) sources.push("contenus Amazon/Reddit collés");
     if (x.recherche) sources.push("relevé de la recherche");
-    const corpus = [x.nom, x.lien, x.boutique, page, x.recherche, collages, x.teemdropInfo].join("\n").toLowerCase();
+    // Étude des agents (rapports .md de la fiche et du produit de la grille) : passages sur les
+    // concurrents et les prix, et les adresses citées (2026-12-11).
+    let etude = "";
+    for (const id of [x.id, cid].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""))) {
+      const dir = join(root, "agents", "rapports", id);
+      if (!existsSync(dir)) continue;
+      for (const f of (await readdir(dir)).filter((n) => n.endsWith(".md")).sort()) {
+        const txt = await readFile(join(dir, f), "utf8").catch(() => "");
+        const garde = [];
+        let dans = false;
+        for (const l of txt.split("\n")) {
+          if (/^#{1,4}\s/.test(l)) dans = /concurren|compet|alternativ|prix|march[ée]/i.test(l);
+          if (dans || /concurren|compet|vs\.?\s|https?:\/\//i.test(l)) garde.push(l);
+        }
+        if (garde.length) etude += `\n[Rapport ${f.replace(/^[0-9T-]+-/, "").replace(/\.md$/, "")}]\n${garde.join("\n").slice(0, 7000)}\n`;
+      }
+    }
+    etude = etude.slice(0, 20000);
+    if (etude) sources.push("étude des agents");
+    const corpus = [x.nom, x.lien, x.boutique, page, x.recherche, collages, x.teemdropInfo, etude].join("\n").toLowerCase();
     const consigne = [
       `Tu résumes un produit e-commerce pour une fiche de recherche, en français simple. Produit : « ${x.nom} »${x.boutique ? `, vendu par ${x.boutique}` : ""}${x.prix ? ` à ${x.prix}` : ""}.`,
       "Règle absolue : n'écris que ce que disent les SOURCES ci-dessous. N'invente aucun chiffre, aucune preuve, aucun avis, aucun concurrent. Si une information manque, laisse le champ vide.",
       "Réponds uniquement en JSON : {\"produit\": \"ce que c'est, 1 à 2 phrases\", \"usage\": \"à quoi il sert et pour qui, 1 à 2 phrases\", \"caracteristiques\": [\"5 à 8 caractéristiques courtes (composition, dosage, format, quantité, goûts, etc.)\"], \"concurrents\": [{\"nom\": \"marque ou produit concurrent nommé dans les sources\", \"site\": \"domaine s'il apparaît dans les sources, sinon vide\", \"source\": \"Amazon, relevé ou page\"}]}",
-      "Les concurrents : seulement des marques ou produits concurrents explicitement nommés dans les sources (par ex. dans les contenus Amazon), pas le produit lui-même. 8 au plus.",
+      "Les concurrents : toutes les marques concurrentes explicitement nommées dans les sources (étude des agents, contenus Amazon, relevé), pas le produit lui-même ni sa marque, 12 au plus, les plus importantes d'abord. Site : le domaine de la marque s'il apparaît dans les sources (par ex. dans une adresse citée). Source : « étude des agents », « Amazon » ou « relevé ».",
       page ? `\nSOURCE — PAGE DU PRODUIT :\n${page}` : "",
       x.recherche ? `\nSOURCE — RELEVÉ DE LA RECHERCHE :\n${String(x.recherche).slice(0, 5000)}` : "",
       x.teemdropInfo ? `\nSOURCE — FOURNISSEUR : ${x.teemdropInfo}` : "",
       collages ? `\nSOURCE — CONTENUS COLLÉS PAR L'UTILISATEUR :\n${collages}` : "",
+      etude ? `\nSOURCE — ÉTUDE DES AGENTS (passages sur la concurrence et les prix) :\n${etude}` : "",
     ].filter(Boolean).join("\n");
     let r;
     try {
@@ -976,7 +996,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       .map((c) => ({ nom: court(c?.nom, 80), site: court(String(c?.site ?? "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, ""), 80), source: court(c?.source, 40) }))
       .filter((c) => c.nom && corpus.includes(c.nom.toLowerCase().slice(0, 24)) && c.nom.toLowerCase() !== String(x.nom).toLowerCase())
       .map((c) => ({ ...c, site: c.site && corpus.includes(c.site) && c.site !== soi ? c.site : "" }))
-      .slice(0, 8);
+      .slice(0, 12);
     const resume = {
       le: new Date().toISOString(),
       modele: "ChatGPT",
