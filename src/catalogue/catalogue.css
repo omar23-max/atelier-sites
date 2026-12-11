@@ -6418,3 +6418,14 @@ html.atl-skin .cat:has(.rp-shell) .rp-ligne.is-non-retenu b { color: #62665b; fo
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+/* ===== Catalogue sur toute la largeur, cartes de templates complètes (2026-12-10) =====
+   Plus de largeur maximale : les cartes prennent l écran. Sur la carte, plus de
+   texte coupé : titre, démo et pastilles passent à la ligne. */
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-layout { max-width: none; }
+html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases)) .cat-grid:has(> .cat-tpl) { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.cat .cat-tpl .cat-tpl__line { flex-wrap: wrap; row-gap: 2px; }
+.cat .cat-tpl .cat-tpl__line .cat-tpl__title { white-space: normal; text-overflow: clip; overflow: visible; flex-basis: 100%; }
+.cat .cat-tpl .cat-tpl__line .cat-tpl__meta { max-width: none; white-space: normal; overflow: visible; text-overflow: clip; }
+.cat .cat-tpl .cat-tpl__pills { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
+.cat .cat-tpl .cat-tpl__pill { max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; }
+.cat .cat-tpl .cat-tpl__when { -webkit-line-clamp: unset; display: block; overflow: visible; }
