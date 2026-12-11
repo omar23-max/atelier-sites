@@ -427,6 +427,15 @@ const vignette = (name, sorte) => `/medias/_vignettes/${name}${sorte === "mobile
 // Capture téléphone absente (page ancienne, jamais réenregistrée) : demandée une
 // fois au serveur, qui la fait en arrière-plan ; le cadre réessaie ensuite.
 const capturesDemandees = new Set();
+// Menus ☰ des cartes de page : un clic ailleurs les referme.
+if (typeof document !== "undefined" && !window.__rpPagemenu) {
+  window.__rpPagemenu = true;
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll("details.rp-pagemenu[open]").forEach((d) => {
+      if (!d.contains(e.target)) d.open = false;
+    });
+  });
+}
 function Telephone({ name, full = false, large = false, vide = "Aucune page dans cette famille" }) {
   const [essai, setEssai] = useState(0);
   const [tour, setTour] = useState(0);
@@ -831,34 +840,43 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
   const carte = (p) => {
     const n = p.info.name;
     const a = angleDe(n);
+    // Menu déroulant (2026-12-10) : ☰ en haut à gauche du téléphone ; un clic
+    // sur une action le referme.
+    const fermer = (e) => {
+      const d = e.currentTarget.closest("details");
+      if (d) d.open = false;
+    };
     return (
-      <section key={n} className={`cat-panel rp-famille rp-pagecarte${n === mere ? " is-mere" : ""}`}>
-        <Telephone name={n} />
-        <div className="rp-pagecarte__infos">
+      <section key={n} className={`cat-panel rp-famille rp-pagecarte rp-pagecarte--menu${n === mere ? " is-mere" : ""}`}>
+        <div className="rp-pagecarte__tel">
+          <Telephone name={n} />
+          <details className="rp-pagemenu">
+            <summary aria-label="Actions de la page" title="Actions de la page">☰</summary>
+            <div className="rp-pagemenu__liste" onClick={fermer}>
+                <button type="button" className="cat-btn" onClick={() => onOpen(n)}>
+                  Ouvrir le contenu
+                </button>
+                <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}`}>
+                  Éditeur ↗
+                </a>
+                <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}&remplir=claude`} title="Ouvre la page dans l'éditeur avec « Écrire avec Claude » déjà ouvert">
+                  ✍️ Écrire avec Claude
+                </a>
+                <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null} onClick={() => dupliquer(p)}>
+                  {busy === `dup-${n}` ? "Copie…" : "Dupliquer"}
+                </button>
+              {parAngle && n !== mere && (
+                <button type="button" className="cat-link" disabled={busy != null} onClick={() => definirMere(n)}>
+                  Définir comme page mère
+                </button>
+              )}
+            </div>
+          </details>
+        </div>
         {/* « Sans angle » répétait le titre « Page sans angle rattaché » : badge seulement pour une page mère ou d'angle. */}
         {(n === mere || a) && <span className={`cat-badge rp-etat ${n === mere ? "is-prérempli" : "is-accepté"}`}>{n === mere ? (parAngle ? "Page mère" : "Page unique · tous les angles") : "Page d'angle"}</span>}
         <h3>{a?.titre ?? (n === mere ? "Mère" : roleDe(p.info, project))}</h3>
         <span className="rp-compte">{n}</span>
-        <span className="rp-famille__btns">
-          <button type="button" className="cat-btn" onClick={() => onOpen(n)}>
-            Ouvrir le contenu
-          </button>
-          <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}`}>
-            Éditeur ↗
-          </a>
-          <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}&remplir=claude`} title="Ouvre la page dans l'éditeur avec « Écrire avec Claude » déjà ouvert">
-            ✍️ Écrire avec Claude
-          </a>
-          <button type="button" className="cat-btn cat-btn--ghost" disabled={busy != null} onClick={() => dupliquer(p)}>
-            {busy === `dup-${n}` ? "Copie…" : "Dupliquer"}
-          </button>
-        </span>
-        {parAngle && n !== mere && (
-          <button type="button" className="cat-link" disabled={busy != null} onClick={() => definirMere(n)}>
-            Définir comme page mère
-          </button>
-        )}
-        </div>
       </section>
     );
   };
