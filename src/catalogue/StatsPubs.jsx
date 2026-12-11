@@ -14,9 +14,13 @@ const expire = (u) => {
   return !!m && parseInt(m[1], 16) * 1000 < Date.now();
 };
 const valide = (u) => (u && !expire(u) ? u : null);
+const lienPub = (u) => {
+  const m = /[?&]q=(\d{6,})/.exec(u || "");
+  return m ? `https://www.facebook.com/ads/library/?id=${m[1]}` : u;
+};
 function SansApercu({ pub, court }) {
-  if (court) return pub ? <a href={pub} target="_blank" rel="noreferrer" title="Aperçu expiré ou non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>;
-  return <span className="sp-muted sp-sansapercu">Aperçu expiré ou non fourni par WinningHunter{pub ? <> · <a href={pub} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>;
+  if (court) return pub ? <a href={lienPub(pub)} target="_blank" rel="noreferrer" title="Aperçu expiré ou non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>;
+  return <span className="sp-muted sp-sansapercu">Aperçu expiré ou non fourni par WinningHunter{pub ? <> · <a href={lienPub(pub)} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>;
 }
 function Apercu({ src, pub, court }) {
   const [rate, setRate] = useState(false);

@@ -112,11 +112,16 @@ async function relever(root, id, domaine, motCle = "") {
   };
   let body;
   let credits = 1;
-  if (motCle) body = await demander(new URLSearchParams({ keyword: motCle, sorting: "relevance", sortdirection: "desc", limit: "30", activestatus: "active" }));
+  // « activestatus » n'existe pas dans l'API WinningHunter (ignoré) : la recherche par nom
+  // renvoyait des pubs arrêtées depuis un an, aux aperçus Facebook expirés (2026-12-11).
+  // On ne garde que les pubs vues par WinningHunter ces 14 derniers jours.
+  const jourISO = (d) => d.toISOString().slice(0, 10);
+  const recentes = { fromlastseen: jourISO(new Date(Date.now() - 14 * 864e5)), tolastseen: jourISO(new Date()) };
+  if (motCle) body = await demander(new URLSearchParams({ keyword: motCle, sorting: "relevance", sortdirection: "desc", limit: "30", ...recentes }));
   else {
     // WinningHunter cherche l'adresse telle qu'elle est enregistrée : certaines boutiques
     // n'y figurent qu'avec « www. » (constaté le 2026-12-08) → 2e essai seulement si le 1er est vide.
-    const essai = (k) => demander(new URLSearchParams({ keyword: k, searchkeyword: "landingurl", sorting: "toprank", sortdirection: "asc", limit: "30", activestatus: "active" }));
+    const essai = (k) => demander(new URLSearchParams({ keyword: k, searchkeyword: "landingurl", sorting: "toprank", sortdirection: "asc", limit: "30", ...recentes }));
     body = await essai(domaine);
     if (!body?.data?.length) (body = await essai(`www.${domaine}`)), (credits = 2);
   }
