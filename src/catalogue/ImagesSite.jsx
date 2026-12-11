@@ -1,0 +1,153 @@
+// Images du site du produit (2026-12-11) : sous « Pubs à modeler ». La page du produit
+// est lue côté serveur (gratuit, /api/fondations-site), on coche les images voulues,
+// elles sont rangées dans les fichiers du produit et suivent dans la médiathèque du projet.
+import { useEffect, useState } from "react";
+import "./stats-pubs.css";
+
+const complete = (u) => {
+  const s = String(u ?? "").trim();
+  return !s ? "" : /^https?:\/\//i.test(s) ? s : `https://${s}`;
+};
+
+export function ImagesSite({ id, lien = "", projet = null }) {
+  const [adresse, setAdresse] = useState(complete(lien));
+  const [fichiers, setFichiers] = useState([]);
+  const [trouvees, setTrouvees] = useState(null);
+  const [choix, setChoix] = useState([]);
+  const [occupe, setOccupe] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [grande, setGrande] = useState(null);
+  const base = `/api/candidats/pubs/${encodeURIComponent(id)}`;
+
+  useEffect(() => {
+    setAdresse(complete(lien));
+    setTrouvees(null);
+    setChoix([]);
+    setMsg(null);
+    fetch(`${base}/site`).then((r) => r.json()).then((d) => setFichiers(d.fichiers ?? [])).catch(() => setFichiers([]));
+  }, [id]);
+  useEffect(() => {
+    if (!grande) return;
+    const k = (e) => e.key === "Escape" && setGrande(null);
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [grande]);
+
+  async function chercher() {
+    const url = complete(adresse);
+    if (!url) return;
+    setOccupe("cherche");
+    setMsg(null);
+    setChoix([]);
+    try {
+      const r = await fetch("/api/fondations-site", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, genre: "image" }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Page illisible.");
+      setTrouvees(d.medias ?? []);
+      if (!d.medias?.length) setMsg("Aucune image trouvée sur cette page.");
+    } catch (e) {
+      setTrouvees(null);
+      setMsg(`Lecture impossible : ${e.message}`);
+    } finally {
+      setOccupe(null);
+    }
+  }
+  async function ajouter() {
+    setOccupe("ajoute");
+    setMsg(null);
+    try {
+      const r = await fetch(`${base}/site`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: choix, projet }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Échec.");
+      setFichiers(d.fichiers ?? []);
+      setChoix([]);
+      setMsg(`${d.ajoutees} image${d.ajoutees > 1 ? "s" : ""} gardée${d.ajoutees > 1 ? "s" : ""}${d.projet ? `, copiée${d.ajoutees > 1 ? "s" : ""} dans la médiathèque du projet « ${d.projet} »` : ""}.${d.ko?.length ? ` ${d.ko.length} refusée${d.ko.length > 1 ? "s" : ""} (${d.ko[0].error}).` : ""}`);
+    } catch (e) {
+      setMsg(`Erreur : ${e.message}`);
+    } finally {
+      setOccupe(null);
+    }
+  }
+  async function retirer(f) {
+    const r = await fetch(`${base}/site/retirer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fichier: f }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) setFichiers(d.fichiers ?? []);
+  }
+  const src = (f) => `${base}/media/${f}`;
+
+  return (
+    <section className="sp sp-site">
+      <div className="sp-entete">
+        <div>
+          <h3>🖼 Images du site</h3>
+          <p className="sp-muted">Les photos de la page du produit (lecture gratuite, sans crédit WinningHunter). Coche celles à garder : elles vont dans les fichiers du produit, puis dans la médiathèque du projet{projet ? ` (« ${projet} »)` : " quand tu l'envoies vers un projet"}.</p>
+        </div>
+      </div>
+      <div className="sp-site__barre">
+        <input type="text" className="sp-site__adresse" value={adresse} placeholder="Adresse de la page produit (ex. https://boutique.com/products/…)" onChange={(e) => setAdresse(e.target.value)} onKeyDown={(e) => e.key === "Enter" && chercher()} />
+        <button type="button" className="sp-btn" disabled={!!occupe || !adresse.trim()} onClick={chercher}>
+          {occupe === "cherche" ? "Lecture de la page…" : "🔎 Chercher les images"}
+        </button>
+        {trouvees?.length > 0 && (
+          <>
+            <button type="button" className="sp-lien" onClick={() => setChoix(choix.length ? [] : trouvees.map((m) => m.url).slice(0, 30))}>
+              {choix.length ? "Tout décocher" : "Tout cocher"}
+            </button>
+            <button type="button" className="sp-btn" disabled={!!occupe || !choix.length} onClick={ajouter}>
+              {occupe === "ajoute" ? "Enregistrement…" : `＋ Garder la sélection (${choix.length})`}
+            </button>
+          </>
+        )}
+      </div>
+      {msg && <p className="sp-msg">{msg}</p>}
+      {fichiers.length > 0 && (
+        <>
+          <h4 className="sp-site__titre">Gardées ({fichiers.length})</h4>
+          <div className="sp-site__grille">
+            {fichiers.map((f) => (
+              <figure key={f} className="sp-site__img sp-site__img--gardee">
+                <button type="button" className="sp-site__voir" onClick={() => setGrande(src(f))} title="Voir en grand">
+                  {/\.(mp4|webm|mov)$/.test(f) ? <video src={src(f)} muted preload="metadata" /> : <img src={src(f)} alt="" loading="lazy" />}
+                </button>
+                <figcaption>
+                  <a className="sp-lien" href={`${src(f)}?telecharger`}>⬇</a>
+                  <button type="button" className="sp-lien" onClick={() => retirer(f)}>Retirer</button>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </>
+      )}
+      {trouvees?.length > 0 && (
+        <>
+          <h4 className="sp-site__titre">Trouvées sur la page ({trouvees.length})</h4>
+          <div className="sp-site__grille">
+            {trouvees.map((m) => {
+              const on = choix.includes(m.url);
+              return (
+                <figure key={m.url} className={`sp-site__img${on ? " is-on" : ""}`}>
+                  <button type="button" className="sp-site__voir" onClick={() => setGrande(m.url)} title="Voir en grand">
+                    <img src={m.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.closest("figure").style.display = "none")} />
+                  </button>
+                  <figcaption>
+                    <label className="sp-coche">
+                      <input type="checkbox" checked={on} disabled={!on && choix.length >= 30} onChange={() => setChoix(on ? choix.filter((x) => x !== m.url) : [...choix, m.url])} /> Garder
+                    </label>
+                  </figcaption>
+                </figure>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {grande && (
+        <div className="sp-lecteur" onClick={() => setGrande(null)}>
+          <div className="sp-lecteur__boite" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="sp-lecteur__x" onClick={() => setGrande(null)} aria-label="Fermer">×</button>
+            {/\.(mp4|webm|mov)$/.test(grande) ? <video src={grande} controls autoPlay playsInline /> : <img src={grande} alt="" referrerPolicy="no-referrer" />}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

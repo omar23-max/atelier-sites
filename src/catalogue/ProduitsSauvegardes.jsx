@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
+import { ImagesSite } from "./ImagesSite.jsx";
 import { RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { InfosFiche } from "./InfosFiche.jsx";
@@ -1101,9 +1102,17 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           )}
 
           {grille ? (
-            !grille.c.variante && <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} />
+            !grille.c.variante && (
+              <>
+                <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} />
+                <ImagesSite id={grille.c.id} lien={x.lien || x.boutique} projet={grille.c.lance || null} />
+              </>
+            )
           ) : (
-            <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
+            <>
+              <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
+              <ImagesSite id={x.id} lien={x.lien || x.boutique} projet={x.projet || null} />
+            </>
           )}
 
           <div className="psf-carte psf-fichiers">

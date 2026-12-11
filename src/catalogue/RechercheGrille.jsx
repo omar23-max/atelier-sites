@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
+import { ImagesSite } from "./ImagesSite.jsx";
 
 const ORDRE = { "feu vert": 0, "à analyser": 1, "à surveiller": 2, "écarté": 3 };
 const LACUNES = {
@@ -760,6 +761,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
         </div>
       )}
       {!c.variante && <StatsPubs id={c.id} lien={c.lien || c.boutique} nom={c.sujet || c.nom} mesures={c.mesures} projet={c.lance || null} onReleve={recharger} />}
+      {!c.variante && <ImagesSite id={c.id} lien={c.lien || c.boutique} projet={c.lance || null} />}
       <div className="rg__texte">
         {c.produitConcret && <p><b>Produit :</b> {c.produitConcret}</p>}
         {c.pourquoi && <p><b>Pourquoi (IA) :</b> {c.pourquoi}</p>}

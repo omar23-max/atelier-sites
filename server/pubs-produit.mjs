@@ -22,12 +22,14 @@
 //        texte et l'image de chaque pub et PROPOSE son angle (2026-12-08). Gardé à part, dans
 //        agents/rapports/<id>/pubs/angles.json : le relevé WinningHunter n'est pas touché.
 import { existsSync, createReadStream } from "node:fs";
-import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 const ID = /^[pms]-[a-z0-9-]{1,90}$/;
 const PROJET = /^[a-z0-9][a-z0-9-]{1,90}$/;
-const MEDIA = /^wh-[a-z0-9-]{1,80}\.(mp4|webm|mov|jpg|png|webp|gif)$/;
+const MEDIA = /^(wh|site)-[a-z0-9-]{1,80}\.(mp4|webm|mov|jpg|png|webp|gif)$/;
+// Images du site du produit (2026-12-11) : site-<nom>-<date>.<ext>, à côté des pubs téléchargées.
+const SITE = /^site-[a-z0-9-]{1,80}\.(jpg|png|webp|gif|mp4|webm|mov)$/;
 const RELEVE = /^releve-[0-9T-]+\.json$/;
 const DOMAINE = /^[a-z0-9.-]{1,100}\.[a-z]{2,24}$/;
 const WH = "https://app.winninghunter.com/api/v1";
@@ -388,6 +390,38 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     }
     res.writeHead(200, { "Content-Type": type, "Content-Length": taille, "Accept-Ranges": "bytes", ...tel });
     return createReadStream(f).pipe(res);
+  }
+  if (parts[3] === "site") {
+    const d = dossierMedias(root, id);
+    const liste = async () => (existsSync(d) ? (await readdir(d)).filter((f) => SITE.test(f)).sort() : []);
+    if (req.method === "GET") return json(res, 200, { fichiers: await liste() });
+    if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
+    const b = (await readBody(req).catch(() => ({}))) || {};
+    if (parts[4] === "retirer") {
+      const f = String(b.fichier ?? "");
+      if (!SITE.test(f)) return json(res, 400, { error: "Fichier invalide." });
+      if (existsSync(join(d, f))) await unlink(join(d, f));
+      return json(res, 200, { fichiers: await liste() });
+    }
+    const urls = (Array.isArray(b.urls) ? b.urls : []).filter((u) => typeof u === "string" && /^https?:\/\//.test(u)).slice(0, 30);
+    if (!urls.length) return json(res, 400, { error: "Coche au moins une image." });
+    const { telechargerMedia } = await import("./fondations-site.mjs");
+    await mkdir(d, { recursive: true });
+    const ko = [];
+    let n = 0;
+    for (const u of urls) {
+      try {
+        const { buf, ext, court } = await telechargerMedia(u);
+        await writeFile(join(d, `site-${court.slice(0, 50)}-${Date.now().toString(36)}.${ext}`), buf);
+        n++;
+      } catch (e) {
+        ko.push({ url: u, error: e.message });
+      }
+    }
+    const projet = String(b.projet ?? "");
+    let projetCopie = 0;
+    if (n && PROJET.test(projet) && existsSync(join(root, "projets", `${projet}.json`))) projetCopie = await copierPubsVersProjet(root, projet, [id]);
+    return json(res, 200, { ajoutees: n, ko, projet: projetCopie ? projet : null, fichiers: await liste() });
   }
   if (req.method === "GET" && !parts[3]) {
     const aussi = new URL(req.url, "http://x").searchParams.get("aussi");

@@ -89,6 +89,21 @@ function extraire(html, base) {
   return [...out.filter((x) => x.kind === "video"), ...out.filter((x) => x.kind === "image")].slice(0, 80);
 }
 
+// Un média d'un site (adresse publique seulement) : { buf, ext, court } (2026-12-11, réutilisé par la fiche produit).
+export async function telechargerMedia(u) {
+  const { r } = await chercher(u, 120000);
+  if (!r.ok) throw new Error(`erreur ${r.status}`);
+  const type = String(r.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }[type];
+  if (!ext) throw new Error(`format non pris en charge (${type || "inconnu"})`);
+  if (Number(r.headers.get("content-length") ?? 0) > MAX) throw new Error("trop lourd (70 Mo au plus)");
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > MAX) throw new Error("trop lourd (70 Mo au plus)");
+  const nom = decodeURIComponent(new URL(u).pathname.split("/").pop() || "media").replace(/\.[a-z0-9]+$/i, "");
+  const court = nom.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "media";
+  return { buf, ext, court };
+}
+
 export async function fondationsSite(req, res, parts, { readBody, json }) {
   const b = await readBody(req);
   if (parts[1] === "importer") {
