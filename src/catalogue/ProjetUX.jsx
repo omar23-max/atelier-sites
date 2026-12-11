@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { etatsEtapes } from "./Fondations.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
-import { createPage, pageNameFor, uniquePageName } from "../projects.js";
+import { confirmDelete, createPage, pageNameFor, trashItem, uniquePageName } from "../projects.js";
 import { pageMenuGroups } from "../pages-ui.jsx";
 import { mapTexts, pageTexts } from "../engine/texts.js";
 
@@ -831,6 +831,21 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
       await onSave({ angles: angles.map((x) => (x.id === a.id ? { ...x, page: p.info.name, choisi: true, pageType: type } : x)) }, true);
       onMessage?.({ text: `« ${p.info.name} » est maintenant la page de l'angle « ${a.titre} ».` });
     });
+  // Supprimer (2026-12-10) : la page part dans la corbeille du catalogue (restaurable).
+  const supprimer = (p) => {
+    const n = p.info.name;
+    const details = [`« ${p.info.title ?? n} » du projet « ${project.nom} »`];
+    const a = angleDe(n);
+    if (n === mere) details.push("C'est la page mère de cette famille.");
+    if (a) details.push(`Elle est la page de l'angle « ${a.titre} ».`);
+    const achat = pages.filter((x) => x.info.pageAchat === n).map((x) => `• ${x.info.title ?? x.info.name}`);
+    if (achat.length) details.push("Ces pages renvoient vers elle pour l'achat :", ...achat);
+    if (!confirmDelete("cette page", details)) return;
+    agir(`sup-${n}`, async () => {
+      await trashItem("pages", n);
+      onMessage?.({ text: `Page « ${p.info.title ?? n} » déplacée dans la corbeille.` });
+    });
+  };
   const dupliquer = (p) =>
     agir(`dup-${p.info.name}`, async () => {
       const name = uniquePageName(`${p.info.name}-copie`, allPages);
@@ -854,7 +869,7 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
             <summary aria-label="Actions de la page" title="Actions de la page">☰</summary>
             <div className="rp-pagemenu__liste" onClick={fermer}>
                 <button type="button" className="cat-btn" onClick={() => onOpen(n)}>
-                  Ouvrir le contenu
+                  Ouvrir ici
                 </button>
                 <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(n)}`}>
                   Éditeur ↗
@@ -870,6 +885,9 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
                   Définir comme page mère
                 </button>
               )}
+              <button type="button" className="cat-btn cat-btn--ghost rp-pagemenu__sup" disabled={busy != null} onClick={() => supprimer(p)}>
+                {busy === `sup-${n}` ? "Suppression…" : "Supprimer"}
+              </button>
             </div>
           </details>
         </div>
