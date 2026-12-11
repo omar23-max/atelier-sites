@@ -1,0 +1,812 @@
+{
+  "name": "Hero · Bandeau d'annonce ",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#f5f0e8"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#b8541c"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#1e1b18"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#b8541c"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#23372f"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Hero · Bandeau d'annonce ",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s5",
+            "repere": "Texte · Advertisement",
+            "text": "<span class=\"ic-ann__g\"><span class=\"ic-ann__i\">Advertisement </span></span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s11",
+            "repere": "Lien · The Sundown Table",
+            "text": "<i>The</i> Sundown Table",
+            "image": "",
+            "link": "/#top"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s13",
+            "repere": "Texte · Food & Drink",
+            "text": "<span class=\"ic-nav__tag\">Food &amp; Drink</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s23",
+            "repere": "Titre H1 · I quit evening wine for 30 days. I didn'",
+            "text": "I quit evening wine for 30 days. I didn't miss the wine.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s24",
+            "repere": "Paragraphe · A food writer keeps a 30-night diary wit",
+            "text": "A food writer keeps a 30-night diary without her nightly glass. Giving up the wine was easy. Giving up 6pm was not, until a bar manager explained what she had really been reaching for.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i26",
+            "repere": "Image 160×160",
+            "text": "Clare Ashdown",
+            "image": "/imports/ic-95-amberlow/assets/ic-amberlow-av-1.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s27",
+            "repere": "Texte · By Clare Ashdown, food and drink writerS",
+            "text": "<b>By Clare Ashdown, food and drink writer</b><span>September 29, 2026 · 11 minute read</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s36",
+            "repere": "Texte · Most read in Food & Drink this week",
+            "text": "Most read in Food &amp; Drink this week",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i38",
+            "repere": "Image 1400×933",
+            "text": "Clare at her kitchen counter at 6pm with a glass of red wine",
+            "image": "/imports/ic-95-amberlow/assets/ic-amberlow-img-01-hfa.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s39",
+            "repere": "Texte · Day 0. The last glass, poured at 5:58pm.",
+            "text": "Day 0. The last glass, poured at 5:58pm.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s44",
+            "repere": "Paragraphe · Day 0, 5:58pm. The pasta water isn't eve",
+            "text": "<em>Day 0, 5:58pm.</em> The pasta water isn't even on yet and I already have the corkscrew in my hand. I don't remember deciding to open the bottle. My hand went to the drawer by the stove the way it does every night, a couple of minutes before six.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s46",
+            "repere": "Paragraphe · That's when it hit me that I couldn't re",
+            "text": "That's when it hit me that I couldn't remember the last evening I hadn't done this.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s47",
+            "repere": "Titre H2 · It started as one glass of wine while I ",
+            "text": "It started as one glass of wine while I cooked",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s49",
+            "repere": "Paragraphe · I'm not a big drinker. I want to say tha",
+            "text": "I'm not a big drinker. I want to say that first, because it's what I told myself for eleven years, and it's true in the way that counts on a doctor's form. <strong>One glass while I cook. Maybe a second with dinner.</strong>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s51",
+            "repere": "Paragraphe · But one glass while I cook is a bottle e",
+            "text": "But one glass while I cook is a bottle every three nights. On Fridays it was two glasses before the food hit the table. By Wednesday the recycling had the same clink it had on Sunday, and I'd started carrying it out when the street was quiet.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s52",
+            "repere": "Paragraphe · Then there was 3am. Not every night, but",
+            "text": "Then there was 3am. Not every night, but often enough that I knew the ceiling well: heart going a little fast, mouth dry, rewriting an email I'd already sent. I'd read somewhere that alcohol tends to break up the second half of the night. I'd filed that under other people.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i54",
+            "repere": "Image 1400×933",
+            "text": "A kitchen counter with a corkscrew, an open bottle of red wine, a glass, a laptop and a school note",
+            "image": "/imports/ic-95-amberlow/assets/ic-amberlow-img-02-hfa.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s55",
+            "repere": "Texte · My 6pm, most nights for eleven years.",
+            "text": "My 6pm, most nights for eleven years.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s57",
+            "repere": "Paragraphe · None of it felt like a problem. It felt ",
+            "text": "None of it felt like a problem. It felt like being 44 with two kids and a deadline. <strong>The glass at six was the one part of the day that was mine.</strong>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s59",
+            "repere": "Paragraphe · So when my editor asked who wanted to sp",
+            "text": "So when my editor asked who wanted to spend a month without it and write it up, I put my hand up, mostly to prove it would be easy.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s60",
+            "repere": "Paragraphe · The rules were simple. No alcohol for 30",
+            "text": "The rules were simple. No alcohol for 30 nights, weekends included. At 6pm I'd still pour something, in a proper glass, so I was testing the wine and not the ritual. And every night I'd write down three things: what I drank, what I missed and how I slept.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s65",
+            "repere": "Titre H2 · Eight nights, four swaps, and none of th",
+            "text": "Eight nights, four swaps, and none of them felt like&nbsp;6pm",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s67",
+            "repere": "Paragraphe · Everyone I told had a suggestion. I trie",
+            "text": "Everyone I told had a suggestion. I tried the four I heard most, in the order people gave them to me.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s69",
+            "repere": "Paragraphe · Day 1 Soda water, lime and ice. Cost: no",
+            "text": "<em>Day 1</em> <strong>Soda water, lime and ice.</strong> Cost: nothing. It was cold and fizzy and fine for about four minutes. Then I was standing in my kitchen holding a glass of water, which I do all day.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s72",
+            "repere": "Paragraphe · Missed: something. I couldn't say what.",
+            "text": "Missed: something. I couldn't say what.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s74",
+            "repere": "Paragraphe · Day 3 Alcohol-free wine, $16 a bottle. I",
+            "text": "<em>Day 3</em> <strong>Alcohol-free wine, $16 a bottle.</strong> I had high hopes. It smelled right. Then it tasted like wine someone had described to me over the phone: thin, a little sweet, gone from my mouth before I'd put the glass down. Half the bottle went down the sink on day 5.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s77",
+            "repere": "Paragraphe · Missed: whatever wine does after the fir",
+            "text": "Missed: whatever wine does after the first sip.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s79",
+            "repere": "Paragraphe · Day 5 A sweet pink spritz from a can, $4",
+            "text": "<em>Day 5</em> <strong>A sweet pink spritz from a can, $4 each.</strong> Nice the way lemonade at a kids' party is nice. By the second sip I felt like I was waiting for someone to bring out the cake.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s82",
+            "repere": "Paragraphe · Missed: feeling like a grown-up.",
+            "text": "Missed: feeling like a grown-up.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s84",
+            "repere": "Paragraphe · Day 8 Nothing at all. I thought the answ",
+            "text": "<em>Day 8</em> <strong>Nothing at all.</strong> I thought the answer might be to stop pretending and skip 6pm altogether. I ate most of a bag of chips standing at the fridge, snapped at my son about his shoes, and was in bed by nine.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s87",
+            "repere": "Paragraphe · Missed: all of it.",
+            "text": "Missed: all of it.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s89",
+            "repere": "Paragraphe · To be fair to the soda water, it did hel",
+            "text": "To be fair to the soda water, it did help, for about three nights. I slept straight through twice, which I'd almost forgotten was possible. But by day 9 I was counting the days left, which is not how you're meant to feel about a writing job.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i91",
+            "repere": "Image 700×467",
+            "text": "Soda water with lime, a glass of alcohol-free wine, a pink spritz and an empty glass on a counter",
+            "image": "/imports/ic-95-amberlow/assets/ic-amberlow-img-03-hfa.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s92",
+            "repere": "Texte · Days 1 to 8. None of them felt like the ",
+            "text": "Days 1 to 8. None of them felt like the end of the day.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s94",
+            "repere": "Paragraphe · The alcohol-free wine tasted like wine a",
+            "text": "The alcohol-free wine tasted like wine and still didn't work. The soda water gave me the glass and the ritual and didn't work either. So on day 9 I wrote one line in the log and underlined it twice.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s96",
+            "repere": "Paragraphe · If I don't miss the wine, what do I miss",
+            "text": "If I don't miss the wine, what do I miss?",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s101",
+            "repere": "Titre H2 · A bar manager told me I'd been missing t",
+            "text": "A bar manager told me I'd been missing the wrong thing",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s103",
+            "repere": "Paragraphe · On day 10 I took the question to Iona Pa",
+            "text": "On day 10 I took the question to Iona Pappas. Iona runs the bar at a neighborhood restaurant I've written about for years, and she's spent the last three building a no-alcohol list that people actually order from. I told her about the soda water, the thin wine and the pink can. She laughed before I'd finished.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i105",
+            "repere": "Image 200×250",
+            "text": "Iona Pappas behind her bar, drying a glass",
+            "image": "/imports/ic-95-amberlow/assets/ic-amberlow-img-04.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s107",
+            "repere": "Titre H3 · Iona Pappas",
+            "text": "Iona Pappas",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s108",
+            "repere": "Texte · bar manager",
+            "text": "bar manager",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s109",
+            "repere": "Paragraphe · \"At six o'clock people miss the bitter f",
+            "text": "\"At six o'clock people miss the bitter first sip and the warmth going down.\"",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s111",
+            "repere": "Paragraphe · \"Wine gives you three things at once,\" s",
+            "text": "\"Wine gives you three things at once,\" she said. \"Something bitter. Something with a bit of weight in your mouth. And a warmth at the back of your throat. Take the alcohol out and you lose two of them.\"",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s112",
+            "repere": "Paragraphe · Then she went through my log like a teac",
+            "text": "Then she went through my log like a teacher marking homework.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s115",
+            "repere": "Texte · The soda water had none of the three. Co",
+            "text": "<strong>The soda water had none of the three.</strong> Cold and fizzy is refreshing, she said, but refreshing is a lunchtime feeling.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s117",
+            "repere": "Texte · The alcohol-free wine lost its weight an",
+            "text": "<strong>The alcohol-free wine lost its weight and its warmth</strong> when the alcohol came out, because alcohol is a lot of what gives wine its body. That's why it tasted thin, and why so many of them add sugar to fill the gap.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s119",
+            "repere": "Texte · The sweet spritz swapped bitter for suga",
+            "text": "<strong>The sweet spritz swapped bitter for sugar.</strong> \"Sweet tells you it's a treat,\" she said. \"Bitter tells you the day's done. There's a reason people in Italy drink something bitter before dinner, not something sweet.\"",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s121",
+            "repere": "Texte · And skipping it altogether took away the",
+            "text": "<strong>And skipping it altogether</strong> took away the one signal my evening had that work was over. No wonder I ate the chips.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s124",
+            "repere": "Paragraphe · For the first time in ten days, the fail",
+            "text": "For the first time in ten days, the failures made sense. I hadn't been weak on day 8. I'd been drinking the wrong things.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s129",
+            "repere": "Titre H2 · What a 6pm drink needs: bitter, weight a",
+            "text": "What a 6pm drink needs: bitter, weight and warmth",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s131",
+            "repere": "Paragraphe · \"So you want all three,\" Iona said, \"wit",
+            "text": "\"So you want all three,\" Iona said, \"without the thing that gave you two of them.\" She wrote it on the back of an order slip. It's taped inside my kitchen cupboard now.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i133",
+            "repere": "Image 700×467",
+            "text": "Gentian root, bitter orange peel, quillaia bark, ginger and a red chili on a wooden board",
+            "image": "/imports/ic-95-amberlow/assets/ic-amberlow-img-05.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s135",
+            "repere": "Paragraphe · Gentian root bitter",
+            "text": "<strong>Gentian root</strong> bitter",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s137",
+            "repere": "Paragraphe · Bitter orange peel bitter",
+            "text": "<strong>Bitter orange peel</strong> bitter",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s139",
+            "repere": "Paragraphe · Ginger and chili warmth",
+            "text": "<strong>Ginger and chili</strong> warmth",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s141",
+            "repere": "Paragraphe · Quillaia bark weight",
+            "text": "<strong>Quillaia bark</strong> weight",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s149",
+            "repere": "Texte · Bitter, from roots and peel. Gentian roo",
+            "text": "Bitter, from roots and peel. Gentian root and bitter orange peel, steeped for two weeks, give a clean bitterness that makes you sip slowly. A drink you sip lasts as long as a glass of wine did.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s153",
+            "repere": "Texte · Weight, from body, not a lot of sugar. A",
+            "text": "Weight, from body, not a lot of sugar. About 4 g of cane sugar a drink and a little quillaia bark, which bartenders use to give a drink body, so it sits in your mouth instead of vanishing.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s158",
+            "repere": "Texte · Warmth, from spice instead of alcohol. F",
+            "text": "Warmth, from spice instead of alcohol. Fresh ginger and a trace of chili land at the back of the throat, right where the wine's warmth used to be.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s160",
+            "repere": "Paragraphe · The half-versions don't work, she said. ",
+            "text": "The half-versions don't work, she said. Most tonic water is bitter but sweeter than you'd guess. A few dashes of bitters in soda is bitter but thin, and most bitters are made with alcohol anyway. Ginger beer is warm and sweet and nothing else. <strong>You need all three in the same glass, and bitter has to come first.</strong>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s167",
+            "repere": "Titre H3 · My 30-day rules",
+            "text": "My 30-day rules",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s170",
+            "repere": "Texte · No alcohol for 30 nights, weekends inclu",
+            "text": "No alcohol for 30 nights, weekends included.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s171",
+            "repere": "Texte · Whatever I drink at 6pm goes in a proper",
+            "text": "Whatever I drink at 6pm goes in a proper glass.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s172",
+            "repere": "Texte · Every night I log what I drank, what I m",
+            "text": "Every night I log what I drank, what I missed and how I slept.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s173",
+            "repere": "Paragraphe · In this diary",
+            "text": "<strong>In this diary</strong>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s176",
+            "repere": "Lien · Day 0: the corkscrew",
+            "text": "Day 0: the corkscrew",
+            "image": "",
+            "link": "/#day0"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s178",
+            "repere": "Lien · Days 1 to 9: the swaps",
+            "text": "Days 1 to 9: the swaps",
+            "image": "",
+            "link": "/#swaps"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s180",
+            "repere": "Lien · Day 10: the bar",
+            "text": "Day 10: the bar",
+            "image": "",
+            "link": "/#bar"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s182",
+            "repere": "Lien · Days 11 to 30: the log",
+            "text": "Days 11 to 30: the log",
+            "image": "",
+            "link": "/#log"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s184",
+            "repere": "Lien · Day 30: the verdict",
+            "text": "Day 30: the verdict",
+            "image": "",
+            "link": "/#verdict"
+          }
+        }
+      ]
+    }
+  ]
+}

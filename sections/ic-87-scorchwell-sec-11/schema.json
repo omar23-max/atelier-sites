@@ -1,0 +1,142 @@
+{
+  "name": "Garantie · Scorchwell · I",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#fffaf3"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#fcebd9"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#000000"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#6b5548"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#e9dccf"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#b42318"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Garantie · Scorchwell · I",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s840",
+            "repere": "Titre H2 · Don't love a sauce? Get that bottle refu",
+            "text": "Don't love a sauce? Get that bottle refunded",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s842",
+            "repere": "Paragraphe · Try your three for 30 days. If one doesn",
+            "text": "Try your three for 30 days. If one doesn't earn a spot in your fridge, send us a line and you get your money back for that bottle, even if half of it is gone. No return shipping, no forms.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s843",
+            "repere": "Lien · Pick my three",
+            "text": "Pick my three",
+            "image": "",
+            "link": "/#buy"
+          }
+        }
+      ]
+    }
+  ]
+}

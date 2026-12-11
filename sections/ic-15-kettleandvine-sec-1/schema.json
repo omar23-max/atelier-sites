@@ -1,0 +1,182 @@
+{
+  "name": "Hero · Solution · Kettle ",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#f6f3ec"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#000000"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#22231f"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#22231f"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Hero · Solution · Kettle ",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s5",
+            "repere": "Texte · First week $69 instead of $89, then paus",
+            "text": "<span class=\"ic-ann__g\"><span class=\"ic-ann__i\">First week $69 instead of $89, then pause or cancel any time | <u class=\"ic-ann__more\">Start now</u></span></span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s12",
+            "repere": "Lien · Kettle & Vine",
+            "text": "Kettle <b>&amp;</b> Vine",
+            "image": "",
+            "link": "/#top"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s16",
+            "repere": "Lien · Menu",
+            "text": "Menu",
+            "image": "",
+            "link": "/#week"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s18",
+            "repere": "Lien · How it works",
+            "text": "How it works",
+            "image": "",
+            "link": "/#vps"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s20",
+            "repere": "Lien · Membership",
+            "text": "Membership",
+            "image": "",
+            "link": "/#plans"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s22",
+            "repere": "Lien · Shop",
+            "text": "Shop",
+            "image": "",
+            "link": "/#plans"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s24",
+            "repere": "Lien · Find my plan",
+            "text": "Find my plan",
+            "image": "",
+            "link": "/#plans"
+          }
+        }
+      ]
+    }
+  ]
+}

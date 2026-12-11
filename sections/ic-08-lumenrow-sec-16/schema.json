@@ -1,0 +1,202 @@
+{
+  "name": "Pied de page · Avis clien",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#fbf8f5"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#e9e2ee"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#4a2545"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#1f1b22"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#e7ddea"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#5f5866"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#4a2545"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Pied de page · Avis clien",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s564",
+            "repere": "Lien · LUMEN ROW",
+            "text": "LUMEN ROW",
+            "image": "",
+            "link": "/#top"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s566",
+            "repere": "Lien · Shop",
+            "text": "Shop",
+            "image": "",
+            "link": "/#buy"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s567",
+            "repere": "Lien · How it works",
+            "text": "How it works",
+            "image": "",
+            "link": "/#science"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s568",
+            "repere": "Lien · Results",
+            "text": "Results",
+            "image": "",
+            "link": "/#reviews"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s569",
+            "repere": "Texte · hello@lumenrow.example",
+            "text": "hello@lumenrow.example",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s571",
+            "repere": "Paragraphe · Lumen Row is a fictional demonstration b",
+            "text": "Lumen Row is a fictional demonstration brand created by Impact Conversion. Its dermatologists, reviews, counts and study figures are invented; no medical claims are made.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s572",
+            "repere": "Paragraphe · © 2026 Lumen Row",
+            "text": "© 2026 Lumen Row",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s575",
+            "repere": "Texte · Neckline Kit, $179★★★★★ 4.7 · 41,000 rev",
+            "text": "<span class=\"ic-sticky__t1\"><span class=\"ic-sticky__l\">Neckline Kit,</span> <span class=\"ic-sticky__p\">$179</span></span><span class=\"ic-sticky__rv\"><span class=\"ic-stars \" role=\"img\" aria-label=\"5 out of 5 stars\">★★★★★</span> 4.7 · 41,000 reviews</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s581",
+            "repere": "Lien · Get results →",
+            "text": "Get results →",
+            "image": "",
+            "link": "/#buy"
+          }
+        }
+      ]
+    }
+  ]
+}

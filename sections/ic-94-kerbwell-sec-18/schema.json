@@ -1,0 +1,182 @@
+{
+  "name": "Pied de page · Avis clien",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#f6f3ee"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#23272b"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#1c1b19"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#d6d1c7"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#b4441a"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#b4441a"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Pied de page · Avis clien",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s504",
+            "repere": "Paragraphe · About this article. This is an advertise",
+            "text": "<strong>About this article.</strong> This is an advertisement paid for by Kerbwell. Theo Barrand was paid for his time and received free product. Prices were correct when published. How your car looks will depend on the paint you start with: a wash cannot remove scratches that are already there.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s510",
+            "repere": "Lien · The Driveway Desk",
+            "text": "The Driveway <i>Desk</i>",
+            "image": "",
+            "link": "/#top"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s512",
+            "repere": "Paragraphe · Paid content from Kerbwell. © 2026 Kerbw",
+            "text": "Paid content from Kerbwell. © 2026 Kerbwell.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s513",
+            "repere": "Texte · Privacy policyTermsContact",
+            "text": "<span>Privacy policy</span><span>Terms</span><span>Contact</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s518",
+            "repere": "Paragraphe · Kerbwell is a fictional demonstration br",
+            "text": "Kerbwell is a fictional demonstration brand created for the Impact Conversion landing page pack.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s521",
+            "repere": "Texte · Kerbwell Rinseless Wash Kit $39★★★★★ 4.7",
+            "text": "<span class=\"ic-sticky__t1\"><span class=\"ic-sticky__l\">Kerbwell Rinseless Wash Kit</span> <span class=\"ic-sticky__p\">$39</span></span><span class=\"ic-sticky__rv\"><span class=\"ic-stars \" role=\"img\" aria-label=\"5 out of 5 stars\">★★★★★</span> 4.7 (2,863)</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s527",
+            "repere": "Lien · Get the kit",
+            "text": "Get the kit",
+            "image": "",
+            "link": "/#buy"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "name": "Avis clients · Burrow · I",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#f4ede3"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#3b2a4a"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#3b2a4a"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#d9cfe0"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#c96f4a"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#a6522f"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Avis clients · Burrow · I",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i35",
+            "repere": "Image 1600×800",
+            "text": "A grey tabby walking away from the Burrow beside a bookshelf",
+            "image": "/imports/ic-10-burrow/assets/ic-burrow-img-01-hfa.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s38",
+            "repere": "Titre H1 · Skip the scoop.Lose the box smell.",
+            "text": "Skip the scoop.<span class=\"ic-l2\">Lose the box smell.</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s40",
+            "repere": "Paragraphe · Burrow is a litter box that sifts itself",
+            "text": "Burrow is a litter box that sifts itself after every visit and seals the smell in a drawer you empty once a week. No daily scoop, no bag walk to the bin, and no guilt on the days you skip.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s42",
+            "repere": "Paragraphe · Sifts itself · Any clumping litter · 30-",
+            "text": "Sifts itself · Any clumping litter · 30-day trial",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s44",
+            "repere": "Lien · Try it at home for 30 days →",
+            "text": "Try it at home for 30 days →",
+            "image": "",
+            "link": "/#shop"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s47",
+            "repere": "Texte · ★★★★★ 4.8 (12,400 reviews)",
+            "text": "<span class=\"ic-stars \" role=\"img\" aria-label=\"5 out of 5 stars\">★★★★★</span> <b>4.8</b> <span>(12,400 reviews)</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s51",
+            "repere": "Texte · 12,400 cats, zero scooping",
+            "text": "<span>12,400 cats, zero scooping</span>",
+            "image": "",
+            "link": ""
+          }
+        }
+      ]
+    }
+  ]
+}

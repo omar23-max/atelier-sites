@@ -1,0 +1,412 @@
+{
+  "name": "Packs · Bandeau d'annonce",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#fbf8f3"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#b34b22"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#5b554d"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#23201c"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#b34b22"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Packs · Bandeau d'annonce",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s336",
+            "repere": "Texte · 30days",
+            "text": "<span class=\"ic-badge ic-badge--b\"><span class=\"ic-badge__n\">30</span><span class=\"ic-badge__t\"><span class=\"ic-badge__k\">days</span></span></span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s342",
+            "repere": "Titre H2 · Stay Longer, Pay Less Per Box",
+            "text": "Stay Longer, Pay Less Per Box",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s345",
+            "repere": "Paragraphe · Every plan is two bags a month with free",
+            "text": "Every plan is two bags a month with free shipping. The longer you stay, the less each box costs. Skip a month or cancel any time on any of them, so nobody gets stuck. Cancel a prepaid plan and we refund the boxes you have not received.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i349",
+            "repere": "Image 0×0",
+            "text": "One Roastday box, open, with two bags inside",
+            "image": "/imports/ic-28-roastday/assets/ic-roastday-img-p1.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s350",
+            "repere": "Texte · Most flexibleMonthly$34 a monthBest for ",
+            "text": "<i></i><span class=\"ic-plan__tag\">Most flexible</span><b>Monthly</b><span class=\"ic-plan__pr\">$34 a month</span><small class=\"ic-plan__d\">Best for seeing what the fuss is about</small><small class=\"ic-plan__pn\">$34 a box, billed monthly</small>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s358",
+            "repere": "Texte · Two 250 g bags every month",
+            "text": "<span>Two 250 g bags every month</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s360",
+            "repere": "Texte · Free shipping",
+            "text": "<span>Free shipping</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s362",
+            "repere": "Texte · First box 50% off",
+            "text": "<span>First box 50% off</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s364",
+            "repere": "Texte · Skip or cancel any time",
+            "text": "<span>Skip or cancel any time</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i369",
+            "repere": "Image 0×0",
+            "text": "Six Roastday bags stacked in a pyramid",
+            "image": "/imports/ic-28-roastday/assets/ic-roastday-img-p2.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s370",
+            "repere": "Texte · Most popular6 months$30 a monthThe one m",
+            "text": "<i></i><span class=\"ic-plan__tag\">Most popular</span><b>6 months</b><span class=\"ic-plan__pr\">$30 a month</span><small class=\"ic-plan__d\">The one most people pick</small><small class=\"ic-plan__pn\">$30 a box, billed $180 every six months</small>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s378",
+            "repere": "Texte · Two 250 g bags every month",
+            "text": "<span>Two 250 g bags every month</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s380",
+            "repere": "Texte · Free shipping",
+            "text": "<span>Free shipping</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s382",
+            "repere": "Texte · First box 50% off",
+            "text": "<span>First box 50% off</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s384",
+            "repere": "Texte · $4 a box less than monthly, $24 saved",
+            "text": "<span>$4 a box less than monthly, $24 saved</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s386",
+            "repere": "Texte · Skip a month any time",
+            "text": "<span>Skip a month any time</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i391",
+            "repere": "Image 0×0",
+            "text": "A Roastday bag beside a mug of coffee and a card",
+            "image": "/imports/ic-28-roastday/assets/ic-roastday-img-p3.webp",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s392",
+            "repere": "Texte · Best value12 months$27 a monthBest for t",
+            "text": "<i></i><span class=\"ic-plan__tag\">Best value</span><b>12 months</b><span class=\"ic-plan__pr\">$27 a month</span><small class=\"ic-plan__d\">Best for the every-morning drinker</small><small class=\"ic-plan__pn\">$27 a box, billed $324 a year</small>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s400",
+            "repere": "Texte · Two 250 g bags every month",
+            "text": "<span>Two 250 g bags every month</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s402",
+            "repere": "Texte · Free shipping",
+            "text": "<span>Free shipping</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s404",
+            "repere": "Texte · First box 50% off",
+            "text": "<span>First box 50% off</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s406",
+            "repere": "Texte · Our lowest price per box, $84 saved",
+            "text": "<span>Our lowest price per box, $84 saved</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s408",
+            "repere": "Texte · A free Roastday mug in your first box (i",
+            "text": "<span>A free Roastday mug in your first box (it is a good mug)</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s410",
+            "repere": "Texte · Skip a month any time",
+            "text": "<span>Skip a month any time</span>",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s413",
+            "repere": "Lien · Start with 6 months",
+            "text": "Start with 6 months",
+            "image": "",
+            "link": "/cart"
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s415",
+            "repere": "Paragraphe · Skip a month or cancel any time, in two ",
+            "text": "Skip a month or cancel any time, in two clicks. No lock-in, no fees.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s422",
+            "repere": "Texte · First box 50% off",
+            "text": "First box 50% off",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s429",
+            "repere": "Texte · Free shipping",
+            "text": "Free shipping",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s436",
+            "repere": "Texte · Skip or cancel any time",
+            "text": "Skip or cancel any time",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s438",
+            "repere": "Paragraphe · 30-day love it guaranteeNot for you? Tel",
+            "text": "<strong>30-day love it guarantee</strong>Not for you? Tell us in the first 30 days and we refund the box.",
+            "image": "",
+            "link": ""
+          }
+        }
+      ]
+    }
+  ]
+}

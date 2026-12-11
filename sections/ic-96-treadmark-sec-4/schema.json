@@ -1,0 +1,176 @@
+{
+  "name": "Problème · Treadmark · IC",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#f4f1ea"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#2b2a27"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#1d1d1b"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#b4461a"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Problème · Treadmark · IC",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s100",
+            "repere": "Titre H2 · $140 sneakers, $20 gel insoles, nightly ",
+            "text": "$140 sneakers, $20 gel insoles, nightly soaks. Still sore by 3pm.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s102",
+            "repere": "Paragraphe · Almost everyone I see has already tried ",
+            "text": "Almost everyone I see has already tried to sort this out. Usually in this order.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s103",
+            "repere": "Paragraphe · New shoes. Often good ones, $140 sneaker",
+            "text": "<strong>New shoes.</strong> Often good ones, $140 sneakers with \"arch support\" printed on the box. They felt great for about a month. Then the ache came back, because the foam under the arch had already started to flatten.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s105",
+            "repere": "Paragraphe · Gel insoles from the pharmacy. About $20",
+            "text": "<strong>Gel insoles from the pharmacy.</strong> About $20 a pair. Soft, squishy and honestly lovely for the first few days. Then no different, or a bit worse.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s107",
+            "repere": "Paragraphe · Soaks, stretches and rolling a ball unde",
+            "text": "<strong>Soaks, stretches and rolling a ball under the foot.</strong> These help, and I recommend some of them. But they deal with the ache after it arrives. They don't stop it arriving again tomorrow.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s109",
+            "repere": "Paragraphe · Rest. Not an option for most of my patie",
+            "text": "<strong>Rest.</strong> Not an option for most of my patients. The rent doesn't care that your feet hurt.",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s111",
+            "repere": "Paragraphe · So why did none of it work? Because ever",
+            "text": "So why did none of it work? Because every one of those fixes was aimed at the wrong problem.",
+            "image": "",
+            "link": ""
+          }
+        }
+      ]
+    }
+  ]
+}
