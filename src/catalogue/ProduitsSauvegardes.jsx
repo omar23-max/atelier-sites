@@ -1097,6 +1097,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           {cand && <AvisEtVariantes c={cand} onChange={onChange} />}
           {cand && (
             <section className="psf-carte">
+              <h3>Amazon / Reddit</h3>
               <ContenusColles c={cand} recharger={onChange} action={async (corps) => { const r = await post({ id: cand.id, ...corps }).catch(() => null); return r && !r.error ? r : null; }} />
             </section>
           )}
