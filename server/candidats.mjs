@@ -190,7 +190,23 @@ function analyser(brut) {
     throw new Error("Fichier de la grille abîmé (agents/omar-winninghunter/_candidats.json) : rien n'a été enregistré. Une copie de la version précédente est dans _candidats.json.bak.");
   }
 }
-const lireEtat = async (root) => analyser(await lireBrut(root));
+// Projets supprimés (2026-12-10) : un produit envoyé dans un projet qui n'existe plus
+// redevient « à lancer » (on peut le renvoyer) ; le nom est gardé dans projetSupprime
+// et le lien revient tout seul si le projet est restauré de la corbeille.
+const projetExiste = (root, id) => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,120}$/.test(id) && existsSync(join(root, "projets", `${id}.json`));
+function sansProjetsSupprimes(root, e) {
+  for (const x of e.sauvegardes ?? []) {
+    if (x.projet && !projetExiste(root, x.projet)) { x.projetSupprime = x.projet; delete x.projet; }
+    else if (!x.projet && x.projetSupprime && projetExiste(root, x.projetSupprime)) { x.projet = x.projetSupprime; delete x.projetSupprime; }
+  }
+  for (const m of [...(e.mes ?? []), ...Object.values(e.etats ?? {})]) {
+    if (!m || typeof m !== "object") continue;
+    if (m.lance && !projetExiste(root, m.lance)) { m.lanceSupprime = m.lance; delete m.lance; }
+    else if (!m.lance && m.lanceSupprime && projetExiste(root, m.lanceSupprime)) { m.lance = m.lanceSupprime; delete m.lanceSupprime; }
+  }
+  return e;
+}
+const lireEtat = async (root) => sansProjetsSupprimes(root, analyser(await lireBrut(root)));
 export const etatGrille = (root) => lireEtat(root);
 // Écritures en série (un seul processus Node) + écriture atomique + copie
 // de la version précédente (_candidats.json.bak).
@@ -199,7 +215,7 @@ async function muter(root, fn) {
   const { writeAtomic } = await import("./commun.mjs");
   const run = file.then(async () => {
     const brut = await lireBrut(root);
-    const e = analyser(brut);
+    const e = sansProjetsSupprimes(root, analyser(brut));
     const r = await fn(e);
     if (brut != null) await writeAtomic(`${fichierEtat(root)}.bak`, brut);
     await writeAtomic(fichierEtat(root), JSON.stringify(e, null, 1) + "\n");
