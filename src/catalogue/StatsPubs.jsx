@@ -22,12 +22,13 @@ function SansApercu({ pub, court }) {
   if (court) return pub ? <a href={lienPub(pub)} target="_blank" rel="noreferrer" title="Aperçu expiré ou non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>;
   return <span className="sp-muted sp-sansapercu">Aperçu expiré ou non fourni par WinningHunter{pub ? <> · <a href={lienPub(pub)} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>;
 }
-function Apercu({ src, pub, court }) {
+function Apercu({ src, pub, court, media = null }) {
   const [rate, setRate] = useState(false);
   useEffect(() => setRate(false), [src]);
   if (!src || rate) return <SansApercu pub={pub} court={court} />;
   const img = <img src={src} alt="" loading="lazy" onError={() => setRate(true)} />;
-  return pub ? <a className="sp-lienpub" href={lienPub(pub)} target="_blank" rel="noreferrer" title="Voir la pub sur Facebook">{img}</a> : img;
+  const href = media || (pub ? lienPub(pub) : null);
+  return href ? <a className="sp-lienpub" href={href} target="_blank" rel="noreferrer" title={media ? "Ouvrir la pub (vidéo ou image)" : "Voir la pub sur Facebook"}>{img}</a> : img;
 }
 
 const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -118,6 +119,34 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       onReleve?.();
     } catch {
       setMsg("⚠ Le relevé n'a pas abouti. Réessaie dans un moment.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+  async function telechargerUne(p) {
+    const l = local(p);
+    const enregistrer = (url) => {
+      const a = document.createElement("a");
+      a.href = `${url}?telecharger`;
+      a.download = "";
+      document.body.append(a);
+      a.click();
+      a.remove();
+    };
+    if (l) return enregistrer(l.video || l.image);
+    setOccupe(true);
+    setMsgTel("Téléchargement de la pub…");
+    try {
+      const ou = entree?.id ?? id;
+      const r = await fetch(`/api/candidats/pubs/${ou}/telecharger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: [p.cle], projet }) }).then((x) => x.json());
+      if (r.error) return setMsgTel(`⚠ ${r.error}`);
+      const f = (r.telecharges ?? []).filter((x) => x.startsWith(`wh-${p.cle}.`)).sort((a, b) => (/\.(mp4|webm|mov)$/.test(b) ? 1 : 0) - (/\.(mp4|webm|mov)$/.test(a) ? 1 : 0))[0];
+      if (!f) return setMsgTel(`⚠ La pub n'a pas pu être téléchargée${r.items?.[0]?.error ? ` (${r.items[0].error})` : ""}.`);
+      enregistrer(`/api/candidats/pubs/${ou}/media/${f}`);
+      setMsgTel(`Pub téléchargée et rangée dans les fichiers du produit${r.projet ? ` et dans la médiathèque du projet « ${r.projet} »` : ""}.`);
+      await charger();
+    } catch {
+      setMsgTel("⚠ Le téléchargement n'a pas abouti.");
     } finally {
       setOccupe(false);
     }
@@ -369,7 +398,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           <ul className="sp-durees">
             {parDuree.map((p) => (
               <li key={p.cle}>
-                <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} court /></span>
+                <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} media={valide(p.video) || valide(p.image)} court /></span>
                 <span className="sp-duree-corps">
                 {angleDe(p)}
                 <span className="sp-piste">
@@ -461,7 +490,14 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                 <figcaption>
                   <span>En ligne depuis le {jourCourt(debutDe(p))}{p.jours != null ? ` · ${p.jours} j` : ""}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</span>
                   {motCle && p.page && <b>{p.page}</b>}
-                  {p.pub && <a className="sp-voirfb" href={lienPub(p.pub)} target="_blank" rel="noreferrer">Voir sur Facebook ↗</a>}
+                  <span className="sp-actions-pub">
+                    {(l || valide(video) || valide(image)) && (
+                      <button type="button" className="sp-dl" disabled={occupe} onClick={() => telechargerUne(p)} title="Enregistrer la pub sur ton ordinateur (elle est aussi rangée dans les fichiers du produit)">
+                        ⬇ Télécharger
+                      </button>
+                    )}
+                    {p.pub && <a className="sp-voirfb" href={lienPub(p.pub)} target="_blank" rel="noreferrer">Voir sur Facebook ↗</a>}
+                  </span>
                   {angleDe(p)}
                   {p.titre && <span className="sp-muted">{p.titre}</span>}
                   {l ? (
