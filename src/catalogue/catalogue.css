@@ -6311,3 +6311,29 @@ html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases
 .cat-chat__resume { margin: 8px 0 4px; font-size: 15px; line-height: 1.55; color: #292c25; }
 .cat-chat__lien { border: 0; background: none; padding: 0; margin: 0 0 10px; font: inherit; font-size: 14px; color: #a94c31; text-decoration: underline; cursor: pointer; }
 .cat-chat__lien:hover { color: #8f3f28; }
+/* ===== Projet : bandeaux du haut compacts (2026-12-10) =====
+   Barre de l atelier, bande du projet et titre de l étape moins hauts :
+   le contenu commence ~120 px plus haut. Le fil « Projet / Espace de
+   travail » répétait le nom du projet : masqué. */
+html.atl-skin .cat:has(.rp-shell) .cat-top { padding-top: 5px; padding-bottom: 5px; }
+html.atl-skin .cat:has(.rp-shell) .cat-top button, html.atl-skin .cat:has(.rp-shell) .cat-top a { padding-top: 5px; padding-bottom: 5px; min-height: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande { padding: 4px 24px; gap: 10px; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__retour { width: 28px; height: 28px; font-size: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__nom { font-size: 14.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__outils { gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .rp-bande__outils .cat-btn { padding: 4px 11px; min-height: 0; font-size: 13.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col { padding-top: 14px; }
+html.atl-skin .cat:has(.rp-shell) .rp-crumb { display: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-titre { margin-bottom: 12px; align-items: center; }
+html.atl-skin .cat:has(.rp-shell) .rp-titre h1 { font-size: 28px; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge { margin-top: 0; font-size: 13.5px; }
+html.atl-skin .cat:has(.rp-shell) .rp-side { top: 51px; height: calc(100vh - 51px); padding-top: 14px; }
+/* Petit écran : le menu du projet passe au-dessus (la règle du lot 2 bis, plus bas
+   dans le fichier que l ancienne règle mobile, gardait les deux colonnes). */
+@media (max-width: 1000px) {
+  html.atl-skin .cat:has(.rp-shell) .rp-shell { grid-template-columns: 1fr; }
+  html.atl-skin .cat:has(.rp-shell) .rp-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid #dedfd5; }
+  html.atl-skin .cat:has(.rp-shell) .rp-col { padding: 14px 16px 24px; }
+  html.atl-skin .cat:has(.rp-shell) .rp-bande { flex-wrap: wrap; padding: 4px 12px; }
+  html.atl-skin .cat:has(.rp-shell) .rp-bande__outils { margin-left: 0; flex-wrap: wrap; }
+}
