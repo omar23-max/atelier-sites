@@ -507,7 +507,7 @@ const roleDe = (info, project) => {
   if (a?.mere) return `Mère · ${a.titre}`;
   if (a) return `Angle · ${a.titre}`;
   if (info.profil && info.profil !== "Tous les angles") return info.profil;
-  return pageTypeById[info.pageType]?.parAngle ? "Page sans angle rattaché" : "Page unique · tous les angles";
+  return pageTypeById[info.pageType]?.parAngle ? "Page sans angle rattaché" : "Variante";
 };
 
 // ---- Menu de gauche quand une page est ouverte (2026-12-07) ----
@@ -544,7 +544,7 @@ function ArbrePages({ project, pages, actif, onOpen, onRetour }) {
         return (
           <section key={ty} className="rp-arbre__famille">
             <h4>{pageTypeById[ty]?.label ?? ty}</h4>
-            {mere && item(mere, parAngle ? "Page mère" : "Page unique · tous les angles", parAngle ? "Base commune des pages de ce type" : null)}
+            {mere && item(mere, parAngle ? "Page mère" : "Variante 1", parAngle ? "Base commune des pages de ce type" : null)}
             {parAngle && !mere && <p className="rp-arbre__vide">Pas encore de page mère</p>}
             {avecPage.length > 0 && (
               <div className="rp-arbre__angles">
@@ -846,8 +846,31 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
       onMessage?.({ text: `Page « ${p.info.title ?? n} » déplacée dans la corbeille.` });
     });
   };
+  // Variantes (2026-12-10) : hors types par angle (landing, offre, advertorial),
+  // pas de page mère : chaque page est « Variante N », la première étant la 1.
+  const ordre = [...liste].sort((x, y) => (x.info.name === mere ? -1 : y.info.name === mere ? 1 : 0));
+  const numeros = new Map();
+  for (const x of ordre) {
+    const m = /^Variante (\d+)$/.exec(x.info.profil ?? "");
+    if (m) numeros.set(x.info.name, Number(m[1]));
+  }
+  let suivant = 1;
+  for (const x of ordre) {
+    if (numeros.has(x.info.name)) continue;
+    while ([...numeros.values()].includes(suivant)) suivant++;
+    numeros.set(x.info.name, suivant);
+  }
+  const varianteDe = (name) => `Variante ${numeros.get(name) ?? 1}`;
   const dupliquer = (p) =>
     agir(`dup-${p.info.name}`, async () => {
+      if (!parAngle) {
+        const k = Math.max(0, ...numeros.values()) + 1;
+        const base = p.info.name.replace(/-(copie|v\d+)(-\d+)?$/, "");
+        const name = uniquePageName(`${base}-v${k}`, allPages);
+        await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: `Variante ${k}`, source: p.info.name, pageAchat: p.info.pageAchat ?? "", origine: { type: "page", source: p.info.name } }, allPages);
+        onMessage?.({ text: `Variante ${k} créée (copie de ${varianteDe(p.info.name)}).` });
+        return;
+      }
       const name = uniquePageName(`${p.info.name}-copie`, allPages);
       await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: p.info.profil ? `${p.info.profil} (copie)` : "Copie", source: p.info.name, pageAchat: p.info.pageAchat ?? "", origine: { type: "page", source: p.info.name } }, allPages);
       onMessage?.({ text: `Copie créée : ${name}. Elle n'est rattachée à aucun angle.` });
@@ -891,10 +914,9 @@ function FamillePages({ project, type, pages, allPages, onOpen, onSave, onMessag
             </div>
           </details>
         </div>
-        {/* « Sans angle » répétait le titre « Page sans angle rattaché » : badge seulement pour une page mère ou d'angle. */}
-        {(n === mere || a) && <span className={`cat-badge rp-etat ${n === mere ? "is-prérempli" : "is-accepté"}`}>{n === mere ? (parAngle ? "Page mère" : "Page unique · tous les angles") : "Page d'angle"}</span>}
-        {/* Page mère sans angle : le badge « Page mère » suffit (le titre « Mère » le répétait). */}
-        {(a?.titre || n !== mere) && <h3>{a?.titre ?? roleDe(p.info, project)}</h3>}
+        {/* Badge : page mère (types par angle) ou page d'angle ; ailleurs, des variantes numérotées. */}
+        {((n === mere && parAngle) || a) && <span className={`cat-badge rp-etat ${n === mere ? "is-prérempli" : "is-accepté"}`}>{n === mere ? "Page mère" : "Page d'angle"}</span>}
+        {parAngle ? (a?.titre || n !== mere) && <h3>{a?.titre ?? roleDe(p.info, project)}</h3> : <h3>{varianteDe(n)}{a?.titre ? ` · ${a.titre}` : ""}</h3>}
         <span className="rp-compte">{n}</span>
       </section>
     );
