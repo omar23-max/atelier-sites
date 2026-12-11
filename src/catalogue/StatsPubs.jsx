@@ -365,6 +365,26 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       </div>
 
       <div className="sp-grille2">
+        {/* Durée des meilleures pubs en premier (2026-12-11, demande de l utilisateur) */}
+        <div className="sp-carte">
+          <h4>Depuis combien de temps tournent les meilleures pubs</h4>
+          <ul className="sp-durees">
+            {parDuree.map((p) => (
+              <li key={p.cle}>
+                <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} media={local(p)?.video || valide(p.video) || local(p)?.image || valide(p.image)} onOuvrir={() => setLecteur({ video: local(p)?.video || valide(p.video), image: local(p)?.image || valide(p.poster) || valide(p.image) })} court /></span>
+                <span className="sp-duree-corps">
+                {angleDe(p)}
+                <span className="sp-piste">
+                  <span className={`sp-barre${p.jours >= 90 ? " sp-barre--fort" : ""}`} style={{ width: `${Math.max(3, (p.jours / max) * 100)}%` }} />
+                  <span className="sp-repere" style={{ left: `${(90 / max) * 100}%` }} title="90 jours" />
+                </span>
+                </span>
+                <b>{p.jours} j</b>
+              </li>
+            ))}
+          </ul>
+          <p className="sp-muted">{motCle ? `Les ${top.length} premières pubs de la recherche.` : `Les ${top.length} pubs les mieux classées par WinningHunter.`} Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable.</p>
+        </div>
         {motCle ? (
           <div className="sp-carte">
             <h4>Marques qui en font la pub</h4>
@@ -411,25 +431,6 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           <p className="sp-muted">Nombre de pubs actives des pages Facebook de la boutique{r.pages?.length ? ` (${r.pages.join(", ")})` : ""}, aux 5 dates données par WinningHunter.</p>
         </div>
         )}
-        <div className="sp-carte">
-          <h4>Depuis combien de temps tournent les meilleures pubs</h4>
-          <ul className="sp-durees">
-            {parDuree.map((p) => (
-              <li key={p.cle}>
-                <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} media={local(p)?.video || valide(p.video) || local(p)?.image || valide(p.image)} onOuvrir={() => setLecteur({ video: local(p)?.video || valide(p.video), image: local(p)?.image || valide(p.poster) || valide(p.image) })} court /></span>
-                <span className="sp-duree-corps">
-                {angleDe(p)}
-                <span className="sp-piste">
-                  <span className={`sp-barre${p.jours >= 90 ? " sp-barre--fort" : ""}`} style={{ width: `${Math.max(3, (p.jours / max) * 100)}%` }} />
-                  <span className="sp-repere" style={{ left: `${(90 / max) * 100}%` }} title="90 jours" />
-                </span>
-                </span>
-                <b>{p.jours} j</b>
-              </li>
-            ))}
-          </ul>
-          <p className="sp-muted">{motCle ? `Les ${top.length} premières pubs de la recherche.` : `Les ${top.length} pubs les mieux classées par WinningHunter.`} Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable.</p>
-        </div>
         <div className="sp-carte">
           <h4>Où les pubs tournent</h4>
           {pays.length ? (
