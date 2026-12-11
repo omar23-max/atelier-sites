@@ -118,3 +118,9 @@
 .sp-dl { font: inherit; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 8px; border: 1px solid #d6d9e2; background: #fff; color: #1f2937; cursor: pointer; }
 .sp-dl:hover:not(:disabled) { background: #f5f6fa; }
 .sp-dl:disabled { opacity: .55; cursor: default; }
+/* Lecteur dans la page (2026-12-11) */
+.sp-lecteur { position: fixed; inset: 0; z-index: 1000; background: rgba(17, 24, 39, .78); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.sp-lecteur__boite { position: relative; max-width: min(92vw, 900px); max-height: 90vh; }
+.sp-lecteur__boite video, .sp-lecteur__boite img { display: block; max-width: 100%; max-height: 90vh; border-radius: 10px; background: #000; }
+.sp-lecteur__x { position: absolute; top: -14px; right: -14px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #fff; color: #111827; font-size: 16px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.sp-pub .sp-lienpub { cursor: zoom-in; }

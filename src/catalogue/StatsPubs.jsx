@@ -22,13 +22,29 @@ function SansApercu({ pub, court }) {
   if (court) return pub ? <a href={lienPub(pub)} target="_blank" rel="noreferrer" title="Aperçu expiré ou non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>;
   return <span className="sp-muted sp-sansapercu">Aperçu expiré ou non fourni par WinningHunter{pub ? <> · <a href={lienPub(pub)} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>;
 }
-function Apercu({ src, pub, court, media = null }) {
+function Lecteur({ video, image, onFermer }) {
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && onFermer();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onFermer]);
+  return (
+    <div className="sp-lecteur" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && onFermer()}>
+      <div className="sp-lecteur__boite">
+        <button type="button" className="sp-lecteur__x" onClick={onFermer} aria-label="Fermer">✕</button>
+        {video ? <video src={video} poster={image || undefined} controls autoPlay playsInline /> : <img src={image} alt="" />}
+      </div>
+    </div>
+  );
+}
+function Apercu({ src, pub, court, media = null, onOuvrir = null }) {
   const [rate, setRate] = useState(false);
   useEffect(() => setRate(false), [src]);
   if (!src || rate) return <SansApercu pub={pub} court={court} />;
   const img = <img src={src} alt="" loading="lazy" onError={() => setRate(true)} />;
   const href = media || (pub ? lienPub(pub) : null);
-  return href ? <a className="sp-lienpub" href={href} target="_blank" rel="noreferrer" title={media ? "Ouvrir la pub (vidéo ou image)" : "Voir la pub sur Facebook"}>{img}</a> : img;
+  const ouvrir = media && onOuvrir ? (e) => (e.preventDefault(), onOuvrir()) : undefined;
+  return href ? <a className="sp-lienpub" href={href} target="_blank" rel="noreferrer" onClick={ouvrir} title={media ? "Voir la pub ici" : "Voir la pub sur Facebook"}>{img}</a> : img;
 }
 
 const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -52,6 +68,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const [msg, setMsg] = useState(null);
   const [msgTel, setMsgTel] = useState(null);
   const [occupe, setOccupe] = useState(false);
+  const [lecteur, setLecteur] = useState(null);
   const [coches, setCoches] = useState([]);
   const [toutes, setToutes] = useState(false);
   // Filtre par format dans « Pubs à modeler » (2026-12-08) : tri des pubs déjà relevées, gratuit.
@@ -290,6 +307,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
 
   return (
     <section className="sp">
+      {lecteur && <Lecteur {...lecteur} onFermer={() => setLecteur(null)} />}
       {entete}
 
       <div className="sp-tuiles">
@@ -398,7 +416,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           <ul className="sp-durees">
             {parDuree.map((p) => (
               <li key={p.cle}>
-                <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} media={valide(p.video) || valide(p.image)} court /></span>
+                <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} media={local(p)?.video || valide(p.video) || local(p)?.image || valide(p.image)} onOuvrir={() => setLecteur({ video: local(p)?.video || valide(p.video), image: local(p)?.image || valide(p.poster) || valide(p.image) })} court /></span>
                 <span className="sp-duree-corps">
                 {angleDe(p)}
                 <span className="sp-piste">
@@ -484,7 +502,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             return (
               <figure key={p.cle} className={`sp-pub${coches.includes(p.cle) ? " sp-pub--coche" : ""}`}>
                 <div className="sp-media">
-                  {video ? <video src={video} poster={image || undefined} controls preload="none" playsInline /> : <Apercu src={image} pub={p.pub} />}
+                  {video ? <video src={video} poster={image || undefined} controls preload="none" playsInline /> : <Apercu src={image} pub={p.pub} media={image} onOuvrir={() => setLecteur({ video: null, image })} />}
                   {p.rang != null && <span className="sp-rang">n° {p.rang}</span>}
                 </div>
                 <figcaption>
