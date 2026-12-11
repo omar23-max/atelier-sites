@@ -555,14 +555,11 @@ function TemplatePreview({ template, position, onPrev, onNext, onClose, onUse, o
   const toolbar = (
     <>
       <div className="cat-pv__nav">
-        <button type="button" className="cat-pv__arrow" disabled={!onPrev} onClick={onPrev} title="Template précédent (←)" aria-label="Template précédent">
+        {/* Flèches seules (2026-12-10) : le titre et la position passent dans l info-bulle. */}
+        <button type="button" className="cat-pv__arrow" disabled={!onPrev} onClick={onPrev} title={`Template précédent (←) · ${shortTitle(template)} · ${position}`} aria-label="Template précédent">
           ←
         </button>
-        <span className="cat-pv__title" title={template.nom}>
-          <b>{shortTitle(template)}</b>
-          <small>{position}</small>
-        </span>
-        <button type="button" className="cat-pv__arrow" disabled={!onNext} onClick={onNext} title="Template suivant (→)" aria-label="Template suivant">
+        <button type="button" className="cat-pv__arrow" disabled={!onNext} onClick={onNext} title={`Template suivant (→) · ${shortTitle(template)} · ${position}`} aria-label="Template suivant">
           →
         </button>
       </div>
@@ -578,8 +575,8 @@ function TemplatePreview({ template, position, onPrev, onNext, onClose, onUse, o
           <button type="button" className="cat-pv__btn" onClick={() => mirrorHere(template, onMessage, true)} title="Mise en page et design du template ; textes remplacés par des consignes, images vides">
             Remplacer, sans textes ni images d'origine
           </button>
-          <button type="button" className="cat-pv__btn is-primary" onClick={() => mirrorHere(template, onMessage)}>
-            Remplacer la page « {currentPage} »
+          <button type="button" className="cat-pv__btn is-primary" onClick={() => mirrorHere(template, onMessage)} title={`Remplacer la page « ${currentPage} » par ce template`}>
+            Remplacer la page ouverte
           </button>
           </>
         )}

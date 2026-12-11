@@ -6429,3 +6429,8 @@ html.atl-skin .cat:has(.cat-nav):not(:has(.rp-shell)):not(:has(.cat-menu__phases
 .cat .cat-tpl .cat-tpl__pills { flex-wrap: wrap; overflow: visible; row-gap: 4px; }
 .cat .cat-tpl .cat-tpl__pill { max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; }
 .cat .cat-tpl .cat-tpl__when { -webkit-line-clamp: unset; display: block; overflow: visible; }
+
+/* Aperçu d un template : flèches toujours visibles à gauche, boutons qui se serrent (2026-12-10). */
+.cat-pv .cat-pv__nav { flex: none; }
+.cat-pv .cat-pv__actions { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cat-pv .cat-pv__actions::-webkit-scrollbar { display: none; }
