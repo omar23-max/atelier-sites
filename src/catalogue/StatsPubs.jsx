@@ -26,7 +26,8 @@ function Apercu({ src, pub, court }) {
   const [rate, setRate] = useState(false);
   useEffect(() => setRate(false), [src]);
   if (!src || rate) return <SansApercu pub={pub} court={court} />;
-  return <img src={src} alt="" loading="lazy" onError={() => setRate(true)} />;
+  const img = <img src={src} alt="" loading="lazy" onError={() => setRate(true)} />;
+  return pub ? <a className="sp-lienpub" href={lienPub(pub)} target="_blank" rel="noreferrer" title="Voir la pub sur Facebook">{img}</a> : img;
 }
 
 const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -460,6 +461,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                 <figcaption>
                   <span>En ligne depuis le {jourCourt(debutDe(p))}{p.jours != null ? ` · ${p.jours} j` : ""}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</span>
                   {motCle && p.page && <b>{p.page}</b>}
+                  {p.pub && <a className="sp-voirfb" href={lienPub(p.pub)} target="_blank" rel="noreferrer">Voir sur Facebook ↗</a>}
                   {angleDe(p)}
                   {p.titre && <span className="sp-muted">{p.titre}</span>}
                   {l ? (
