@@ -6348,3 +6348,10 @@ html.atl-skin .cat:has(.rp-shell) .rp-side { top: 51px; height: calc(100vh - 51p
 html.atl-skin .cat:has(.rp-shell) .rp-famille__pied { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 html.atl-skin .cat:has(.rp-shell) .rp-famille__pied .rp-compte { margin-left: 0; }
 @media (max-width: 700px) { html.atl-skin .cat:has(.rp-shell) .rp-famille__pied .cat-btn { width: auto; flex: 1 1 auto; } }
+/* Carte d une page (dans une famille) : les 4 actions en grille 2 x 2 compacte,
+   sous le téléphone, au lieu d une pile de boutons sur 4 lignes. */
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-famille__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; max-width: 290px; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-famille__btns .cat-btn { width: 100%; min-height: 0; margin: 0; padding: 6px 8px; font-size: 13.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-content: center; text-align: center; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille:has(.rp-famille__btns) { gap: 7px; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille:has(.rp-famille__btns) h3 { font-size: 18px; margin: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille:has(.rp-famille__btns) > .cat-link { font-size: 13px; }
