@@ -460,7 +460,22 @@ function BilanEnvoi({ projet, envoi }) {
   if (envoi?.le) {
     const n = (envoi.rempli ?? 0) + (envoi.complete ?? 0);
     morceaux.push(n ? `${n} question(s) remplie(s) depuis la fiche` : "fiche reprise (aucune question vide à remplir)");
-    if (envoi.rattache?.verdicts) morceaux.push(`${envoi.rattache.verdicts} avis d'agents`);
+    // Tout ce qui a suivi (2026-12-11) : chaque élément repris de la fiche, avec son nombre.
+    const r = envoi.rattache ?? {};
+    for (const [k, un, plusieurs] of [
+      ["infos", "info relevée", "infos relevées"],
+      ["verdicts", "avis d'agent", "avis d'agents"],
+      ["ajouts", "info rangée", "infos rangées"],
+      ["variantes", "variante", "variantes"],
+      ["rapports", "rapport d'agent", "rapports d'agents"],
+      ["fichiers", "fichier joint", "fichiers joints"],
+      ["anglesPubs", "angle de pub", "angles de pubs"],
+      ["pubsReleves", "pub relevée", "pubs relevées"],
+      ["infosFiche", "info classée", "infos classées"],
+      ["collages", "collage", "collages"],
+      ["images", "image ou média", "images et médias"],
+    ])
+      if (r[k]) morceaux.push(`${r[k]} ${r[k] > 1 ? plusieurs : un}`);
     if (envoi.conflits) morceaux.push(`⚠ ${envoi.conflits} conflit(s) à regarder`);
     if (envoi.echecs) morceaux.push(`⚠ ${envoi.echecs} élément(s) non repris`);
   }
