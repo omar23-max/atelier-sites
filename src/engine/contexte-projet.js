@@ -81,7 +81,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
   // Mots des clients collés par l'utilisateur (Amazon, Reddit, avis…) : précieux
   // pour la demande et les objections, mais ce sont des observations, pas des preuves.
   // 2026-11-25 : 6 000 caractères pour Amazon et Reddit (les avis collés s'ajoutent à la fin).
-  const collectes = Object.fromEntries(Object.entries(rep).filter(([k, v]) => /^collecte/.test(k) && realText(v)).map(([k, v]) => [k, court(v, /^collecte(Amazon|Reddit)$/.test(k) ? 6000 : 2500)]));
+  const collectes = Object.fromEntries(Object.entries(rep).filter(([k, v]) => /^collecte/.test(k) && realText(v)).map(([k, v]) => [k, court(v, /^collecte(Amazon|AmazonContenu|Reddit)$/.test(k) ? 6000 : 2500)]));
   const notes = (rep.notesAgents ?? []).map((n) => court(n.texte, 700));
   // Audit F03 (2026-11-30) : la recherche retenue (avatars, douleurs,
   // objections, mots des clients triés dans les Fondations) suit vers les

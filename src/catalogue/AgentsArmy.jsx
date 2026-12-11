@@ -591,7 +591,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
         )}
         {/* Plus visibles en haut (2026-11-25, demande de l'utilisateur). */}
         <button type="button" className={`cat-btn cat-btn--ghost${collerOuvert ? " is-on" : ""}`} onClick={() => setCollerOuvert((o) => !o)} title="Colle des avis ou des commentaires copiés sur Amazon ou Reddit : les agents n'ont pas accès à ces sites">
-          📋 Avis Amazon / Reddit
+          📋 Avis et contenu Amazon / Reddit
         </button>
         <button type="button" className="cat-btn cat-btn--ghost" onClick={ouvrirPhotos} title="Joindre des images du projet">
           🖼 {photos.length ? `${photos.length} image(s)` : "Images"}
@@ -1464,7 +1464,7 @@ function CollagesProduit({ id, version }) {
     setVu(null);
     charger();
   }
-  const titre = (x) => (x.type === "descriptif" ? `Descriptif ${x.source}` : x.source === "Amazon" ? "Avis Amazon" : x.source);
+  const titre = (x) => (x.type === "descriptif" ? (x.source === "Amazon" ? "Contenu Amazon" : `Descriptif ${x.source}`) : x.source === "Amazon" ? "Avis Amazon" : x.source);
   return (
     <div className="cat-chat__collages">
       <b>📋 Contenus collés pour ce produit ({liste.length})</b> <span className="cat-muted">gardés dans sa fiche ; l'agent les lit à chaque message.</span>

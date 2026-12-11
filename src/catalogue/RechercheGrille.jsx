@@ -920,7 +920,7 @@ function Lancer({ c, onFait }) {
 // de lien (inutile : personne ne peut ouvrir ces pages).
 const ONGLETS_COLLAGE = [
   ["avis-Amazon", "Avis Amazon", "Colle ici les avis copiés (surtout 1 à 3 étoiles) : note, titre, texte…"],
-  ["descriptif-Amazon", "Descriptif Amazon", "Colle ici le descriptif du produit copié sur Amazon : titre, points clés, description, caractéristiques…"],
+  ["descriptif-Amazon", "Contenu Amazon", "Colle ici le contenu de la page Amazon du produit : titre, points clés, description, caractéristiques…"],
   ["images-Amazon", "Images Amazon", ""],
   ["avis-Reddit", "Reddit", "Colle ici le fil ou les commentaires copiés…"],
 ];
@@ -948,7 +948,7 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
   if (!ouvert)
     return (
       <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setOuvert(true)} title="Colle des avis, un descriptif ou des images copiés sur Amazon, ou des commentaires Reddit : les agents n'ont pas accès à ces sites">
-        📋 Avis Amazon / Reddit
+        📋 Avis et contenu Amazon / Reddit
       </button>
     );
   const [type, source] = onglet.split("-");
@@ -1154,7 +1154,7 @@ export function ContenusColles({ c, action, recharger }) {
     {(c.collages ?? []).map((x, i) => (
       <details key={i} className="rg__collage">
         <summary>
-          <b>{x.type === "descriptif" ? `Descriptif ${x.source}` : x.source === "Amazon" ? "Avis Amazon" : x.source}</b> · {date(x.le)} · {x.texte.length.toLocaleString("fr-FR")} car. — {x.texte.slice(0, 80)}…
+          <b>{x.type === "descriptif" ? (x.source === "Amazon" ? "Contenu Amazon" : `Descriptif ${x.source}`) : x.source === "Amazon" ? "Avis Amazon" : x.source}</b> · {date(x.le)} · {x.texte.length.toLocaleString("fr-FR")} car. — {x.texte.slice(0, 80)}…
           <button type="button" className="rg__suppr" aria-label="Retirer ce collage" title="Retirer ce collage de la fiche (déjà copié dans un projet, il y reste)" onClick={async (e) => (e.preventDefault(), (await action({ action: "retirerCollage", index: i, debut: x.texte.slice(0, 40) })) && recharger())}>
             ✕
           </button>

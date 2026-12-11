@@ -459,7 +459,7 @@ async function copierImagesProjet(root, projet, urls) {
 // Copie aussi un collage dans le projet (cases « Avis Amazon » / « Reddit » des Fondations).
 export async function collerDansProjet(projet, x) {
   const { muterProjet } = await import("./commun.mjs");
-  const champ = x.type === "descriptif" ? "collecteAutres" : x.source === "Reddit" ? "collecteReddit" : "collecteAmazon";
+  const champ = x.type === "descriptif" ? (x.source === "Amazon" ? "collecteAmazonContenu" : "collecteAutres") : x.source === "Reddit" ? "collecteReddit" : "collecteAmazon";
   await muterProjet(projet, (pj) => {
     pj.fondations = pj.fondations ?? {};
     pj.fondations.reponses = pj.fondations.reponses ?? {};
