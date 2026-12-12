@@ -329,7 +329,7 @@ const TYPES_PRODUIT = [
   ["concurrent", "Concurrents directs", "Le même type de produit vendu par une autre marque"],
   ["substitut", "Produits de substitution", "Un autre type de produit qui répond au même besoin"],
 ];
-function AvisEtVariantes({ c, onChange }) {
+function AvisEtVariantes({ c, onChange, onDiscuter = null }) {
   const [err, setErr] = useState(null);
   const [rapports, setRapports] = useState([]);
   const [lu, setLu] = useState({}); // fichier → texte
@@ -429,7 +429,14 @@ function AvisEtVariantes({ c, onChange }) {
                       {a.score != null ? <b> {a.score}/10</b> : null}
                       {a.marche ? <span className="psf-avis__date"> · marché {a.marche}</span> : null}
                     </span>
-                    {liensRapport(r)}
+                    {r ? liensRapport(r) : a.slug && onDiscuter ? (
+                      // Pas de compte rendu : l'agent n'a pas fait l'analyse (il attend une réponse, ex. « ready »).
+                      <span className="psf-avis__rapport">
+                        <button type="button" className="cat-linkbtn" onClick={() => onDiscuter(a.slug)} title="L'agent attend ta réponse avant de lancer l'analyse : ouvre la conversation">
+                          💬 Pas de compte rendu · ouvrir la conversation
+                        </button>
+                      </span>
+                    ) : null}
                   </div>
                   {a.resume ? <p>{a.resume}</p> : null}
                   {texteRapport(r)}
@@ -1162,7 +1169,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           </section>
           )}
 
-          {cand && <AvisEtVariantes c={cand} onChange={onChange} />}
+          {cand && <AvisEtVariantes c={cand} onChange={onChange} onDiscuter={onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />}
           {cand && (
             <section className="psf-carte">
               <h3>Amazon / Reddit</h3>
