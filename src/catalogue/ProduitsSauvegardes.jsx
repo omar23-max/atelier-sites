@@ -13,7 +13,7 @@ import { ResumeFiche, ConcurrentsFiche } from "./ResumeFiche.jsx";
 import { Decision, Documents, Icone, Menu, MenuParties, Partie, toutTelecharger } from "./FicheParties.jsx";
 import { pretPourProjet } from "../engine/remplissage-auto.js";
 import "./fiche-produit.css";
-import { AnglesFiche, PassagesAngles, useAngles } from "./AnglesFiche.jsx";
+import { AnglesFiche, ParAgents, PassagesAngles, useAngles } from "./AnglesFiche.jsx";
 import { DecortiquerClaude } from "./DecortiquerClaude.jsx";
 // Mesures reprises dans le Résumé (2026-12-11).
 const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
@@ -1578,6 +1578,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   return r && !r.error ? r : null;
                 }}
               />
+              <ParAgents sorte="places" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
             </Partie>
 
             <Partie cle="avis" titre="Avis des agents" intro="Une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>
@@ -1619,6 +1620,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
 
             <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, et celles trouvées dans les pubs. Les plus documentées d'abord." {...P}>
               <ConcurrentsFiche x={x} cle={cid ? { cid } : { sid: x.id }} onChange={onChange} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} onListe={setConcurrents} />
+              <ParAgents sorte="concurrence" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
             </Partie>
 
             {!estVariante && (

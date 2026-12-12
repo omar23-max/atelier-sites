@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { passagesAngles } from "./passages-angles.js";
-import { passagesAgent, VOLETS } from "./passages-agents.js";
+import { passagesAgent, passagesConcurrence, passagesPlaces, VOLETS, VOLETS_CONCURRENCE, VOLETS_PLACES } from "./passages-agents.js";
 import { docDeAvis } from "./passages-decision.js";
 import { Icone } from "./FicheParties.jsx";
 
@@ -56,6 +56,9 @@ export function PassagesAngles({ passages }) {
   );
 }
 
+// « Les pubs de ekster.com décortiquées » → « … décortiquées par Claude ».
+const parClaude = (t) => (/claude/i.test(t) ? t : /décortiquées?/i.test(t) ? t.replace(/décortiquées?/i, "$& par Claude") : `${t}, par Claude`);
+
 // Une recherche complète, une rubrique par volet (2026-12-12) : le texte reste mot pour mot.
 function Rubriques({ texte }) {
   const morceaux = [{ titre: null, lignes: [] }];
@@ -86,18 +89,44 @@ function Rubriques({ texte }) {
   });
 }
 
-// Ce que les agents proposent pour les pubs, mot pour mot : un volet par sujet, un bloc par agent.
-function ProposesParAgents({ docs, analyses, nom }) {
+// Ce que les agents écrivent, mot pour mot : un volet par sujet, un bloc par agent.
+const SORTES = {
+  angles: {
+    titre: "Proposés par les agents",
+    volets: VOLETS,
+    lire: passagesAgent,
+    note: "Des suggestions recopiées mot pour mot de leurs comptes rendus, pas des résultats mesurés.",
+    vide: "Rien pour le moment : lance des agents sur ce produit, leurs angles viendront ici.",
+  },
+  places: {
+    titre: "Trouvailles sur Amazon et Reddit",
+    marque: true,
+    volets: VOLETS_PLACES,
+    lire: passagesPlaces,
+    note: "Recopié mot pour mot de leurs comptes rendus. Les agents passent par la recherche web, pas par Amazon et Reddit eux-mêmes : vérifie un chiffre ou une citation avant de t'en servir.",
+    vide: "Rien pour le moment : les agents n'ont rien écrit sur Amazon ou Reddit pour ce produit.",
+  },
+  concurrence: {
+    titre: "Trouvailles sur la concurrence",
+    marque: true,
+    volets: VOLETS_CONCURRENCE,
+    lire: passagesConcurrence,
+    note: "Recopié mot pour mot de leurs comptes rendus.",
+    vide: "Rien pour le moment : lance des agents sur ce produit, leurs trouvailles viendront ici.",
+  },
+};
+export function ParAgents({ sorte, docs, analyses = RIEN, nom }) {
+  const S = SORTES[sorte];
   // Comme dans « Décision » : pas les comptes rendus qui déconseillent un autre produit ; l'ancienne
   // analyse d'un agent qui l'a refaite passe à la fin, repliée.
   const lus = useMemo(
     () =>
       docs
         .filter((d) => !d.entier && !(d.ecarte && !analyses.some((a) => a.verdict && docDeAvis(a, [d]))))
-        .map((d) => ({ d, p: passagesAgent(d.texte), ancien: docs.some((y) => y !== d && y.agent && y.agent === d.agent && !y.entier && String(y.le) > String(d.le)) })),
-    [docs, analyses]
+        .map((d) => ({ d, p: S.lire(d.texte), ancien: docs.some((y) => y !== d && y.agent && y.agent === d.agent && !y.entier && String(y.le) > String(d.le)) })),
+    [docs, analyses, S]
   );
-  const volets = VOLETS.map(([cle, titre]) => ({ cle, titre, l: lus.filter((x) => x.p[cle].length) })).filter((v) => v.l.length);
+  const volets = S.volets.map(([cle, titre]) => ({ cle, titre, l: lus.filter((x) => x.p[cle].length) })).filter((v) => v.l.length);
   const bloc = (cle) => (x) => (
     <div key={x.d.fichier} className="fp-agent">
       <p className="fp-agent__nom">
@@ -112,10 +141,12 @@ function ProposesParAgents({ docs, analyses, nom }) {
   );
   return (
     <section className="fp-doc fp-proposes">
-      <h3>Proposés par les agents</h3>
+      <h3>
+        {S.titre} {S.marque && <span className="fp-decouvert">découvertes par les agents</span>}
+      </h3>
       {volets.length ? (
         <>
-          <p className="fp-doc__info fp-doux">Des suggestions recopiées mot pour mot de leurs comptes rendus, pas des résultats mesurés.</p>
+          <p className="fp-doc__info fp-doux">{S.note}</p>
           {volets.map(({ cle, titre, l }) => {
             const recents = l.filter((x) => !x.ancien);
             const anciens = l.filter((x) => x.ancien);
@@ -140,7 +171,7 @@ function ProposesParAgents({ docs, analyses, nom }) {
           })}
         </>
       ) : (
-        <p className="fp-doc__info fp-doux">Rien pour le moment : lance des agents sur ce produit, leurs angles viendront ici.</p>
+        <p className="fp-doc__info fp-doux">{S.vide}</p>
       )}
     </section>
   );
@@ -164,11 +195,11 @@ export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, allerPubs, o
           </p>
         </>
       )}
-      <ProposesParAgents docs={docs} analyses={analyses} nom={nom} />
+      <ParAgents sorte="angles" docs={docs} analyses={analyses} nom={nom} />
       {recherches.map((d) => (
         <section key={d.fichier} className="fp-doc">
           <h3>
-            {titreDoc(d, nom)} <span className="fp-doux fp-doc__date">{jour(d.le)}</span>
+            {parClaude(titreDoc(d, nom))} <span className="fp-doux fp-doc__date">{jour(d.le)}</span>
           </h3>
           <p className="fp-doc__info">
             <span className="fp-doux">Recherche complète de Claude, mot pour mot.</span> {outils(d)}

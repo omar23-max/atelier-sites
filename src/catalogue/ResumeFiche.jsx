@@ -242,6 +242,7 @@ export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", o
                     Retirer
                   </button>
                 </span>
+                {c.avis.some((v) => v.source && v.source !== "WinningHunter") && <span className="fp-decouvert">découvert par les agents</span>}
                 {c.site && !c.sur && <span className="fp-petit fp-doux">boutique inconnue, cité sur</span>}
                 {c.site && (
                   <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener" onClick={ouvrirDerriere} title="S'ouvre dans un nouvel onglet, à l'arrière">
