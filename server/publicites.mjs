@@ -126,7 +126,7 @@ async function produire(root, projet, file, pub) {
     const propre = join(dir, "consignes-propres", `${mode.agent}.txt`);
     const orig = join(dir, "consignes", `${mode.agent}.txt`);
     const consigne = existsSync(propre) ? await readFile(propre, "utf8") : existsSync(orig) ? await readFile(orig, "utf8") : "";
-    const instructions = consigne + (mode.kind === "video" ? VIDEO_ADAPTER : ADAPTER) + "\n\n---\n" + contexteProjet(p, { limite: 12000 }).texte;
+    const instructions = consigne + (mode.kind === "video" ? VIDEO_ADAPTER : ADAPTER) + "\n\n---\n" + contexteProjet(p, { limite: 12000, outil: "pub" }).texte;
     const content = [{ type: "input_text", text: [`Mode : ${mode.label}.`, pub.source ? "Image jointe = la pub d'origine (#1) à adapter à notre produit." : "Pas d'image d'origine : crée la pub à partir du projet.", pub.refs?.length ? `${pub.refs.length} image(s) de référence du produit / de la marque seront jointes à Nano Banana.` : "", pub.format ? `Format voulu : ${pub.format}.` : "", mode.kind === "video" && pub.duree ? `Durée voulue : ${pub.duree} s.` : "", pub.consigne ? `Demande de l'utilisateur : ${pub.consigne}` : "", pub.depuisTexte ? `\nCONVERSATION : l'utilisateur a discuté avec toi (même méthode d'agent). Voici ta réponse qu'il veut transformer en image. Reprends fidèlement CETTE proposition (si plusieurs options sont décrites : celle que l'utilisateur désigne dans sa demande, sinon la première) et rends-la dans le format JSON demandé, sans changer l'idée ni ajouter de promesse :\n"""\n${pub.depuisTexte}\n"""` : "", pub.note && pub.planPrecedent ? `\nCORRECTION DEMANDÉE : voici ta proposition précédente :\n${JSON.stringify(pub.planPrecedent)}\nL'utilisateur demande : « ${pub.note} ». Refais la proposition en appliquant cette demande ; garde ce qu'elle ne touche pas. Mêmes règles de promesses.` : ""].filter(Boolean).join("\n") }];
     if (pub.source) {
       const d = await imageData(root, pub.source);
@@ -216,7 +216,7 @@ export async function promptParAgent({ root, env, slug, base, source, projet }) 
   try {
     if (projet) {
       const { contexteProjet } = await import("../src/engine/contexte-projet.js");
-      contexte = contexteProjet(JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8")), { limite: 8000 }).texte;
+      contexte = contexteProjet(JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8")), { limite: 8000, outil: "pub" }).texte;
     }
   } catch {}
   // Consigne entière (audit F16, 2026-11-25 : la plus longue fait ~41 000 caractères).

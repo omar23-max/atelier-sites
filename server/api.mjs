@@ -909,7 +909,7 @@ CONSIGNES DE L'ATELIER (prioritaires sur ce qui précède)
 MARQUE ACTUELLE : ${actuelle}
 ${b.consigne ? `DEMANDE DE L'UTILISATEUR : ${String(b.consigne).slice(0, 800)}\n` : ""}
 ---
-${contexteProjet(pj, { limite: 12000 }).texte}`;
+${contexteProjet(pj, { limite: 12000, outil: "marque" }).texte}`;
                 const r = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "gpt-5.5", instructions, input: "Propose l'identité de la marque." }), signal: AbortSignal.timeout(5 * 60 * 1000) });
                 const body = await r.json().catch(() => ({}));
                 if (!r.ok) throw new Error(`OpenAI (${r.status}) : ${String(body.error?.message ?? "erreur").slice(0, 200)}`);

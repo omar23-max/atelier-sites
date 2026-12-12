@@ -11,7 +11,9 @@
 //     signalée comme ne prouvant rien pour notre produit.
 import { MARQUEUR, realText, withoutResearch } from "./fondations-etat.js";
 import { packsCalcules } from "./offre-fiche.js";
-import { dossierPourContexte } from "./dossier-produit.js";
+import { blocRecherche, dossierPourContexte } from "./dossier-produit.js";
+import { passagesPourOutil } from "./passages-fiche.js";
+import { nonValides } from "./remplissage-auto.js";
 
 const court = (v, n = 1200) => {
   const s = typeof v === "string" ? v : v == null ? "" : JSON.stringify(v);
@@ -63,14 +65,17 @@ function offreCommerciale(fiche) {
 }
 const montants = (t) => [...String(t ?? "").matchAll(/(\d+(?:[.,]\d{1,2})?)\s*(?:\$|€|usd|cad|eur)/gi)].map((m) => Number(m[1].replace(",", ".")));
 
-export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
+// `outil` (2026-12-12) : produit, recherche, offre, mecanisme, message, angles, brief, pub,
+// marque, general → passages de la fiche choisis pour lui, dans la place qui RESTE seulement.
+export function contexteProjet(p, { campagne = null, limite = 16000, outil = "general" } = {}) {
   if (!p) return { data: null, texte: "" };
   const f = p.fondations ?? {};
   const rep = f.reponses ?? {};
   const prod = p.produit && typeof p.produit === "object" ? p.produit.nom : p.produit;
   const { preuves, interdits, ...questions } = withoutResearch(rep);
   const pr = preuvesDe(preuves);
-  const aVerifier = [...pr.manque];
+  const proposes = nonValides(p);
+  const aVerifier = [...(proposes.length ? [`cases écrites par l'IA, pas encore validées par l'utilisateur : ${proposes.join(", ")}`] : []), ...pr.manque];
   const client = {};
   for (const [k, v] of Object.entries(questions)) {
     if (realText(v)) client[k] = court(v, 700);
@@ -82,7 +87,14 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
   // pour la demande et les objections, mais ce sont des observations, pas des preuves.
   // 2026-11-25 : 6 000 caractères pour Amazon et Reddit (les avis collés s'ajoutent à la fin).
   const collectes = Object.fromEntries(Object.entries(rep).filter(([k, v]) => /^collecte/.test(k) && realText(v)).map(([k, v]) => [k, court(v, /^collecte(Amazon|AmazonContenu|Reddit)$/.test(k) ? 6000 : 2500)]));
-  const notes = (rep.notesAgents ?? []).map((n) => court(n.texte, 700));
+  // La fiche envoyée est donnée plus bas, choisie pour l'outil : pas de deuxième copie ici.
+  const surFiche = p.dossier?.version >= 2;
+  if (surFiche && collectes.collecteAutres) {
+    const sans = String(rep.collecteAutres).replace(blocRecherche(p.dossier), "").trim();
+    if (sans) collectes.collecteAutres = court(sans, 2500);
+    else delete collectes.collecteAutres;
+  }
+  const notes = (rep.notesAgents ?? []).filter((n) => !(surFiche && n.origine?.sauvegarde && n.origine.sauvegarde === p.dossier.produit?.sauvegarde)).map((n) => court(n.texte, 700));
   // Audit F03 (2026-11-30) : la recherche retenue (avatars, douleurs,
   // objections, mots des clients triés dans les Fondations) suit vers les
   // agents suivants. Observations de marché, pas des preuves du produit.
@@ -153,6 +165,12 @@ export function contexteProjet(p, { campagne = null, limite = 16000 } = {}) {
       delete data[nom];
       retirees.push(nom);
     }
+    json = JSON.stringify(data, null, 1);
+  }
+  const place = Math.min(7000, limite - json.length - 400);
+  const fiche = !retirees.length && place > 1200 ? passagesPourOutil(p.dossier, outil, place) : undefined;
+  if (fiche) {
+    data.ficheRecherche = fiche;
     json = JSON.stringify(data, null, 1);
   }
   const entete = "PROJET DE L'UTILISATEUR (contexte de l'atelier : sers-t'en au lieu de redemander ; « aVerifier » = encore inconnu, ne pas le présenter comme un fait ; « recherche » = concurrents, ne prouve rien pour ce produit)";

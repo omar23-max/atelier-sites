@@ -11,6 +11,8 @@ import { mkdir, open, readFile, realpath, rm, writeFile } from "node:fs/promises
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { importsDir, mediasDir, projectsDir, NAME } from "./commun.mjs";
+import { passagesPourOutil } from "../src/engine/passages-fiche.js";
+import { nonValides } from "../src/engine/remplissage-auto.js";
 
 const CLAUDE = join(homedir(), ".local", "bin", "claude");
 const SKILLS = join(homedir(), ".claude", "skills");
@@ -95,6 +97,14 @@ export async function anglesProjet({ projet }) {
   return { angles: anglesDe(p, null).map((a) => ({ id: a.id ?? a.titre, titre: a.titre, lentille: a.lentille ?? "", pageType: a.pageType ?? "", choisi: !!a.choisi })) };
 }
 
+// Noms des champs du projet dans facts.json (pour dire lesquels ne sont pas validés).
+const NOMS_FAITS = { qui: "buyer.who", ages: "buyer.ages", usage: "buyer.usage", douleur: "buyer.pain", echec: "buyer.what_failed_before", curiosite: "buyer.curiosity", aggravation: "buyer.what_makes_it_worse", offreFiche: "offer_sheet", "resultats.avatars": "research.avatars", "resultats.douleurs": "research.pains", "resultats.mots": "research.buyer_words", "resultats.objections": "research.objections", "resultats.promesse": "research.promise" };
+const nomFait = (c) => NOMS_FAITS[c] ?? c.replace(/^message\./, "core_message.").replace(/^offre\./, "offer.");
+// Règles de lecture ajoutées à chaque demande (2026-12-12) : proposé ≠ validé ; recherche ≠ faits.
+const RESERVES = `
+- facts.json "not_yet_validated" lists fields that hold an AI proposal the owner has NOT approved yet. Use them for direction, but any price, pack, discount, guarantee, delivery term, number or proof found in those fields becomes a bracketed placeholder. "unconfirmed_facts" are not facts: never state them.
+- ./research.json, when it exists, is market research about COMPETITORS and another seller's product. Use it only to understand the buyer, the objections, the angles and the claims to avoid. Never state anything from it (features, numbers, reviews, prices, brands) as a fact about the owner's product.`;
+
 async function faitsDuProjet(projet, typeDePage) {
   if (!NAME.test(projet ?? "")) return { faits: {}, stade: "" };
   const f = join(projectsDir, `${projet}.json`);
@@ -115,13 +125,15 @@ async function faitsDuProjet(projet, typeDePage) {
     offer_sheet: p.offreFiche,
     buyer: { who: r.qui, ages: r.ages, usage: r.usage, pain: r.douleur, what_failed_before: r.echec, curiosity: r.curiosite, what_makes_it_worse: r.aggravation },
     proof_available: r.preuves,
-    registered_facts: fd.faits,
+    registered_facts: (fd.faits ?? []).filter((x) => x?.etat === "valide"),
+    unconfirmed_facts: (fd.faits ?? []).filter((x) => x && x.etat !== "valide"),
+    not_yet_validated: nonValides(p).map(nomFait),
     angles: anglesDe(p, typeDePage).map((a) => ({ title: a.titre, lens: a.lentille, avatar: a.avatar, pain: a.douleur, promise: a.promesse, page_type: a.pageType, chosen_by_owner: a.choisi || undefined })),
     ad_angles: p.offre?.angles,
     research: { avatars: res.avatars, pains: res.douleurs, buyer_words: res.mots, objections: res.objections, promise: res.promesse },
     prepared_content_for_this_page_type: typeDePage ? fd.contenus?.[typeDePage] : undefined,
   });
-  return { faits, stade: stadeDuBrief(fd.brief?.conscience) };
+  return { faits, stade: stadeDuBrief(fd.brief?.conscience), recherche: passagesPourOutil(p.dossier, "page", 7000) ?? null };
 }
 
 const H = homedir();
@@ -187,7 +199,7 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
   const planPropre = plan && typeof plan === "object" && !Array.isArray(plan) && JSON.stringify(plan).length < 80_000 ? normaliserPlan(plan, sections.map((x) => x.id), stade) : null;
   if (plan && !planPropre?.sections.length) throw new Error("Plan illisible ou trop gros : refais le plan.");
   return enFile(async () => {
-    const { faits, stade: stadeBrief } = await faitsDuProjet(projet, typeDePage);
+    const { faits, stade: stadeBrief, recherche } = await faitsDuProjet(projet, typeDePage);
     const faitsComplets = sansNotes({ ...faits, page_settings: contexte });
     const stadeFinal = stade || stadeBrief || "decide it yourself from the facts (default: Problem-aware)";
     const skill = skillPour(format);
@@ -195,12 +207,13 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
       "facts.json": faitsComplets,
       "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: s.textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined })) })) },
       ...(planPropre && { "page_plan.json": planPropre }),
+      ...(recherche && { "research.json": recherche }),
     });
     const ordre = `Use the ${skill} skill (Impact Conversion) to write the copy of a landing page built in the owner's page builder.
 This is a NON-INTERACTIVE run: nobody can answer, so never ask questions and never stop at a checkpoint; treat every phase as approved and go straight to the finished copy.
-- ./facts.json is the owner's complete answer to the intake questions (product, buyer, pain, mechanism, offer, proof). Some of it may be in French: use it, but write the page in ${langue || "English"}.
+- ./facts.json holds the owner's answers to the intake questions (product, buyer, pain, mechanism, offer, proof). Some of it may be in French: use it, but write the page in ${langue || "English"}.
 - ./page.json is the page: its sections in order, each with its texts (id, current_text, role). The current texts come from a template about ANOTHER product: keep only each text's job in the page and its approximate length; never reuse its facts, names, numbers or reviews.
-- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${planPropre ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}
+- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${planPropre ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}${RESERVES}
 Follow the skill's copy rules fully. Never invent a fact: anything not in facts.json (review counts, ratings, customer quotes, studies, press, experts, numbers, guarantee or shipping terms) becomes a bracketed placeholder such as [REVIEW COUNT] or [CUSTOMER QUOTE ABOUT EDGE RETENTION]. A customer review or quote is copied word for word from facts.json or becomes a placeholder. Keep any HTML tags of a text (<b>, <em>, <br>…). Buttons stay short. Prices, counts and guarantee lengths must match everywhere. Return a text for EVERY id in page.json.
 Your final answer is ONLY this JSON object, nothing before or after it:
 {"items":[{"id":"<id from page.json>","text":"<new text>"}],"stage_used":"Unaware|Problem-aware|Solution-aware","assumptions":["…"],"claims_needing_proof":["…"],"placeholders_to_fill":["…"]}`;
@@ -252,17 +265,18 @@ function normaliserPlan(r, idsSections, stadeDefaut = "") {
 export async function planifierPage({ page, projet, typeDePage, format, stade, angle, consigne, contexte = {}, sections = [], modele }, signal) {
   if (!sections.length) throw new Error("Aucune section à planifier.");
   return enFile(async () => {
-    const { faits, stade: stadeBrief } = await faitsDuProjet(projet, typeDePage);
+    const { faits, stade: stadeBrief, recherche } = await faitsDuProjet(projet, typeDePage);
     const dossier = await dossierDeTravail({
+      ...(recherche && { "research.json": recherche }),
       "facts.json": sansNotes({ ...faits, page_settings: contexte }),
       "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section_id: s.id, section: s.nom, current_texts: (s.textes ?? []).slice(0, 12).map((t) => ({ text: String(t.texte ?? "").replace(/<[^>]+>/g, "").slice(0, 160), role: t.role || undefined })) })) },
     });
     const ordre = `Utilise le skill landing-page-jeffrey-arsh pour préparer la STRATÉGIE d'une page (Étape 2, Blocs 1, 3 et 4, puis le plan section par section de l'Étape 3). Tu n'écris PAS le texte final de la page : un autre outil l'écrira à partir de ton plan.
-Exécution NON INTERACTIVE : personne ne peut répondre. Ne pose aucune question et ne t'arrête à aucun checkpoint. Dans cet atelier, les checkpoints sont déjà faits ailleurs : les 4 questions d'entrée et la recherche sont dans ./facts.json (Fondations validées par le propriétaire), le mécanisme choisi y est (chosen_mechanism), et le propriétaire relira ton plan avant l'écriture.
+Exécution NON INTERACTIVE : personne ne peut répondre. Ne pose aucune question et ne t'arrête à aucun checkpoint. Dans cet atelier, les checkpoints sont déjà faits ailleurs : les 4 questions d'entrée et la recherche sont dans ./facts.json (Fondations du projet ; les champs cités dans not_yet_validated sont des propositions de l'IA, pas encore validées), le mécanisme choisi y est (chosen_mechanism), et le propriétaire relira ton plan avant l'écriture.
 - ./facts.json : produit, acheteur, douleurs, mots de l'acheteur, objections, mécanisme, offre, preuves, angles du projet (angles, chosen_by_owner = choisi par le propriétaire). Ne fais pas le Bloc 2 (pas d'accès au web) : appuie-toi sur research et angles.
 - ./page.json : les sections de la page dans l'ordre. Leurs textes actuels viennent d'un modèle sur un AUTRE produit : ils ne servent qu'à voir le rôle de chaque section.
 - Type de page : ${typeDePage || "landing"}. Format : ${format || "long-form"}. Stade de conscience : ${stade || stadeBrief || "à déduire des faits"}.
-- Angle : ${angle ? `celui choisi par le propriétaire : « ${String(angle).slice(0, 300)} »` : "prends l'angle choisi par le propriétaire s'il y en a un (chosen_by_owner), sinon le meilleur des angles du projet pour ce type de page et ce stade, et dis pourquoi"}.${consigne ? `\n- Consigne du propriétaire : ${String(consigne).slice(0, 800)}` : ""}
+- Angle : ${angle ? `celui choisi par le propriétaire : « ${String(angle).slice(0, 300)} »` : "prends l'angle choisi par le propriétaire s'il y en a un (chosen_by_owner), sinon le meilleur des angles du projet pour ce type de page et ce stade, et dis pourquoi"}.${consigne ? `\n- Consigne du propriétaire : ${String(consigne).slice(0, 800)}` : ""}${RESERVES}
 N'invente aucun fait : pas d'avis, de chiffre, d'étude, d'expert ni de presse qui ne soit pas dans facts.json. Ce qu'il faudrait prouver va dans proof_needed ou missing. Reprends le mécanisme choisi tel quel s'il existe (tu peux en affiner les mots).
 Écris le plan EN FRANÇAIS (le propriétaire le relit), phrases courtes. Donne un élément de "sections" pour CHAQUE section_id de page.json, dans le même ordre.
 Ta réponse finale est UNIQUEMENT cet objet JSON :
@@ -370,7 +384,7 @@ export async function proposerTitres({ projet, typeDePage, stade, langue, texte,
     const ordre = `Use the headline-writer skill (Impact Conversion). NON-INTERACTIVE run: never ask questions.
 ./facts.json holds everything known about the product, buyer and proof.
 Write 5 options for this ${role || "headline"} of a ${typeDePage || "landing"} page. The current text comes from a template about ANOTHER product (keep only its job and length): "${String(texte ?? "").slice(0, 400)}".
-Awareness stage: ${stade || stadeBrief || "decide from the facts"}. Write in ${langue || "English"}. Never invent facts: use [PLACEHOLDERS]. Score each option as the skill says.
+Awareness stage: ${stade || stadeBrief || "decide from the facts"}. Write in ${langue || "English"}. Never invent facts: use [PLACEHOLDERS]. Score each option as the skill says.${RESERVES}
 Final answer ONLY: {"options":[{"text":"…","subhead":"…","score":0,"why":"…"}]}`;
     try {
       const out = await lancer(dossier, ordre, { modele, delai: 5 * 60_000, signal });

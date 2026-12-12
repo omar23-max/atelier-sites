@@ -117,8 +117,32 @@ async function anglesPubsProjet(root, projet) {
 }
 
 // Sources longues (recherche client, mécanisme) : rapports complets du produit lancé + avis collés.
-async function sourcesProduit(root, projet) {
+async function sourcesChoisies(root, pj, theme, candidats, listerRapports) {
+  const { autreProduit, choisirSections } = await import("../src/engine/passages-fiche.js");
+  const prod = pj.dossier.produit ?? {};
+  const c = candidats.find((x) => x.id === prod.candidat);
+  let avis = "";
+  if (theme !== "pubs") for (const x of [...(c?.collages ?? [])].reverse()) {
+    const bloc = `\n— ${x.type === "descriptif" ? `Descriptif ${x.source}` : x.source} (collé par l'utilisateur) :\n${x.texte}\n`;
+    if (avis.length + bloc.length <= 30000) avis += bloc;
+  }
+  const rapports = [];
+  for (const id of [prod.sauvegarde, prod.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? "")))
+    for (const r of await listerRapports(root, id)) {
+      const texte = await readFile(join(root, "agents", "rapports", id, r.fichier), "utf8").catch(() => "");
+      const autre = autreProduit(r.fichier, prod);
+      if (texte && !(theme === "pubs" && (autre || !/pubs|scripts|winninghunter/.test(r.fichier) || !/claude/.test(r.fichier)))) rapports.push({ ...r, texte, autre });
+    }
+  const passages = choisirSections(rapports, theme, theme === "pubs" ? 9000 : 60000 - avis.length);
+  return `${avis}${passages ? `\n${passages}` : ""}`;
+}
+
+export async function sourcesProduit(root, projet, theme = "recherche") {
   const { listerCandidats, listerRapports } = await import("./candidats.mjs");
+  // Fiche envoyée depuis le 2026-12-12 : rapports de la fiche ET de la grille, sections utiles d'abord.
+  const pj = await lireJson(join(root, "projets", `${projet}.json`), {});
+  if (pj.dossier?.version >= 2) return sourcesChoisies(root, pj, theme, await listerCandidats(root), listerRapports);
+  if (theme === "pubs") return "";
   const c = (await listerCandidats(root)).find((x) => x.lance === projet);
   if (!c) return "";
   let out = "";
@@ -153,9 +177,10 @@ async function lancer(root, projet, etape, web) {
       base = await readFile(f, "utf8");
     }
     const instructions = base + PREPARATION(E.schema, E.consigneSortie);
-    const sources = E.sourcesLongues ? await sourcesProduit(root, projet) : "";
+    // Angles et message : les pubs décortiquées par Claude (scripts, leviers, accroches) suffisent.
+    const sources = E.sourcesLongues ? await sourcesProduit(root, projet, etape === "mecanisme" ? "mecanisme" : "recherche") : ["angles", "message"].includes(etape) ? await sourcesProduit(root, projet, "pubs").catch(() => "") : "";
     const pubsVues = E.anglesPubs ? await anglesPubsProjet(root, projet).catch(() => "") : "";
-    const input = `${contexteProjet(p, { limite: 18000 }).texte}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}${pubsVues ? `
+    const input = `${contexteProjet(p, { limite: 18000, outil: etape }).texte}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}${pubsVues ? `
 
 ---
 ANGLES OBSERVÉS DANS LES PUBS CONCURRENTES (pubs actives relevées par WinningHunter, angle et accroche interprétés par Gemini ; une pub qui tourne depuis longtemps est un indice, pas une preuve, et rien ne prouve que ces angles marchent pour notre produit). Inspire-toi des angles qui durent, trouve aussi des angles que les concurrents n'utilisent pas, ne recopie aucune accroche mot pour mot :

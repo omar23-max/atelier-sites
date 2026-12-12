@@ -170,7 +170,7 @@ export function MediathequeProjet({ project, origine = [] }) {
               <label className="cat-mt__check">
                 <input type="checkbox" checked={ticked.includes(x.url)} onChange={() => setTicked((t) => (t.includes(x.url) ? t.filter((y) => y !== x.url) : [...t, x.url]))} />
                 <span className={`cat-mt__choix is-${x.choix}`}>{CHOIX[x.choix]}</span>
-                <span>{SOUS[x.sous] ?? x.sous}</span>
+                <span>{(x.sous === "site" && x.origine?.marque) || (SOUS[x.sous] ?? x.sous)}</span>
                 {x.utiliseeDans?.length > 0 && <span className="cat-mt__used">Utilisée</span>}
               </label>
             </div>

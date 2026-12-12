@@ -505,8 +505,12 @@ const STADE_DU_BRIEF = { inconscient: "Unaware", probleme: "Problem-aware", solu
 const STADE_FR = { Unaware: "inconscient du problème", "Problem-aware": "conscient du problème", "Solution-aware": "conscient des solutions" };
 function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }) {
   const fd = project.fondations ?? {};
-  const type = fd.brief?.typePage || "listicle";
-  const typeLabel = pageTypeById[type]?.label ?? type;
+  // Brief vide (2026-12-12) : le type et la langue se choisissent ici, plus de « listicle » ni de français d'office.
+  const [typeChoisi, setTypeChoisi] = useState("");
+  const [langueChoisie, setLangueChoisie] = useState("");
+  const type = fd.brief?.typePage || typeChoisi;
+  const langue = ["fr", "en"].includes(fd.brief?.langue) ? fd.brief.langue : langueChoisie;
+  const typeLabel = type ? pageTypeById[type]?.label ?? type : "à choisir";
   const mere = project.meresParType?.[type];
   const mereExiste = mere && pages.some((p) => p.info.name === mere);
   const choisis = (project.angles ?? []).filter((a) => a.choisi);
@@ -521,12 +525,21 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
       return [];
     }
   });
+  function choisirType(t) {
+    setTypeChoisi(t);
+    setClassement(null);
+    try {
+      setPilotes(JSON.parse(localStorage.getItem(PILOTES_LS(t)) ?? "[]"));
+    } catch {
+      setPilotes([]);
+    }
+  }
   const basculerPilote = (id) => {
     const l = pilotes.includes(id) ? pilotes.filter((x) => x !== id) : [...pilotes, id];
     setPilotes(l);
     localStorage.setItem(PILOTES_LS(type), JSON.stringify(l));
   };
-  const plan = blueprintOf(type);
+  const plan = type ? blueprintOf(type) : [];
   const stadeBrief = STADE_DU_BRIEF[fd.brief?.conscience] ?? null;
   const fondationsOk = fd.statut === "validée" || fd.statut === "modifiée";
   // Classement avec l'anatomie des templates (2026-12-01) : preuves exigées
@@ -617,7 +630,6 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
       const name = uniquePageName(pageNameFor(project.id, type, "mere"), allPages);
       await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: "Tous les angles", source: tpl.page, pageAchat: "", origine: { type: "template", source: tpl.page } }, allPages);
       // Langue du brief (sinon la page reste en anglais, langue par défaut des templates).
-      const langue = fd.brief?.langue === "en" ? "en" : "fr";
       const lu = await fetch(`/api/pages/${encodeURIComponent(name)}`);
       if (lu.ok) {
         const pg = await lu.json();
@@ -644,10 +656,33 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
       ) : (
         <>
           <p className="cat-muted">
-            Type de page de ton brief : <b>{typeLabel}</b>. L'atelier classe les templates de ce type selon les {plan.length} sections que tes Fondations prévoient pour lui, tu choisis, puis la page est créée et l'éditeur
+            {fd.brief?.typePage ? "Type de page de ton brief" : "Type de page"} : <b>{typeLabel}</b>. L'atelier classe les templates de ce type selon les {type ? `${plan.length} ` : ""}sections que tes Fondations prévoient pour lui, tu choisis, puis la page est créée et l'éditeur
             s'ouvre sur « Remplir depuis les Fondations » (les avis clients ne sont jamais écrits par l'IA, un chiffre absent des Fondations est remplacé par une consigne).
           </p>
           {!fondationsOk && <p className="cat-flash">Valide d'abord tes Fondations : la page reprend leur contenu.</p>}
+          {!fd.brief?.typePage && (
+            <label className="cat-field">
+              <span>Type de page (ton brief ne le dit pas encore)</span>
+              <select value={typeChoisi} onChange={(e) => choisirType(e.target.value)}>
+                <option value="">À choisir</option>
+                {PAGE_TYPES.filter((t) => t.id !== "autre").map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!fd.brief?.langue && (
+            <label className="cat-field">
+              <span>Langue de la page (ton brief ne le dit pas encore)</span>
+              <select value={langueChoisie} onChange={(e) => setLangueChoisie(e.target.value)}>
+                <option value="">À choisir</option>
+                <option value="fr">Français</option>
+                <option value="en">Anglais</option>
+              </select>
+            </label>
+          )}
           {choisis.length > 0 && (
             <label className="cat-field">
               <span>Angle principal de la page mère</span>
@@ -661,7 +696,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
             </label>
           )}
           <div className="cat-actions">
-            <button type="button" className="cat-btn" disabled={!fondationsOk || busy === "classement"} onClick={classer}>
+            <button type="button" className="cat-btn" disabled={!fondationsOk || !type || busy === "classement"} onClick={classer}>
               {busy === "classement" ? "Classement…" : classement ? "Reclasser les templates" : "Classer les templates"}
             </button>
           </div>
@@ -707,7 +742,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
                   {peuDecoupee && !malDecoupe && <small className="cat-muted">Peu de blocs : se remplit moins bien section par section.</small>}
                   {manque.length > 0 && <small className="cat-muted">Manque : {manque.slice(0, 4).join(", ")}{manque.length > 4 ? "…" : ""}</small>}
                   <span className="cat-mereauto__btns">
-                    <button type="button" className="cat-btn" disabled={Boolean(busy)} onClick={() => creer(tpl)}>
+                    <button type="button" className="cat-btn" disabled={Boolean(busy) || !langue} title={langue ? undefined : "Choisis d'abord la langue de la page"} onClick={() => creer(tpl)}>
                       {busy === tpl.id ? "Création…" : "Créer la page mère"}
                     </button>
                     <button type="button" className="cat-link" title="Un template pilote passe toujours en tête du classement" onClick={() => basculerPilote(tpl.id)}>

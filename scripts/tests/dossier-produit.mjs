@@ -110,5 +110,25 @@ check("Contexte trop long : signalé comme raccourci", true, /raccourcies faute 
 const c2 = contexteProjet(gros);
 check("Contexte qui tient : client entier", [false, 0], [c2.data.client.qui.length <= 250, c2.reduites.length]);
 
+// ---- Lot 1 du 2026-12-12 : envoi complet et lecture par outil ----
+const { autreProduit, infoTransferee, passagesPourOutil, choisirSections } = await import(pathToFileURL(join(root, "src/engine/passages-fiche.js")).href);
+const { nonValides } = await import(pathToFileURL(join(root, "src/engine/remplissage-auto.js")).href);
+const dv = dossierDepuisFiche({ sauvegarde: { ...x, nom: "Bandeau zz", prix: "39 à 49 $ visés", resume: { produit: "Un bandeau", caracteristiques: ["15 heures"], concurrents: [{ nom: "Autre", site: "autre.example" }] } }, candidat: { ...c, variantes: [{ nom: "Pack couple", type: "offre" }] } });
+check("Prix visé ≠ prix vu", [undefined, 39, 49, "suggestion"], [dv.infos.find((i) => i.cle === "prixVu"), dv.infos.find((i) => i.cle === "prixVise").valeur.montant, dv.infos.find((i) => i.cle === "prixVise").valeur.montantMax, dv.infos.find((i) => i.cle === "prixVise").nature]);
+check("Catégorie et résumé gardés", ["offre", ["15 heures"]], [dv.variantes[0].type, dv.resume.caracteristiques]);
+check("Site du concurrent ajouté", "https://concurrent.example/p\nhttps://autre.example", preRemplissage(dv, {}).patch.sites);
+check("Rapport sur un autre produit reconnu", ["pillow speaker", "", ""], [autreProduit("2026-claude-validation-pillow-speaker.md", { nom: "Bandeau zz" }), autreProduit("2026-claude-validation-bandeau-enfants.md", { nom: "Bandeau zz" }), autreProduit("2026-niche-analyser.md", { nom: "Bandeau zz" })]);
+const info = (texte, sous, doc) => infoTransferee({ rubrique: "R", sous, texte, nature: "observation", entite: "produit étudié", sources: [{ doc }] }, { nom: "Bandeau zz" });
+dv.infosFiche = [info("Bon prix", "Prix observés", "rapport:m/2026-niche-analyser.md"), info("Mauvais produit", "Prix observés", "rapport:s/2026-claude-validation-pillow-speaker.md"), info("Mal aux oreilles", "Frustrations", "rapport:m/2026-niche-analyser.md")];
+const po = JSON.stringify(passagesPourOutil(dv, "offre"));
+check("Offre : prix oui, autre produit non, frustrations non", [true, false, false], [po.includes("Bon prix"), po.includes("Mauvais produit"), po.includes("Mal aux oreilles")]);
+check("Ancien dossier : rien ne change", undefined, passagesPourOutil({ ...dv, version: 1 }, "offre"));
+check("Place respectée", true, JSON.stringify(passagesPourOutil({ ...dv, infosFiche: Array.from({ length: 200 }, (_, i) => info(`Prix ${i} ${long(20)}`, "Prix observés", "rapport:m/a.md")) }, "offre", 3000), null, 1).length <= 3000);
+const sec = choisirSections([{ agent: "A", le: "", texte: `# T\n\n## Sources\nzz\n\n## Clients\n${long(50)}` }, { agent: "B", le: "", texte: `# T2\n\n## Divers\n${long(400)}\n\n## Objections\nOK` }], "recherche", 1000);
+check("Sections utiles des deux rapports, sources et divers omis", [true, true, false, false], [sec.includes("## Clients"), sec.includes("## Objections"), sec.includes("## Sources"), sec.includes("## Divers")]);
+const pjv = { offre: { prix: "49 $" }, fondations: { reponses: { qui: "Dormeurs", douleur: "corrigé par moi", brouillonsAgents: [{ champ: "qui", statut: "prérempli", ajoute: "Dormeurs" }, { champ: "douleur", statut: "prérempli", ajoute: "Texte IA" }, { champ: "offre.prix", statut: "accepté", ajoute: "49 $" }] } } };
+check("Non validé : texte IA intact seulement", ["qui"], nonValides(pjv));
+check("Contexte : signalé à l'IA", true, contexteProjet(pjv).data.aVerifier[0].includes("qui"));
+
 console.log(`\n${ok} / ${ok + ko} vérifications réussies`);
 process.exit(ko ? 1 : 0);

@@ -2092,7 +2092,8 @@ function mtGroupe(x) {
     if (x.sous === "wh") return ["1-" + (o.marque || "~"), `WinningHunter · ${o.marque || "marque non notée"}`, o.marque ? "Pubs de cette marque, téléchargées depuis WinningHunter" : "Pubs téléchargées avant que la marque soit notée"];
     if (x.sous === "concurrent") return ["2", "Pubs concurrentes analysées (Mirror)", ""];
     if (x.sous === "template") return ["9", "Images du template", "Images venues avec le template de la page (page importée ou section du catalogue) : en général peu utiles"];
-    return ["3", "Autres sites et marques", ""];
+    if (x.sous === "site" && o.marque) return ["3-" + o.marque, `Site · ${o.marque}`, "Photos du site de cette marque : à regarder comme modèles, pas comme photos de ton produit"];
+    return ["4", "Autres sites et marques", ""];
   }
   if (x.provenance === "projet") {
     const ordre = { "site-produit": "1", produit: "2", marque: "3", ajoutee: "4", "a-classer": "5" };
@@ -2105,6 +2106,7 @@ function mtProvenanceCourte(x) {
   const o = x.origine ?? {};
   if (x.sous === "wh") return [o.marque, o.jours != null ? `${o.jours} j` : "", o.actif === false ? "arrêtée" : ""].filter(Boolean).join(" · ") || "WinningHunter";
   if (x.sous === "template") return o.section || o.page || "Template";
+  if (x.sous === "site" && o.marque) return o.marque;
   if (x.sous === "site-produit") return (o.source ?? "").replace(/^Site du produit · /, "") || "Site du produit";
   return o.agent || o.modele || MT_SOUS[x.sous] || x.sous || "";
 }

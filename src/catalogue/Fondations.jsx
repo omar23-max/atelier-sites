@@ -374,6 +374,44 @@ export function MessageRecap({ project, onEdit, open = true }) {
 // transfert sans doublon : cases vides seulement, rien de ce que tu as corrigé.
 const NOMS_ETAPES = ["Produit et faisabilité", "Clients et preuves", "Offre et message", "Angles et campagne"];
 const NOMS_CHAMPS_BILAN = { lien: "Lien du fournisseur", sites: "Concurrents", pays: "Où vivent les clients", collecteAutres: "Recherche : chiffres et avis des agents" };
+// Le reste de la fiche envoyée (2026-12-12) : résumé, produits cités par catégorie, informations classées.
+const CITES = [["concurrent", "Concurrents cités"], ["offre", "Offres suggérées"], ["variante", "Variantes"], ["substitut", "Substituts"], ["", "Non classés"]];
+function DossierComplet({ d }) {
+  const r = d.resume;
+  const connus = new Set(CITES.map(([k]) => k).filter(Boolean));
+  const rubriques = [...new Set((d.infosFiche ?? []).map((i) => i.rubrique))];
+  return (
+    <>
+      {r && (
+        <>
+          <p>
+            <b>Le produit repéré.</b> {r.produit} {r.usage}
+          </p>
+          {r.caracteristiques?.length > 0 && <p><b>Ses caractéristiques</b> <span className="cat-muted">(à confirmer pour ton produit)</span> : {r.caracteristiques.join(" · ")}</p>}
+          {r.concurrents?.length > 0 && <p><b>Concurrents</b> : {r.concurrents.map((c) => `${c.nom}${c.site ? ` (${c.site})` : ""}`).join(" · ")}</p>}
+        </>
+      )}
+      {CITES.map(([k, titre]) => {
+        const l = (d.variantes ?? []).filter((v) => (k ? v.type === k : !connus.has(v.type)));
+        return l.length ? (
+          <details key={titre}>
+            <summary>{titre} ({l.length})</summary>
+            <ul>{l.map((v, i) => <li key={i}>{v.nom}{v.notes ? ` : ${v.notes}` : ""} <span className="cat-muted">({v.agent || "agent"})</span></li>)}</ul>
+          </details>
+        ) : null;
+      })}
+      {rubriques.map((rub) => {
+        const l = d.infosFiche.filter((i) => i.rubrique === rub);
+        return (
+          <details key={rub}>
+            <summary>{rub} ({l.length})</summary>
+            <ul>{l.map((i, n) => <li key={n}>{i.texte} <span className="cat-muted">({[i.sous, i.sujet && `sur : ${i.sujet}`, i.nature].filter(Boolean).join(" · ")})</span></li>)}</ul>
+          </details>
+        );
+      })}
+    </>
+  );
+}
 const NATURES_DOSSIER = { observation: "relevé", estimation: "estimation", suggestion: "avis d'agent", decision: "ta décision", inconnu: "inconnu" };
 // « Ce qu'il manque » par étape (2026-12-04) : chaque étape montre ses manques ;
 // le dossier produit, les transferts et les conflits restent dans « Produit et faisabilité ».
@@ -495,7 +533,8 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
       </div>
       {d && (
         <details className="cat-fdv__analyse">
-          <summary>Voir le dossier produit ({d.infos.length} info(s), {d.verdicts.length} avis d'agents)</summary>
+          <summary>Voir le dossier produit ({d.infos.length} info(s), {d.verdicts.length} avis d'agents{d.variantes?.length ? `, ${d.variantes.length} produits cités` : ""}{d.version >= 2 && d.infosFiche?.length ? `, ${d.infosFiche.length} informations classées` : ""})</summary>
+          {d.version >= 2 && <DossierComplet d={d} />}
           <ul>
             {d.infos.map((x, i) => (
               <li key={i}>

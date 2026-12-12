@@ -120,6 +120,28 @@ export function remplirAuto(pj, { le = new Date().toISOString() } = {}) {
   return { rempli, alternatives };
 }
 
+// Champs du projet qui contiennent ENCORE un texte écrit par l'IA et jamais validé
+// (corrigé ou réécrit par toi = plus compté). 2026-12-12.
+export function nonValides(p) {
+  const f = p?.fondations ?? {};
+  const lieu = { reponses: f.reponses, offre: p?.offre, brief: f.brief, message: f.message, resultats: f.resultats };
+  const out = new Set();
+  for (const b of f.reponses?.brouillonsAgents ?? []) {
+    if (b?.statut !== "prérempli" || !b.champ) continue;
+    if (b.champ === "offreFiche") {
+      if (p.offreFiche) out.add("offreFiche");
+      continue;
+    }
+    const [zone, k] = b.champ.includes(".") ? b.champ.split(".") : ["reponses", b.champ];
+    const v = zone === "message" && k === "objection" ? lieu.message?.objections : lieu[zone]?.[k];
+    if (vide(v)) continue;
+    const texte = String(b.ajoute ?? b.texte ?? "").trim();
+    const actuel = typeof v === "string" ? v : JSON.stringify(v);
+    const debut = (k === "objection" ? texte.replace(/^\s*objection\s*:\s*/i, "").split(/\s*(?:→|->)\s*/)[0] : texte).slice(0, 60);
+    if (zone === "brief" && CHOIX_BRIEF_AUTO[k] ? texte.toLowerCase().includes(String(v).toLowerCase()) : actuel.includes(typeof v === "string" ? texte : JSON.stringify(debut).slice(1, -1))) out.add(b.champ);
+  }
+  return [...out];
+}
 // Cases préremplies par l'IA, pas encore validées par l'utilisateur.
 export const aValider = (brouillons) => (brouillons ?? []).filter((b) => b.statut === "prérempli");
 // « Valider la sélection » : seules les propositions cochées deviennent « acceptées ».

@@ -6530,3 +6530,10 @@ html .psf-carte > h3 small, html .psf-avis > h3 small, html .psf-carte > h3 butt
 .psf-ang .psf-dec { margin-top: 22px; padding-top: 4px; border-top: 1px solid #eef0f4; }
 .psf-avis__angles { display: inline-block; margin-top: 6px; font-size: 14px; }
 .psf-avis__liste .psf-ang__texte { margin-top: 8px; border: 1px solid #eef0f4; border-radius: 10px; background: #fff; }
+
+/* Dossier produit ouvert (2026-12-12) : toute la largeur et toute sa hauteur, au lieu d une petite fenêtre à défilement. */
+html .cat-fd__manque.cat-fd__boite:has(.cat-fdv__analyse[open]) { display: block !important; height: auto !important; max-height: none !important; }
+html .cat-fd__manque.cat-fd__boite:has(.cat-fdv__analyse[open]) > * { max-height: none !important; height: auto !important; overflow: visible !important; position: static !important; }
+.cat-fd__manque .cat-fdv__analyse { margin-top: 10px; }
+.cat-fd__manque .cat-fdv__analyse details { margin: 6px 0; }
+.cat-fd__manque .cat-fdv__analyse details > summary { cursor: pointer; font-weight: 600; }

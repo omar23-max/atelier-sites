@@ -40,8 +40,10 @@ export function lirePrix(p) {
   brut = dec ? `${brut.slice(0, dec.index).replace(/[.,]/g, "")}.${dec[1]}` : brut.replace(/[.,]/g, "");
   // « $ » seul est ambigu ($ US ou $ CA) : devise inconnue plutôt que devinée.
   const devise = /€|eur/i.test(t) ? "EUR" : /£|gbp/i.test(t) ? "GBP" : /cad|\$\s*ca|ca\s*\$/i.test(t) ? "CAD" : /usd|us\s*\$|\$\s*us/i.test(t) ? "USD" : null;
-  return { montant: nombre(brut), devise, texte: txt(t, 60) };
+  const max = /\d\s*[$€£]?\s*(?:à|a|-|–|to)\s*[$€£]?\s*(\d+(?:[.,]\d{1,2})?)/i.exec(t);
+  return { montant: nombre(brut), ...(max ? { montantMax: nombre(max[1]) } : {}), devise, texte: txt(t, 60) };
 }
+export const prixEstVise = (p) => /vis[ée]|cibl|conseill|recommand|souhait|target/i.test(String(p ?? ""));
 const PAYS_MARCHE = { CA: "Canada", US: "États-Unis", QC: "Québec", FR: "France", EU: "Europe" };
 export const paysDuMarche = (marche) => [...new Set(String(marche ?? "").toUpperCase().split(/[^A-Z]+/).map((c) => PAYS_MARCHE[c]).filter(Boolean))];
 const domaine = (u) => {
@@ -66,7 +68,9 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
     infos.push({ cle, libelle, valeur, nature, etat: "relevé", source, le: date });
   };
   const prix = lirePrix(x.prix);
-  if (prix) ajoute("prixVu", `Prix vu chez ${x.boutique || "le concurrent"}`, prix, "observation");
+  // « 39 à 49 $ visés » (2026-12-12) : un objectif, pas un prix relevé chez le concurrent.
+  if (prix && prixEstVise(x.prix)) ajoute("prixVise", "Prix visé (idée de départ, à décider)", prix, "suggestion");
+  else if (prix) ajoute("prixVu", `Prix vu chez ${x.boutique || "le concurrent"}`, prix, "observation");
   const td = lireTeemdrop(x.teemdropInfo);
   if (td) {
     ajoute("coutFournisseur", "Coût fournisseur (Teemdrop, l'unité)", td.coutUnite, "observation", "Teemdrop");
@@ -92,10 +96,16 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   // Infos rangées dans la grille (rubrique + source) : observations d'agents.
   const ajouts = (c?.ajouts ?? []).filter((a) => a?.texte).map((a) => ({ rubrique: txt(a.rubrique || "Autre", 60), texte: txt(a.texte, 600), source: txt(a.source, 20), agent: txt(a.agent, 90), le: a.le || null }));
   // Variantes suggérées par les agents (2026-12-10) : elles se perdaient au transfert.
-  const variantes = (c?.variantes ?? []).filter((a) => a?.nom).map((a) => ({ nom: txt(a.nom, 160), notes: txt(a.notes, 600), lien: a.lien || "", agent: txt(a.agent, 90), le: a.le || null, marche: a.marche || null }));
+  const variantes = (c?.variantes ?? []).filter((a) => a?.nom).map((a) => ({ nom: txt(a.nom, 160), type: txt(a.type, 30), notes: txt(a.notes, 600), lien: a.lien || "", agent: txt(a.agent, 90), le: a.le || null, marche: a.marche || null }));
   const marche = v?.marche || verdicts.find((a) => a.marche)?.marche || null;
+  // Résumé de la fiche (2026-12-12) : décrit le produit REPÉRÉ, pas encore le tien.
+  const r = x.resume ?? c?.resume ?? null;
+  const resume = r && (r.produit || r.usage || r.caracteristiques?.length || r.concurrents?.length)
+    ? { produit: txt(r.produit, 600), usage: txt(r.usage, 600), caracteristiques: (r.caracteristiques ?? []).map((y) => txt(y, 200)).filter(Boolean), concurrents: (r.concurrents ?? []).filter((y) => y?.nom).map((y) => ({ nom: txt(y.nom, 120), site: txt(y.site, 200), source: txt(y.source, 60) })), sources: r.sources ?? [], le: r.le || null, valide: Boolean(r.valide) }
+    : null;
   return {
-    version: 1,
+    version: 2,
+    resume,
     produit: { nom: txt(x.nom, 140), lien: x.lien || "", boutique: x.boutique || domaine(x.lien), image: x.image || "", sauvegarde: x.id, candidat: x.source?.candidat || null },
     origine: { agent: origine, sauvegardeLe: le },
     marche,
@@ -124,6 +134,7 @@ function conflitsInternes(x, d) {
 
 // Bloc de recherche (champ « Autres » des Fondations) : chiffres et avis d'agents,
 // avec leurs réserves. C'est de la recherche : ça ne compte pas comme preuve.
+const TYPES_CITES = { variante: "Variante suggérée", offre: "Offre suggérée", concurrent: "Concurrent cité", substitut: "Substitut cité" };
 export function blocRecherche(d) {
   if (!d) return "";
   const l = [`Fiche produit « ${d.produit.nom} » (${d.origine.agent}, relevés du ${String(d.origine.sauvegardeLe ?? "").slice(0, 10)} : observations et estimations, pas des preuves de ton produit)`];
@@ -134,7 +145,7 @@ export function blocRecherche(d) {
   }
   for (const a of d.verdicts) l.push(`- Avis de ${a.agent} : ${a.verdict}${a.score != null ? ` (${a.score}/10)` : ""}${a.resume ? ` — ${a.resume}` : ""} [suggestion]`);
   for (const a of d.ajouts) l.push(`- [${a.rubrique}] ${a.texte}${a.source ? ` [${a.source}]` : ""}${a.agent ? ` · ${a.agent}` : ""}`);
-  for (const a of d.variantes ?? []) l.push(`- Variante suggérée par ${a.agent || "un agent"} : ${a.nom}${a.notes ? ` — ${a.notes}` : ""} [suggestion]`);
+  for (const a of d.variantes ?? []) l.push(`- ${TYPES_CITES[a.type] ?? "Produit cité"} par ${a.agent || "un agent"} : ${a.nom}${a.notes ? ` — ${a.notes}` : ""} [suggestion]`);
   return l.join("\n");
 }
 
@@ -176,6 +187,15 @@ export function preRemplissage(d, reponses = {}, deposes = []) {
       patch.sites = [...actuels, conc].join("\n");
       (actuels.length ? complete : rempli).push("sites");
     }
+  }
+  // Autres concurrents du résumé dont le site est connu (2026-12-12).
+  const vus = new Set(lignes(patch.sites ?? reponses.sites).map((u) => domaine(u) || u));
+  for (const y of (d.resume?.concurrents ?? []).filter((k) => /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(String(k.site).replace(/^https?:\/\//, ""))).slice(0, 12)) {
+    const url = /^https?:\/\//.test(y.site) ? y.site : `https://${y.site}`;
+    if (vus.has(domaine(url)) || (vide(reponses.sites) && champsTouches.has("sites")) || !depose("sites", url)) continue;
+    vus.add(domaine(url));
+    patch.sites = [...lignes(patch.sites ?? reponses.sites), url].join("\n");
+    if (!rempli.includes("sites") && !complete.includes("sites")) complete.push("sites");
   }
   // Où vivent les clients : le marché choisi pour la validation.
   const pays = paysDuMarche(d.marche);
@@ -259,7 +279,8 @@ export function ceQuilManque(p) {
   if (!packs) {
     const vu = d?.infos?.find((i) => i.cle === "prixVu")?.valeur;
     const livre = d?.infos?.find((i) => i.cle === "coutLivre")?.valeur;
-    const repere = [vu ? `prix vu chez le concurrent : ${vu.texte}` : "", livre != null ? `coût livré : ${livre} $` : ""].filter(Boolean).join(" · ");
+    const vise = d?.infos?.find((i) => i.cle === "prixVise")?.valeur;
+    const repere = [vise ? `prix visé dans ta fiche : ${vise.texte}` : "", vu ? `prix vu chez le concurrent : ${vu.texte}` : "", livre != null ? `coût livré : ${livre} $` : ""].filter(Boolean).join(" · ");
     t(2, "prix", "Ton prix de vente (à décider : le prix d'un concurrent n'est pas le tien)", "obligatoire", repere);
   }
   if (!plein(f.message?.promesse)) t(2, "promesse", "La promesse centrale", "obligatoire");

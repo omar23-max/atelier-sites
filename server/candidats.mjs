@@ -587,6 +587,7 @@ export async function ficheCandidat(root, id) {
 async function transfererFiche(root, projet, x) {
   const { muterProjet, fetchPublic } = await import("./commun.mjs");
   const { dossierDepuisFiche, appliquerTransfert } = await import("../src/engine/dossier-produit.js");
+  const { infoTransferee } = await import("../src/engine/passages-fiche.js");
   const le = new Date().toISOString();
   const echecs = [];
   const cGrille = x.source?.candidat ? (await listerCandidats(root)).find((y) => y.id === x.source.candidat) : null;
@@ -638,7 +639,10 @@ async function transfererFiche(root, projet, x) {
       }
       try {
         const fa = join(dir, "pubs", "angles.json");
-        if (existsSync(fa)) for (const a of Object.values(JSON.parse(await readFile(fa, "utf8")))) if (a?.angle) anglesPubs.push({ type: court(a.type, 60), angle: court(a.angle, 300), accroche: court(a.accroche, 200), modele: court(a.modele, 40), le: a.le || null });
+        // Pubs retirées par l'utilisateur : leurs angles ne partent pas non plus (2026-12-12).
+        const { pubsRetirees } = await import("./pubs-produit.mjs");
+        const retirees = await pubsRetirees(root, dossierId);
+        if (existsSync(fa)) for (const [cle, a] of Object.entries(JSON.parse(await readFile(fa, "utf8")))) if (a?.angle && !retirees.has(String(cle))) anglesPubs.push({ cle, type: court(a.type, 60), angle: court(a.angle, 300), accroche: court(a.accroche, 200), modele: court(a.modele, 40), le: a.le || null });
       } catch {
         echecs.push("Angles des pubs illisibles : non repris.");
       }
@@ -648,7 +652,7 @@ async function transfererFiche(root, projet, x) {
       if (existsSync(ff)) {
         const fj = JSON.parse(await readFile(ff, "utf8"));
         for (const l of fj.synthese ?? []) if (l?.texte) infosFiche.push({ rubrique: court(l.rubrique || "Synthèse", 60), sous: court(l.sous || "Synthèse de la fiche", 60), texte: court(l.texte, 600), nature: court(l.nature || "synthèse", 20), origine: "synthèse" });
-        for (const i of fj.infos ?? []) if (i?.texte && !i.ecartee) infosFiche.push({ rubrique: court(i.rubrique, 60), sous: court(i.sous, 60), texte: court(i.texte, 600), nature: court(i.nature, 20), origine: court(i.origine, 40) });
+        for (const i of fj.infos ?? []) if (i?.texte && !i.ecartee) infosFiche.push(infoTransferee(i, x));
       }
     } catch {
       echecs.push("Infos classées de la fiche illisibles : non reprises.");
@@ -658,7 +662,7 @@ async function transfererFiche(root, projet, x) {
   let nbPubs = 0;
   try {
     const { copierPubsVersProjet } = await import("./pubs-produit.mjs");
-    nbPubs = await copierPubsVersProjet(root, projet, [x.id, x.source?.candidat]);
+    nbPubs = await copierPubsVersProjet(root, projet, [x.id, x.source?.candidat], { reclasser: true });
   } catch {
     echecs.push("Pubs téléchargées non copiées dans la médiathèque du projet.");
   }
@@ -685,16 +689,17 @@ async function transfererFiche(root, projet, x) {
     `Origine : ${x.source?.agent || x.source?.type || "?"} (sauvegardé le ${String(x.le ?? "").slice(0, 10)}).`,
     x.lien ? `Lien : ${x.lien}` : "",
     x.boutique ? `Boutique repérée : ${x.boutique}` : "",
-    x.prix ? `Prix vu : ${x.prix}` : "",
+    x.prix ? `${d?.infos?.some((i) => i.cle === "prixVise") ? "Prix visé" : "Prix vu"} : ${x.prix}` : "",
     x.verdict ? `Verdict : ${x.verdict}` : "",
     x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}${x.teemdrop ? ` (${x.teemdrop})` : ""}` : "",
     x.notes ? `Tes notes : ${x.notes}` : "",
     x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
+    d?.resume ? `\nRésumé du produit repéré :\n${[d.resume.produit, d.resume.usage && `Usage : ${d.resume.usage}`, d.resume.caracteristiques.length && `Caractéristiques (du produit repéré, à confirmer pour le tien) :\n${d.resume.caracteristiques.map((y) => `- ${y}`).join("\n")}`, d.resume.concurrents.length && `Concurrents : ${d.resume.concurrents.map((y) => `${y.nom}${y.site ? ` (${y.site})` : ""}`).join(", ")}`].filter(Boolean).join("\n")}` : "",
     x.recherche ? `\nDétails de la recherche :\n${x.recherche}` : "",
-    d?.variantes?.length ? `\nVariantes suggérées par les agents :\n${d.variantes.map((a) => `- ${a.nom}${a.notes ? ` — ${a.notes}` : ""}${a.agent ? ` (${a.agent})` : ""}`).join("\n")}` : "",
+    d?.variantes?.length ? `\nProduits et offres cités par les agents :\n${d.variantes.map((a) => `- ${a.type ? `[${a.type}] ` : ""}${a.nom}${a.notes ? ` — ${a.notes}` : ""}${a.agent ? ` (${a.agent})` : ""}`).join("\n")}` : "",
     grilleAJour && !String(x.recherche ?? "").includes(grilleAJour) ? `\nFiche dans la grille (à jour) :\n${grilleAJour}` : "",
     anglesPubs.length ? `\nAngles observés dans les pubs (interprétation ${anglesPubs[0].modele || "IA"}, ${anglesPubs.length} pubs) :\n${anglesPubs.map((a) => `- [${a.type}] ${a.angle}${a.accroche ? ` — accroche : « ${a.accroche} »` : ""}`).join("\n")}` : "",
-    infosFiche.length ? `\nInformations classées de la fiche (${infosFiche.length}) :\n${[...parRubrique].map(([k, l]) => `${k} :\n${l.map((i) => `- ${i.texte} [${i.nature}${i.origine ? ` · ${i.origine}` : ""}]`).join("\n")}`).join("\n")}` : "",
+    infosFiche.length ? `\nInformations classées de la fiche (${infosFiche.length}) :\n${[...parRubrique].map(([k, l]) => `${k} :\n${l.map((i) => `- ${i.texte} [${i.nature}${i.origine ? ` · ${i.origine}` : ""}${i.sujet ? ` · sur : ${i.sujet}` : ""}]`).join("\n")}`).join("\n")}` : "",
     ...pubsReleves.map((r) => `\nPubs relevées (${r.source}, ${r.mode === "mot-cle" ? `mot-clé « ${r.motCle} »` : `boutique ${r.domaine}`}, le ${String(r.le ?? "").slice(0, 10)}) : ${r.pubs.length} pubs${r.totalMarque ? ` sur ${r.totalMarque} au total` : ""}${r.marques.length ? `. Marques : ${r.marques.map((m) => `${m.nom}${m.domaine ? ` (${m.domaine})` : ""} ${m.pubs ?? "?"} pubs`).join(", ")}` : ""}\n${r.pubs.map((q) => `- ${q.titre || "(sans titre)"} · ${q.format}${q.jours != null ? ` · ${q.jours} j` : ""}${q.active ? " · active" : ""}${q.pays?.length ? ` · ${q.pays.join("/")}` : ""}${q.lien ? ` · ${q.lien}` : ""}`).join("\n")}`),
     nbFichiers ? `\nFichiers joints rattachés au projet : ${nbFichiers} (maquettes, tableaux, PDF, images).` : "",
     x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
@@ -736,6 +741,20 @@ async function transfererFiche(root, projet, x) {
     } catch {
       echecs.push("Image du produit non téléchargée.");
     }
+  }
+  // Photo du produit repéré et images Amazon : des références (concurrents), pas tes photos (2026-12-12).
+  try {
+    const { noterFiche } = await import("./mediatheque.mjs");
+    const dm = join(root, "medias", "projets", projet, "televersees");
+    const locale = x.image?.startsWith("/") ? `produit-${x.image.split("?")[0].split("/").pop()}` : "";
+    const amazon = new Set((cGrille?.imagesAmazon ?? []).map((y) => `amazon-${y.url.split("/").pop()}`));
+    for (const f of existsSync(dm) ? await readdir(dm) : [])
+      if (f.startsWith(`produit-${x.id}.`) || f === locale || amazon.has(f)) {
+        const marque = f.startsWith("amazon-") ? "Amazon" : x.boutique || "produit repéré";
+        await noterFiche(root, `projet-${projet}`, `/medias/projets/${projet}/televersees/${f}`, { provenance: "reference", sous: "site", origine: { source: `Site · ${marque}`, marque, lien: f.startsWith("amazon-") ? null : x.lien || null } });
+      }
+  } catch {
+    echecs.push("Photos du produit repéré non rangées dans « Références ».");
   }
   let bilan = null;
   await muterProjet(projet, (pj) => {
@@ -1355,7 +1374,7 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
       projet = norm(nom).slice(0, 60);
       if (!nom || !/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet)) return json(res, 400, { error: "Donne un nom au nouveau projet." });
       if (existsSync(join(root, "projets", `${projet}.json`))) return json(res, 409, { error: `Le projet « ${nom} » existe déjà : choisis-le dans la liste.` });
-      await writeAtomic(join(root, "projets", `${projet}.json`), JSON.stringify({ id: projet, nom, produit: court(x.nom, 120), description: x.notes ?? "", creeLe: new Date().toISOString() }, null, 2) + "\n");
+      await writeAtomic(join(root, "projets", `${projet}.json`), JSON.stringify({ id: projet, nom, produit: court(x.nom, 120), description: (x.resume?.valide ? [x.resume.produit, x.resume.usage] : []).filter(Boolean).join(" ") || (x.notes ?? ""), creeLe: new Date().toISOString() }, null, 2) + "\n");
     }
     if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
     const bilan = await transfererFiche(root, projet, x);
