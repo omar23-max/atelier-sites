@@ -2,6 +2,7 @@
 // est lue côté serveur (gratuit, /api/fondations-site), on coche les images voulues,
 // elles sont rangées dans les fichiers du produit et suivent dans la médiathèque du projet.
 import { useEffect, useState } from "react";
+import { domaineDe } from "./StatsPubs.jsx";
 import "./stats-pubs.css";
 
 const complete = (u) => {
@@ -145,6 +146,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [], onNb = n
                         {/\.(mp4|webm|mov)$/.test(f) ? <video src={src(f)} muted preload="metadata" /> : <img src={src(f)} alt="" loading="lazy" />}
                       </button>
                       <figcaption>
+                        <b className="sp-boutique">{mq || domaineDe(meta[f]?.origine) || "Boutique non indiquée"}</b>
                         <a className="sp-lien" href={`${src(f)}?telecharger`}>Télécharger</a>
                         <button type="button" className="sp-lien" onClick={() => retirer(f)}>Retirer</button>
                       </figcaption>
@@ -180,6 +182,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [], onNb = n
                     {on && <span className="sp-site__ok">✓</span>}
                   </button>
                   <figcaption>
+                    <b className="sp-boutique">{marque || "Ce site"}</b>
                     <label className="sp-coche">
                       <input type="checkbox" checked={on} disabled={!on && choix.length >= 30} onChange={() => setChoix(on ? choix.filter((x) => x !== m.url) : [...choix, m.url])} /> Garder
                     </label>

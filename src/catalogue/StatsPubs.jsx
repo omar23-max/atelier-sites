@@ -48,6 +48,21 @@ function Apercu({ src, pub, court, media = null, onOuvrir = null }) {
   return href ? <a className="sp-lienpub" href={href} target="_blank" rel="noreferrer" onClick={ouvrir} title={media ? "Voir la pub ici" : "Voir la pub sur Facebook"}>{img}</a> : img;
 }
 
+// Boutique d'une pub, sur chaque carte (2026-12-12) : l'adresse où elle mène, et le nom de la page
+// Facebook quand il dit autre chose (une boutique peut faire ses pubs sous plusieurs pages).
+const lettres = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+export function Provenance({ adresse, page = "", nomPage = "Page Facebook" }) {
+  const b = domaineDe(adresse);
+  const autre = page && lettres(page) && !lettres(b).startsWith(lettres(page)) && lettres(page) !== lettres(b);
+  if (!b) return <b className="sp-boutique">{page || "Boutique non indiquée"}</b>;
+  return (
+    <span className="sp-boutique">
+      <b>{b}</b>
+      {autre && <small>{nomPage} : {page}</small>}
+    </span>
+  );
+}
+
 export const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const jourCourt = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short" }) : "");
 const ecart = (avant, apres) => (avant > 0 && apres != null ? Math.round(((apres - avant) / avant) * 100) : null);
@@ -510,6 +525,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
               <li key={p.cle}>
                 <span className="sp-mini"><Apercu src={valide(p.poster) || valide(p.image)} pub={p.pub} media={local(p)?.video || valide(p.video) || local(p)?.image || valide(p.image)} onOuvrir={() => setLecteur({ video: local(p)?.video || valide(p.video), image: local(p)?.image || valide(p.poster) || valide(p.image) })} court /></span>
                 <span className="sp-duree-corps">
+                {motCle && <small className="sp-muted">{domaineDe(p.lien) || p.page}</small>}
                 {angleDe(p)}
                 <span className="sp-piste">
                   <span className={`sp-barre${p.jours >= 90 ? " sp-barre--fort" : ""}`} style={{ width: `${Math.max(3, (p.jours / max) * 100)}%` }} />
@@ -680,8 +696,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                   {p.rang != null && <span className="sp-rang">n° {p.rang}</span>}
                 </div>
                 <figcaption>
+                  <Provenance adresse={p.lien || r.domaine} page={p.page} />
                   <span>En ligne depuis le {jourCourt(debutDe(p))}{p.jours != null ? ` · ${p.jours} j` : ""}{niveau(p.score) ? ` · ${niveau(p.score)}` : ""}</span>
-                  {motCle && p.page && <b>{p.page}</b>}
                   <span className="sp-actions-pub">
                     {(l || valide(video) || valide(image)) && (
                       <button type="button" className="sp-dl" disabled={occupe} onClick={() => telechargerUne(p)} title="Enregistrer la pub sur ton ordinateur (elle est aussi rangée dans les fichiers du produit)">

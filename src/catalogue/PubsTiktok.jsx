@@ -2,7 +2,7 @@
 // « Décortiquer avec Claude » ou cherchées ici (server/pubs-tiktok.mjs). WinningHunter connaît peu de pubs
 // TikTok, souvent anciennes : la date où chacune a été vue pour la dernière fois est toujours affichée.
 import { useEffect, useState } from "react";
-import { Lecteur, domaineDe, estDomaine, jour, nomCourt } from "./StatsPubs.jsx";
+import { Lecteur, Provenance, domaineDe, estDomaine, jour, nomCourt } from "./StatsPubs.jsx";
 import "./stats-pubs.css";
 
 const nb = (v) => (v == null ? null : v.toLocaleString("fr-CA"));
@@ -165,7 +165,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
                   <Media p={p} onOuvrir={() => setLecteur({ video: p.video, image: p.image })} />
                 </div>
                 <figcaption>
-                  <b>{p.marque}</b>
+                  <Provenance adresse={/tiktok\.com/.test(p.page_de_vente || "") ? "" : p.page_de_vente} page={p.marque} nomPage="Compte" />
                   <span>{p.etat === "en cours" ? "En cours" : `Vue pour la dernière fois le ${leJour(p.derniere_vue)}`}</span>
                   <span>{[p.aimes != null && `${nb(p.aimes)} j'aime`, p.depense_estimee_usd != null && `environ ${nb(p.depense_estimee_usd)} $ US`].filter(Boolean).join(" · ")}</span>
                   {p.texte && <span className="sp-muted sp-tt__texte" title={p.texte}>{p.texte}</span>}
