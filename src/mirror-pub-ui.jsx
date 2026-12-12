@@ -798,11 +798,12 @@ function Wait({ label, since }) {
 // Markdown simple (titres, listes, tableaux, gras, citations) ; chaque bloc
 // de code devient une boîte avec un bouton Copier. Le texte est échappé
 // avant mise en forme.
-export function Markdown({ text }) {
+// `liens` : les adresses web deviennent cliquables.
+export function Markdown({ text, liens = false }) {
   const parts = String(text).split(/^```[^\n]*\n([\s\S]*?)^```\s*$/m);
   return (
     <div className="atl-mir__md">
-      {parts.map((p, i) => (i % 2 ? <CodeBox key={i} code={p.replace(/\n$/, "")} /> : <div key={i} dangerouslySetInnerHTML={{ __html: mdHtml(p) }} />))}
+      {parts.map((p, i) => (i % 2 ? <CodeBox key={i} code={p.replace(/\n$/, "")} /> : <div key={i} dangerouslySetInnerHTML={{ __html: liens ? lierUrls(mdHtml(p)) : mdHtml(p) }} />))}
     </div>
   );
 }
@@ -822,6 +823,10 @@ function CodeBox({ code }) {
     </div>
   );
 }
+const lierUrls = (html) => {
+  const a = (u, t) => `<a href="${u}" target="_blank" rel="noreferrer noopener">${t}</a>`;
+  return html.replace(/\[([^\]<]+)\]\((https?:\/\/[^\s<>"')]+)\)|https?:\/\/[^\s<>"')]+/g, (m, t, u) => (u ? a(u, t) : a(m, m)));
+};
 function mdHtml(src) {
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const inline = (s) =>

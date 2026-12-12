@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
 import { ResumeFiche } from "./ResumeFiche.jsx";
+import { AnglesFiche } from "./AnglesFiche.jsx";
 // Lignes du relevé reprises dans « Publicités, croissance, marchés » et mesures reprises dans le Résumé (2026-12-11).
 const LIGNE_PUB = /^(Pays visés|Budget pub|Pubs actives depuis)/i;
 const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
@@ -977,6 +978,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   }, [onFermer]);
   // Valider avec un agent (2026-12-02) : le produit entre dans la grille (Mes produits),
   // relié à cette fiche, puis la discussion s'ouvre ; ses rapports restent joints ici.
+  const [versionAvis, setVersionAvis] = useState(0); // analyse retirée ou remise
   const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
   // Le produit doit exister dans la grille (Mes produits) pour parler aux agents : créé et relié au besoin.
   async function assurerCandidat() {
@@ -1167,6 +1169,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
 
           {<ResumeFiche x={x} derniereAnalyse={(cand ?? grille?.c)?.analyses?.map((a) => a.le).sort().pop() ?? null} cid={grille ? grille.c.id : null} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={grille ? [grille.c.id] : [x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
 
+          <AnglesFiche ids={grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null]} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nom={nomRapport} />
+
           {chiffresPub.length > 0 && (
             <section className="psf-carte">
               <h3>{grille ? (cartes.length ? "Autres chiffres" : "Chiffres relevés") : "Publicités, croissance, marchés"}</h3>
@@ -1265,7 +1269,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           </section>
           )}
 
-          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} resume={Boolean(x.resume)} relie={Boolean(cand)} onChange={onChange} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
+          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} resume={Boolean(x.resume)} relie={Boolean(cand)} onChange={() => (setVersionAvis((v) => v + 1), onChange())} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
           {!cand && !grille && (
             <section className="psf-carte">
               <h3>Amazon / Reddit</h3>
