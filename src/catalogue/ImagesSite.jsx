@@ -13,6 +13,8 @@ const complete = (u) => {
 export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
   const [adresse, setAdresse] = useState(complete(lien));
   const [autre, setAutre] = useState("");
+  // Marque des images affichées (2026-12-11) : nom du concurrent choisi, sinon le site lu.
+  const [marque, setMarque] = useState("");
   const [fichiers, setFichiers] = useState([]);
   const [trouvees, setTrouvees] = useState(null);
   const [choix, setChoix] = useState([]);
@@ -35,9 +37,14 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
     return () => window.removeEventListener("keydown", k);
   }, [grande]);
 
-  async function chercher(force) {
+  async function chercher(force, nomMarque = "") {
     const url = complete(force || adresse);
     if (force) setAdresse(url);
+    let hote = url;
+    try {
+      hote = new URL(url).hostname.replace(/^www\./, "");
+    } catch {}
+    setMarque(nomMarque || hote);
     if (!url) return;
     setOccupe("cherche");
     setMsg(null);
@@ -113,7 +120,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
               </option>
             ))}
           </select>
-          <button type="button" className="sp-btn" disabled={!!occupe || !autre} onClick={() => chercher(autre)}>
+          <button type="button" className="sp-btn" disabled={!!occupe || !autre} onClick={() => chercher(autre, autres.find((a) => a.url === autre)?.nom || "")}>
             🔎 Chercher les images
           </button>
         </div>
@@ -139,19 +146,25 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
       )}
       {trouvees?.length > 0 && (
         <>
-          <h4 className="sp-site__titre">Trouvées sur la page ({trouvees.length})</h4>
+          <h4 className="sp-site__titre sp-site__marque">
+            {marque || "Images trouvées"} <small>· {trouvees.length} image{trouvees.length > 1 ? "s" : ""} · clique sur une image pour la cocher</small>
+          </h4>
           <div className="sp-site__grille">
             {trouvees.map((m) => {
               const on = choix.includes(m.url);
               return (
                 <figure key={m.url} className={`sp-site__img${on ? " is-on" : ""}`}>
-                  <button type="button" className="sp-site__voir" onClick={() => setGrande(m.url)} title="Voir en grand">
+                  <button type="button" className="sp-site__voir sp-site__cocher" onClick={() => (on || choix.length < 30) && setChoix(on ? choix.filter((x) => x !== m.url) : [...choix, m.url])} title={on ? "Décocher" : "Cocher pour garder"}>
                     <img src={m.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.closest("figure").style.display = "none")} />
+                    {on && <span className="sp-site__ok">✓</span>}
                   </button>
                   <figcaption>
                     <label className="sp-coche">
                       <input type="checkbox" checked={on} disabled={!on && choix.length >= 30} onChange={() => setChoix(on ? choix.filter((x) => x !== m.url) : [...choix, m.url])} /> Garder
                     </label>
+                    <button type="button" className="sp-site__ouvrir" onClick={() => setGrande(m.url)}>
+                      Ouvrir
+                    </button>
                   </figcaption>
                 </figure>
               );
