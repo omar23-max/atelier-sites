@@ -6521,3 +6521,12 @@ html .psf-carte > h3 small, html .psf-avis > h3 small, html .psf-carte > h3 butt
 .psf-dec__etat { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: #fdf8f5; font-size: 15px; }
 .psf-dec__etat.est-ok { background: #eef8f1; color: #14532d; }
 .psf-dec__etat.est-err { background: #fdf0ef; color: #8f1d14; }
+/* Un seul bloc « Angles », un seul « Avis des agents » (2026-12-12) */
+.psf-ang h4, .psf-dec h4 { margin: 20px 0 6px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.psf-ang__mesures:empty::after { content: "Pas encore d'angles mesurés : fais un relevé dans « Statistiques des pubs », plus bas."; color: #6b7280; font-size: 14px; }
+.psf-ang__mesures .sp-angles-fiche { margin: 0; padding: 0; border: 0; background: none; }
+.psf-ang__titres { display: block; margin: 4px 0 0 18px; font-size: 13.5px; color: #4b5563; line-height: 1.5; }
+.psf-ang__outils { display: flex; gap: 14px; justify-content: flex-end; padding: 10px 18px 0; font-size: 14px; }
+.psf-ang .psf-dec { margin-top: 22px; padding-top: 4px; border-top: 1px solid #eef0f4; }
+.psf-avis__angles { display: inline-block; margin-top: 6px; font-size: 14px; }
+.psf-avis__liste .psf-ang__texte { margin-top: 8px; border: 1px solid #eef0f4; border-radius: 10px; background: #fff; }

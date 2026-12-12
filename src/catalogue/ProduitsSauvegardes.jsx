@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
 import { ResumeFiche } from "./ResumeFiche.jsx";
-import { AnglesFiche } from "./AnglesFiche.jsx";
+import { AnglesFiche, PassagesAngles, useAngles } from "./AnglesFiche.jsx";
 import { DecortiquerClaude } from "./DecortiquerClaude.jsx";
 // Lignes du relevé reprises dans « Publicités, croissance, marchés » et mesures reprises dans le Résumé (2026-12-11).
 const LIGNE_PUB = /^(Pays visés|Budget pub|Pubs actives depuis)/i;
@@ -331,7 +331,8 @@ const TYPES_PRODUIT = [
   ["concurrent", "Concurrents directs", "Le même type de produit vendu par une autre marque"],
   ["substitut", "Produits de substitution", "Un autre type de produit qui répond au même besoin"],
 ];
-function AvisEtVariantes({ c, sid = null, resume = false, relie = true, onChange, onDiscuter = null }) {
+function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles = [], onChange, onDiscuter = null }) {
+  const [ouverts, setOuverts] = useState([]); // comptes rendus dont les angles sont dépliés
   const [err, setErr] = useState(null);
   const [rapports, setRapports] = useState([]);
   const [lu, setLu] = useState({}); // fichier → texte
@@ -410,6 +411,27 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, onChange
   const [tri, setTri] = useState(false);
   const analyses = [...(c.analyses ?? [])].reverse();
   const lignes = apparier(analyses, rapports);
+  // Une seule ligne par analyse (2026-12-12) : les recherches complètes sur les pubs sont dans le
+  // bloc « Angles » ; les analyses qui déconseillent leur produit passent à la fin.
+  const angleDe = (r) => (r ? angles.find((d) => d.fichier === r.fichier) : null);
+  const deconseille = (l) => !l.a?.verdict && Boolean(angleDe(l.r)?.ecarte);
+  const visibles = lignes.filter((l) => l.a || !angleDe(l.r)?.entier);
+  const ordonnees = [...visibles.filter((l) => !deconseille(l)), ...visibles.filter(deconseille)];
+  const avecAngles = visibles.filter((l) => angleDe(l.r)?.passages.length).map((l) => l.r.fichier);
+  const tousOuverts = avecAngles.length > 0 && avecAngles.every((f) => ouverts.includes(f));
+  const anglesLigne = (r) => {
+    const d = angleDe(r);
+    if (!d?.passages.length) return null;
+    const ouvert = ouverts.includes(r.fichier);
+    return (
+      <>
+        <button type="button" className="cat-linkbtn psf-avis__angles" aria-expanded={ouvert} onClick={() => setOuverts(ouvert ? ouverts.filter((f) => f !== r.fichier) : [...ouverts, r.fichier])}>
+          {ouvert ? "▾ Cacher ses angles" : `▸ Voir ses angles (${d.passages.length} passage${d.passages.length > 1 ? "s" : ""})`}
+        </button>
+        {ouvert && <PassagesAngles passages={d.passages} />}
+      </>
+    );
+  };
   const lignesRetirees = apparier([...retires.avis].reverse(), retires.fichiers);
   // Remplacée : le même agent a rendu depuis un nouveau compte rendu (même marché).
   const anciennes = lignes.filter((l) => lignes.some((n) => n !== l && n.r && n.agent === l.agent && String(n.le) > String(l.le) && (!n.a?.marche || !l.a?.marche || n.a.marche === l.a.marche)));
@@ -438,7 +460,7 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, onChange
   }
   // « Retenu des conversations » (2026-12-08) : comme dans la fiche de la grille.
   const parRubrique = (c.ajouts ?? []).reduce((m, a, i) => ((m[a.rubrique] = [...(m[a.rubrique] ?? []), { ...a, i }]), m), {});
-  if (!analyses.length && !trouve && !rapports.length && !lignesRetirees.length && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
+  if (!visibles.length && !trouve && !lignesRetirees.length && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
   async function retirerAjout(a) {
     setErr(null);
     const r = await post({ action: "retirerAjout", id: c.id, index: a.i, texte: a.texte });
@@ -458,7 +480,7 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, onChange
           ⚠ Les agents ne sont pas d'accord : {c.desaccord.map((d) => `${d.titre} (${date(d.le)}) : ${d.verdict}`).join(" · ")}. Le verdict affiché est le plus récent.
         </p>
       )}
-      {(analyses.length > 0 || trouve || rapports.length > 0 || lignesRetirees.length > 0) && (
+      {(visibles.length > 0 || trouve || lignesRetirees.length > 0) && (
         <>
           <h3>Avis des agents {nbAgents > 0 && <small>({nbAgents} agent{nbAgents > 1 ? "s" : ""})</small>}</h3>
           {anciennes.length > 0 && (
@@ -475,9 +497,34 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, onChange
             </p>
           )}
           {occupe === "resume" && <p className="psf-avis__date">ChatGPT refait le résumé à partir des analyses gardées… (jusqu'à 1 min)</p>}
+          {avecAngles.length > 1 && (
+            <p className="psf-avis__menage">
+              <button type="button" className="psf-btn" onClick={() => setOuverts(tousOuverts ? [] : avecAngles)}>
+                {tousOuverts ? "Replier tous les angles" : "Déplier tous les angles"}
+              </button>
+            </p>
+          )}
           <ul className="psf-avis__liste">
-            {lignes.filter((l) => l.a).map((l, i) => {
+            {ordonnees.map((l, i) => {
               const { a, r } = l;
+              // Compte rendu sans avis enregistré : gardé ici pour ne rien perdre.
+              if (!a)
+                return (
+                  <li key={r.fichier}>
+                    <div className="psf-avis__ligne">
+                      <span>
+                        <b>{nomRapport(r)}</b> <span className="psf-avis__date">{date(r.le)} · compte rendu</span>{" "}
+                        {deconseille(l) && <span className="psf-avis__verdict is-rouge" title="Ce compte rendu conseille de chercher autre chose (parfois pour un autre produit que celui de la fiche)">déconseillé</span>}
+                      </span>
+                      <span className="psf-avis__droite">
+                        {liensRapport(r)}
+                        {boutonRetirer(l)}
+                      </span>
+                    </div>
+                    {texteRapport(r)}
+                    {anglesLigne(r)}
+                  </li>
+                );
               // Demande de confirmation sans analyse (2026-12-11) : cachée dès que le même agent
               // a donné un avis plus récent (les données ne sont pas modifiées).
               if (!r && !a.verdict && a.score == null && analyses.some((b) => b !== a && b.agent === a.agent && String(b.le) > String(a.le))) return null;
@@ -504,26 +551,10 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, onChange
                   </div>
                   {a.resume ? <p>{a.resume}</p> : null}
                   {texteRapport(r)}
+                  {anglesLigne(r)}
                 </li>
               );
             })}
-            {/* Comptes rendus sans avis enregistré : gardés ici pour ne rien perdre. */}
-            {lignes
-              .filter((l) => !l.a)
-              .map(({ r, ...l }) => (
-                <li key={r.fichier}>
-                  <div className="psf-avis__ligne">
-                    <span>
-                      <b>{nomRapport(r)}</b> <span className="psf-avis__date">{date(r.le)} · compte rendu</span>
-                    </span>
-                    <span className="psf-avis__droite">
-                      {liensRapport(r)}
-                      {boutonRetirer({ ...l, r })}
-                    </span>
-                  </div>
-                  {texteRapport(r)}
-                </li>
-              ))}
             {trouve && (
               <li>
                 <b>{c.sources?.[0]?.titre ?? "Agent de recherche"}</b> <span className="psf-avis__date">piste trouvée · {date(c.sources?.[0]?.le)}</span> <span className={`psf-avis__verdict ${VERDICTS[c.verdictTrouve] ?? ""}`}>{c.verdictTrouve}</span>
@@ -980,7 +1011,9 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   // Valider avec un agent (2026-12-02) : le produit entre dans la grille (Mes produits),
   // relié à cette fiche, puis la discussion s'ouvre ; ses rapports restent joints ici.
   const [versionAvis, setVersionAvis] = useState(0); // analyse retirée ou remise
+  const [fente, setFente] = useState(null); // endroit du bloc « Angles » où StatsPubs dessine les angles mesurés
   const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
+  const anglesDocs = useAngles(grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null], `${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`);
   // Le produit doit exister dans la grille (Mes produits) pour parler aux agents : créé et relié au besoin.
   async function assurerCandidat() {
     if (grille) return grille.c.id;
@@ -1170,14 +1203,37 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
 
           {<ResumeFiche x={x} derniereAnalyse={(cand ?? grille?.c)?.analyses?.map((a) => a.le).sort().pop() ?? null} cid={grille ? grille.c.id : null} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={grille ? [grille.c.id] : [x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
 
-          <DecortiquerClaude
-            key={`dec-${grille ? grille.c.id : x.id}`}
-            id={grille ? grille.c.id : x.id}
-            domaine={domaineBoutique(x.lien || x.boutique)}
-            onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())}
-          />
-
-          <AnglesFiche ids={grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null]} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nom={nomRapport} />
+          <AnglesFiche
+            docs={anglesDocs}
+            nom={nomRapport}
+            setFente={grille?.c.variante ? null : setFente}
+            outils={(d) => (
+              <>
+                <a className="cat-linkbtn" href={`/api/candidats/rapport/${d.candidat}/${encodeURIComponent(d.fichier)}?telecharger`}>Télécharger</a>
+                <button
+                  type="button"
+                  className="cat-linkbtn psf-avis__retirer"
+                  title="Retire ce compte rendu de la fiche (à remettre depuis « Avis des agents »)"
+                  onClick={async () => {
+                    const r = await post({ action: "retirerAnalyses", id: cand?.id ?? (grille ? grille.c.id : x.id), lignes: [{ candidat: d.candidat, fichier: d.fichier }] }).catch(() => ({ error: "Échec de l'enregistrement." }));
+                    if (r.error) return window.alert(r.error);
+                    setVersionFichiers((v) => v + 1);
+                    onChange?.();
+                  }}
+                >
+                  Retirer
+                </button>
+              </>
+            )}
+            pied={(d) => cand && <RangerReponse texte={d.texte} agent={d.agent} candidat={cand} onFait={onChange} />}
+          >
+            <DecortiquerClaude
+              key={`dec-${grille ? grille.c.id : x.id}`}
+              id={grille ? grille.c.id : x.id}
+              domaine={domaineBoutique(x.lien || x.boutique)}
+              onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())}
+            />
+          </AnglesFiche>
 
           {chiffresPub.length > 0 && (
             <section className="psf-carte">
@@ -1277,7 +1333,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           </section>
           )}
 
-          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} resume={Boolean(x.resume)} relie={Boolean(cand)} onChange={() => (setVersionAvis((v) => v + 1), onChange())} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
+          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} resume={Boolean(x.resume)} relie={Boolean(cand)} angles={anglesDocs} onChange={() => (setVersionAvis((v) => v + 1), onChange())} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
           {!cand && !grille && (
             <section className="psf-carte">
               <h3>Amazon / Reddit</h3>
@@ -1296,13 +1352,13 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           {grille ? (
             !grille.c.variante && (
               <>
-                <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} />
+                <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} fente={fente} />
                 <ImagesSite id={grille.c.id} lien={x.lien || x.boutique} projet={grille.c.lance || null} autres={sitesConcurrents(grille.c.variantes, grille.c.resume, String(x.boutique ?? "").replace(/^www\./, ""))} />
               </>
             )
           ) : (
             <>
-              <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
+              <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} fente={fente} />
               <ImagesSite id={x.id} lien={x.lien || x.boutique} projet={x.projet || null} autres={sitesConcurrents(cand?.variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""))} />
             </>
           )}

@@ -1,5 +1,5 @@
 // « Décortiquer avec Claude » (2026-12-12) : deux recherches à lancer depuis la fiche.
-// Le compte rendu arrive dans « Angles et accroches » et « Avis des agents ».
+// Affiché dans le bloc « Angles » ; le compte rendu arrive juste au-dessus.
 import { useEffect, useRef, useState } from "react";
 
 export function DecortiquerClaude({ id, domaine = "", onFini }) {
@@ -45,8 +45,8 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
   }
   const min = enCours ? Math.floor((Date.now() - Date.parse(t.debut)) / 60000) : 0;
   return (
-    <section className="psf-carte psf-dec">
-      <h3>Décortiquer avec Claude</h3>
+    <div className="psf-dec">
+      <h4>Décortiquer avec Claude</h4>
       <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "pubs", domaine: dom }))}>
         <label htmlFor={`dec-d-${id}`}>Les pubs d'une marque</label>
         <p className="psf-avis__date">Ses meilleures pubs, les scripts des vidéos, les angles et des accroches pour ton produit.</p>
@@ -67,6 +67,6 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
         {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">✓ Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}
         {(err || (t?.fin && t.erreur)) && <p className="psf-dec__etat est-err">{err || t.erreur}</p>}
       </div>
-    </section>
+    </div>
   );
 }

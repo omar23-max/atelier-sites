@@ -4,6 +4,7 @@
 // la fiche (Whitelabeler) : rien n'est calculé au-delà de ce qu'ils contiennent,
 // une donnée absente s'affiche « non relevée ».
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import "./stats-pubs.css";
 
 // Aperçus des pubs (2026-12-11) : WinningHunter renvoie parfois des liens Facebook
@@ -62,7 +63,7 @@ const mesure = (mesures, nom) => (mesures ?? []).find(([k]) => k === nom)?.[1] ?
 const nomCourt = (t) => String(t ?? "").replace(/[™®©]/g, "").split(/\s[-–—|·:]\s/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
 const estDomaine = (t) => /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,24}(\/\S*)?$/i.test(String(t ?? "").trim());
 
-export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null }) {
+export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null }) {
   const [etat, setEtat] = useState(null);
   const [domaine, setDomaine] = useState("");
   const [msg, setMsg] = useState(null);
@@ -479,9 +480,11 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           )}
           {r.visites != null && <p className="sp-muted">Visites de la boutique : environ {r.visites.toLocaleString("fr-CA")} par mois (WinningHunter).</p>}
         </div>
-        {/* Angles regroupés ici (2026-12-08) : ils suivent le relevé affiché (la boutique ou toutes les marques). */}
-        <div className="sp-carte sp-carte--angles">
-          <h4>Angles qui marchent le mieux</h4>
+        {/* Angles du relevé affiché (2026-12-08) ; dans la fiche, ils sont dessinés dans le bloc « Angles » (2026-12-12). */}
+        {(() => {
+          const bloc = (
+        <div className={fente ? "sp sp-angles-fiche" : "sp-carte sp-carte--angles"}>
+          {fente ? <p className="sp-muted">{motCle ? `D'après la recherche « ${r.motCle} »${choisies.length ? ` (${choisies.join(", ")})` : ", toutes marques"}` : `D'après les pubs de ${r.domaine}`}, relevé du {jourCourt(r.le)} (pour en changer : « Statistiques des pubs », plus bas)</p> : <h4>Angles qui marchent le mieux</h4>}
           {vues.some((p) => angles[p.cle]?.type) ? (
             <ResumeAngles pubs={vues} angles={angles} />
           ) : (
@@ -489,6 +492,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           )}
           {boutonAngles}
         </div>
+          );
+          return fente ? createPortal(bloc, fente) : bloc;
+        })()}
       </div>
 
       <div className="sp-modeler">
