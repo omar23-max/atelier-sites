@@ -24,6 +24,27 @@ function sourcesDansGrille(x) {
   return [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].some(([, k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k) && !LIGNE_PUB.test(k));
 }
 
+// Sites concurrents pour « Images du site » (2026-12-11) : classés « Concurrent direct », puis ceux du résumé.
+function sitesConcurrents(variantes, resume, soi) {
+  const out = [];
+  const vus = new Set();
+  const hote = (u) => {
+    try {
+      return new URL(u).hostname.replace(/^www\./, "");
+    } catch {
+      return "";
+    }
+  };
+  for (const v of variantes ?? []) if (v?.type === "concurrent" && /^https?:\/\//.test(v.lien ?? "")) out.push({ nom: v.nom, url: v.lien });
+  for (const c of resume?.concurrents ?? []) if (c?.site) out.push({ nom: c.nom, url: `https://${c.site}` });
+  return out.filter((a) => {
+    const h = hote(a.url);
+    if (!h || h === soi || vus.has(a.url)) return false;
+    vus.add(a.url);
+    return true;
+  }).slice(0, 30);
+}
+
 export function LiensVariante({ v }) {
   const q = encodeURIComponent(v.nom);
   const dom = v.lien ? v.lien.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "";
@@ -1081,13 +1102,13 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             !grille.c.variante && (
               <>
                 <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} />
-                <ImagesSite id={grille.c.id} lien={x.lien || x.boutique} projet={grille.c.lance || null} />
+                <ImagesSite id={grille.c.id} lien={x.lien || x.boutique} projet={grille.c.lance || null} autres={sitesConcurrents(grille.c.variantes, null, "")} />
               </>
             )
           ) : (
             <>
               <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} />
-              <ImagesSite id={x.id} lien={x.lien || x.boutique} projet={x.projet || null} />
+              <ImagesSite id={x.id} lien={x.lien || x.boutique} projet={x.projet || null} autres={sitesConcurrents(cand?.variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""))} />
             </>
           )}
 

@@ -9,8 +9,10 @@ const complete = (u) => {
   return !s ? "" : /^https?:\/\//i.test(s) ? s : `https://${s}`;
 };
 
-export function ImagesSite({ id, lien = "", projet = null }) {
+// autres : sites concurrents [{ nom, url }] (classés « Concurrent direct », résumé) — 2026-12-11.
+export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
   const [adresse, setAdresse] = useState(complete(lien));
+  const [autre, setAutre] = useState("");
   const [fichiers, setFichiers] = useState([]);
   const [trouvees, setTrouvees] = useState(null);
   const [choix, setChoix] = useState([]);
@@ -33,8 +35,9 @@ export function ImagesSite({ id, lien = "", projet = null }) {
     return () => window.removeEventListener("keydown", k);
   }, [grande]);
 
-  async function chercher() {
-    const url = complete(adresse);
+  async function chercher(force) {
+    const url = complete(force || adresse);
+    if (force) setAdresse(url);
     if (!url) return;
     setOccupe("cherche");
     setMsg(null);
@@ -44,7 +47,7 @@ export function ImagesSite({ id, lien = "", projet = null }) {
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Page illisible.");
       setTrouvees(d.medias ?? []);
-      if (!d.medias?.length) setMsg("Aucune image trouvée sur cette page.");
+      if (!d.medias?.length) setMsg("Aucune image trouvée sur cette page (site qui bloque la lecture, ou page sans photos) : essaie l adresse d une de ses pages produit dans le champ du haut.");
     } catch (e) {
       setTrouvees(null);
       setMsg(`Lecture impossible : ${e.message}`);
@@ -85,7 +88,7 @@ export function ImagesSite({ id, lien = "", projet = null }) {
       </div>
       <div className="sp-site__barre">
         <input type="text" className="sp-site__adresse" value={adresse} placeholder="Adresse de la page produit (ex. https://boutique.com/products/…)" onChange={(e) => setAdresse(e.target.value)} onKeyDown={(e) => e.key === "Enter" && chercher()} />
-        <button type="button" className="sp-btn" disabled={!!occupe || !adresse.trim()} onClick={chercher}>
+        <button type="button" className="sp-btn" disabled={!!occupe || !adresse.trim()} onClick={() => chercher()}>
           {occupe === "cherche" ? "Lecture de la page…" : "🔎 Chercher les images"}
         </button>
         {trouvees?.length > 0 && (
@@ -99,6 +102,22 @@ export function ImagesSite({ id, lien = "", projet = null }) {
           </>
         )}
       </div>
+      {autres.length > 0 && (
+        <div className="sp-site__barre sp-site__autres">
+          <b>Autres sites concurrents</b>
+          <select className="sp-site__adresse" value={autre} onChange={(e) => setAutre(e.target.value)}>
+            <option value="">Choisis un concurrent ({autres.length})…</option>
+            {autres.map((a) => (
+              <option key={a.url} value={a.url}>
+                {a.nom} — {a.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60)}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="sp-btn" disabled={!!occupe || !autre} onClick={() => chercher(autre)}>
+            🔎 Chercher les images
+          </button>
+        </div>
+      )}
       {msg && <p className="sp-msg">{msg}</p>}
       {fichiers.length > 0 && (
         <>
