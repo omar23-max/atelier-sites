@@ -1,3 +1,4 @@
+import { SuiviFiche, suivreFiche } from "./SuiviFiche.jsx";
 import { useEffect, useState } from "react";
 import { sections } from "../engine/sections.js";
 import { normalizeProps } from "../engine/render.js";
@@ -274,8 +275,14 @@ export function ProjectDetail({ id, onBack, onMessage }) {
     [],
   );
 
+  // La fiche produit d'abord (2026-12-12) : ses nouveautés rejoignent le projet avant l'affichage.
+  const [suivi, setSuivi] = useState(null);
   const load = async () => {
     try {
+      const s = await Promise.race([suivreFiche(id).catch(() => null), new Promise((ok) => setTimeout(ok, 6000))]);
+      if (s) setSuivi(s);
+      const neuf = (s?.fiches ?? []).map((f) => f.ajoute).filter(Boolean).join(", ");
+      if (neuf) onMessage({ text: `La fiche a avancé. Ajouté au projet : ${neuf}.` });
       const [projects, list, tpl] = await Promise.all([listProjects(), listPages(), listTemplates()]);
       setProject(projects.find((p) => p.id === id) ?? null);
       setAllPages(list);
@@ -442,6 +449,19 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       <div ref={setEnteteFd} className="cat-fd-entete" hidden={FD_STEP[currentTab] == null} />
       {!ux && <ProjectMenu project={project} pages={pages} onGo={setTab} current={currentTab} />}
       {ux && ["pages", "textes", "contenus"].includes(currentTab) && <PagesTextesOnglets current={currentTab} onGo={setTab} />}
+      {(currentTab === "resume" || currentTab === "produit") && (
+        <SuiviFiche
+          projet={id}
+          suivi={suivi}
+          onSuivi={setSuivi}
+          onMessage={onMessage}
+          dossierOuvert={currentTab === "produit"}
+          onChange={() => {
+            load();
+            window.dispatchEvent(new Event("atl:fiche-prise"));
+          }}
+        />
+      )}
       {ux && currentTab === "resume" && <VueEnsemble project={project} pages={pages} onGo={setTab} />}
       {ux && currentTab === "resume" && <div className="rp-reglages">{enteteProjet}</div>}
       {ux && currentTab === "decisions" && <div ref={setDecisionsFd} className="rp-decisions" />}

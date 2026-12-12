@@ -1,3 +1,5 @@
+import { fichePrincipale } from "./SuiviFiche.jsx";
+import { phraseAjouts } from "../engine/suivi-fiche.js";
 import { Fragment, cloneElement, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { anglesProgress } from "./Angles.jsx";
@@ -440,6 +442,18 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
       setBusy(false);
     }
   }
+  async function mettrePrincipale(sid) {
+    setBusy(true);
+    try {
+      await fichePrincipale(project.id, sid);
+      onMessage?.({ text: "Fiche principale changée." });
+      onFini?.();
+    } catch (e) {
+      onMessage?.({ error: true, text: e.message });
+    } finally {
+      setBusy(false);
+    }
+  }
   const parEtape = [0, 1, 2, 3].map((i) => m.trous.filter((t) => t.etape === i)).map((l, i) => [i, l]).filter(([i, l]) => l.length && i === step);
   if (step !== 0) {
     if (!parEtape.length) return null;
@@ -531,6 +545,22 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
           </a>
         )}
       </div>
+      {d?.suivis?.length > 0 && (
+        <p className="cat-muted">
+          Ajouté tout seul depuis la fiche le {new Date(d.suivis.at(-1).le).toLocaleDateString("fr-CA")} : {phraseAjouts(d.suivis.at(-1).ajouts)}.
+        </p>
+      )}
+      {d?.autres?.map((a) => (
+        <p key={a.produit.sauvegarde} className="cat-fd__autre">
+          <b>Autre fiche de ce projet :</b> {a.produit.nom} ({a.infos.length} info(s), {a.infosFiche?.length ?? 0} informations classées){" "}
+          <a className="cat-link" href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(a.produit.sauvegarde)}`} target="_blank" rel="noopener noreferrer">
+            Ouvrir ↗
+          </a>{" "}
+          <button type="button" className="cat-link" disabled={busy} title="Son résumé, ses chiffres et ses notes passent devant. L'autre fiche reste dans le projet." onClick={() => mettrePrincipale(a.produit.sauvegarde)}>
+            En faire la fiche principale
+          </button>
+        </p>
+      ))}
       {d && (
         <details className="cat-fdv__analyse">
           <summary>Voir le dossier produit ({d.infos.length} info(s), {d.verdicts.length} avis d'agents{d.variantes?.length ? `, ${d.variantes.length} produits cités` : ""}{d.version >= 2 && d.infosFiche?.length ? `, ${d.infosFiche.length} informations classées` : ""})</summary>
@@ -1755,6 +1785,12 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     clearTimeout(minuterie.current);
     minuterie.current = setTimeout(() => saveRef.current?.(true).catch(() => {}), 1200);
   };
+  // Réponse à « La fiche a changé » : les cases remplies côté serveur apparaissent ici aussi.
+  useEffect(() => {
+    const f = () => recharger();
+    window.addEventListener("atl:fiche-prise", f);
+    return () => window.removeEventListener("atl:fiche-prise", f);
+  }, []);
   const preuves = rep.preuves ?? {};
   const setPreuve = (k, patch) => set("preuves", { ...preuves, [k]: { ...preuves[k], ...patch } });
   const statut = f.statut ?? "brouillon";

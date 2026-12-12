@@ -268,7 +268,9 @@ async function enregistrer(src, dest) {
 // Copie les pubs téléchargées des produits `ids` dans la médiathèque du projet.
 // Les images reprises des sites (site-…) sont rangées dans « Références », avec leur vraie
 // marque : ce sont les photos d'un concurrent (2026-12-12). `reclasser` : aussi celles déjà copiées.
-export async function copierPubsVersProjet(root, projet, ids, { reclasser = false } = {}) {
+// sauf : fichiers déjà apportés une fois (un fichier que tu as supprimé du projet ne revient pas) ;
+// copies : reçoit la liste de ceux qui y sont maintenant.
+export async function copierPubsVersProjet(root, projet, ids, { reclasser = false, sauf = new Set(), copies = [] } = {}) {
   if (!PROJET.test(projet ?? "")) return 0;
   const cible = join(root, "medias", "projets", projet, "televersees");
   let n = 0;
@@ -278,6 +280,11 @@ export async function copierPubsVersProjet(root, projet, ids, { reclasser = fals
     await mkdir(cible, { recursive: true });
     const meta = await readFile(join(dossier(root, id), "site.json"), "utf8").then(JSON.parse).catch(() => ({}));
     for (const f of fichiers) {
+      copies.push(`media:${id}/${f}`);
+      if (sauf.has(`media:${id}/${f}`)) {
+        if (existsSync(join(cible, f)) && (!/\.(jpg|png|webp|gif)$/.test(f) || !fichiers.some((g) => g !== f && g.replace(/\.[a-z0-9]+$/, "") === f.replace(/\.[a-z0-9]+$/, "")))) n++;
+        continue;
+      }
       const nouveau = !existsSync(join(cible, f));
       if (nouveau) await copyFile(join(dossierMedias(root, id), f), join(cible, f));
       if (/^site-/.test(f) && (nouveau || reclasser)) {

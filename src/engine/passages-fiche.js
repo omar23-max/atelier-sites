@@ -39,7 +39,15 @@ export function infoTransferee(i, produit = {}) {
     sujet: horsSujet ? autres[0] : generique ? "" : entite,
     ...(horsSujet ? { autreProduit: true } : {}),
     docs,
+    ...(i.id ? { iid: c(i.id, 60) } : {}),
   };
+}
+// Plusieurs fiches dans le projet : leurs informations ensemble, celles des autres fiches
+// avec le nom de leur produit (la principale garde le résumé, les chiffres et les notes).
+function avecAutresFiches(d) {
+  if (!d?.autres?.length) return d;
+  const de = (cle, fn) => [...(d[cle] ?? []), ...d.autres.flatMap((y) => (y[cle] ?? []).map((i) => fn(i, y.produit?.nom ?? "autre fiche")))];
+  return { ...d, infosFiche: de("infosFiche", (i, nom) => ({ ...i, sujet: i.sujet || nom })), variantes: de("variantes", (v, nom) => ({ ...v, nom: `${v.nom} (fiche ${nom})` })) };
 }
 
 const CLIENTS = ["Frustrations", "Verbatims clients", "Avis rapportés", "Objections", "Résultat recherché"];
@@ -62,8 +70,9 @@ const OFFRES = new Set(["offre", "produit", "general"]);
 const REGLE = "Recherche sur des concurrents et avis d'agents, pas des faits sur le produit de l'utilisateur : les caractéristiques sont celles du produit repéré, à confirmer chez le fournisseur. À utiliser pour comprendre le marché et le client ; ne jamais les écrire comme preuves, chiffres ou promesses du produit.";
 
 // Version courte et choisie de la fiche pour un outil. `place` : caractères au plus.
-export function passagesPourOutil(d, outil = "general", place = 6000) {
-  if (!d || !(d.version >= 2)) return undefined;
+export function passagesPourOutil(dossier, outil = "general", place = 6000) {
+  if (!dossier || !(dossier.version >= 2)) return undefined;
+  const d = avecAutresFiches(dossier);
   const voulu = BESOINS[outil] ?? BESOINS.general;
   const out = { regle: REGLE };
   const taille = () => JSON.stringify(out, null, 1).length;

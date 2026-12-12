@@ -11,7 +11,7 @@
 //     signalée comme ne prouvant rien pour notre produit.
 import { MARQUEUR, realText, withoutResearch } from "./fondations-etat.js";
 import { packsCalcules } from "./offre-fiche.js";
-import { blocRecherche, dossierPourContexte } from "./dossier-produit.js";
+import { blocRecherche, dossierPourContexte, fichesDuProjet } from "./dossier-produit.js";
 import { passagesPourOutil } from "./passages-fiche.js";
 import { nonValides } from "./remplissage-auto.js";
 
@@ -90,11 +90,14 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
   // La fiche envoyée est donnée plus bas, choisie pour l'outil : pas de deuxième copie ici.
   const surFiche = p.dossier?.version >= 2;
   if (surFiche && collectes.collecteAutres) {
-    const sans = String(rep.collecteAutres).replace(blocRecherche(p.dossier), "").trim();
+    let sans = String(rep.collecteAutres);
+    for (const d of fichesDuProjet(p.dossier)) for (const b of [d.bloc, blocRecherche(d)]) if (b) sans = sans.replace(b, "");
+    sans = sans.trim();
     if (sans) collectes.collecteAutres = court(sans, 2500);
     else delete collectes.collecteAutres;
   }
-  const notes = (rep.notesAgents ?? []).filter((n) => !(surFiche && n.origine?.sauvegarde && n.origine.sauvegarde === p.dossier.produit?.sauvegarde)).map((n) => court(n.texte, 700));
+  const envoyees = new Set(fichesDuProjet(p.dossier).map((d) => d.produit?.sauvegarde));
+  const notes = (rep.notesAgents ?? []).filter((n) => !(surFiche && n.origine?.sauvegarde && envoyees.has(n.origine.sauvegarde))).map((n) => court(n.texte, 700));
   // Audit F03 (2026-11-30) : la recherche retenue (avatars, douleurs,
   // objections, mots des clients triés dans les Fondations) suit vers les
   // agents suivants. Observations de marché, pas des preuves du produit.

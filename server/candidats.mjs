@@ -584,11 +584,12 @@ export async function ficheCandidat(root, id) {
 // (projet.dossier, src/engine/dossier-produit.js), les cases vides des Fondations
 // pré-remplies sans IA (lien fournisseur, concurrent, pays, recherche), un bilan.
 // Relançable sans doublon (« Reprendre la fiche »).
-async function transfererFiche(root, projet, x) {
-  const { muterProjet, fetchPublic } = await import("./commun.mjs");
-  const { dossierDepuisFiche, appliquerTransfert } = await import("../src/engine/dossier-produit.js");
+// 1) lireFiche : la fiche d'aujourd'hui, sans rien écrire ; 2) copierFiche : fichiers,
+// images et collages vers le projet ; 3) transfererFiche (envoi ou « Mettre à jour ») et
+// suivreFiches (ajouts automatiques, changements à accepter). Découpé le 2026-12-12.
+async function lireFiche(root, x) {
+  const { dossierDepuisFiche } = await import("../src/engine/dossier-produit.js");
   const { infoTransferee } = await import("../src/engine/passages-fiche.js");
-  const le = new Date().toISOString();
   const echecs = [];
   const cGrille = x.source?.candidat ? (await listerCandidats(root)).find((y) => y.id === x.source.candidat) : null;
   let validation = null;
@@ -600,48 +601,25 @@ async function transfererFiche(root, projet, x) {
     }
   }
   // Fichiers joints : ceux du produit sauvegardé et ceux de son produit de la grille.
-  let nbRapports = 0;
-  for (const dossierId of [x.id, x.source?.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""))) {
-    const rapports = await listerRapports(root, dossierId);
-    nbRapports += rapports.length;
-    if (rapports.length) await lierRapportsProjet(projet, dossierId, rapports).catch(() => echecs.push(`Fichiers joints de ${dossierId} non rattachés.`));
-  }
+  const rapports = [];
+  const fichiers = [];
+  const toutesRetirees = new Set();
   // Tout le reste de la fiche (2026-12-11) : autres fichiers joints (maquette HTML, CSV, PDF,
   // images…), angles des pubs (Gemini), infos classées de la fiche (8 rubriques).
   const idsFiche = [x.id, x.source?.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""));
-  let nbFichiers = 0;
+  for (const id of idsFiche) rapports.push(...(await listerRapports(root, id)).map((y) => ({ ...y, id })));
   const anglesPubs = [];
   const infosFiche = [];
   for (const dossierId of idsFiche) {
     const dir = dossierRapports(root, dossierId);
     if (existsSync(dir)) {
-      const autres = (await readdir(dir)).filter((f) => FICHIER_JOINT.test(f) && !FICHIER_RAPPORT.test(f)).sort();
-      if (autres.length) {
-        try {
-          await muterProjet(projet, (pj) => {
-            pj.fondations = pj.fondations ?? {};
-            pj.fondations.reponses = pj.fondations.reponses ?? {};
-            const l = pj.fondations.reponses.rapportsAgents ?? [];
-            for (const f of autres) if (!l.some((y) => y.candidat === dossierId && y.fichier === f)) l.push({ id: `f-${dossierId}-${f}`.slice(0, 150), type: "fichier", candidat: dossierId, fichier: f, agent: "Fichier joint", le });
-            pj.fondations.reponses.rapportsAgents = l;
-          });
-          nbFichiers += autres.length;
-        } catch {
-          echecs.push(`Fichiers joints (maquettes, PDF, CSV…) de ${dossierId} non rattachés.`);
-        }
-        // Les images jointes rejoignent aussi les médias du projet.
-        const { mkdir: mk, copyFile } = await import("node:fs/promises");
-        const cible = join(root, "medias", "projets", projet, "televersees");
-        for (const f of autres.filter((y) => /\.(png|jpe?g|webp)$/i.test(y))) {
-          await mk(cible, { recursive: true });
-          if (!existsSync(join(cible, `joint-${f}`))) await copyFile(join(dir, f), join(cible, `joint-${f}`)).catch(() => echecs.push(`Image jointe ${f} non copiée.`));
-        }
-      }
+      for (const f of (await readdir(dir)).filter((y) => FICHIER_JOINT.test(y) && !FICHIER_RAPPORT.test(y)).sort()) fichiers.push({ id: dossierId, f });
       try {
         const fa = join(dir, "pubs", "angles.json");
         // Pubs retirées par l'utilisateur : leurs angles ne partent pas non plus (2026-12-12).
         const { pubsRetirees } = await import("./pubs-produit.mjs");
         const retirees = await pubsRetirees(root, dossierId);
+        for (const c of retirees) toutesRetirees.add(String(c));
         if (existsSync(fa)) for (const [cle, a] of Object.entries(JSON.parse(await readFile(fa, "utf8")))) if (a?.angle && !retirees.has(String(cle))) anglesPubs.push({ cle, type: court(a.type, 60), angle: court(a.angle, 300), accroche: court(a.accroche, 200), modele: court(a.modele, 40), le: a.le || null });
       } catch {
         echecs.push("Angles des pubs illisibles : non repris.");
@@ -658,15 +636,7 @@ async function transfererFiche(root, projet, x) {
       echecs.push("Infos classées de la fiche illisibles : non reprises.");
     }
   }
-  // Pubs téléchargées depuis la fiche (2026-12-08) → médiathèque du projet (Références · WinningHunter).
-  let nbPubs = 0;
-  try {
-    const { copierPubsVersProjet } = await import("./pubs-produit.mjs");
-    nbPubs = await copierPubsVersProjet(root, projet, [x.id, x.source?.candidat], { reclasser: true });
-  } catch {
-    echecs.push("Pubs téléchargées non copiées dans la médiathèque du projet.");
-  }
-  const d = dossierDepuisFiche({ sauvegarde: x, candidat: cGrille, validation, rapports: Array(nbRapports).fill(0) });
+  const d = dossierDepuisFiche({ sauvegarde: x, candidat: cGrille, validation, rapports });
   let pubsReleves = [];
   try {
     const { pubsReleveesPourProjet } = await import("./pubs-produit.mjs");
@@ -674,8 +644,16 @@ async function transfererFiche(root, projet, x) {
   } catch {
     echecs.push("Pubs relevées (WinningHunter) non reprises.");
   }
-  const nbPubsReleves = pubsReleves.reduce((n, r) => n + r.pubs.length, 0);
-  if (d) Object.assign(d, { anglesPubs, infosFiche, fichiers: nbFichiers, pubsReleves });
+  pubsReleves = pubsReleves.map((r) => ({ ...r, pubs: r.pubs.filter((p) => !toutesRetirees.has(String(p.cle))) }));
+  if (d) Object.assign(d, { anglesPubs, infosFiche, fichiers: fichiers.length, pubsReleves });
+  // Produit de la grille introuvable : ses avis et ses informations manquent à cette lecture, ils n'ont pas été retirés.
+  const complet = !echecs.length && !(x.source?.candidat && !cGrille);
+  return { d, cGrille, rapports, fichiers, anglesPubs, infosFiche, pubsReleves, retirees: toutesRetirees, echecs, complet, idsFiche };
+}
+
+// Note complète de la fiche, pour la lecture dans le projet.
+function noteFiche(x, { d, cGrille, anglesPubs, infosFiche, pubsReleves, fichiers }) {
+  const nbFichiers = fichiers.length;
   const parRubrique = new Map();
   for (const i of infosFiche) {
     const k = `${i.rubrique}${i.sous ? ` › ${i.sous}` : ""}`;
@@ -684,7 +662,7 @@ async function transfererFiche(root, projet, x) {
   // Fiche de la grille à jour (avis, infos rangées, interprétations IA) si la copie sauvegardée est plus ancienne.
   const grilleAJour = cGrille ? texteLancement(cGrille) : "";
   // Note complète (détails de la recherche, sources) : gardée une seule fois, pour la lecture.
-  const texte = [
+  return [
     `Produit envoyé depuis « Produits à lancer » : ${x.nom}`,
     `Origine : ${x.source?.agent || x.source?.type || "?"} (sauvegardé le ${String(x.le ?? "").slice(0, 10)}).`,
     x.lien ? `Lien : ${x.lien}` : "",
@@ -705,22 +683,85 @@ async function transfererFiche(root, projet, x) {
     x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
     "\nLimites : relevés et estimations (WinningHunter, Whitelabeler, agents) à leur date ; observations, pas preuves de ton produit.",
   ].filter(Boolean).join("\n");
+}
+
+// Fichiers, images et collages de la fiche vers le projet. `sauf` : ce qui a déjà été
+// apporté une fois (ce que tu as supprimé du projet ensuite ne revient pas).
+async function copierFiche(root, projet, x, lu, sauf = new Set()) {
+  const { muterProjet, fetchPublic } = await import("./commun.mjs");
+  const { hacher } = await import("../src/engine/suivi-fiche.js");
+  const { cGrille } = lu;
+  const echecs = [];
+  const copies = [];
+  const ajouts = {};
+  const fait = (cle, cat) => {
+    copies.push(cle);
+    if (cat && !sauf.has(cle)) ajouts[cat] = (ajouts[cat] ?? 0) + 1;
+  };
+  for (const id of lu.idsFiche) {
+    const neufs = lu.rapports.filter((y) => y.id === id && !sauf.has(`rapport:${id}/${y.fichier}`));
+    try {
+      if (neufs.length) await lierRapportsProjet(projet, id, neufs);
+      for (const y of lu.rapports.filter((z) => z.id === id)) fait(`rapport:${id}/${y.fichier}`, "rapports");
+    } catch {
+      echecs.push(`Rapports de ${id} non rattachés.`);
+    }
+  }
+  const joints = lu.fichiers.filter((y) => !sauf.has(`fichier:${y.id}/${y.f}`));
+  try {
+    if (joints.length) await muterProjet(projet, (pj) => {
+      pj.fondations = pj.fondations ?? {};
+      pj.fondations.reponses = pj.fondations.reponses ?? {};
+      const l = pj.fondations.reponses.rapportsAgents ?? [];
+      for (const { id, f } of joints) if (!l.some((y) => y.candidat === id && y.fichier === f)) l.push({ id: `f-${id}-${f}`.slice(0, 150), type: "fichier", candidat: id, fichier: f, agent: "Fichier joint", le: new Date().toISOString() });
+      pj.fondations.reponses.rapportsAgents = l;
+    });
+    // Les images jointes rejoignent aussi les médias du projet.
+    const { mkdir: mk, copyFile } = await import("node:fs/promises");
+    const cible = join(root, "medias", "projets", projet, "televersees");
+    const rates = new Set();
+    for (const { id, f } of joints.filter((y) => /\.(png|jpe?g|webp)$/i.test(y.f))) {
+      await mk(cible, { recursive: true });
+      if (!existsSync(join(cible, `joint-${f}`))) await copyFile(join(dossierRapports(root, id), f), join(cible, `joint-${f}`)).catch(() => (rates.add(`${id}/${f}`), echecs.push(`Image jointe ${f} non copiée.`)));
+    }
+    for (const { id, f } of lu.fichiers) if (!rates.has(`${id}/${f}`)) fait(`fichier:${id}/${f}`, "fichiers");
+  } catch {
+    echecs.push("Fichiers joints (maquettes, PDF, CSV…) non rattachés.");
+  }
+  // Pubs téléchargées depuis la fiche (2026-12-08) → médiathèque du projet.
+  let nbPubs = 0;
+  try {
+    const { copierPubsVersProjet } = await import("./pubs-produit.mjs");
+    const medias = [];
+    nbPubs = await copierPubsVersProjet(root, projet, lu.idsFiche, { reclasser: true, sauf, copies: medias });
+    for (const k of medias) fait(k, "medias");
+  } catch {
+    echecs.push("Pubs téléchargées non copiées dans la médiathèque du projet.");
+  }
   // Collages Amazon/Reddit et images Amazon de la grille (sans doublon : collerDansProjet vérifie).
   let nbCollages = 0;
   for (const y of cGrille?.collages ?? []) {
+    const cle = `collage:${hacher(`${y.source}|${y.type}|${y.texte}`)}`;
     try {
-      await collerDansProjet(projet, y);
+      if (!sauf.has(cle)) await collerDansProjet(projet, y);
+      fait(cle, "collages");
       nbCollages++;
     } catch {
       echecs.push(`Un collage (${y.source ?? "?"}) n'a pas été copié.`);
     }
   }
   let nbImages = 0;
-  if (cGrille?.imagesAmazon?.length) {
-    await copierImagesProjet(root, projet, cGrille.imagesAmazon.map((y) => y.url)).then(() => (nbImages += cGrille.imagesAmazon.length)).catch(() => echecs.push("Images Amazon non copiées."));
+  const amazonNeuves = (cGrille?.imagesAmazon ?? []).filter((y) => !sauf.has(`image:${y.url}`));
+  try {
+    if (amazonNeuves.length) await copierImagesProjet(root, projet, amazonNeuves.map((y) => y.url));
+    for (const y of cGrille?.imagesAmazon ?? []) fait(`image:${y.url}`, "medias"), nbImages++;
+  } catch {
+    echecs.push("Images Amazon non copiées.");
   }
   // Image du produit : copiée dans les médias du projet (une seule fois).
-  if (x.image) {
+  const avantImage = nbImages;
+  if (x.image && sauf.has(`image:${x.image}`)) nbImages++;
+  else if (x.image) {
     try {
       const { mkdir: mk, writeFile: wf, copyFile } = await import("node:fs/promises");
       const dir = join(root, "medias", "projets", projet, "televersees");
@@ -742,6 +783,7 @@ async function transfererFiche(root, projet, x) {
       echecs.push("Image du produit non téléchargée.");
     }
   }
+  if (x.image && nbImages > avantImage) fait(`image:${x.image}`, "medias");
   // Photo du produit repéré et images Amazon : des références (concurrents), pas tes photos (2026-12-12).
   try {
     const { noterFiche } = await import("./mediatheque.mjs");
@@ -756,17 +798,117 @@ async function transfererFiche(root, projet, x) {
   } catch {
     echecs.push("Photos du produit repéré non rangées dans « Références ».");
   }
+  return { echecs, copies, ajouts, nbCollages, nbImages: nbImages + nbPubs };
+}
+
+// Envoi vers un projet, et « Mettre à jour depuis la fiche » (tout reprendre, sans doublon).
+async function transfererFiche(root, projet, x) {
+  const { muterProjet } = await import("./commun.mjs");
+  const { appliquerTransfert, fichesDuProjet } = await import("../src/engine/dossier-produit.js");
+  const le = new Date().toISOString();
+  const lu = await lireFiche(root, x);
+  const { d, anglesPubs, infosFiche, pubsReleves } = lu;
+  const pj0 = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
+  const sauf = new Set(fichesDuProjet(pj0.dossier).find((y) => y.produit?.sauvegarde === x.id)?.copies ?? []);
+  const cp = await copierFiche(root, projet, x, lu, sauf);
+  const echecs = [...lu.echecs, ...cp.echecs];
+  d.copies = [...new Set([...sauf, ...cp.copies])];
+  const texte = noteFiche(x, lu);
   let bilan = null;
   await muterProjet(projet, (pj) => {
     pj.fondations = pj.fondations ?? {};
     pj.fondations.reponses = pj.fondations.reponses ?? {};
     const notes = pj.fondations.reponses.notesAgents ?? [];
-    if (!notes.some((n) => n.origine?.sauvegarde === x.id)) notes.push({ texte, agent: "produits-a-lancer", le, origine: { sauvegarde: x.id, candidat: x.source?.candidat || null, sources: x.sources ?? [], mesures: x.mesures ?? [] } });
+    const deja = notes.find((n) => n.origine?.sauvegarde === x.id);
+    if (deja && deja.texte !== texte) Object.assign(deja, { texte, majLe: le });
+    else if (!deja) notes.push({ texte, agent: "produits-a-lancer", le, origine: { sauvegarde: x.id, candidat: x.source?.candidat || null, sources: x.sources ?? [], mesures: x.mesures ?? [] } });
     pj.fondations.reponses.notesAgents = notes;
     if (!pj.produit) pj.produit = String(x.nom ?? "").slice(0, 120);
-    bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: nbRapports, fichiers: nbFichiers, collages: nbCollages, images: nbImages + nbPubs, anglesPubs: anglesPubs.length, pubsReleves: nbPubsReleves, infosFiche: infosFiche.length }, echecs, le });
+    bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: lu.rapports.length, fichiers: lu.fichiers.length, collages: cp.nbCollages, images: cp.nbImages, anglesPubs: anglesPubs.length, pubsReleves: pubsReleves.reduce((n, r) => n + r.pubs.length, 0), infosFiche: infosFiche.length }, echecs, le });
   });
   return bilan;
+}
+
+// Le projet suit sa fiche (lot 2, 2026-12-12), à l'ouverture du projet. Sans IA :
+//   - les ajouts de recherche rejoignent le dossier tout seuls ;
+//   - changements, retraits et cases à remplir sont retournés, pour ton accord ;
+//   - prendre / garder : ta réponse sur les points affichés ({ sid, ids }).
+// Un projet qui a reçu sa fiche avant cette date n'est jamais modifié ici (ancien: true).
+const suivisEnCours = new Map();
+export function suivreFiches(root, projet, reponse = null) {
+  const p = (suivisEnCours.get(projet) ?? Promise.resolve()).catch(() => {}).then(() => suivreMaintenant(root, projet, reponse));
+  suivisEnCours.set(projet, p);
+  p.catch(() => {}).then(() => suivisEnCours.get(projet) === p && suivisEnCours.delete(projet));
+  return p;
+}
+async function suivreMaintenant(root, projet, reponse) {
+  const { muterProjet } = await import("./commun.mjs");
+  const { blocRecherche, fichesDuProjet } = await import("../src/engine/dossier-produit.js");
+  const S = await import("../src/engine/suivi-fiche.js");
+  const pj0 = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
+  if (!pj0.dossier) return { fiches: [], ajouts: 0, traites: 0 };
+  if (!(pj0.dossier.version >= 2)) return { ancien: true, fiches: [], ajouts: 0, traites: 0 };
+  const etat = await lireEtat(root);
+  const out = { fiches: [], ajouts: 0, traites: 0 };
+  for (const d0 of fichesDuProjet(pj0.dossier)) {
+    const sid = d0.produit?.sauvegarde;
+    const x = etat.sauvegardes.find((y) => y.id === sid);
+    if (!x || !(d0.version >= 2)) {
+      out.fiches.push({ sid, nom: d0.produit?.nom, absente: !x, points: [] });
+      continue;
+    }
+    const lu = await lireFiche(root, x);
+    // Sans son produit de la grille, le verdict de secours ferait doublon avec les avis déjà repris.
+    if (x.source?.candidat && !lu.cGrille) lu.d.verdicts = [];
+    const sauf = new Set(d0.copies ?? []);
+    const cp = await copierFiche(root, projet, x, lu, sauf);
+    const presents = new Set([...lu.rapports.map((y) => `${y.id}/${y.fichier}`), ...lu.fichiers.map((y) => `${y.id}/${y.f}`)]);
+    const demande = reponse?.sid === sid ? new Set(reponse.ids ?? []) : null;
+    let points = [];
+    let ajouts = {};
+    let suivis = d0.suivis ?? [];
+    await muterProjet(projet, (pj) => {
+      const ici = fichesDuProjet(pj.dossier).find((y) => y.produit?.sauvegarde === sid);
+      if (!ici) return false;
+      const rep = ((pj.fondations = pj.fondations ?? {}).reponses = pj.fondations.reponses ?? {});
+      const avant = JSON.stringify(pj);
+      if (ici.bloc === undefined) ici.bloc = blocRecherche(ici);
+      const liens = (rep.rapportsAgents ?? []).filter((l) => lu.idsFiche.includes(l.candidat));
+      const cmp = S.comparerFiche(ici, lu.d, { complet: lu.complet, retirees: lu.retirees, presents, liens });
+      ajouts = { ...cmp.ajouts, ...cp.ajouts };
+      Object.assign(ici, cmp.fusion, { copies: [...new Set([...sauf, ...cp.copies])] });
+      const lots = () => S.regrouper([...S.casesDeLaFiche(lu.d, rep, pj.dossier.deposes ?? [], ici.ignores ?? []), ...cmp.elements]);
+      if (demande) {
+        const choisis = lots().filter((g) => demande.has(g.id));
+        out.traites += choisis.length;
+        const faits = new Set(choisis.flatMap((g) => g.elements.map((e) => e.sig)));
+        if (reponse.garder) ici.ignores = [...new Set([...(ici.ignores ?? []), ...faits])].slice(-2000);
+        else {
+          for (const g of choisis) for (const e of g.elements) e.appliquer(ici, rep, pj);
+          const page = ici.infos.find((i) => i.cle === "pageConcurrent")?.valeur;
+          ici.produit = { ...ici.produit, lien: page || ici.produit.lien, boutique: ici.infos.find((i) => i.cle === "boutique")?.valeur || ici.produit.boutique };
+          if (choisis.length) S.rafraichirBloc(ici, rep);
+        }
+        cmp.elements = cmp.elements.filter((e) => !faits.has(e.sig));
+      }
+      points = lots();
+      // Rien de différent entre la fiche et le projet : la note de lecture reprend la fiche d'aujourd'hui.
+      const note = (rep.notesAgents ?? []).find((n) => n.origine?.sauvegarde === sid);
+      if (note && lu.complet && !points.length && !(ici.ignores ?? []).length) {
+        const texte = noteFiche(x, lu);
+        if (note.texte !== texte) Object.assign(note, { texte, majLe: new Date().toISOString() });
+      }
+      if (S.phraseAjouts(ajouts)) {
+        ici.suivis = [...(ici.suivis ?? []), { le: new Date().toISOString(), ajouts }].slice(-10);
+        out.ajouts++;
+      }
+      suivis = ici.suivis ?? [];
+      if (JSON.stringify(pj) === avant) return false;
+      ici.suiviLe = new Date().toISOString();
+    });
+    out.fiches.push({ sid, nom: lu.d.produit.nom, points: points.map(S.pourEcran), ajoute: S.phraseAjouts(ajouts), dernier: suivis.at(-1) ? { le: suivis.at(-1).le, texte: S.phraseAjouts(suivis.at(-1).ajouts) } : null, echecs: [...lu.echecs, ...cp.echecs] });
+  }
+  return out;
 }
 
 function texteLancement(c) {
@@ -1154,7 +1296,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return json(res, 200, { ok: true, n: ids.length });
   }
   // lancerSauve travaille sur un produit sauvegardé (sid), pas sur un produit de la grille.
-  if (b.action !== "lancerSauve" && b.action !== "reprendreFiche" && !/^[pm]-[a-z0-9-]{1,90}$/.test(id)) return json(res, 400, { error: "Produit invalide." });
+  if (!["lancerSauve", "reprendreFiche", "suivreFiche", "fichePrincipale"].includes(b.action) && !/^[pm]-[a-z0-9-]{1,90}$/.test(id)) return json(res, 400, { error: "Produit invalide." });
   if (b.action === "supprimer") {
     await muter(root, (e) => {
       if (id.startsWith("m-")) e.mes = e.mes.filter((m) => m.id !== id), delete e.etats[id];
@@ -1402,19 +1544,44 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
     const projet = String(b.projet ?? "");
     if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
     const etat = await lireEtat(root);
-    let x = b.sid ? etat.sauvegardes.find((y) => y.id === b.sid) : etat.sauvegardes.find((y) => y.projet === projet);
+    const pj = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
+    // Plusieurs fiches dans ce projet (2026-12-12) : chacune est remise à jour, la principale d'abord.
+    const envoyees = [pj.dossier, ...(pj.dossier?.autres ?? [])].map((d) => etat.sauvegardes.find((y) => y.id === d?.produit?.sauvegarde)).filter(Boolean);
+    let x = b.sid ? etat.sauvegardes.find((y) => y.id === b.sid) : envoyees[0] ?? etat.sauvegardes.find((y) => y.projet === projet);
     if (!x) {
-      const pj = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
       const sid = (pj.fondations?.reponses?.notesAgents ?? []).map((n) => n.origine?.sauvegarde).find(Boolean) || pj.dossier?.produit?.sauvegarde;
       x = sid ? etat.sauvegardes.find((y) => y.id === sid) : null;
     }
     if (!x) return json(res, 404, { error: "Aucune fiche de « Produits à lancer » n'est liée à ce projet. Envoie le produit vers ce projet depuis « Produits à lancer »." });
     const bilan = await transfererFiche(root, projet, x);
+    if (!b.sid) for (const y of envoyees.slice(1)) {
+      const b2 = await transfererFiche(root, projet, y);
+      for (const k of ["rempli", "complete", "conflits", "echecs"]) bilan[k] = [...(bilan[k] ?? []), ...(b2[k] ?? [])];
+    }
     await muter(root, (e) => {
       const y = e.sauvegardes.find((z) => z.id === x.id);
       if (y && !y.projet) y.projet = projet;
     });
     return json(res, 200, { ok: true, projet, bilan });
+  }
+  // Suivi de la fiche (lot 2, 2026-12-12) : voir suivreFiches.
+  if (b.action === "suivreFiche" || b.action === "fichePrincipale") {
+    const projet = String(b.projet ?? "");
+    if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
+    if (b.action === "fichePrincipale") {
+      const { muterProjet } = await import("./commun.mjs");
+      const { changerPrincipale } = await import("../src/engine/dossier-produit.js");
+      let ok = false;
+      await muterProjet(projet, (pj) => {
+        const d = changerPrincipale(pj.dossier, b.sid);
+        if (!d) return false;
+        pj.dossier = d;
+        ok = true;
+      });
+      return ok ? json(res, 200, { ok: true }) : json(res, 404, { error: "Cette fiche n'est pas dans ce projet." });
+    }
+    const reponse = b.sid && Array.isArray(b.ids) ? { sid: String(b.sid), ids: b.ids.map(String).slice(0, 500), garder: b.garder === true } : null;
+    return json(res, 200, { ok: true, ...(await suivreFiches(root, projet, reponse)) });
   }
   // « Lancer ce produit » (grille), 2026-12-02 : le produit va dans « Produits à lancer »
   // (copie avec tout ce qui a été trouvé) ; le projet se crée ensuite depuis là

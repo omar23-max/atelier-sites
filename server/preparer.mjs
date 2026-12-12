@@ -119,19 +119,19 @@ async function anglesPubsProjet(root, projet) {
 // Sources longues (recherche client, mécanisme) : rapports complets du produit lancé + avis collés.
 async function sourcesChoisies(root, pj, theme, candidats, listerRapports) {
   const { autreProduit, choisirSections } = await import("../src/engine/passages-fiche.js");
-  const prod = pj.dossier.produit ?? {};
-  const c = candidats.find((x) => x.id === prod.candidat);
+  // Toutes les fiches envoyées à ce projet (2026-12-12), la principale d'abord.
+  const produits = [pj.dossier, ...(pj.dossier.autres ?? [])].map((d) => d.produit ?? {});
   let avis = "";
-  if (theme !== "pubs") for (const x of [...(c?.collages ?? [])].reverse()) {
+  if (theme !== "pubs") for (const x of produits.flatMap((prod) => [...(candidats.find((y) => y.id === prod.candidat)?.collages ?? [])].reverse())) {
     const bloc = `\n— ${x.type === "descriptif" ? `Descriptif ${x.source}` : x.source} (collé par l'utilisateur) :\n${x.texte}\n`;
     if (avis.length + bloc.length <= 30000) avis += bloc;
   }
   const rapports = [];
-  for (const id of [prod.sauvegarde, prod.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? "")))
+  for (const [n, prod] of produits.entries()) for (const id of [prod.sauvegarde, prod.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? "")))
     for (const r of await listerRapports(root, id)) {
       const texte = await readFile(join(root, "agents", "rapports", id, r.fichier), "utf8").catch(() => "");
       const autre = autreProduit(r.fichier, prod);
-      if (texte && !(theme === "pubs" && (autre || !/pubs|scripts|winninghunter/.test(r.fichier) || !/claude/.test(r.fichier)))) rapports.push({ ...r, texte, autre });
+      if (texte && !(theme === "pubs" && (autre || !/pubs|scripts|winninghunter/.test(r.fichier) || !/claude/.test(r.fichier)))) rapports.push({ ...r, ...(n ? { agent: `${r.agent} · fiche ${String(prod.nom ?? "").slice(0, 30)}` } : {}), texte, autre });
     }
   const passages = choisirSections(rapports, theme, theme === "pubs" ? 9000 : 60000 - avis.length);
   return `${avis}${passages ? `\n${passages}` : ""}`;

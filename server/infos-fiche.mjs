@@ -437,7 +437,7 @@ async function infoPassage(root, { c, s, data, parId, projet }) {
     const cid = s.source?.candidat;
     const cG = c ?? (cid ? (await (await import("./candidats.mjs")).listerCandidats(root)).find((y) => y.id === cid) ?? null : null);
     const pr = preRemplissage(dossierDepuisFiche({ sauvegarde: s, candidat: cG }), rep, pj.dossier?.deposes ?? []);
-    out.auto = { rempli: pr.rempli, complete: pr.complete, conflits: pr.conflits.map((x) => x.texte), dejaTransfere: Boolean(pj.dossier) };
+    out.auto = { rempli: pr.rempli, complete: pr.complete, conflits: pr.conflits.map((x) => x.texte), dejaTransfere: [pj.dossier, ...(pj.dossier?.autres ?? [])].some((d) => d?.produit?.sauvegarde === s.id) };
   } catch {
     out.auto = null;
   }

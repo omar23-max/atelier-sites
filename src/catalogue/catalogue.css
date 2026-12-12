@@ -6537,3 +6537,21 @@ html .cat-fd__manque.cat-fd__boite:has(.cat-fdv__analyse[open]) > * { max-height
 .cat-fd__manque .cat-fdv__analyse { margin-top: 10px; }
 .cat-fd__manque .cat-fdv__analyse details { margin: 6px 0; }
 .cat-fd__manque .cat-fdv__analyse details > summary { cursor: pointer; font-weight: 600; }
+
+/* « La fiche a changé » (lot 2, 2026-12-12) */
+.cat-panel.sf { margin: 0 0 16px; }
+.sf h2 { margin: 0 0 4px; }
+.sf > p { margin: 0 0 10px; }
+.sf-fiche + .sf-fiche { margin-top: 16px; }
+.sf-fiche h3 { margin: 0 0 4px; font-size: 15px; }
+.sf-liste { list-style: none; margin: 0; padding: 0; }
+.sf-point { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 12px 0; border-top: 1px solid #e4e1d8; }
+.sf-point__texte { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.sf-point__texte details { margin-top: 4px; }
+.sf-point__texte details ul { margin: 6px 0 0; padding-left: 18px; }
+.sf-diff { display: grid; gap: 2px; margin-top: 4px; }
+.sf-diff em { font-style: normal; color: #5f5c52; margin-right: 6px; }
+.sf-point__choix { display: flex; gap: 8px; flex: none; }
+.sf-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid #e4e1d8; }
+.sf > .sf-pied { border-top: 0; padding-top: 0; }
+@media (max-width: 720px) { .sf-point { flex-direction: column; gap: 10px; } }

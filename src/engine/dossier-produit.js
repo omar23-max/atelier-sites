@@ -219,8 +219,16 @@ export function appliquerTransfert(pj, d, { sauvegarde = null, rattache = {}, ec
   pj.fondations = pj.fondations ?? {};
   const rep = (pj.fondations.reponses = pj.fondations.reponses ?? {});
   const avant = pj.dossier ?? {};
+  // Cette fiche, si elle a déjà été envoyée ici : son ancien bloc « Autres » est mis à
+  // jour sur place, sauf si tu l'as retouché (2026-12-12).
+  const moi = fichesDuProjet(pj.dossier).find((y) => y.produit?.sauvegarde === d.produit.sauvegarde) ?? null;
+  const ancienBloc = moi ? moi.bloc ?? blocRecherche(moi) : "";
+  const bloc = blocRecherche(d);
+  const blocMaj = Boolean(ancienBloc && ancienBloc !== bloc && String(rep.collecteAutres ?? "").includes(ancienBloc));
+  if (blocMaj) rep.collecteAutres = String(rep.collecteAutres).replace(ancienBloc, () => bloc);
   const pr = preRemplissage(d, rep, avant.deposes ?? []);
   Object.assign(rep, pr.patch);
+  if (blocMaj) pr.complete.push("collecteAutres");
   // Ancien transfert : les infos de la grille attendaient en propositions une par
   // une. Maintenant rangées dans « Autres », celles encore en attente passent en
   // « ajoutées » (avec la ligne exacte : « Annuler » la retire du champ et remet
@@ -251,12 +259,23 @@ export function appliquerTransfert(pj, d, { sauvegarde = null, rattache = {}, ec
     conflits,
     echecs,
   };
-  pj.dossier = {
-    ...d,
-    deposes: [...(avant.deposes ?? []), ...pr.deposes],
-    transferts: [...(avant.transferts ?? []), bilan].slice(-10),
-  };
+  // Deux fiches envoyées au même projet (2026-12-12) : la première reste la principale,
+  // les autres sont gardées à côté (dossier.autres), aucune n'écrase l'autre.
+  const fiche = { ...d, bloc: String(rep.collecteAutres ?? "").includes(bloc) ? bloc : ancienBloc || bloc, suiviLe: le, ignores: [], copies: d.copies ?? moi?.copies ?? [], suivis: moi?.suivis ?? [] };
+  const commun = { deposes: [...(avant.deposes ?? []), ...pr.deposes], transferts: [...(avant.transferts ?? []), bilan].slice(-10) };
+  const principale = !avant.produit?.sauvegarde || avant.produit.sauvegarde === d.produit.sauvegarde;
+  const autres = (avant.autres ?? []).filter((y) => y.produit?.sauvegarde !== d.produit.sauvegarde);
+  pj.dossier = principale ? { ...fiche, ...commun, ...(autres.length ? { autres } : {}) } : { ...avant, ...commun, autres: [...autres, fiche] };
   return bilan;
+}
+// Toutes les fiches envoyées à un projet, la principale d'abord.
+export const fichesDuProjet = (dossier) => (dossier ? [dossier, ...(dossier.autres ?? [])] : []);
+// Échange la fiche principale avec une autre du même projet.
+export function changerPrincipale(dossier, sid) {
+  const autre = (dossier?.autres ?? []).find((y) => y.produit?.sauvegarde === sid);
+  if (!autre) return null;
+  const { autres, deposes, transferts, ...ancienne } = dossier;
+  return { ...autre, deposes, transferts, autres: [ancienne, ...autres.filter((y) => y !== autre)] };
 }
 
 // Ce qu'il manque : seulement les vrais trous et les contradictions, rangés par
@@ -303,6 +322,7 @@ export function dossierPourContexte(d, max = 2500) {
   const infos = d.infos.filter((i) => i.cle !== "notes").map((i) => `${i.libelle} : ${typeof i.valeur === "object" ? i.valeur.texte : i.valeur} [${i.nature}, ${i.source}, ${String(i.le ?? "").slice(0, 10)}]`);
   const verdicts = d.verdicts.map((a) => `${a.agent} : ${a.verdict}${a.score != null ? ` ${a.score}/10` : ""}${a.resume ? ` — ${a.resume}` : ""}`);
   const out = { produitRepere: d.produit.nom, marche: d.marche || undefined, infos, avisAgents: verdicts.length ? verdicts : undefined, regle: "Dossier produit transféré depuis la Recherche : relevés et estimations à leur date, avis d'agents = suggestions. Aucun n'est validé par l'utilisateur ; un prix vu chez un concurrent n'est PAS le prix de vente du projet. Ne les présente jamais comme des preuves." };
+  if (d.autres?.length) out.autresFiches = d.autres.slice(0, 4).map((y) => ({ produitRepere: y.produit?.nom, infos: (y.infos ?? []).filter((i) => /^(prixV|cout)/.test(i.cle)).map((i) => `${i.libelle} : ${typeof i.valeur === "object" ? i.valeur.texte : i.valeur}`) }));
   let s = JSON.stringify(out);
   while (s.length > max && out.infos.length > 4) {
     out.infos.pop();
