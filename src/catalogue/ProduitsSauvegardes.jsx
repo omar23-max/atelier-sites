@@ -1405,6 +1405,8 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
           </div>
         )}
         <textarea className="ps__notes" rows={2} value={notes} placeholder="Tes notes (idée, fournisseur, prix visé…)" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes })} />
+        {/* Actions alignées en bas de chaque carte (2026-12-12) */}
+        <div className="ps__pied">
         <button
           type="button"
           className="cat-linkbtn ps__retirer"
@@ -1446,6 +1448,7 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
             → Produits à lancer
           </button>
         )}
+        </div>
       </div>
     </article>
   );
