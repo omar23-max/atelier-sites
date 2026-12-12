@@ -9,6 +9,13 @@ import { Icone } from "./FicheParties.jsx";
 
 const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 
+// Titre écrit en tête du compte rendu (avec ses accents), plutôt que le nom du fichier : deux recherches
+// sur la même marque portaient le même titre (2026-12-12). La date les distingue toujours.
+const titreDoc = (d, nom) => {
+  const t = /^#\s+(?:Claude\s*:\s*)?(.+)$/m.exec(String(d.texte ?? "").split("\n").slice(0, 5).join("\n"))?.[1]?.replace(/[*_`]/g, "").trim();
+  return t ? t[0].toUpperCase() + t.slice(1) : nom(d);
+};
+
 // Passages « angles, pubs, scripts » de tous les comptes rendus du produit.
 export function useAngles(ids, version) {
   const [docs, setDocs] = useState([]);
@@ -97,9 +104,11 @@ export function AnglesFiche({ docs, nom, setFente, allerPubs, outils, pied, chil
       )}
       {recherches.map((d) => (
         <section key={d.fichier} className="fp-doc">
-          <h3>{nom(d)}</h3>
+          <h3>
+            {titreDoc(d, nom)} <span className="fp-doux fp-doc__date">{jour(d.le)}</span>
+          </h3>
           <p className="fp-doc__info">
-            <span className="fp-doux">Recherche complète du {jour(d.le)}, mot pour mot.</span> {outils(d)}
+            <span className="fp-doux">Recherche complète de Claude, mot pour mot.</span> {outils(d)}
           </p>
           <Rubriques texte={d.passages.join("\n\n")} />
           {pied(d)}

@@ -1717,6 +1717,7 @@ const nomRapport = (r) =>
   String(r.agent ?? r.fichier)
     .replace(/^claude-/, "Claude · ")
     .replace(/-/g, " ")
+    .replace(/ decortiquees$/, " décortiquées") // le nom du fichier n'a pas d'accents
     .replace(/^\w/, (c) => c.toUpperCase());
 
 function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, onOuvrir }) {
