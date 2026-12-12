@@ -95,12 +95,12 @@ export function ResumeFiche({ x, cid = null, infos = [], derniereAnalyse = null,
           {busy ? "ChatGPT rédige… (jusqu'à 1 min)" : rs ? "Refaire le résumé" : "Rédiger le résumé (ChatGPT)"}
         </button>
         {rs && !rs.valide && (
-          <button type="button" className="psf-btn is-plein" onClick={() => action("resumeValider")}>
+          <button type="button" className="psf-btn is-plein" disabled={busy} onClick={() => action("resumeValider")}>
             Valider le résumé
           </button>
         )}
         {rs && (
-          <button type="button" className="psf-lien" onClick={() => action("resumeEffacer")}>
+          <button type="button" className="psf-lien" disabled={busy} onClick={() => action("resumeEffacer")}>
             Effacer
           </button>
         )}

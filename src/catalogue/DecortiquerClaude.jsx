@@ -88,7 +88,7 @@ export function DecortiquerClaude({ id, domaine = "", concurrents: tous = [], on
         <textarea id={`dec-s-${id}`} rows={3} maxLength={1500} value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Ex. : compare les offres et les garanties des 3 plus gros concurrents" disabled={enCours} />
         <button type="submit" className="psf-dec__go" disabled={enCours || sujet.trim().length < 10}>Décortiquer ce sujet</button>
       </form>
-      <p className="psf-avis__date">Recherche approfondie : environ 55 crédits WinningHunter pour les pubs, 30 au plus pour un sujet, et une partie de ton forfait Claude. Compte de 5 à 15 minutes ; tu peux fermer la fiche pendant ce temps.</p>
+      <p className="psf-avis__date">Recherche approfondie : environ 55 crédits WinningHunter pour les pubs, environ 30 pour un sujet, et une partie de ton forfait Claude. Compte de 5 à 15 minutes ; tu peux fermer la fiche pendant ce temps.</p>
       <div role="status" aria-live="polite">
         {enCours && <p className="psf-dec__etat">{t.etape}… {min > 0 ? `(${min} min)` : ""}<br /><span className="psf-avis__date">{t.quoi}</span></p>}
         {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}

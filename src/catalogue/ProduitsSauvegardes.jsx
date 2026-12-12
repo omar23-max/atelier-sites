@@ -26,24 +26,23 @@ const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunte
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 // Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
 // Sites concurrents pour « Images du site » (2026-12-11) : classés « Concurrent direct », puis ceux du résumé.
-function sitesConcurrents(variantes, resume, soi, retires) {
-  const out = [];
-  const vus = new Set();
-  const hote = (u) => {
-    try {
-      return new URL(u).hostname.replace(/^www\./, "");
-    } catch {
-      return "";
-    }
-  };
-  for (const v of variantes ?? []) if (v?.type === "concurrent" && /^https?:\/\//.test(v.lien ?? "")) out.push({ nom: v.nom, url: v.lien });
-  for (const c of resume?.concurrents ?? []) if (c?.site) out.push({ nom: c.nom, url: `https://${c.site}` });
-  return out.filter((a) => {
-    const h = hote(a.url);
-    if (!h || h === soi || vus.has(a.url) || estRetire(retires, { nom: a.nom })) return false;
-    vus.add(a.url);
-    return true;
-  }).slice(0, 30);
+// Les concurrents de la partie « Concurrents » (regroupés, sans les retirés) ; la page du produit
+// citée par un agent si elle est bien chez cette marque, sinon l'accueil de sa boutique.
+function sitesConcurrents(concurrents, variantes) {
+  return concurrents
+    .filter((c) => c.site)
+    .slice(0, 30)
+    .map((c) => {
+      const v = (variantes ?? []).find((y) => {
+        try {
+          const u = new URL(y.lien);
+          return u.hostname.replace(/^www\./, "") === c.site && u.pathname.length > 1;
+        } catch {
+          return false;
+        }
+      });
+      return { nom: c.nom || c.site, url: v?.lien ?? `https://${c.site}` };
+    });
 }
 
 export function LiensVariante({ v }) {
@@ -1678,7 +1677,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </Partie>
 
             <Partie cle="images" titre="Images et fichiers" {...P}>
-              {!estVariante && <ImagesSite id={idMedias} lien={x.lien || x.boutique} projet={projetLie} autres={sitesConcurrents(variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""), x.concurrentsRetires)} onNb={compter("images")} />}
+              {!estVariante && <ImagesSite id={idMedias} lien={x.lien || x.boutique} projet={projetLie} autres={sitesConcurrents(concurrents, variantes)} onNb={compter("images")} />}
               <Documents ids={idsFiche} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nomRapport={nomRapport} onNb={compter("docs")}
                 avis={cand?.analyses ?? []}
                 onChanger={async (action, lignes) => {
@@ -1692,7 +1691,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </Partie>
 
             <Partie cle="infos" titre="Informations classées" {...P}>
-              {(infosVues || tout) && <InfosFiche key={`infos-${versionMaj}`} cid={cand?.id ?? cid ?? idsFiche[1]} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => (aller("decision"), setEnvoi(true))} />}
+              {(infosVues || tout) && <InfosFiche key={`infos-${versionMaj}`} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}-${cand?.collages?.length ?? 0}`} cid={cand?.id ?? cid ?? idsFiche[1]} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => (aller("decision"), setEnvoi(true))} />}
             </Partie>
 
             <Partie cle="notes" titre="Notes et sources" {...P}>

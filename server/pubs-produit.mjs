@@ -83,6 +83,31 @@ export async function pubsRetirees(root, id) {
   const l = await readFile(join(dossier(root, id), "retirees.json"), "utf8").then(JSON.parse).catch(() => []);
   return new Set(Array.isArray(l) ? l.map(String) : []);
 }
+// Pubs que la fiche ne montre plus : retirées une à une, ou vues seulement dans une boutique retirée.
+// Tout ce qui se sert des angles passe par ici : informations classées, projet, texte des angles.
+export async function pubsEcartees(root, id) {
+  const out = await pubsRetirees(root, id);
+  const d = dossier(root, id);
+  const cachees = await lireBoutiquesRetirees(root, id);
+  if (!cachees.size || !existsSync(d)) return out;
+  const ailleurs = new Set();
+  const dedans = new Set();
+  for (const f of (await readdir(d)).filter((x) => RELEVE.test(x))) {
+    const r = await readFile(join(d, f), "utf8").then(JSON.parse).catch(() => null);
+    for (const p of r?.pubs ?? []) (r.mode !== "mot-cle" && cachees.has(r.domaine) ? dedans : ailleurs).add(String(p.cle));
+  }
+  for (const c of dedans) if (!ailleurs.has(c)) out.add(c);
+  return out;
+}
+// Deux enregistrements à la fois sur la même fiche : l'un après l'autre, sinon le second efface le premier.
+const files = new Map();
+function enFile(id, faire) {
+  const p = (files.get(id) ?? Promise.resolve()).then(faire);
+  const fin = p.catch(() => {});
+  files.set(id, fin);
+  fin.then(() => files.get(id) === fin && files.delete(id));
+  return p;
+}
 async function changerRetirees(root, id, cles, retirer) {
   const d = dossier(root, id);
   if (!existsSync(d)) throw Object.assign(new Error("Aucun relevé de pubs pour ce produit."), { status: 404 });
@@ -104,7 +129,7 @@ async function changerRetirees(root, id, cles, retirer) {
 // (toutes marques) sont gardées côte à côte, l'une ne cache plus l'autre.
 // Depuis le 2026-12-12, toutes les boutiques relevées restent : « boutiques » = le dernier relevé
 // de chacune, la plus récente d'abord (« boutique » = la première) ; « cachees » = celles retirées.
-const lireBoutiquesRetirees = async (root, id) => {
+export const lireBoutiquesRetirees = async (root, id) => {
   const l = await readFile(join(dossier(root, id), "boutiques-retirees.json"), "utf8").then(JSON.parse).catch(() => []);
   return new Set(Array.isArray(l) ? l.map(String) : []);
 };
@@ -455,10 +480,12 @@ Réponds en JSON, en français :
   if (Object.keys(faits).length) {
     const d = dossier(root, id);
     await mkdir(d, { recursive: true });
-    const tout = { ...(await lireAngles(root, id)), ...faits };
-    const f = join(d, "angles.json");
-    await writeFile(`${f}.tmp`, JSON.stringify(tout, null, 1));
-    await rename(`${f}.tmp`, f);
+    await enFile(id, async () => {
+      const tout = { ...(await lireAngles(root, id)), ...faits };
+      const f = join(d, "angles.json");
+      await writeFile(`${f}.tmp`, JSON.stringify(tout, null, 1));
+      await rename(`${f}.tmp`, f);
+    });
   }
   return { angles: faits, erreurs };
 }
@@ -613,13 +640,13 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
       const domaine = domaineDe(b.domaine);
       const m = await derniersParMode(root, id);
       if (!m.cachees.includes(domaine) && !m.boutiques.some((r) => r.domaine === domaine)) return json(res, 404, { error: "Boutique introuvable dans les relevés." });
-      await changerBoutiqueRetiree(root, id, domaine, parts[3] === "retirer-boutique");
+      await enFile(id, () => changerBoutiqueRetiree(root, id, domaine, parts[3] === "retirer-boutique"));
       return json(res, 200, { ok: true });
     }
     if (parts[3] === "retirer" || parts[3] === "remettre") {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 100) : [];
       if (!cles.length) return json(res, 400, { error: "Choisis au moins une pub." });
-      return json(res, 200, { ok: true, retirees: await changerRetirees(root, id, cles, parts[3] === "retirer") });
+      return json(res, 200, { ok: true, retirees: await enFile(id, () => changerRetirees(root, id, cles, parts[3] === "retirer")) });
     }
     if (parts[3] === "angles") {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 30) : [];
@@ -669,7 +696,7 @@ export async function anglesPubsTexte(root, ids) {
   const lignes = [];
   for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
     const angles = await lireAngles(root, id);
-    for (const c of await pubsRetirees(root, id)) delete angles[c];
+    for (const c of await pubsEcartees(root, id)) delete angles[c];
     if (!Object.keys(angles).length) continue;
     const jours = new Map();
     const d = dossier(root, id);

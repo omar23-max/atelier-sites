@@ -293,7 +293,8 @@ function Passage({ data, sid, parId, setProjetP, charger, onAllerFiche, onSource
   );
 }
 
-export function InfosFiche({ cid = null, sid = null, onAllerFiche = null }) {
+// version : change quand un document est ajouté, retiré ou remis ailleurs dans la fiche.
+export function InfosFiche({ cid = null, sid = null, version = "", onAllerFiche = null }) {
   const [data, setData] = useState(null);
   // ?infos=relire (lien « Décisions à relire », lot 6) : la fiche s'ouvre sur les propositions.
   const [vue, setVue] = useState(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("infos") === "relire" ? "relire" : "ensemble"));
@@ -308,7 +309,7 @@ export function InfosFiche({ cid = null, sid = null, onAllerFiche = null }) {
   }
   useEffect(() => {
     charger();
-  }, [q]);
+  }, [q, version]);
   useEffect(() => {
     if (!data?.enCours) return;
     const t = setTimeout(charger, 4000);

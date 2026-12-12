@@ -124,6 +124,8 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
   const sansNote = rendus.length - notes.length;
   const verdicts = rendus.map((g) => g.avis.verdict).filter(Boolean);
   const desaccord = new Set(verdicts).size > 1;
+  // Derniers avis d'accord entre eux : ne rappeler que les avis passés qui disaient autre chose.
+  const anciens = desaccord || !verdicts.length ? [] : (cand?.desaccord ?? []).filter((d) => d.verdict !== verdicts[0]);
   const positions = new Map();
   for (const g of rendus) if (g.avis.verdict) positions.set(g.avis.verdict, [...(positions.get(g.avis.verdict) ?? []), `${g.agent} (${jour(g.avis.le)})`]);
   const marches = new Set(rendus.map((g) => g.avis.marche).filter(Boolean));
@@ -164,9 +166,9 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
               <b>Avis opposés.</b> {[...positions].map(([v, l]) => `${majuscule(v)} : ${l.join(", ")}`).join(". ")}. Lis leurs raisons avant de trancher.
             </p>
           )}
-          {!desaccord && cand?.desaccord && (
+          {anciens.length > 0 && (
             <p className="fp-alerte">
-              <b>Les avis ont changé.</b> {cand.desaccord.map((d) => `${d.titre} (${jour(d.le)}) : ${d.verdict}`).join(". ")}.
+              <b>Avis plus anciens, différents.</b> {anciens.map((d) => `${d.titre} (${jour(d.le)}) : ${d.verdict}`).join(". ")}.
             </p>
           )}
           {perime && (

@@ -78,6 +78,15 @@ const mesure = (mesures, nom) => (mesures ?? []).find(([k]) => k === nom)?.[1] ?
 export const nomCourt = (t) => String(t ?? "").replace(/[™®©]/g, "").split(/\s[-–—|·:]\s/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
 export const estDomaine = (t) => /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,24}(\/\S*)?$/i.test(String(t ?? "").trim());
 
+// « 30 pubs vues ces 14 derniers jours, dont 14 encore actives, 30 retirées par toi » : WinningHunter
+// donne aussi des pubs arrêtées depuis peu (2026-12-12).
+const vuesDe = (r) => {
+  const toutes = [...(r.pubs ?? []), ...(r.retirees ?? [])];
+  const act = toutes.filter((p) => p.active).length;
+  const ret = r.retirees?.length ?? 0;
+  return `${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} vue${r.trouvees > 1 ? "s" : ""} dans les 14 jours d'avant${act && act < toutes.length ? `, dont ${act} encore active${act > 1 ? "s" : ""}` : ""}${ret ? `, ${ret} retirée${ret > 1 ? "s" : ""} par toi` : ""}`;
+};
+
 export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null, onTops = null, onNb = null }) {
   const [etat, setEtat] = useState(null);
   const [domaine, setDomaine] = useState("");
@@ -129,7 +138,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       .catch(() => setEtat({ releve: null, telecharges: [] }));
   const boutiqueDuProduit = (e = etat) => {
     const l = e?.releves?.boutiques ?? [];
-    return l.find((b) => b.releve.domaine === domaineDe(lien)) ?? l[0] ?? null;
+    // Une boutique dont tu as retiré toutes les pubs ne passe plus devant les autres.
+    return l.find((b) => b.releve.domaine === domaineDe(lien)) ?? l.find((b) => b.releve.pubs?.length) ?? l[0] ?? null;
   };
   const entreePour = (mode, e = etat, b = boutique) => (mode === "boutique" ? (e?.releves?.boutiques ?? []).find((x) => x.releve.domaine === b) ?? boutiqueDuProduit(e) : e?.releves?.[mode] ?? null);
   const valeurPour = (mode, e = etat, b = boutique) => (mode === "boutique" ? entreePour(mode, e, b)?.releve.domaine || domaineDe(lien) : e?.releves?.["mot-cle"]?.releve?.motCle || nomCourt(nom));
@@ -246,8 +256,20 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
     setOccupe(true);
     setMsgTel(`Téléchargement de ${coches.length} pub(s)…`);
     try {
-      const r = await fetch(`/api/candidats/pubs/${entree?.id ?? id}/telecharger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: coches, projet }) }).then((x) => x.json());
-      if (r.error) return setMsgTel(`⚠ ${r.error}`);
+      // Le serveur en prend 12 à la fois : les lots se suivent, et ce qui n'est pas fait reste coché.
+      const r = { items: [], projet: null };
+      for (let i = 0; i < coches.length; i += 12) {
+        const lot = await fetch(`/api/candidats/pubs/${entree?.id ?? id}/telecharger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: coches.slice(i, i + 12), projet }) }).then((x) => x.json()).catch(() => ({ error: "Le téléchargement n'a pas abouti." }));
+        if (lot.error) {
+          setCoches(coches.slice(i));
+          setMsgTel(`⚠ ${lot.error}${i ? ` ${r.items.filter((y) => y.ok).length} pub(s) rangée(s) avant l'arrêt ; les autres restent cochées.` : ""}`);
+          if (i) await charger();
+          return;
+        }
+        r.items.push(...lot.items);
+        r.projet = lot.projet ?? r.projet;
+        if (coches.length > 12) setMsgTel(`Téléchargement : ${r.items.length} pub(s) sur ${coches.length}…`);
+      }
       const ko = r.items.filter((i) => !i.ok);
       setMsgTel(`${r.items.length - ko.length} pub(s) rangée(s) dans les fichiers du produit${r.projet ? ` et dans la médiathèque du projet « ${r.projet} »` : ""}.${ko.length ? ` ${ko.length} n'a pas pu être téléchargée (${ko[0].error}).` : ""}`);
       setCoches([]);
@@ -320,9 +342,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       <div>
         <p className="sp-muted">
           {r?.mode === "mot-cle"
-            ? `Recherche WinningHunter du ${jour(r.le)} · « ${r.motCle} » · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} de ${r.marques?.length ?? 0} marque${(r.marques?.length ?? 0) > 1 ? "s" : ""}. Les chiffres sont ceux de ce jour-là.`
+            ? `Recherche WinningHunter du ${jour(r.le)} · « ${r.motCle} » · ${vuesDe(r)}, de ${r.marques?.length ?? 0} marque${(r.marques?.length ?? 0) > 1 ? "s" : ""}. Les chiffres sont ceux de ce jour-là.`
             : r
-            ? `Relevé WinningHunter du ${jour(r.le)} · ${r.domaine} · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} relevée${r.trouvees > 1 ? "s" : ""} (les mieux classées par WinningHunter). Les chiffres sont ceux de ce jour-là.`
+            ? `Relevé WinningHunter du ${jour(r.le)} · ${r.domaine} · ${vuesDe(r)} (les mieux classées par WinningHunter). Les chiffres sont ceux de ce jour-là.`
             : vue === "boutique"
             ? "Pas encore de relevé de la boutique. Le relevé lit ses 30 meilleures pubs actives (Facebook et Instagram) et coûte 1 crédit, 2 si l'adresse doit être essayée avec « www. »."
             : "Pas encore de recherche par nom. Écris le nom du produit (en anglais, c'est mieux) : la recherche lit les 30 pubs actives qui en parlent, toutes marques confondues, et tu pourras cocher les marques à garder. 1 crédit."}
@@ -493,7 +515,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         <div className="sp-tuile">
           <small>Tournent depuis 90 jours ou plus</small>
           <b>{plus90} sur {top.length}</b>
-          <span className="sp-muted">des meilleures pubs</span>
+          <span className="sp-muted">parmi les {top.length} premières du classement</span>
         </div>
         <div className="sp-tuile">
           <small>Chiffre d'affaires estimé</small>
@@ -621,7 +643,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
               ))}
             </ul>
           )}
-          {r.visites != null && <p className="sp-muted">Visites de la boutique : environ {r.visites.toLocaleString("fr-CA")} par mois (WinningHunter).</p>}
+          {r.visites > 0 && <p className="sp-muted">Visites de la boutique : environ {r.visites.toLocaleString("fr-CA")} par mois (WinningHunter).</p>}
         </div>
         {/* Angles du relevé affiché (2026-12-08) ; dans la fiche, ils sont dessinés dans le bloc « Angles » (2026-12-12). */}
         {(() => {

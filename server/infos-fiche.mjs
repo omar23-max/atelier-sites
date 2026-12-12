@@ -75,6 +75,13 @@ async function documents(root, c, s) {
   return out;
 }
 
+// Infos tirées d'un document toujours dans la fiche, et pas changé depuis sa lecture (2026-12-12) :
+// la même règle à l'écran et vers un projet.
+export async function infosGardees(root, c, s, data) {
+  const actuels = new Map((await documents(root, c, s)).map((d) => [d.cle, d]));
+  return (data.infos ?? []).filter((x) => (x.sources ?? []).some((so) => actuels.get(so.doc)?.empreinte === data.documents?.[so.doc]?.empreinte));
+}
+
 // ---- Infos sans IA ----
 const MESURE_DE = [
   [/vente/i, "ventes_30j_boutique", "Chiffres de la boutique"],
@@ -132,16 +139,18 @@ async function infosFixes(root, c, s) {
     if (!existsSync(d)) continue;
     const fichiers = (await readdir(d)).filter((f) => /^releve-.*\.json$/.test(f)).sort();
     const pubs = new Map();
+    const { pubsEcartees, lireBoutiquesRetirees } = await import("./pubs-produit.mjs");
+    const cachees = await lireBoutiquesRetirees(root, id);
     for (const f of fichiers) {
       const r = JSON.parse(await readFile(join(d, f), "utf8").catch(() => "{}"));
+      if (r.mode !== "mot-cle" && cachees.has(r.domaine)) continue; // boutique retirée de la fiche par toi
       for (const p of r.pubs ?? []) pubs.set(p.cle, p);
       const quoi = r.mode === "boutique" ? `boutique ${r.domaine}` : `mot-clé « ${r.motCle} »`;
       const t = `Relevé WinningHunter (${quoi}) : ${r.trouvees ?? 0} pubs lues sur ${r.totalMarque ?? "?"} trouvées${r.visites ? ` ; ${r.visites} visites par mois estimées` : ""}`;
       info("Marché et alternatives", "Chiffres de la boutique", t, { doc: `releve:${id}/${f}`, titre: `Relevé de pubs WinningHunter · ${dateCourte(r.le)}`, le: r.le, extrait: t }, { origine: "WinningHunter", ...(r.visites ? { mesure: { cle: "visites_mois", valeur: String(r.visites), entite: r.domaine || "boutique étudiée", statut: "estimé", le: r.le } } : {}) });
     }
     const angles = existsSync(join(d, "angles.json")) ? JSON.parse(await readFile(join(d, "angles.json"), "utf8").catch(() => "{}")) : {};
-    const { pubsRetirees } = await import("./pubs-produit.mjs");
-    for (const cle of await pubsRetirees(root, id)) delete angles[cle];
+    for (const cle of await pubsEcartees(root, id)) delete angles[cle];
     const parType = {};
     for (const [cle, a] of Object.entries(angles)) (parType[a.type] = parType[a.type] ?? []).push({ cle, ...a, jours: Number(pubs.get(cle)?.jours) || 0 });
     for (const [type, lst] of Object.entries(parType).sort((x, y) => y[1].length - x[1].length)) {

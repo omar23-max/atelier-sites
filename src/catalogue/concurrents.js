@@ -39,7 +39,9 @@ export function regrouperConcurrents(liste, soi = "") {
     const g = out.find((o) => memeMarque(o.nom || o.site, c.nom || c.site) || o.avis.some((v) => v.sur && ((sur && v.site === site) || (racine(v.site).length >= 4 && mots(c.nom).includes(racine(v.site))))));
     const avis = { ...c, site, sur };
     if (g) {
-      if (!g.avis.some((v) => v.source === avis.source && (v.note || "") === (avis.note || ""))) g.avis.push(avis);
+      const meme = g.avis.find((v) => v.source === avis.source && (v.note || "") === (avis.note || ""));
+      if (!meme) g.avis.push(avis);
+      else if ((avis.pubs ?? 0) > (meme.pubs ?? 0)) meme.pubs = avis.pubs; // même marque dans deux relevés
     } else out.push({ nom: c.nom || c.site, avis: [avis] });
   }
   return out.map((g) => {

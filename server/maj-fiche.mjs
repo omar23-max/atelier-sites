@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 
 const ID = /^[pms]-[a-z0-9-]{1,90}$/;
 const TYPES = ["variante", "offre", "concurrent", "substitut"];
+const jourHeure = (t) => String(t ?? "").slice(0, 19).replace(/:/g, "-"); // date en tête du nom d'un compte rendu, ou date ISO
 const s1 = (n, mot) => `${n} ${mot.split(" ").map((m) => (n > 1 ? `${m}s` : m)).join(" ")}`;
 
 async function comptesRendus(root, ids) {
@@ -56,7 +57,7 @@ export async function majRoute(req, res, { root, json }) {
   const coll = c?.collages ?? [];
   const apres = (d) => r?.le && String(d ?? "") > String(r.le);
   // Résumé d'avant ce bouton : pas d'empreinte, on compare les dates.
-  const change = r && (r.perime || (r.empreinte ? r.empreinte !== (await empreinteResume(root, x, c)) : [...(c?.analyses ?? []), ...coll].some((y) => apres(y.le))));
+  const change = r && (r.perime || (r.empreinte ? r.empreinte !== (await empreinteResume(root, x, c)) : [...(c?.analyses ?? []), ...coll].some((y) => apres(y.le)) || textes.some((f) => jourHeure(f) > jourHeure(r.le))));
   if (!r || change) {
     const taille = 12000 + Math.min(5000, (x.recherche ?? "").length) + Math.min(9000, coll.reduce((n, y) => n + Math.min(2500, (y.texte ?? "").length), 0)) + Math.min(20000, textes.length * 5000);
     etapes.push({ cle: "resume", titre: "Résumé du produit", pourquoi: r ? "la fiche a changé depuis ; tu le reliras et le valideras" : "pas encore rédigé ; tu le reliras et le valideras", cout: cout(taille, 1200), coche: true });
@@ -69,6 +70,12 @@ export async function majRoute(req, res, { root, json }) {
   // Jamais utilisées sur cette fiche : proposées, mais pas cochées (c'est l'étape la plus chère).
   const deja = docs.some((d) => d.etat !== "nouveau");
   const synthese = Boolean(inf?.synthese?.length) && !inf?.proposition?.changements?.length;
-  if (nouveaux) etapes.push({ cle: "infos", titre: "Informations classées", pourquoi: `${s1(nouveaux, "document")} à lire${synthese ? ", puis la synthèse à relire" : ""}${deja ? "" : " ; jamais fait sur cette fiche"}`, cout: inf.estimation == null ? null : Math.round((inf.estimation + (synthese ? inf.estimationSynthese ?? 0 : 0)) * 100) / 100, coche: deja, synthese });
+  if (nouveaux) etapes.push({ cle: "infos", titre: "Informations classées", pourquoi: `${s1(nouveaux, "document")} à lire${synthese ? ", puis la synthèse à relire" : ""}${deja ? "" : " ; jamais fait sur cette fiche"}`, cout: inf.estimation == null ? null : Math.round((inf.estimation + (synthese ? inf.estimationSynthese ?? 0 : 0)) * 100) / 100, coche: deja, synthese, lire: true });
+  else if (!inf?.proposition?.changements?.length && docs.length) {
+    // Tout est lu, mais la synthèse manque, ou s'appuie sur un document retiré depuis.
+    const perdues = (inf.synthese ?? []).filter((l) => l.refsManquantes > 0).length;
+    if (perdues || !inf.synthese?.length)
+      etapes.push({ cle: "infos", titre: "Synthèse des informations", pourquoi: perdues ? `${s1(perdues, "ligne")} ${perdues > 1 ? "s'appuient" : "s'appuie"} sur un document retiré ou changé ; tu la reliras` : "pas encore rédigée ; tu la reliras", cout: inf.estimationSynthese ?? null, coche: Boolean(perdues), synthese: true, lire: false });
+  }
   return json(res, 200, { etapes });
 }

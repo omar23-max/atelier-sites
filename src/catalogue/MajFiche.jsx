@@ -48,6 +48,7 @@ export function MajFiche({ cid = null, sid = null, version, projet = null, ouver
   const liste = etapes ?? [];
   const prises = liste.filter(coche);
   const attente = liste.filter((e) => e.coche).length;
+  const sansPrix = prises.filter((e) => e.cout == null).length;
   const total = prises.reduce((n, e) => n + (e.cout ?? 0), 0);
 
   async function attendreInfos() {
@@ -74,8 +75,10 @@ export function MajFiche({ cid = null, sid = null, version, projet = null, ouver
     resume: () => poster("/api/candidats", { action: "resumer", ...(sid ? { sid } : { cid }) }),
     infos: async (e) => {
       const ids = { cid, sid, ...(cid ? { id: cid } : {}) };
-      await poster("/api/candidats/infos", ids);
-      await attendreInfos();
+      if (e.lire !== false) {
+        await poster("/api/candidats/infos", ids);
+        await attendreInfos();
+      }
       if (e.synthese) {
         await poster("/api/candidats/infos", { ...ids, action: "synthese" });
         await attendreInfos();
@@ -148,11 +151,11 @@ export function MajFiche({ cid = null, sid = null, version, projet = null, ouver
                     <b>{e.titre}</b>
                     <small>{e.pourquoi}</small>
                   </span>
-                  <span className="fp-maj__prix">{e.cout == null ? "" : dollars(e.cout)}</span>
+                  <span className="fp-maj__prix">{e.cout == null ? "coût inconnu" : dollars(e.cout)}</span>
                 </label>
               ))}
               <button type="button" className="fp-btn is-p" disabled={!prises.length} onClick={lancer}>
-                {prises.length ? `Tout mettre à jour (${dollars(total)})` : "Coche au moins une ligne"}
+                {prises.length ? `Tout mettre à jour (${sansPrix === prises.length ? "coût inconnu" : `${dollars(total)}${sansPrix ? " + coût inconnu" : ""}`})` : "Coche au moins une ligne"}
               </button>
             </>
           ) : (

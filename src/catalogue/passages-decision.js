@@ -56,7 +56,7 @@ export const docDeAvis = (a, docs = []) => docs.find((d) => d.agent === a.agent 
 // L'agent dit « oui, mais » : écrit dans son résumé, son verdict, ou une liste de conditions.
 export function sousConditions(avis, docs = []) {
   const d = docDeAvis(avis, docs);
-  return /conditions/i.test(avis.resume ?? "") || /GO\W{1,6}(WITH|SOUS|AVEC) CONDITIONS/i.test(d?.texte ?? "") || (d ? passagesDecision(d.texte).conditions.length > 0 : false);
+  return /condition|seulement (avec|si)(?!\p{L})/iu.test(avis.resume ?? "") || /GO\W{1,6}(WITH|SOUS|AVEC) CONDITIONS/i.test(d?.texte ?? "") || (d ? passagesDecision(d.texte).conditions.length > 0 : false);
 }
 
 // Dernier avis de chaque agent, et ceux qui attendent encore une réponse.

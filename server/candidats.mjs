@@ -617,8 +617,8 @@ async function lireFiche(root, x) {
       try {
         const fa = join(dir, "pubs", "angles.json");
         // Pubs retirées par l'utilisateur : leurs angles ne partent pas non plus (2026-12-12).
-        const { pubsRetirees } = await import("./pubs-produit.mjs");
-        const retirees = await pubsRetirees(root, dossierId);
+        const { pubsEcartees } = await import("./pubs-produit.mjs");
+        const retirees = await pubsEcartees(root, dossierId);
         for (const c of retirees) toutesRetirees.add(String(c));
         if (existsSync(fa)) for (const [cle, a] of Object.entries(JSON.parse(await readFile(fa, "utf8")))) if (a?.angle && !retirees.has(String(cle))) anglesPubs.push({ cle, type: court(a.type, 60), angle: court(a.angle, 300), accroche: court(a.accroche, 200), modele: court(a.modele, 40), le: a.le || null });
       } catch {
@@ -630,7 +630,11 @@ async function lireFiche(root, x) {
       if (existsSync(ff)) {
         const fj = JSON.parse(await readFile(ff, "utf8"));
         for (const l of fj.synthese ?? []) if (l?.texte) infosFiche.push({ rubrique: court(l.rubrique || "Synthèse", 60), sous: court(l.sous || "Synthèse de la fiche", 60), texte: court(l.texte, 600), nature: court(l.nature || "synthèse", 20), origine: "synthèse" });
-        for (const i of fj.infos ?? []) if (i?.texte && !i.ecartee) infosFiche.push(infoTransferee(i, x));
+        // Comptes rendus retirés : leurs informations ne partent pas non plus (2026-12-12). Produit de la
+        // grille introuvable : on ne peut pas le savoir, tout est gardé.
+        const { infosGardees } = await import("./infos-fiche.mjs");
+        const gardees = x.source?.candidat && !cGrille ? fj.infos ?? [] : await infosGardees(root, cGrille, x, fj);
+        for (const i of gardees) if (i?.texte && !i.ecartee) infosFiche.push(infoTransferee(i, x));
       }
     } catch {
       echecs.push("Infos classées de la fiche illisibles : non reprises.");
@@ -1044,6 +1048,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     if (p.prometteur) item.prometteur = true;
     if (p.teemdrop) item.teemdrop = court(p.teemdrop, 400);
     if (p.teemdropInfo) item.teemdropInfo = court(p.teemdropInfo, 300);
+    const retiresGrille = item.source.candidat ? (await listerCandidats(root)).find((y) => y.id === item.source.candidat)?.concurrentsRetires : null;
+    if (retiresGrille?.length) item.concurrentsRetires = retiresGrille;
     const r = await muter(root, (e) => {
       const deja = e.sauvegardes.find((x) => (item.source.candidat && x.source?.candidat === item.source.candidat) || (norm(x.nom) === norm(item.nom) && (x.boutique || "") === (item.boutique || "")));
       if (deja) return { deja: true, id: deja.id };
@@ -1097,11 +1103,15 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const ID = /^[pms]-[a-z0-9-]{1,90}$/;
     if (!lignes.length || lignes.some((l) => (l.fichier && (!ID.test(l.candidat ?? "") || !(FICHIER_RAPPORT.test(l.fichier) || FICHIER_JOINT.test(l.fichier)))) || (l.avis && !ID.test(id)))) return json(res, 400, { error: "Analyse inconnue." });
     const { rename } = await import("node:fs/promises");
-    for (const l of lignes.filter((x) => x.fichier)) {
+    const bouge = lignes.filter((x) => x.fichier).map((l) => {
       const dir = dossierRapports(root, l.candidat);
       const [de, vers] = retirer ? [join(dir, l.fichier), join(dir, "_retires", l.fichier)] : [join(dir, "_retires", l.fichier), join(dir, l.fichier)];
+      return { dir, de, vers };
+    });
+    // Tout est vérifié avant le premier déplacement : jamais un retrait à moitié fait.
+    if (bouge.some((y) => existsSync(y.de) && existsSync(y.vers))) return json(res, 409, { error: "Un compte rendu du même nom est déjà là : rien n'a été changé." });
+    for (const { dir, de, vers } of bouge) {
       if (!existsSync(de)) continue;
-      if (existsSync(vers)) return json(res, 409, { error: "Un compte rendu du même nom est déjà là : rien n'a été écrasé." });
       await mkdir(join(dir, "_retires"), { recursive: true });
       await rename(de, vers);
     }
@@ -1247,10 +1257,14 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       valide: false,
     };
     if (!resume.produit && !resume.caracteristiques.length) return json(res, 502, { error: "Résumé vide : les sources ne disent pas assez sur le produit." });
-    await muter(root, (e) => {
+    // Effacé, ou déjà refait ailleurs, pendant la rédaction : ce texte-ci ne le remplace pas.
+    const range = await muter(root, (e) => {
       const y = cibleResume(e);
-      if (y) y.resume = resume;
+      if (!y || (y.resume?.le ?? "") !== (x.resume?.le ?? "")) return false;
+      y.resume = resume;
+      return true;
     });
+    if (!range) return json(res, 409, { error: "Le résumé a été effacé ou refait pendant la rédaction : rien n'a été remplacé." });
     return json(res, 200, { ok: true, resume });
   }
   if (b.action === "modifierSauve") {
@@ -1642,6 +1656,7 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
         notes: court(c.notes, 3000),
         recherche: texteLancement(c).slice(0, 40000),
         sources: [],
+        ...(c.concurrentsRetires?.length ? { concurrentsRetires: c.concurrentsRetires } : {}), // retirés depuis la grille
         source: { type: "grille", agent: c.moi ? "Mes produits" : court(c.sources?.[0]?.titre, 90), candidat: c.id },
         le: new Date().toISOString(),
       };
