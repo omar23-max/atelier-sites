@@ -6481,7 +6481,6 @@ html .psf-carte > h3 small, html .psf-avis > h3 small, html .psf-carte > h3 butt
 .psf-resume__err { color: #b91c1c; font-size: 14px; }
 .psf-resume__faits { margin-bottom: 10px; }
 .psf-resume__note { color: #4b5563; font-size: 14px; margin: 1px 0 4px; }
-.psf-resume__conc ul { columns: 1; }
 
 /* Compte rendu en face de chaque agent (2026-12-11) */
 .psf-avis__ligne { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -6496,3 +6495,5 @@ html .psf-carte > h3 small, html .psf-avis > h3 small, html .psf-carte > h3 butt
 /* Produits sauvegardés : actions alignées en bas de la carte (2026-12-12) */
 .ps__carte > .ps__corps { display: flex; flex-direction: column; }
 .ps__pied { margin-top: auto; padding-top: 6px; display: grid; gap: 5px; justify-items: start; }
+/* Concurrents du résumé en deux colonnes (2026-12-12) ; une seule sur petit écran. */
+.psf-resume__conc ul { columns: 2 340px; column-gap: 40px; }
