@@ -1,4 +1,5 @@
 import { WhImport } from "./winninghunter-ui.jsx";
+import { SOUS as SOUS_MEDIA, SOUS_REFERENCE, deLaMarque, groupeMedia, marquesDe, provenanceCourte } from "./medias-groupes.js";
 import { MirrorPanel, MirrorImagePanel, Markdown } from "./mirror-pub-ui.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -2075,41 +2076,18 @@ function NewVideo({ refs, setRefs, makeVideo, setFlash, onClose, bar = null, mod
 // (Projet, Créées, Références), filtres destination / style / choix, fiche de
 // chaque média (origine, où il est utilisé) modifiable. Données :
 // GET/PATCH /api/mediatheque/<page> (server/mediatheque.mjs).
-const MT_SOUS = { "site-produit": "Site du produit", template: "Template", produit: "Photo produit", marque: "Marque", "a-classer": "À classer", ajoutee: "Ajoutée", origine: "Site d'origine", wh: "WinningHunter", site: "Autre site ou marque", concurrent: "Pub concurrente", ia: "IA directe", agent: "Agent", studio: "Studio", mirror: "Mirror", montage: "Montage" };
+const MT_SOUS = SOUS_MEDIA;
 const MT_DEST = { produit: "Page produit", landing: "Landing", homepage: "Homepage", advertorial: "Advertorial", pub: "Pub", marque: "Marque" };
 const MT_STYLE = { mockup: "Mise en scène", ugc: "UGC", "avant-apres": "Avant / après", lifestyle: "Lifestyle", "fond-blanc": "Fond blanc", infographie: "Infographie", autre: "Autre" };
 const MT_CHOIX = { brouillon: "Brouillon", selectionnee: "Sélectionnée", ecartee: "Écartée" };
-const MT_TABS = [["projet", "Projet", "Photos du produit, marque"], ["creee", "Créées", "Par l'IA ou les agents"], ["reference", "Références", "WinningHunter, concurrents, images du template"]];
+const MT_TABS = [["projet", "Projet", "Photos du produit, marque"], ["creee", "Créées", "Par l'IA ou les agents"], ["reference", "Références", "Pubs Meta et TikTok, sites, images du template"]];
 
 // Détails (2026-12-08) : groupes par provenance, format, où le média sert, description IA.
 const MT_DATE = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const MT_FORME = (w, h) => (!w || !h ? "" : Math.abs(w / h - 1) < 0.06 ? "carré" : Math.abs(w / h - 9 / 16) < 0.05 ? "vertical 9:16" : Math.abs(w / h - 4 / 5) < 0.04 ? "vertical 4:5" : Math.abs(w / h - 16 / 9) < 0.05 ? "horizontal 16:9" : w > h ? "horizontal" : "vertical");
 const MT_NOM = (u) => decodeURIComponent((u ?? "").split("/").pop() ?? "");
-// Groupe d'un média dans son onglet : [clé de tri, titre, aide].
-function mtGroupe(x) {
-  const o = x.origine ?? {};
-  if (x.provenance === "reference") {
-    if (x.sous === "wh") return ["1-" + (o.marque || "~"), `WinningHunter · ${o.marque || "marque non notée"}`, o.marque ? "Pubs de cette marque, téléchargées depuis WinningHunter" : "Pubs téléchargées avant que la marque soit notée"];
-    if (x.sous === "concurrent") return ["2", "Pubs concurrentes analysées (Mirror)", ""];
-    if (x.sous === "template") return ["9", "Images du template", "Images venues avec le template de la page (page importée ou section du catalogue) : en général peu utiles"];
-    if (x.sous === "site" && o.marque) return ["3-" + o.marque, `Site · ${o.marque}`, "Photos du site de cette marque : à regarder comme modèles, pas comme photos de ton produit"];
-    return ["4", "Autres sites et marques", ""];
-  }
-  if (x.provenance === "projet") {
-    const ordre = { "site-produit": "1", produit: "2", marque: "3", ajoutee: "4", "a-classer": "5" };
-    return [ordre[x.sous] ?? "6", MT_SOUS[x.sous] ?? x.sous, x.sous === "site-produit" ? o.source || "" : ""];
-  }
-  return [x.sous ?? "", MT_SOUS[x.sous] ?? x.sous ?? "Autres", ""];
-}
-// Ce que dit la vignette sur sa provenance, en quelques mots.
-function mtProvenanceCourte(x) {
-  const o = x.origine ?? {};
-  if (x.sous === "wh") return [o.marque, o.jours != null ? `${o.jours} j` : "", o.actif === false ? "arrêtée" : ""].filter(Boolean).join(" · ") || "WinningHunter";
-  if (x.sous === "template") return o.section || o.page || "Template";
-  if (x.sous === "site" && o.marque) return o.marque;
-  if (x.sous === "site-produit") return (o.source ?? "").replace(/^Site du produit · /, "") || "Site du produit";
-  return o.agent || o.modele || MT_SOUS[x.sous] || x.sous || "";
-}
+// Groupes et étiquettes : medias-groupes.js, la même règle que l'étape « Médias » du projet.
+const mtProvenanceCourte = provenanceCourte;
 
 function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   const getPuck = useGetPuck();
@@ -2117,7 +2095,7 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   const [tab, setTab] = useState("projet");
   const [items, setItems] = useState(null);
   const [origine, setOrigine] = useState([]);
-  const [f, setF] = useState({ dest: "", style: "", choix: "" });
+  const [f, setF] = useState({ dest: "", style: "", choix: "", marque: "" });
   const [ticked, setTicked] = useState([]);
   const [fiche, setFiche] = useState(null);
   const [err, setErr] = useState("");
@@ -2176,7 +2154,8 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
   }, [items, origine, masques, sections, iaHors]);
   const ofType = all.filter((x) => x.type === type);
   const count = (t) => ofType.filter((x) => x.provenance === t && x.choix !== "ecartee").length;
-  const list = ofType.filter((x) => x.provenance === tab && (f.choix ? x.choix === f.choix : x.choix !== "ecartee") && (!f.dest || (x.destination ?? []).includes(f.dest)) && (!f.style || x.style === f.style));
+  const list = ofType.filter((x) => x.provenance === tab && (f.choix ? x.choix === f.choix : x.choix !== "ecartee") && (!f.dest || (x.destination ?? []).includes(f.dest)) && (!f.style || x.style === f.style) && (tab !== "reference" || deLaMarque(x, f.marque)));
+  const marques = tab === "reference" ? marquesDe(ofType.filter((x) => x.provenance === "reference" && x.choix !== "ecartee")) : [];
   const byUrl = new Map(all.map((x) => [x.url, x]));
   const toggle = (u) => setTicked((t) => (t.includes(u) ? t.filter((x) => x !== u) : [...t, u]));
   async function patch(urls, set) {
@@ -2274,10 +2253,10 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
         <div className="atl-cv__head">
           <h3>Médias du projet</h3>
           <div className="atl-cv__seg atl-mt__type">
-            <button type="button" className={type === "image" ? "is-on" : ""} onClick={() => (setType("image"), setTicked([]))}>
+            <button type="button" className={type === "image" ? "is-on" : ""} onClick={() => (setType("image"), setTicked([]), setF((x) => ({ ...x, marque: "" })))}>
               Images
             </button>
-            <button type="button" className={type === "video" ? "is-on" : ""} onClick={() => (setType("video"), setTicked([]))}>
+            <button type="button" className={type === "video" ? "is-on" : ""} onClick={() => (setType("video"), setTicked([]), setF((x) => ({ ...x, marque: "" })))}>
               Vidéos
             </button>
           </div>
@@ -2304,6 +2283,16 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
               </option>
             ))}
           </select>
+          {marques.length > 0 && (
+            <select aria-label="Marque" value={f.marque} onChange={(e) => setF({ ...f, marque: e.target.value })}>
+              <option value="">Toutes les marques</option>
+              {marques.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          )}
           {err && <span className="atl-mt__err">⚠ {err}</span>}
           <span className="atl-mt__spacer" />
           {type === "image" && (aDecrire.length > 0 || decrit) && (
@@ -2320,15 +2309,15 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
         <div className="atl-mt__body">
           <div className="atl-mt__grid">
             {items === null && !err && <p className="atl-cv__muted">Chargement…</p>}
-            {items !== null && !list.length && <p className="atl-cv__muted">Rien ici pour l'instant{f.dest || f.style || f.choix ? " avec ces filtres" : ""}.</p>}
+            {items !== null && !list.length && <p className="atl-cv__muted">Rien ici pour l'instant{f.dest || f.style || f.choix || f.marque ? " avec ces filtres" : ""}.</p>}
             {Object.values(
               list.reduce((g, x) => {
-                const [k, titre, aide] = mtGroupe(x);
-                (g[k] ??= { k, titre, aide, l: [] }).l.push(x);
+                const { k, titre, aide, marque, parMarque } = groupeMedia(x);
+                (g[k] ??= { k, titre: parMarque ? `${titre} · ${marque || "marque non indiquée"}` : titre, aide, l: [] }).l.push(x);
                 return g;
               }, {}),
             )
-              .sort((a, b) => (a.k.startsWith("1-") && b.k.startsWith("1-") ? b.l.length - a.l.length || a.k.localeCompare(b.k) : a.k.localeCompare(b.k)))
+              .sort((a, b) => (tab === "reference" && a.k[0] === b.k[0] ? a.k.endsWith("-~") - b.k.endsWith("-~") || b.l.length - a.l.length || a.k.localeCompare(b.k) : a.k.localeCompare(b.k)))
               .map((g) => {
                 const replie = g.k === "9" && !voirTemplate;
                 const vignette = (x) => {
@@ -2420,7 +2409,7 @@ function MediaLibrary({ root, onAddImages, onAddVideos, onClose }) {
                   </div>
                   {fi.provenance !== "creee" && (
                     <select value={fi.sous} onChange={(e) => patch([fi.url], { sous: e.target.value })}>
-                      {(fi.provenance === "projet" ? ["produit", "marque", "a-classer"] : ["site", "wh", "concurrent", "origine"]).map((k) => (
+                      {(fi.provenance === "projet" ? ["produit", "marque", "a-classer"] : SOUS_REFERENCE).map((k) => (
                         <option key={k} value={k}>
                           {MT_SOUS[k]}
                         </option>

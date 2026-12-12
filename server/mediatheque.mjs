@@ -2,7 +2,7 @@
 // Chaque image ou vidéo du projet reçoit une fiche, sans déplacer les fichiers :
 //   type        image | video
 //   provenance  projet | reference | creee        (onglets Projet / Références / Créées)
-//   sous        produit, marque, ajoutee, origine, wh, site, ia, agent, studio, mirror
+//   sous        produit, marque, ajoutee, origine, wh (pub Meta), tiktok (pub TikTok), site, ia, agent, studio, mirror
 //   destination [produit, landing, homepage, advertorial, pub, marque]
 //   style       mockup, ugc, avant-apres, lifestyle, fond-blanc, infographie, autre
 //   choix       brouillon | selectionnee | ecartee
@@ -198,10 +198,18 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
     if (typeof s.sous === "string") set.sous = s.sous.slice(0, 30);
     if (Array.isArray(s.destination)) set.destination = s.destination.filter((d) => DESTS.includes(d));
     if (STYLES.includes(s.style) || s.style === "") set.style = s.style;
+    // Marque d'une référence, écrite par l'utilisateur (2026-12-12) ; vide = on oublie ce qu'il avait écrit.
+    const marque = typeof s.marque === "string" ? s.marque.trim().slice(0, 90) : null;
     await mkdir(L.base, { recursive: true });
     await sousVerrou(L.fiches, async () => {
       const all = await lire(L.fiches, {});
-      for (const u of urls) all[u] = { ...(all[u] ?? {}), ...set, modifie: new Date().toISOString() };
+      for (const u of urls) {
+        all[u] = { ...(all[u] ?? {}), ...set, modifie: new Date().toISOString() };
+        if (marque !== null) {
+          const { marque: _, ...reste } = all[u].origine ?? {};
+          all[u].origine = marque ? { ...reste, marque } : reste;
+        }
+      }
       const tmp = `${L.fiches}.${Date.now().toString(36)}.tmp`;
       await writeFile(tmp, JSON.stringify(all, null, 1));
       await rename(tmp, L.fiches);
@@ -231,7 +239,8 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
       let provenance = prov;
       let sous = "ia";
       if (!provenance) {
-        if (/^wh-/.test(f)) (provenance = "reference"), (sous = "wh");
+        // « wh-tt<numéro> » = pub TikTok (pubs-tiktok.mjs), les autres « wh- » = pubs Meta (2026-12-12).
+        if (/^wh-/.test(f)) (provenance = "reference"), (sous = /^wh-tt\d/.test(f) ? "tiktok" : "wh");
         // Fichiers repris de la boutique du produit (« site-… », 2026-12-08) : photos du produit.
         else if (/^site-/.test(f)) (provenance = "projet"), (sous = "site-produit");
         else if (/^(studio|ia|omni)-/.test(f)) (provenance = "creee"), (sous = /^studio-/.test(f) ? "studio" : "ia");
@@ -320,7 +329,7 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
     for (const { url, origine: o } of c?.liens ?? []) {
       if (!items.has(url)) continue;
       const it = items.get(url);
-      const sous = o.source === "WinningHunter" ? "wh" : it.sous;
+      const sous = o.source === "WinningHunter" && it.sous !== "tiktok" ? "wh" : it.sous;
       items.set(url, { ...it, sous, provenance: o.source === "WinningHunter" ? "reference" : it.provenance, origine: { source: o.source, consigne: o.consigne, modele: o.modele, references: o.references, ...it.origine } });
     }
   }
@@ -334,10 +343,10 @@ export async function mediathequeRoute(req, res, parts, { root, readBody, json }
   for (const [url, it] of items) {
     if (it.sous === "site-produit") {
       items.set(url, { ...it, origine: { source: pjDossier.boutique ? `Site du produit · ${pjDossier.boutique}` : "Site du produit", lien: pjDossier.lien || null, ...it.origine } });
-    } else if (it.sous === "wh") {
+    } else if (it.provenance === "reference" && /\/wh-[^/]+$/.test(url)) {
       const cle = (url.split("/").pop() ?? "").replace(/^wh-/, "").replace(/\.[a-z0-9]+$/i, "");
       const p = whIndex.get(cle);
-      if (p) items.set(url, { ...it, origine: { ...it.origine, source: "WinningHunter", marque: p.marque, debut: p.debut, jours: p.jours, pays: p.pays, lien: p.lien, texte: p.texte, actif: p.active, ...Object.fromEntries(Object.entries(it.origine ?? {}).filter(([k, v]) => v && k !== "source")) } });
+      if (p) items.set(url, { ...it, origine: { ...it.origine, source: it.sous === "concurrent" ? it.origine?.source : "WinningHunter", marque: p.marque, debut: p.debut, jours: p.jours, pays: p.pays, lien: p.lien, texte: p.texte, actif: p.active, ...Object.fromEntries(Object.entries(it.origine ?? {}).filter(([k, v]) => v && k !== "source")) } });
     }
   }
 
