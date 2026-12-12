@@ -331,6 +331,47 @@ const TYPES_PRODUIT = [
 ];
 function AvisEtVariantes({ c, onChange }) {
   const [err, setErr] = useState(null);
+  const [rapports, setRapports] = useState([]);
+  const [lu, setLu] = useState({}); // fichier → texte
+  useEffect(() => {
+    fetch(`/api/candidats/rapports/${c.id}`)
+      .then((r) => r.json())
+      .then((d) => setRapports(d.rapports ?? []))
+      .catch(() => setRapports([]));
+  }, [c.id, c.nbRapports, (c.analyses ?? []).length]);
+  // Rapport d'un avis : même agent, date la plus proche (chaque rapport sert une seule fois).
+  const pris = new Set();
+  const rapportDe = (a) => {
+    const t = Date.parse(a.le || "") || 0;
+    const r = rapports.filter((x) => !pris.has(x.fichier) && x.agent === a.agent).sort((x, y) => Math.abs(Date.parse(x.le) - t) - Math.abs(Date.parse(y.le) - t))[0];
+    if (r) pris.add(r.fichier);
+    return r;
+  };
+  async function lireRapport(r) {
+    if (lu[r.fichier] != null) return setLu((o) => ({ ...o, [r.fichier]: undefined }));
+    const t = await fetch(`/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}`).then((x) => x.text());
+    setLu((o) => ({ ...o, [r.fichier]: t }));
+  }
+  const liensRapport = (r) =>
+    r && (
+      <span className="psf-avis__rapport">
+        <button type="button" className="cat-linkbtn" onClick={() => lireRapport(r)}>
+          {lu[r.fichier] != null ? "Replier" : "📄 Lire le compte rendu"}
+        </button>{" "}
+        <a className="cat-linkbtn" href={`/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}?telecharger`}>
+          Télécharger
+        </a>
+      </span>
+    );
+  const texteRapport = (r) =>
+    r && lu[r.fichier] != null && (
+      <>
+        <div className="ps-fiche__rech psf-avis__texte">
+          <Markdown text={lu[r.fichier]} />
+        </div>
+        <RangerReponse texte={lu[r.fichier]} agent={r.agent} candidat={c} onFait={onChange} />
+      </>
+    );
   const [tri, setTri] = useState(false);
   const analyses = [...(c.analyses ?? [])].reverse();
   const variantes = c.variantes ?? [];
@@ -377,15 +418,38 @@ function AvisEtVariantes({ c, onChange }) {
         <>
           <h3>Avis des agents {nbAgents > 0 && <small>({nbAgents} agent{nbAgents > 1 ? "s" : ""})</small>}</h3>
           <ul className="psf-avis__liste">
-            {analyses.map((a, i) => (
-              <li key={i}>
-                <b>{a.agent}</b> <span className="psf-avis__date">{date(a.le)}</span>{" "}
-                {a.verdict ? <span className={`psf-avis__verdict ${VERDICTS[a.verdict] ?? ""}`}>{a.verdict}</span> : <span className="psf-avis__date">pas d'avis tranché</span>}
-                {a.score != null ? <b> {a.score}/10</b> : null}
-                {a.marche ? <span className="psf-avis__date"> · marché {a.marche}</span> : null}
-                {a.resume ? <p>{a.resume}</p> : null}
-              </li>
-            ))}
+            {analyses.map((a, i) => {
+              const r = rapportDe(a);
+              return (
+                <li key={i}>
+                  <div className="psf-avis__ligne">
+                    <span>
+                      <b>{a.agent}</b> <span className="psf-avis__date">{date(a.le)}</span>{" "}
+                      {a.verdict ? <span className={`psf-avis__verdict ${VERDICTS[a.verdict] ?? ""}`}>{a.verdict}</span> : <span className="psf-avis__date">pas d'avis tranché</span>}
+                      {a.score != null ? <b> {a.score}/10</b> : null}
+                      {a.marche ? <span className="psf-avis__date"> · marché {a.marche}</span> : null}
+                    </span>
+                    {liensRapport(r)}
+                  </div>
+                  {a.resume ? <p>{a.resume}</p> : null}
+                  {texteRapport(r)}
+                </li>
+              );
+            })}
+            {/* Comptes rendus sans avis enregistré : gardés ici pour ne rien perdre. */}
+            {rapports
+              .filter((r) => !pris.has(r.fichier))
+              .map((r) => (
+                <li key={r.fichier}>
+                  <div className="psf-avis__ligne">
+                    <span>
+                      <b>{r.agent}</b> <span className="psf-avis__date">{date(r.le)} · compte rendu</span>
+                    </span>
+                    {liensRapport(r)}
+                  </div>
+                  {texteRapport(r)}
+                </li>
+              ))}
             {trouve && (
               <li>
                 <b>{c.sources?.[0]?.titre ?? "Agent de recherche"}</b> <span className="psf-avis__date">piste trouvée · {date(c.sources?.[0]?.le)}</span> <span className={`psf-avis__verdict ${VERDICTS[c.verdictTrouve] ?? ""}`}>{c.verdictTrouve}</span>
@@ -1158,16 +1222,15 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           )}
 
 
-          <div className="psf-carte psf-fichiers">
-            {grille ? (
+          {/* Comptes rendus des agents : dans « Avis des agents », en face de chaque agent (2026-12-11).
+              Ici, seulement les autres fichiers (maquette HTML, etc.), s'il y en a. */}
+          {grille ? (
+            <div className="psf-carte psf-fichiers">
               <FichiersJoints key={`${grille.c.id}-${versionFichiers}-${grille.c.nbRapports ?? 0}`} id={grille.c.id} candidat={cand} onRange={onChange} lance={grille.c.lance || null} />
-            ) : (
-              <>
-                {/^[pm]-/.test(x.source?.candidat ?? "") && <FichiersJoints key={`${x.source.candidat}-${versionFichiers}`} id={x.source.candidat} candidat={cand} onRange={onChange} />}
-                <FichiersJoints id={x.id} />
-              </>
-            )}
-          </div>
+            </div>
+          ) : (
+            <FichiersJoints key={`${x.source?.candidat ?? x.id}-${versionFichiers}`} id={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : x.id} sansRapports />
+          )}
 
           {cand && (
             <section className="psf-carte">
@@ -1195,7 +1258,7 @@ const nomRapport = (r) =>
     .replace(/^claude-/, "Claude · ")
     .replace(/-/g, " ")
     .replace(/^\w/, (c) => c.toUpperCase());
-function FichiersJoints({ id, candidat = null, onRange = null, lance = undefined }) {
+function FichiersJoints({ id, candidat = null, onRange = null, lance = undefined, sansRapports = false }) {
   const [liste, setListe] = useState(null);
   const [ouvert, setOuvert] = useState({}); // fichier → texte
   useEffect(() => {
@@ -1204,7 +1267,34 @@ function FichiersJoints({ id, candidat = null, onRange = null, lance = undefined
       .then(setListe)
       .catch(() => setListe({ rapports: [], autres: [] }));
   }, [id]);
-  if (!liste || (!liste.rapports?.length && !liste.autres?.length)) return null;
+  if (!liste || ((sansRapports || !liste.rapports?.length) && !liste.autres?.length)) return null;
+  if (sansRapports)
+    return (
+      <div className="psf-carte psf-fichiers">
+        <section>
+          <h4>Fichiers joints ({liste.autres.length})</h4>
+          <ul className="ps-fiche__fichiers">
+            {liste.autres.map((a) => (
+              <li key={a.fichier}>
+                <div className="ps-fiche__fichier">
+                  <span>
+                    {/\.html?$/i.test(a.fichier) ? "🖥" : "📎"} <b>{a.fichier}</b> <small className="cat-muted">{Math.max(1, Math.round(a.taille / 1024))} Ko</small>
+                  </span>
+                  <span>
+                    <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}`} target="_blank" rel="noreferrer">
+                      Ouvrir
+                    </a>{" "}
+                    <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}?telecharger`}>
+                      Télécharger
+                    </a>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    );
   async function lire(f) {
     if (ouvert[f] != null) return setOuvert((o) => ({ ...o, [f]: undefined }));
     const r0 = (liste?.rapports ?? []).find((r) => r.fichier === f);
