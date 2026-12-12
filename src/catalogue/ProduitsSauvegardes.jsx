@@ -2,6 +2,8 @@
 // Copies des produits retenus, d'où qu'ils viennent : grille, résultats des
 // agents, WinningHunter, Claude, ou ajoutés à la main. Un produit reste ici
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
+import { MajFiche } from "./MajFiche.jsx";
+import { estRetire } from "./concurrents.js";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markdown } from "../mirror-pub-ui.jsx";
@@ -24,7 +26,7 @@ const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunte
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 // Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
 // Sites concurrents pour « Images du site » (2026-12-11) : classés « Concurrent direct », puis ceux du résumé.
-function sitesConcurrents(variantes, resume, soi) {
+function sitesConcurrents(variantes, resume, soi, retires) {
   const out = [];
   const vus = new Set();
   const hote = (u) => {
@@ -38,7 +40,7 @@ function sitesConcurrents(variantes, resume, soi) {
   for (const c of resume?.concurrents ?? []) if (c?.site) out.push({ nom: c.nom, url: `https://${c.site}` });
   return out.filter((a) => {
     const h = hote(a.url);
-    if (!h || h === soi || vus.has(a.url)) return false;
+    if (!h || h === soi || vus.has(a.url) || estRetire(retires, { nom: a.nom })) return false;
     vus.add(a.url);
     return true;
   }).slice(0, 30);
@@ -1196,6 +1198,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   // relié à cette fiche, puis la discussion s'ouvre ; ses rapports restent joints ici.
   const [versionAvis, setVersionAvis] = useState(0); // analyse retirée ou remise
   const [fente, setFente] = useState(null); // endroit de la partie « Angles » où StatsPubs dessine les angles mesurés
+  const [versionMaj, setVersionMaj] = useState(0); // une étape de « Mettre à jour » est finie
   const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
   const anglesDocs = useAngles(grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null], `${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`);
   // Le produit doit exister dans la grille (Mes produits) pour parler aux agents : créé et relié au besoin.
@@ -1386,6 +1389,16 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </p>
           </div>
           <div className="fp-actions">
+            <MajFiche
+              cid={grille ? cid : cand?.id ?? null}
+              sid={grille ? null : x.id}
+              projet={x.projet}
+              version={[versionFichiers, versionAvis, versionMaj, x.resume?.le, x.resume?.perime, x.lien, x.prix, notes, x.recherche?.length, cand?.analyses?.length, cand?.nbRapports, cand?.collages?.length, variantes.length, nbs.pubs].join("|")}
+              ouvert={menu === "maj"}
+              setOuvert={(v) => setMenu(v ? "maj" : null)}
+              onEtape={() => (setVersionMaj((v) => v + 1), onChange?.())}
+              aller={aller}
+            />
             {agentsUtiles && (
               <LancerAgents
                 x={x}
@@ -1605,13 +1618,14 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </Partie>
 
             <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, et celles trouvées dans les pubs. Les plus documentées d'abord." {...P}>
-              <ConcurrentsFiche x={x} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} onListe={setConcurrents} />
+              <ConcurrentsFiche x={x} cle={cid ? { cid } : { sid: x.id }} onChange={onChange} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} onListe={setConcurrents} />
             </Partie>
 
             {!estVariante && (
               <Partie cle="pubs" titre="Pubs" {...P}>
                 <h3 className="sp-chapitre">Pubs Meta <small>Facebook et Instagram</small></h3>
                 <StatsPubs
+                  key={`pubs-${versionMaj}`}
                   id={idMedias}
                   aussi={grille ? null : idsFiche[1]}
                   lien={x.lien || x.boutique}
@@ -1661,7 +1675,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </Partie>
 
             <Partie cle="images" titre="Images et fichiers" {...P}>
-              {!estVariante && <ImagesSite id={idMedias} lien={x.lien || x.boutique} projet={projetLie} autres={sitesConcurrents(variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""))} onNb={compter("images")} />}
+              {!estVariante && <ImagesSite id={idMedias} lien={x.lien || x.boutique} projet={projetLie} autres={sitesConcurrents(variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""), x.concurrentsRetires)} onNb={compter("images")} />}
               <Documents ids={idsFiche} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nomRapport={nomRapport} onNb={compter("docs")}
                 avis={cand?.analyses ?? []}
                 onChanger={async (action, lignes) => {
@@ -1675,7 +1689,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </Partie>
 
             <Partie cle="infos" titre="Informations classées" {...P}>
-              {(infosVues || tout) && <InfosFiche cid={cand?.id ?? cid ?? idsFiche[1]} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => (aller("decision"), setEnvoi(true))} />}
+              {(infosVues || tout) && <InfosFiche key={`infos-${versionMaj}`} cid={cand?.id ?? cid ?? idsFiche[1]} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => (aller("decision"), setEnvoi(true))} />}
             </Partie>
 
             <Partie cle="notes" titre="Notes et sources" {...P}>

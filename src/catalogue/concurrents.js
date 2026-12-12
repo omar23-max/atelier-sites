@@ -52,3 +52,9 @@ export function regrouperConcurrents(liste, soi = "") {
     return { nom, site: ref?.site ?? "", lien: ref?.lien ?? "", sur: Boolean(ref?.sur), autres, avis: g.avis };
   });
 }
+
+// Retiré par l'utilisateur (2026-12-12) ? retires : [{ noms, site }] ; même boutique, ou même marque.
+export function estRetire(retires, c) {
+  const site = String(c.site || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
+  return (retires ?? []).some((r) => (r.site && r.site === site) || (c.nom && (r.noms ?? []).some((n) => memeMarque(n, c.nom))));
+}

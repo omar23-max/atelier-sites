@@ -140,6 +140,12 @@ async function derniersParMode(root, id) {
   return out;
 }
 
+// Pubs relevées (Meta) sans angle encore, pour « Mettre à jour » (server/maj-fiche.mjs).
+export async function pubsSansAngle(root, id) {
+  const a = await lireAngles(root, id);
+  return [...new Set(tousReleves(await derniersParMode(root, id)).flatMap((r) => (r.pubs ?? []).map((p) => String(p.cle))))].filter((c) => !a[c]);
+}
+
 // Tous les relevés gardés d'une fiche : ses boutiques, puis la recherche par nom.
 const tousReleves = (m) => [...m.boutiques, m["mot-cle"]].filter(Boolean);
 

@@ -13,6 +13,8 @@
 //   - le pré-remplissage ne touche que les cases VIDES, une seule fois par valeur
 //     (ce que l'utilisateur a effacé ou corrigé n'est jamais remis).
 
+import { estRetire } from "../catalogue/concurrents.js";
+
 const txt = (v, n = 600) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const nombre = (s) => {
   const n = Number(String(s ?? "").replace(/\s/g, "").replace(",", "."));
@@ -95,13 +97,14 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   if (!verdicts.length && x.verdict) verdicts.push({ agent: origine, verdict: txt(x.verdict, 40), score: x.score ?? null, resume: "", le, marche: null });
   // Infos rangées dans la grille (rubrique + source) : observations d'agents.
   const ajouts = (c?.ajouts ?? []).filter((a) => a?.texte).map((a) => ({ rubrique: txt(a.rubrique || "Autre", 60), texte: txt(a.texte, 600), source: txt(a.source, 20), agent: txt(a.agent, 90), le: a.le || null }));
+  const retires = x.concurrentsRetires ?? []; // concurrents que tu as retirés de la fiche
   // Variantes suggérées par les agents (2026-12-10) : elles se perdaient au transfert.
-  const variantes = (c?.variantes ?? []).filter((a) => a?.nom).map((a) => ({ nom: txt(a.nom, 160), type: txt(a.type, 30), notes: txt(a.notes, 600), lien: a.lien || "", agent: txt(a.agent, 90), le: a.le || null, marche: a.marche || null }));
+  const variantes = (c?.variantes ?? []).filter((a) => a?.nom && !(a.type === "concurrent" && estRetire(retires, { nom: a.nom }))).map((a) => ({ nom: txt(a.nom, 160), type: txt(a.type, 30), notes: txt(a.notes, 600), lien: a.lien || "", agent: txt(a.agent, 90), le: a.le || null, marche: a.marche || null }));
   const marche = v?.marche || verdicts.find((a) => a.marche)?.marche || null;
   // Résumé de la fiche (2026-12-12) : décrit le produit REPÉRÉ, pas encore le tien.
   const r = x.resume ?? c?.resume ?? null;
   const resume = r && (r.produit || r.usage || r.caracteristiques?.length || r.concurrents?.length)
-    ? { produit: txt(r.produit, 600), usage: txt(r.usage, 600), caracteristiques: (r.caracteristiques ?? []).map((y) => txt(y, 200)).filter(Boolean), concurrents: (r.concurrents ?? []).filter((y) => y?.nom).map((y) => ({ nom: txt(y.nom, 120), site: txt(y.site, 200), source: txt(y.source, 60) })), sources: r.sources ?? [], le: r.le || null, valide: Boolean(r.valide) }
+    ? { produit: txt(r.produit, 600), usage: txt(r.usage, 600), caracteristiques: (r.caracteristiques ?? []).map((y) => txt(y, 200)).filter(Boolean), concurrents: (r.concurrents ?? []).filter((y) => y?.nom && !estRetire(retires, y)).map((y) => ({ nom: txt(y.nom, 120), site: txt(y.site, 200), source: txt(y.source, 60) })), sources: r.sources ?? [], le: r.le || null, valide: Boolean(r.valide) }
     : null;
   return {
     version: 2,

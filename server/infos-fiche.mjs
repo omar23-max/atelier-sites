@@ -7,6 +7,7 @@
 //   GET  /api/candidats/infos?cid=&sid=        → { schema, infos, documents, ecarts, enCours }
 //   GET  /api/candidats/infos/doc?cid=&sid=&doc= → texte du document (pour le surlignage)
 //   POST /api/candidats/infos { cid, sid, id }  → lance l'extraction des documents nouveaux
+import { estRetire } from "../src/catalogue/concurrents.js";
 import { readFile, readdir, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -121,6 +122,7 @@ async function infosFixes(root, c, s) {
   }
   // Produits cités (triés au lot 2)
   for (const v of c?.variantes ?? []) {
+    if (v.type === "concurrent" && estRetire((s ?? c)?.concurrentsRetires, { nom: v.nom })) continue; // retiré de la fiche par toi
     const [r, so] = TYPES_VAR[v.type] ?? ["Marché et alternatives", "Produits cités à trier"];
     info(r, so, `${v.nom}${v.notes ? ` — ${v.notes}` : ""}`, { doc: "variantes", titre: `Produit cité · ${v.agent}`, le: v.le, extrait: v.notes || v.nom }, { nature: "suggestion" });
   }

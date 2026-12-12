@@ -3,7 +3,7 @@
 // sources de la fiche (page produit, relevé, contenus collés), à valider. Les concurrents
 // relevés par WinningHunter (« Toutes les marques ») s'ajoutent sans IA.
 import { useEffect, useState } from "react";
-import { regrouperConcurrents } from "./concurrents.js";
+import { estRetire, regrouperConcurrents } from "./concurrents.js";
 
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 const domaine = (u) => {
@@ -114,7 +114,18 @@ export function ResumeFiche({ x, cid = null, infos = [], derniereAnalyse = null,
 const PLACES = /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|etsy\.com|walmart\.(com|ca)|aliexpress\.[a-z.]+|alibaba\.com|temu\.com|facebook\.com|instagram\.com|tiktok\.com|youtube\.com|reddit\.com|google\.[a-z.]+|myshopify\.com)$/;
 
 // Concurrents (2026-12-12) : une ligne par marque, avec toutes les remarques et leurs sources.
-export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb, onListe }) {
+// Ouvre le site dans un nouvel onglet à l'arrière : la fiche reste devant (comme Ctrl + clic).
+function ouvrirDerriere(e) {
+  if (!e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const mac = /mac/i.test(navigator.platform);
+  e.currentTarget.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, ctrlKey: !mac, metaKey: mac }));
+}
+
+export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", onNb, onListe, onChange }) {
+  const [voirRetires, setVoirRetires] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const [info, setInfo] = useState(null); // { texte, err }
   const [marques, setMarques] = useState([]);
   const [relevees, setRelevees] = useState([]); // boutiques dont les pubs ont été relevées
   const rs = x.resume;
@@ -142,22 +153,67 @@ export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb, 
   const origine = (v) => (v.source === "WinningHunter" ? "pubs (WinningHunter)" : v.source?.startsWith("classé") ? v.source.slice(9) : v.source || "résumé");
   const pubsDe = (c) => Math.max(0, ...c.avis.filter((v) => v.source === "WinningHunter").map((v) => v.pubs ?? 0));
   const notesDe = (c) => c.avis.filter((v) => v.note).length;
-  const ranges = [...concurrents].sort((a, b) => notesDe(b) - notesDe(a) || pubsDe(b) - pubsDe(a));
+  const retires = x.concurrentsRetires ?? [];
+  const ranges = concurrents.filter((c) => !estRetire(retires, c)).sort((a, b) => notesDe(b) - notesDe(a) || pubsDe(b) - pubsDe(a));
   useEffect(() => {
     onNb?.(ranges.length);
   }, [ranges.length]);
   // Les mêmes concurrents, pour le menu de « Décortiquer avec Claude » (2026-12-12) : ceux dont
   // l'adresse est connue et qui ont leur propre boutique, puis les boutiques relevées non citées.
   const menu = [];
-  for (const c of [...ranges.filter((c) => c.sur).map((c) => ({ nom: c.nom || "", site: domaine(c.site || ""), pubs: pubsDe(c) })), ...relevees.map((site) => ({ nom: "", site, pubs: 0 }))])
+  for (const c of [...ranges.filter((c) => c.sur).map((c) => ({ nom: c.nom || "", site: domaine(c.site || ""), pubs: pubsDe(c) })), ...relevees.filter((site) => !estRetire(retires, { site })).map((site) => ({ nom: "", site, pubs: 0 }))])
     if (c.site && c.site !== soi && !PLACES.test(c.site) && !menu.some((m) => m.site === c.site)) menu.push(c);
   for (const c of ranges) if (!c.sur && c.nom) menu.push({ nom: c.nom, site: "", pubs: 0 }); // adresse à écrire à la main
   const cleMenu = JSON.stringify(menu);
   useEffect(() => {
     onListe?.(menu);
   }, [cleMenu]);
-  if (!ranges.length) return <p className="fp-doux">Aucun concurrent connu. Ils arrivent avec le résumé du produit, les avis des agents et le relevé des pubs « Toutes les marques ».</p>;
+  async function changer(action, c) {
+    setOccupe(true);
+    setInfo(null);
+    const r = await post({ action, ...cle, noms: c.noms, site: c.site }).catch(() => ({ error: "le serveur n'a pas répondu" }));
+    setOccupe(false);
+    const nom = c.noms[0] || c.site;
+    setInfo(r.error ? { err: true, texte: `Pas enregistré : ${r.error}` } : { texte: action === "retirerConcurrent" ? `${nom} est retiré. Tu peux le remettre sous la liste.` : `${nom} est remis dans la liste.` });
+    if (!r.error) onChange?.();
+  }
+  const bas = (
+    <>
+      <p role="status" aria-live="polite" className={info?.err ? "fp-alerte" : "fp-petit fp-doux"}>
+        {info?.texte}
+      </p>
+      {retires.length > 0 && (
+        <div className="fp-retirees">
+          <button type="button" className="cat-linkbtn" aria-expanded={voirRetires} onClick={() => setVoirRetires(!voirRetires)}>
+            {voirRetires ? "Masquer" : "Voir"} les concurrents retirés ({retires.length})
+          </button>
+          {voirRetires && (
+            <ul className="fp-docs is-retires">
+              {retires.map((c, i) => (
+                <li key={i} className="fp-conc__retire">
+                  <span>
+                    <b>{c.noms?.[0] || c.site}</b> {c.noms?.[0] && c.site && <span className="fp-doux">{c.site}</span>}
+                  </span>
+                  <button type="button" className="fp-lien" disabled={occupe} onClick={() => changer("remettreConcurrent", c)} aria-label={`Remettre ${c.noms?.[0] || c.site}`}>
+                    Remettre
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </>
+  );
+  if (!ranges.length)
+    return (
+      <>
+        <p className="fp-doux">{retires.length ? "Tous les concurrents sont retirés." : "Aucun concurrent connu. Ils arrivent avec le résumé du produit, les avis des agents et le relevé des pubs « Toutes les marques »."}</p>
+        {bas}
+      </>
+    );
   return (
+    <>
     <table className="fp-table fp-conc">
       <thead>
         <tr>
@@ -173,10 +229,22 @@ export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb, 
           return (
             <tr key={i}>
               <td className="fp-qui">
-                <b>{c.nom || c.site}</b>
+                <span className="fp-conc__nom">
+                  <b>{c.nom || c.site}</b>
+                  <button
+                    type="button"
+                    className="fp-lien is-gris"
+                    disabled={occupe}
+                    aria-label={`Retirer ${c.nom || c.site}`}
+                    title="Retire ce concurrent de la fiche (tu peux le remettre)"
+                    onClick={() => changer("retirerConcurrent", { noms: [c.nom, ...c.autres].filter(Boolean), site: c.sur ? domaine(c.site) : "" })}
+                  >
+                    Retirer
+                  </button>
+                </span>
                 {c.site && !c.sur && <span className="fp-petit fp-doux">boutique inconnue, cité sur</span>}
                 {c.site && (
-                  <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener">
+                  <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener" onClick={ouvrirDerriere} title="S'ouvre dans un nouvel onglet, à l'arrière">
                     {c.site}
                   </a>
                 )}
@@ -197,5 +265,7 @@ export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb, 
         })}
       </tbody>
     </table>
+    {bas}
+    </>
   );
 }

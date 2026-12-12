@@ -405,3 +405,21 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
   .fp .fp-nav button.is-debut::before { content: ""; position: absolute; left: 0; right: 0; top: -9px; border-top: 1px solid #d9dde4; }
 }
 .fp .fp-docs.is-retires { margin-top: 10px; }
+
+/* Bouton « Mettre à jour » et concurrents retirés (2026-12-12) */
+.fp-pastille { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent-f); color: #fff; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fp-menu--maj .fp-menu__boite { width: 400px; max-width: calc(100vw - 32px); }
+.fp-maj { padding: 10px 12px; display: grid; gap: 10px; font-size: 14.5px; }
+.fp .fp-maj h3, .fp .fp-maj p { margin: 0; }
+.fp-maj__l { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; cursor: pointer; padding: 6px 0; border-top: 1px solid var(--trait); }
+.fp-maj__l input { margin-top: 4px; }
+.fp-maj__l b, .fp-maj__l small { display: block; }
+.fp-maj__l small { color: var(--doux); font-size: 13.5px; }
+.fp-maj__prix { color: var(--doux); font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.fp-maj .fp-btn.is-p { justify-content: center; }
+.fp-maj__bilan { list-style: none; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--vert-c); display: grid; gap: 4px; }
+.fp-maj__bilan .is-rate { color: var(--rouge); }
+.fp-conc__nom { display: flex !important; justify-content: space-between; align-items: baseline; gap: 12px; }
+.fp-conc__retire { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+@media (max-width: 860px) { .fp-menu--maj .fp-menu__boite { right: auto; left: 0; } }
+.fp .fp-conc__nom .fp-lien { flex: none; white-space: nowrap; }
