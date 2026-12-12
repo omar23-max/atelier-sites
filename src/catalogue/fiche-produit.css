@@ -423,3 +423,11 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp-conc__retire { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 @media (max-width: 860px) { .fp-menu--maj .fp-menu__boite { right: auto; left: 0; } }
 .fp .fp-conc__nom .fp-lien { flex: none; white-space: nowrap; }
+/* « Proposés par les agents » (partie Angles) */
+.fp-agents { padding: 0 0 18px 28px; }
+.fp-agent + .fp-agent, .fp-anciens { border-top: 1px solid var(--trait); margin-top: 16px; padding-top: 16px; }
+.fp-agent__nom { margin: 0 0 12px; }
+.fp-agent .fp-md + .fp-md { margin-top: 14px; }
+.fp-anciens > summary { cursor: pointer; color: var(--doux); font-weight: 600; font-size: 14px; }
+.fp-anciens .fp-agent { margin-top: 12px; }
+@media (max-width: 720px) { .fp-agents { padding-left: 0; } }

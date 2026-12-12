@@ -1645,6 +1645,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             <Partie cle="angles" titre="Angles" {...P}>
                 <AnglesFiche
                   docs={anglesDocs}
+                  analyses={cand?.analyses}
                   nom={nomRapport}
                   setFente={estVariante ? null : setFente}
                   allerPubs={() => aller("pubs")}
