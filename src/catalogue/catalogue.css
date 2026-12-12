@@ -6507,3 +6507,17 @@ html .psf-carte > h3 small, html .psf-avis > h3 small, html .psf-carte > h3 butt
 .psf-ang__texte .atl-mir__md td:first-child, .psf-ang__texte .atl-mir__md th:first-child { width: auto; }
 .psf-ang__texte .atl-mir__md th { font-weight: 700; color: #374151; }
 .psf-ang__texte .atl-mir__md blockquote { margin: 4px 0 10px; padding: 6px 14px; border-left: 3px solid #ab4a2f; background: #fdf8f5; }
+/* Décortiquer avec Claude (2026-12-12) */
+.psf-dec__l { display: block; margin: 12px 0 18px; }
+.psf-dec__l label { font-size: 15px; font-weight: 700; color: #0f172a; }
+.psf-dec__l p { margin: 2px 0 8px; }
+.psf-dec__rang { display: flex; gap: 8px; flex-wrap: wrap; }
+.psf-dec input, .psf-dec textarea { font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #d5d9e2; border-radius: 10px; background: #fff; color: #0f172a; box-sizing: border-box; }
+.psf-dec input { flex: 1 1 260px; min-width: 0; }
+.psf-dec textarea { display: block; width: 100%; resize: vertical; margin-bottom: 8px; }
+.psf-dec input:focus-visible, .psf-dec textarea:focus-visible, .psf-dec__go:focus-visible { outline: 2px solid #ab4a2f; outline-offset: 1px; }
+.psf-dec__go { font: inherit; font-size: 15px; font-weight: 600; padding: 10px 16px; border: 0; border-radius: 10px; background: #ab4a2f; color: #fff; cursor: pointer; }
+.psf-dec__go:disabled { background: #e6e8ee; color: #6b7280; cursor: default; }
+.psf-dec__etat { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: #fdf8f5; font-size: 15px; }
+.psf-dec__etat.est-ok { background: #eef8f1; color: #14532d; }
+.psf-dec__etat.est-err { background: #fdf0ef; color: #8f1d14; }

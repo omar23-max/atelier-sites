@@ -7,6 +7,7 @@ import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
 import { ResumeFiche } from "./ResumeFiche.jsx";
 import { AnglesFiche } from "./AnglesFiche.jsx";
+import { DecortiquerClaude } from "./DecortiquerClaude.jsx";
 // Lignes du relevé reprises dans « Publicités, croissance, marchés » et mesures reprises dans le Résumé (2026-12-11).
 const LIGNE_PUB = /^(Pays visés|Budget pub|Pubs actives depuis)/i;
 const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
@@ -1169,6 +1170,13 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
 
           {<ResumeFiche x={x} derniereAnalyse={(cand ?? grille?.c)?.analyses?.map((a) => a.le).sort().pop() ?? null} cid={grille ? grille.c.id : null} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={grille ? [grille.c.id] : [x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
 
+          <DecortiquerClaude
+            key={`dec-${grille ? grille.c.id : x.id}`}
+            id={grille ? grille.c.id : x.id}
+            domaine={domaineBoutique(x.lien || x.boutique)}
+            onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())}
+          />
+
           <AnglesFiche ids={grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null]} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nom={nomRapport} />
 
           {chiffresPub.length > 0 && (
@@ -1366,6 +1374,15 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
 
 // Fichiers joints au produit (2026-12-01) : comptes rendus complets (Claude,
 // agents) et autres fichiers (maquette HTML…) rangés avec le produit de la grille.
+// Adresse de boutique proposée pour « Décortiquer les pubs » (vide pour une place de marché).
+const domaineBoutique = (t) => {
+  try {
+    const h = new URL(/^https?:/i.test(t) ? t : `https://${t}`).hostname.replace(/^www\./, "");
+    return !h.includes(".") || /(^|\.)(amazon|aliexpress|alibaba|facebook|tiktok|whitelabeler|winninghunter|google)\./.test(h) ? "" : h;
+  } catch {
+    return "";
+  }
+};
 const nomRapport = (r) =>
   String(r.agent ?? r.fichier)
     .replace(/^claude-/, "Claude · ")

@@ -785,6 +785,11 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const { pubsRoute } = await import("./pubs-produit.mjs");
     return pubsRoute(req, res, parts, { root, readBody, json });
   }
+  // « Décortiquer avec Claude » (2026-12-12) : server/decortiquer.mjs.
+  if (parts[1] === "decortiquer") {
+    const { decortiquerRoute } = await import("./decortiquer.mjs");
+    return decortiquerRoute(req, res, parts, { root, readBody, json });
+  }
   // Informations sourcées d une fiche (2026-12-08, lot 3) : server/infos-fiche.mjs.
   if (parts[1] === "infos") {
     const { infosRoute } = await import("./infos-fiche.mjs");

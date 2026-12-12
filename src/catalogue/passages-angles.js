@@ -9,7 +9,7 @@ export function passagesAngles(texte, fichier = "") {
   const m = /^\s*#[^\n]*\n[\s\S]{0,900}?\n---\s*\n/.exec(t);
   const lignes = (m ? t.slice(m[0].length) : t).split("\n");
   const ecarte = /CHERCHER AUTRE CHOSE|CONSIDER ALTERNATIVES/.test(t);
-  if (/-claude-.*(pubs|scripts|angles|accroches)/.test(fichier)) return { entier: true, ecarte, passages: [t.replace(/^\s*#[^\n]*\n/, "").replace(/\n---\s*\n/, "\n").trim()] };
+  if (/-claude-(sujet-|.*(pubs|scripts|angles|accroches))/.test(fichier)) return { entier: true, ecarte, passages: [t.replace(/^\s*#[^\n]*\n/, "").replace(/\n---\s*\n/, "\n").trim()] };
   const passages = [];
   let code = false;
   let niveau = 0; // niveau du titre du passage en cours (0 = aucun)

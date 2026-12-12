@@ -71,7 +71,7 @@ function lireReponse(texte, type) {
   }
 }
 
-async function sessionMcp(key) {
+export async function sessionMcp(key, permis = OUTILS_PERMIS) {
   const h = { "X-API-Key": key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
   const r = await fetch(MCP, { method: "POST", headers: h, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "atelier", version: "1" } } }), signal: AbortSignal.timeout(60000) });
   const sid = r.headers.get("mcp-session-id");
@@ -81,7 +81,7 @@ async function sessionMcp(key) {
   await fetch(MCP, { method: "POST", headers: h, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), signal: AbortSignal.timeout(30000) }).then((x) => x.text()).catch(() => {});
   let id = 2;
   return async function appeler(nom, args) {
-    if (!OUTILS_PERMIS.has(nom)) throw new Error(`Outil WinningHunter refusé : ${nom}`);
+    if (!permis.has(nom)) throw new Error(`Outil WinningHunter refusé : ${nom}`);
     const res = await fetch(MCP, { method: "POST", headers: h, body: JSON.stringify({ jsonrpc: "2.0", id: id++, method: "tools/call", params: { name: nom, arguments: args } }), signal: AbortSignal.timeout(120000) });
     const o = lireReponse(await res.text(), res.headers.get("content-type"));
     if (o.error) throw new Error(`WinningHunter (${nom}) : ${o.error.message ?? "erreur"}`);

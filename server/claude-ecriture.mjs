@@ -20,7 +20,7 @@ const TRAVAIL = join(homedir(), "claude-travail");
 // temps videraient le forfait deux fois plus vite sans aller plus vite.
 let file = Promise.resolve();
 let enAttente = 0;
-function enFile(fn, signal) {
+export function enFile(fn, signal) {
   if (enAttente >= 3) return Promise.reject(new Error("Claude écrit déjà pour d'autres demandes : réessaie dans quelques minutes."));
   enAttente++;
   const go = () => {
@@ -126,13 +126,14 @@ async function faitsDuProjet(projet, typeDePage) {
 
 const H = homedir();
 const abs = (x) => `/${x}`; // règle de chemin absolu de Claude Code : //chemin
-function lancer(dossier, consigne, { modele, delai = 9 * 60_000, signal } = {}) {
+// web : recherche web permise (« Décortiquer avec Claude », sujet libre) ; jamais WebFetch.
+export function lancer(dossier, consigne, { modele, delai = 9 * 60_000, signal, web = false } = {}) {
   const args = [
     "-p", consigne,
     "--output-format", "json",
-    "--tools", "Read,Grep,Glob,Skill",
-    "--allowedTools", "Skill", `Read(${abs(dossier)}/**)`, `Read(${abs(SKILLS)}/**)`,
-    "--disallowedTools", "Bash", "Edit", "Write", "WebFetch", "WebSearch", `Read(${abs(H)}/.ssh/**)`, `Read(${abs(H)}/.claude/.credentials.json)`, `Read(${abs(H)}/atelier-*/**)`, `Read(${abs(H)}/**/.env*)`,
+    "--tools", web ? "Read,Grep,Glob,WebSearch" : "Read,Grep,Glob,Skill",
+    "--allowedTools", web ? "WebSearch" : "Skill", `Read(${abs(dossier)}/**)`, `Read(${abs(SKILLS)}/**)`,
+    "--disallowedTools", "Bash", "Edit", "Write", "WebFetch", ...(web ? [] : ["WebSearch"]), `Read(${abs(H)}/.ssh/**)`, `Read(${abs(H)}/.claude/.credentials.json)`, `Read(${abs(H)}/atelier-*/**)`, `Read(${abs(H)}/**/.env*)`,
     "--add-dir", SKILLS,
     "--strict-mcp-config",
     "--no-session-persistence",
@@ -155,17 +156,17 @@ function lancer(dossier, consigne, { modele, delai = 9 * 60_000, signal } = {}) 
 }
 
 // Le JSON final de Claude, même s'il l'entoure d'un bloc ```json.
-function jsonDe(texte) {
+export function jsonDe(texte) {
   const s = String(texte ?? "");
   const bloc = s.match(/```(?:json)?\s*([\s\S]*?)```/);
   const brut = bloc ? bloc[1] : s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1);
   return JSON.parse(brut);
 }
 
-async function dossierDeTravail(fichiers) {
+export async function dossierDeTravail(fichiers) {
   const d = join(TRAVAIL, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   await mkdir(d, { recursive: true });
-  for (const [nom, v] of Object.entries(fichiers)) await writeFile(join(d, nom), JSON.stringify(v, null, 2), "utf8");
+  for (const [nom, v] of Object.entries(fichiers)) await writeFile(join(d, nom), typeof v === "string" && nom.endsWith(".md") ? v : JSON.stringify(v, null, 2), "utf8");
   return d;
 }
 

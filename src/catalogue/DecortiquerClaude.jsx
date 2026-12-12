@@ -1,0 +1,72 @@
+// « Décortiquer avec Claude » (2026-12-12) : deux recherches à lancer depuis la fiche.
+// Le compte rendu arrive dans « Angles et accroches » et « Avis des agents ».
+import { useEffect, useRef, useState } from "react";
+
+export function DecortiquerClaude({ id, domaine = "", onFini }) {
+  const [dom, setDom] = useState(domaine);
+  const [sujet, setSujet] = useState("");
+  const [t, setT] = useState(null);
+  const [err, setErr] = useState(null);
+  const [tour, setTour] = useState(0);
+  const suivi = useRef(false);
+  const fini = useRef(onFini);
+  fini.current = onFini;
+  const enCours = Boolean(t && !t.fin);
+  useEffect(() => {
+    let stop = false;
+    fetch(`/api/candidats/decortiquer/${id}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (stop) return;
+        // Plus de travail côté serveur alors qu'on en suivait un : le serveur a redémarré.
+        if (suivi.current && !d.travail) setErr("La recherche a été interrompue (serveur redémarré) : relance-la.");
+        if (suivi.current && d.travail?.fin) (d.travail.fichier && fini.current?.(), d.travail.type === "sujet" && d.travail.fichier && setSujet(""));
+        suivi.current = Boolean(d.travail && !d.travail.fin);
+        setT(d.travail ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      stop = true;
+    };
+  }, [id, tour]);
+  useEffect(() => {
+    if (!enCours) return;
+    const h = setInterval(() => setTour((x) => x + 1), 4000);
+    return () => clearInterval(h);
+  }, [enCours]);
+  async function lancer(corps) {
+    setErr(null);
+    const r = await fetch(`/api/candidats/decortiquer/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
+      .then((x) => x.json())
+      .catch(() => ({ error: "Le serveur ne répond pas." }));
+    if (r.error) return setErr(r.error);
+    suivi.current = true;
+    setT(r.travail);
+  }
+  const min = enCours ? Math.floor((Date.now() - Date.parse(t.debut)) / 60000) : 0;
+  return (
+    <section className="psf-carte psf-dec">
+      <h3>Décortiquer avec Claude</h3>
+      <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "pubs", domaine: dom }))}>
+        <label htmlFor={`dec-d-${id}`}>Les pubs d'une marque</label>
+        <p className="psf-avis__date">Ses meilleures pubs, les scripts des vidéos, les angles et des accroches pour ton produit.</p>
+        <div className="psf-dec__rang">
+          <input id={`dec-d-${id}`} type="text" value={dom} onChange={(e) => setDom(e.target.value)} placeholder="adresse de la boutique, ex. snoozeband.com" disabled={enCours} />
+          <button type="submit" className="psf-dec__go" disabled={enCours || !dom.trim()}>Décortiquer les pubs avec Claude</button>
+        </div>
+      </form>
+      <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "sujet", sujet }))}>
+        <label htmlFor={`dec-s-${id}`}>Un sujet de ton choix</label>
+        <p className="psf-avis__date">Claude lit la fiche, cherche sur le web et dans WinningHunter, puis écrit un compte rendu.</p>
+        <textarea id={`dec-s-${id}`} rows={3} maxLength={1500} value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Ex. : compare les offres et les garanties des 3 plus gros concurrents" disabled={enCours} />
+        <button type="submit" className="psf-dec__go" disabled={enCours || sujet.trim().length < 10}>Décortiquer ce sujet</button>
+      </form>
+      <p className="psf-avis__date">Coût : 16 crédits WinningHunter au plus pour les pubs, 7 au plus pour un sujet, et une partie de ton forfait Claude. Compte quelques minutes ; tu peux fermer la fiche pendant ce temps.</p>
+      <div role="status" aria-live="polite">
+        {enCours && <p className="psf-dec__etat">⏳ {t.etape}… {min > 0 ? `(${min} min)` : ""}<br /><span className="psf-avis__date">{t.quoi}</span></p>}
+        {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">✓ Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}
+        {(err || (t?.fin && t.erreur)) && <p className="psf-dec__etat est-err">{err || t.erreur}</p>}
+      </div>
+    </section>
+  );
+}
