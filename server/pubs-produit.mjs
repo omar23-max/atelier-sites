@@ -17,6 +17,7 @@
 //   POST /api/candidats/pubs/<id> { motCle }          → { releve } (1 crédit) : produit
 //        sans boutique (pistes du radar…) → les pubs actives qui en parlent, toutes marques.
 //   POST /api/candidats/pubs/<id>/telecharger { cles, projet } → { items }
+//   POST /api/candidats/pubs/<id>/retirer | remettre { cles } → pubs cachées de la fiche, ou remises
 //   GET  /api/candidats/pubs/<id>/media/<fichier>     → le fichier
 //   POST /api/candidats/pubs/<id>/angles { cles }     → { angles } : l'IA (Gemini Flash) lit le
 //        texte et l'image de chaque pub et PROPOSE son angle (2026-12-08). Gardé à part, dans
@@ -72,6 +73,29 @@ async function dernierReleve(root, id) {
   }
 }
 
+// Pubs retirées par l'utilisateur (2026-12-12) : leurs clés sont dans pubs/retirees.json. Le relevé
+// n'est pas modifié, la pub peut donc être remise ; elle reste cachée dans les relevés suivants.
+export async function pubsRetirees(root, id) {
+  const l = await readFile(join(dossier(root, id), "retirees.json"), "utf8").then(JSON.parse).catch(() => []);
+  return new Set(Array.isArray(l) ? l.map(String) : []);
+}
+async function changerRetirees(root, id, cles, retirer) {
+  const d = dossier(root, id);
+  if (!existsSync(d)) throw Object.assign(new Error("Aucun relevé de pubs pour ce produit."), { status: 404 });
+  const s = await pubsRetirees(root, id);
+  for (const c of cles) retirer ? s.add(c) : s.delete(c);
+  await writeFile(join(d, "retirees.json.tmp"), JSON.stringify([...s], null, 1));
+  await rename(join(d, "retirees.json.tmp"), join(d, "retirees.json"));
+  // Les fichiers déjà téléchargés suivent (mis de côté, jamais supprimés). Le projet n'est pas touché.
+  const garde = dossierMedias(root, id);
+  const cote = join(d, "medias-retires");
+  const [de, vers] = retirer ? [garde, cote] : [cote, garde];
+  const bouge = existsSync(de) ? (await readdir(de)).filter((f) => MEDIA.test(f) && cles.some((c) => f.startsWith(`wh-${c}.`))) : [];
+  if (bouge.length) await mkdir(vers, { recursive: true });
+  for (const f of bouge) await rename(join(de, f), join(vers, f));
+  return s.size;
+}
+
 // Dernier relevé de chaque sorte (2026-12-08) : la boutique et la recherche par nom
 // (toutes marques) sont gardées côte à côte, l'une ne cache plus l'autre.
 async function derniersParMode(root, id) {
@@ -86,6 +110,13 @@ async function derniersParMode(root, id) {
       if (!out[m] && r.trouvees) out[m] = r;
     } catch {}
   }
+  const ret = await pubsRetirees(root, id);
+  if (ret.size)
+    for (const r of Object.values(out)) {
+      if (!r) continue;
+      r.retirees = (r.pubs ?? []).filter((p) => ret.has(String(p.cle)));
+      r.pubs = (r.pubs ?? []).filter((p) => !ret.has(String(p.cle)));
+    }
   return out;
 }
 
@@ -463,6 +494,11 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
       if (!cles.length) return json(res, 400, { error: "Coche au moins une pub." });
       return json(res, 200, await telecharger(root, id, cles, String(b.projet ?? "")));
     }
+    if (parts[3] === "retirer" || parts[3] === "remettre") {
+      const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 100) : [];
+      if (!cles.length) return json(res, 400, { error: "Choisis au moins une pub." });
+      return json(res, 200, { ok: true, retirees: await changerRetirees(root, id, cles, parts[3] === "retirer") });
+    }
     if (parts[3] === "angles") {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 30) : [];
       if (!cles.length) return json(res, 400, { error: "Aucune pub à analyser." });
@@ -511,6 +547,7 @@ export async function anglesPubsTexte(root, ids) {
   const lignes = [];
   for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
     const angles = await lireAngles(root, id);
+    for (const c of await pubsRetirees(root, id)) delete angles[c];
     if (!Object.keys(angles).length) continue;
     const jours = new Map();
     const d = dossier(root, id);

@@ -71,6 +71,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const [lecteur, setLecteur] = useState(null);
   const [coches, setCoches] = useState([]);
   const [toutes, setToutes] = useState(false);
+  const [voirRetirees, setVoirRetirees] = useState(false);
   // Filtre par format dans « Pubs à modeler » (2026-12-08) : tri des pubs déjà relevées, gratuit.
   const [format, setFormat] = useState("tout");
   const [msgAngle, setMsgAngle] = useState(null);
@@ -180,6 +181,24 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       await charger();
     } catch {
       setMsgTel("⚠ Le téléchargement n'a pas abouti.");
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  // Retirer des pubs de la fiche, ou les remettre (2026-12-12) : rien n'est effacé, gratuit.
+  async function changerPubs(action, cles) {
+    setOccupe(true);
+    setMsgTel(null);
+    try {
+      const r = await fetch(`/api/candidats/pubs/${entree?.id ?? id}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles }) }).then((x) => x.json());
+      if (r.error) return setMsgTel(`⚠ ${r.error}`);
+      setCoches((l) => l.filter((c) => !cles.includes(c)));
+      setMsgTel(`${cles.length} pub${cles.length > 1 ? "s" : ""} ${action === "retirer" ? "retirée" : "remise"}${cles.length > 1 ? "s" : ""}.`);
+      if (action === "remettre" && (r.retirees ?? 0) === 0) setVoirRetirees(false);
+      await charger();
+    } catch {
+      setMsgTel("⚠ Le changement n'a pas abouti.");
     } finally {
       setOccupe(false);
     }
@@ -476,7 +495,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         <div className="sp-entete">
           <div>
             <h3>Pubs à modeler</h3>
-            <p className="sp-muted">{motCle ? "Les pubs actives trouvées pour ce produit, toutes marques." : "Les meilleures pubs actives de la marque, dans l'ordre de WinningHunter."} Coche celles à garder : elles vont dans les fichiers du produit, puis dans la médiathèque du projet{projet ? ` (« ${projet} »)` : " quand tu l'envoies vers un projet"}.</p>
+            <p className="sp-muted">{motCle ? "Les pubs actives trouvées pour ce produit, toutes marques." : "Les meilleures pubs actives de la marque, dans l'ordre de WinningHunter."} Choisis des pubs, puis télécharge-les ou retire-les de la fiche. Les pubs téléchargées vont dans les fichiers du produit, puis dans la médiathèque du projet{projet ? ` (« ${projet} »)` : " quand tu l'envoies vers un projet"}.</p>
           </div>
           <div className="sp-releve">
             <div className="sp-formats" role="group" aria-label="Format des pubs">
@@ -491,6 +510,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             </button>
             <button type="button" className="sp-btn" disabled={occupe || !coches.length} onClick={telecharger}>
               ⬇ Télécharger la sélection ({coches.length})
+            </button>
+            <button type="button" className="sp-dl sp-retirer" disabled={occupe || !coches.length} onClick={() => changerPubs("retirer", coches)} title="Les enlever de la fiche (tu pourras les remettre)">
+              Retirer la sélection ({coches.length})
             </button>
           </div>
           {msgTel && <p className="sp-msg">{msgTel}</p>}
@@ -515,6 +537,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                         ⬇ Télécharger
                       </button>
                     )}
+                    <button type="button" className="sp-dl sp-retirer" disabled={occupe} onClick={() => changerPubs("retirer", [p.cle])} title="Enlever cette pub de la fiche (tu pourras la remettre)">
+                      Retirer
+                    </button>
                     {p.pub && <a className="sp-voirfb" href={lienPub(p.pub)} target="_blank" rel="noreferrer">Voir sur Facebook ↗</a>}
                   </span>
                   {angleDe(p)}
@@ -523,7 +548,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                     <span className="sp-ok">✓ téléchargée</span>
                   ) : (
                     <label className="sp-coche">
-                      <input type="checkbox" checked={coches.includes(p.cle)} disabled={!coches.includes(p.cle) && coches.length >= 12} onChange={(e) => setCoches(e.target.checked ? [...coches, p.cle] : coches.filter((c) => c !== p.cle))} /> Garder
+                      <input type="checkbox" checked={coches.includes(p.cle)} disabled={!coches.includes(p.cle) && coches.length >= 12} onChange={(e) => setCoches(e.target.checked ? [...coches, p.cle] : coches.filter((c) => c !== p.cle))} /> Choisir
                     </label>
                   )}
                 </figcaption>
@@ -531,7 +556,30 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             );
           })}
         </div>
-        {!affichees.length && <p className="sp-muted">Aucune pub de ce format dans ce relevé.</p>}
+        {!affichees.length && <p className="sp-muted">{r.retirees?.length && !vues.length ? "Toutes les pubs de ce relevé ont été retirées." : "Aucune pub de ce format dans ce relevé."}</p>}
+        {r.retirees?.length > 0 && (
+          <div className="sp-retirees">
+            <button type="button" className="sp-lien" aria-expanded={voirRetirees} onClick={() => setVoirRetirees(!voirRetirees)}>
+              {voirRetirees ? "Cacher" : "Voir"} {r.retirees.length > 1 ? `les ${r.retirees.length} pubs retirées` : "la pub retirée"}
+            </button>
+            {voirRetirees && (
+              <ul>
+                {r.retirees.length > 1 && (
+                  <li>
+                    <button type="button" className="sp-dl" disabled={occupe} onClick={() => changerPubs("remettre", r.retirees.map((p) => p.cle))}>Tout remettre</button>
+                  </li>
+                )}
+                {r.retirees.map((p) => (
+                  <li key={p.cle}>
+                    {(valide(p.poster) || valide(p.image)) && <img src={valide(p.poster) || valide(p.image)} alt="" loading="lazy" />}
+                    <span>{p.page ? <b>{p.page} · </b> : null}{p.titre || p.texte?.slice(0, 60) || "Pub sans titre"}{p.jours != null ? ` · ${p.jours} j` : ""}</span>
+                    <button type="button" className="sp-dl" disabled={occupe} onClick={() => changerPubs("remettre", [p.cle])}>Remettre</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {formatees.length > 8 && (
           <button type="button" className="sp-lien" onClick={() => setToutes(!toutes)}>
             {toutes ? "Voir seulement les 8 meilleures" : `Voir les ${formatees.length} ${format === "video" ? "vidéos" : format === "image" ? "images" : "pubs"} ${choisies.length ? "des marques cochées" : "relevées"}`}

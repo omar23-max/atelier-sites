@@ -138,6 +138,8 @@ async function infosFixes(root, c, s) {
       info("Marché et alternatives", "Chiffres de la boutique", t, { doc: `releve:${id}/${f}`, titre: `Relevé de pubs WinningHunter · ${dateCourte(r.le)}`, le: r.le, extrait: t }, { origine: "WinningHunter", ...(r.visites ? { mesure: { cle: "visites_mois", valeur: String(r.visites), entite: r.domaine || "boutique étudiée", statut: "estimé", le: r.le } } : {}) });
     }
     const angles = existsSync(join(d, "angles.json")) ? JSON.parse(await readFile(join(d, "angles.json"), "utf8").catch(() => "{}")) : {};
+    const { pubsRetirees } = await import("./pubs-produit.mjs");
+    for (const cle of await pubsRetirees(root, id)) delete angles[cle];
     const parType = {};
     for (const [cle, a] of Object.entries(angles)) (parType[a.type] = parType[a.type] ?? []).push({ cle, ...a, jours: Number(pubs.get(cle)?.jours) || 0 });
     for (const [type, lst] of Object.entries(parType).sort((x, y) => y[1].length - x[1].length)) {
