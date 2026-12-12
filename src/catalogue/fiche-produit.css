@@ -398,3 +398,9 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .sp-boutiques__choix button.is-on { border-color: var(--encre); background: var(--fond); font-weight: 600; }
 .fp .sp-boutiques__choix small { font-size: 12.5px; font-weight: 400; color: var(--doux); }
 .fp .sp-marques + .sp-btn { align-self: flex-start; width: fit-content; margin: 4px 0; }
+
+/* Menu : étudier et décider, creuser, consulter (2026-12-12) */
+@media (min-width: 901px) {
+  .fp .fp-nav button.is-debut { margin-top: 17px; position: relative; }
+  .fp .fp-nav button.is-debut::before { content: ""; position: absolute; left: 0; right: 0; top: -9px; border-top: 1px solid #d9dde4; }
+}

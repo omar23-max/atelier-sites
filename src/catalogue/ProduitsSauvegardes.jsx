@@ -1294,15 +1294,18 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const variantes = cand?.variantes ?? [];
   const retenus = cand?.ajouts ?? [];
   const estVariante = Boolean(grille?.c.variante);
+  // Dans l'ordre de remplissage (2026-12-12) : étudier puis décider (ce que tu colles est lu par les
+  // agents, leurs avis mènent à la décision), creuser (concurrents, pubs, puis les angles qu'on y
+  // mesure), et ce qu'on consulte. La fiche s'ouvre toujours sur « Décision ».
   const parties = [
-    ["decision", "Décision"],
     ["produit", "Produit"],
-    ["concurrents", "Concurrents", nbs.concurrents],
-    ["angles", "Angles"],
-    ...(estVariante ? [] : [["pubs", "Pubs", nbs.pubs]]),
-    ["avis", "Avis des agents", nbs.avis],
-    ["idees", "Produits cités", variantes.length],
     ["collages", "Amazon et Reddit", (cand?.collages?.length ?? 0) + (cand?.imagesAmazon?.length ?? 0)],
+    ["avis", "Avis des agents", nbs.avis],
+    ["decision", "Décision"],
+    ["idees", "Produits cités", variantes.length],
+    ["concurrents", "Concurrents", nbs.concurrents],
+    ...(estVariante ? [] : [["pubs", "Pubs", nbs.pubs]]),
+    ["angles", "Angles"],
     ["images", "Images et fichiers", (nbs.images ?? 0) + (nbs.docs ?? 0)],
     ["infos", "Informations classées"],
     ["notes", "Notes et sources", (x.sources?.length ?? 0) + retenus.length],
@@ -1454,24 +1457,6 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
         <div className="fp-corps">
           <MenuParties parties={parties} active={active} aller={aller} tout={tout} setTout={setTout} />
           <main className="fp-main">
-            <section id="fp-decision" className="fp-partie" hidden={!tout && active !== "decision"}>
-              <Decision
-                x={x}
-                cand={cand}
-                cartes={cartes}
-                manque={manque}
-                docs={anglesDocs}
-                nomRapport={nomRapport}
-                tops={tops.liste}
-                sourceTops={tops.source}
-                nbPubs={nbs.pubs}
-                aller={aller}
-                onDiscuter={ouvrirConv}
-                perime={perime}
-                projet={!grille && x.projet ? <EnvoyerProjet x={x} onFait={onChange} /> : null}
-              />
-            </section>
-
             <Partie cle="produit" titre="Produit" {...P}>
               <ResumeFiche x={x} derniereAnalyse={derniereAnalyse} cid={cid} infos={infosResume} onChange={onChange} />
               {chiffres.length > 0 && (
@@ -1568,9 +1553,80 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               )}
             </Partie>
 
+            <Partie cle="collages" titre="Amazon et Reddit" intro={`Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit${projetLie ? ", et copié dans les Fondations de son projet" : ""}.`} {...P}>
+              <ContenusColles
+                pleine
+                c={cand ?? { id: null }}
+                recharger={onChange}
+                action={async (corps) => {
+                  const id = cand?.id ?? (await assurerCandidat());
+                  if (!id) return null;
+                  const r = await post({ id, ...corps }).catch(() => null);
+                  return r && !r.error ? r : null;
+                }}
+              />
+            </Partie>
+
+            <Partie cle="avis" titre="Avis des agents" intro="Une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>
+              <AvisEtVariantes
+                key={`avis-${versionFichiers}`}
+                partie="avis"
+                c={cand ?? { id: x.id }}
+                sid={grille ? null : x.id}
+                resume={Boolean(x.resume)}
+                relie={Boolean(cand)}
+                angles={anglesDocs}
+                onNb={compter("avis")}
+                onChange={() => (setVersionAvis((v) => v + 1), onChange())}
+                onDiscuter={ouvrirConv}
+              />
+            </Partie>
+
+            <section id="fp-decision" className="fp-partie" hidden={!tout && active !== "decision"}>
+              <Decision
+                x={x}
+                cand={cand}
+                cartes={cartes}
+                manque={manque}
+                docs={anglesDocs}
+                nomRapport={nomRapport}
+                tops={tops.liste}
+                sourceTops={tops.source}
+                nbPubs={nbs.pubs}
+                aller={aller}
+                onDiscuter={ouvrirConv}
+                perime={perime}
+                projet={!grille && x.projet ? <EnvoyerProjet x={x} onFait={onChange} /> : null}
+              />
+            </section>
+
+            <Partie cle="idees" titre="Produits cités par les agents" intro={variantes.length ? "Classés par sorte. Tu peux corriger le classement de chacun, ou en faire un produit à part dans la grille." : null} {...P}>
+              {variantes.length ? <AvisEtVariantes partie="cites" c={cand} onChange={onChange} /> : <p className="fp-doux">Aucun produit cité. Les variantes, les éléments d'offre et les concurrents nommés par les agents se rangent ici après leur analyse.</p>}
+            </Partie>
+
             <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, et celles trouvées dans les pubs. Les plus documentées d'abord." {...P}>
               <ConcurrentsFiche x={x} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} onListe={setConcurrents} />
             </Partie>
+
+            {!estVariante && (
+              <Partie cle="pubs" titre="Pubs" {...P}>
+                <h3 className="sp-chapitre">Pubs Meta <small>Facebook et Instagram</small></h3>
+                <StatsPubs
+                  id={idMedias}
+                  aussi={grille ? null : idsFiche[1]}
+                  lien={x.lien || x.boutique}
+                  nom={grille?.c.sujet || x.nom}
+                  mesures={x.mesures}
+                  projet={projetLie}
+                  onReleve={grille ? onChange : null}
+                  fente={fente}
+                  onTops={setTops}
+                  onNb={compter("pubs")}
+                />
+                <h3 className="sp-chapitre">Pubs TikTok</h3>
+                <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} />
+              </Partie>
+            )}
 
             <Partie cle="angles" titre="Angles" {...P}>
                 <AnglesFiche
@@ -1602,59 +1658,6 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 >
                   <DecortiquerClaude key={`dec-${idMedias}`} id={idMedias} domaine={domaineBoutique(x.lien || x.boutique)} concurrents={concurrents} onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())} />
                 </AnglesFiche>
-            </Partie>
-
-            {!estVariante && (
-              <Partie cle="pubs" titre="Pubs" {...P}>
-                <h3 className="sp-chapitre">Pubs Meta <small>Facebook et Instagram</small></h3>
-                <StatsPubs
-                  id={idMedias}
-                  aussi={grille ? null : idsFiche[1]}
-                  lien={x.lien || x.boutique}
-                  nom={grille?.c.sujet || x.nom}
-                  mesures={x.mesures}
-                  projet={projetLie}
-                  onReleve={grille ? onChange : null}
-                  fente={fente}
-                  onTops={setTops}
-                  onNb={compter("pubs")}
-                />
-                <h3 className="sp-chapitre">Pubs TikTok</h3>
-                <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} />
-              </Partie>
-            )}
-
-            <Partie cle="avis" titre="Avis des agents" intro="Une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>
-              <AvisEtVariantes
-                key={`avis-${versionFichiers}`}
-                partie="avis"
-                c={cand ?? { id: x.id }}
-                sid={grille ? null : x.id}
-                resume={Boolean(x.resume)}
-                relie={Boolean(cand)}
-                angles={anglesDocs}
-                onNb={compter("avis")}
-                onChange={() => (setVersionAvis((v) => v + 1), onChange())}
-                onDiscuter={ouvrirConv}
-              />
-            </Partie>
-
-            <Partie cle="idees" titre="Produits cités par les agents" intro={variantes.length ? "Classés par sorte. Tu peux corriger le classement de chacun, ou en faire un produit à part dans la grille." : null} {...P}>
-              {variantes.length ? <AvisEtVariantes partie="cites" c={cand} onChange={onChange} /> : <p className="fp-doux">Aucun produit cité. Les variantes, les éléments d'offre et les concurrents nommés par les agents se rangent ici après leur analyse.</p>}
-            </Partie>
-
-            <Partie cle="collages" titre="Amazon et Reddit" intro={`Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit${projetLie ? ", et copié dans les Fondations de son projet" : ""}.`} {...P}>
-              <ContenusColles
-                pleine
-                c={cand ?? { id: null }}
-                recharger={onChange}
-                action={async (corps) => {
-                  const id = cand?.id ?? (await assurerCandidat());
-                  if (!id) return null;
-                  const r = await post({ id, ...corps }).catch(() => null);
-                  return r && !r.error ? r : null;
-                }}
-              />
             </Partie>
 
             <Partie cle="images" titre="Images et fichiers" {...P}>
