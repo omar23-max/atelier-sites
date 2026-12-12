@@ -257,15 +257,22 @@ async function relever(root, id, domaine, motCle = "") {
 }
 
 const HOTES = (h) => /(^|\.)winninghunter\.com$|(^|\.)fbcdn\.net$|(^|\.)cdninstagram\.com$/.test(h);
-async function enregistrer(src, dest) {
+const signature = (b) => {
+  const l = b.subarray(0, 12).toString("latin1");
+  return l.startsWith("\xff\xd8\xff") ? "image/jpeg" : l.startsWith("\x89PNG") ? "image/png" : l.startsWith("GIF8") ? "image/gif" : l.startsWith("RIFF") && l.endsWith("WEBP") ? "image/webp" : l.slice(4, 8) === "ftyp" ? "video/mp4" : "";
+};
+export async function enregistrer(src, dest) {
   const u = new URL(src);
   if (u.protocol !== "https:" || !HOTES(u.hostname)) throw new Error(`adresse non autorisée (${u.hostname})`);
   const r = await fetch(src, { signal: AbortSignal.timeout(120000) });
   if (!r.ok) throw new Error(`fichier indisponible (${r.status})`);
-  const type = r.headers.get("content-type") ?? "";
+  let type = r.headers.get("content-type") ?? "";
+  // WinningHunter sert certaines images sans leur type : la signature du fichier le donne.
+  const inconnu = !type || /^(application|binary)\/octet-stream/.test(type);
+  const buf = inconnu || /^(image|video)\//.test(type) ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
+  if (inconnu) type = signature(buf);
   const m = /^(image|video)\/(png|jpe?g|webp|gif|mp4|webm|quicktime)/.exec(type);
   if (!m) throw new Error(`type inattendu (${type || "inconnu"})`);
-  const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length > 80 * 1024 * 1024) throw new Error("fichier trop lourd (80 Mo au plus)");
   const ext = m[2] === "jpeg" ? "jpg" : m[2] === "quicktime" ? "mov" : m[2];
   const nom = `${dest}.${ext}`;

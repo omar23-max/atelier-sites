@@ -49,7 +49,7 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
       <h3>Décortiquer avec Claude</h3>
       <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "pubs", domaine: dom }))}>
         <label htmlFor={`dec-d-${id}`}>Les pubs d'une marque</label>
-        <p className="psf-avis__date">Ses meilleures pubs, les scripts des vidéos, les angles et des accroches pour ton produit.</p>
+        <p className="psf-avis__date">Pour ses meilleures pubs : la personne visée, les accroches (dite, écrite, montrée), la structure seconde par seconde, les objections, les preuves et l'offre. Puis les angles et des accroches pour ton produit.</p>
         <div className="psf-dec__rang">
           <input id={`dec-d-${id}`} type="text" value={dom} onChange={(e) => setDom(e.target.value)} placeholder="adresse de la boutique, ex. snoozeband.com" disabled={enCours} />
           <button type="submit" className="psf-dec__go" disabled={enCours || !dom.trim()}>Décortiquer les pubs avec Claude</button>

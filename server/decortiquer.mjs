@@ -6,15 +6,18 @@
 // du serveur, forfait de l'utilisateur) lit ces données et écrit un compte rendu. Claude ne
 // reçoit jamais la clé et n'écrit aucun fichier : le compte rendu est rangé ici, avec les
 // autres rapports du produit (agents/rapports/<id>/).
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { domaineDe } from "./pubs-produit.mjs";
+import { domaineDe, enregistrer } from "./pubs-produit.mjs";
 
 const ID = /^[pms]-[a-z0-9-]{1,90}$/;
 const DOMAINE = /^[a-z0-9.-]{1,100}\.[a-z]{2,24}$/;
 const OUTILS = new Set(["get_store_top_ads", "search_facebook_ads", "get_store_details", "get_ad_transcript", "check_credits"]);
 const MAX_VIDEOS = 10; // essayées, par groupes de 5, jusqu'à 3 scripts lisibles
+const MAX_VUES = 8; // pubs regardées en images (téléchargement direct, aucun crédit)
 const MAX_APPELS_SUJET = 5;
 const travaux = new Map(); // id → { type, quoi, etape, debut, fin, erreur, fichier, credits }
 export const decortiquagesEnCours = () => [...travaux.entries()].filter(([, t]) => !t.fin).map(([id]) => id);
@@ -51,9 +54,19 @@ function pubCourte(a) {
     lien: /^\d{5,25}$/.test(id) ? `https://www.facebook.com/ads/library/?id=${id}` : null,
   };
 }
+const http = (v) => (/^https:\/\//.test(String(v ?? "")) ? String(v) : null);
+function mediaDe(a) {
+  const v = a.videos?.[0] ?? {};
+  const c = Array.isArray(a.cards) ? a.cards.find((x) => x?.video || x?.video_hd_url || x?.video_sd_url) ?? a.cards.find((x) => x && typeof x === "object") ?? {} : {};
+  return {
+    video: http(a.video) ?? http(v.video_hd_url) ?? http(v.video_sd_url) ?? http(a.facebook_video_url) ?? http(c.video) ?? http(c.video_hd_url) ?? http(c.video_sd_url),
+    image: http(a.image) ?? http(a.facebook_image_url) ?? http(c.resized_image_url) ?? http(c.original_image_url) ?? http(c.image) ?? http(a.poster) ?? http(v.video_preview_image_url),
+  };
+}
 const listePubs = (r) => {
   const l = Array.isArray(r?.data?.data) ? r.data.data : Array.isArray(r?.data) ? r.data : [];
-  return l.map(pubCourte).filter((p) => p.id);
+  // Adresses des fichiers : gardées à part, jamais écrites dans pubs.json.
+  return l.map((a) => Object.defineProperty(pubCourte(a), "media", { value: mediaDe(a), enumerable: false })).filter((p) => p.id);
 };
 const recentes = () => ({ last_seen_from: isoJour(new Date(Date.now() - 14 * 864e5)), last_seen_to: isoJour(new Date()) });
 
@@ -70,6 +83,53 @@ async function transcrire(appeler, pub) {
   } catch {
     return { id: pub.id, titre: pub.titre, resultat: "transcription indisponible" };
   }
+}
+
+// Ce qu'on VOIT dans une pub : planches d'images tirées de la vidéo (les 3 premières secondes,
+// puis la suite), ou l'image fixe. Les temps exacts sont notés pour que Claude ne les devine pas.
+const outil = (cmd, args) => new Promise((ok, ko) => execFile("nice", [cmd, ...args], { timeout: 60_000, maxBuffer: 1 << 24 }, (e, so) => (e ? ko(e) : ok(so))));
+async function planche(dir, video, temps, nom, colonnes, largeur) {
+  const pris = [];
+  for (const s of temps) {
+    const f = join(dir, `${nom}-${String(pris.length).padStart(2, "0")}.jpg`);
+    await outil("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(s), "-i", video, "-frames:v", "1", "-vf", `scale=${largeur}:-2`, "-q:v", "4", f]).catch(() => {});
+    if (existsSync(f)) pris.push(s);
+  }
+  if (!pris.length) return null;
+  const f = join(dir, `${nom}.jpg`);
+  await outil("ffmpeg", ["-loglevel", "error", "-y", "-i", join(dir, `${nom}-%02d.jpg`), "-vf", `tile=${Math.min(colonnes, pris.length)}x${Math.ceil(pris.length / colonnes)}`, "-frames:v", "1", "-q:v", "4", f]);
+  return { image: await readFile(f), temps: pris };
+}
+async function regarder(pub) {
+  const note = { id: pub.id, titre: pub.titre };
+  const images = {};
+  const dir = await mkdtemp(join(tmpdir(), "pub-vue-"));
+  try {
+    if (pub.media?.video) {
+      const f = join(dir, await enregistrer(pub.media.video, join(dir, "source")));
+      if (/\.(mp4|webm|mov)$/.test(f)) {
+        const duree = Number(await outil("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]));
+        if (!(duree > 0)) throw new Error("durée illisible");
+        const debut = await planche(dir, f, [0.2, 1, 2, 3].filter((s) => s < duree), "debut", 4, 420);
+        const pas = (duree - 4.5) / 7;
+        const suite = duree > 6 ? await planche(dir, f, Array.from({ length: 8 }, (_, i) => Math.round((4 + i * pas) * 10) / 10), "suite", 4, 360) : null;
+        if (debut) (images[`pub-${pub.id}-debut.jpg`] = debut.image), (note.debut = { fichier: `pub-${pub.id}-debut.jpg`, secondes: debut.temps });
+        if (suite) (images[`pub-${pub.id}-suite.jpg`] = suite.image), (note.suite = { fichier: `pub-${pub.id}-suite.jpg`, secondes: suite.temps });
+        note.duree_s = Math.round(duree);
+      }
+    } else if (pub.media?.image) {
+      const f = join(dir, await enregistrer(pub.media.image, join(dir, "source")));
+      await outil("ffmpeg", ["-loglevel", "error", "-y", "-i", f, "-frames:v", "1", "-vf", "scale='min(900,iw)':-2", "-q:v", "4", join(dir, "fixe.jpg")]);
+      images[`pub-${pub.id}-image.jpg`] = await readFile(join(dir, "fixe.jpg"));
+      note.image_fixe = `pub-${pub.id}-image.jpg`;
+    }
+  } catch (e) {
+    console.warn(`[decortiquer] pub ${pub.id} non vue : ${court(e?.message, 160)}`);
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+  if (!Object.keys(images).length) note.resultat = "images indisponibles";
+  return { note, images };
 }
 
 // Ce que la fiche sait déjà : nom, notes et derniers comptes rendus (lecture seule).
@@ -99,10 +159,21 @@ const REGLES = `Règles :
 - Français simple du Québec, phrases courtes ; tutoie l'utilisateur. Les textes de pubs anglais sont cités en anglais, entre guillemets.
 - Personne ne peut répondre : ne pose aucune question. Ta réponse finale est UNIQUEMENT le compte rendu en Markdown, sans titre principal, sans phrase avant ni après. Sections en « ## ».`;
 
-const consignePubs = (marque) => `Lis ./pubs.json (pubs Meta de la marque ${marque}), ./transcriptions.json (paroles des vidéos, avec les secondes) et ./produit.json (le produit que l'utilisateur veut vendre). Décortique ces pubs pour qu'il puisse créer les siennes au Canada et aux États-Unis.
+const consignePubs = (marque) => `Lis ./pubs.json (pubs Meta de la marque ${marque}), ./transcriptions.json (paroles des vidéos, avec les secondes), ./visuels.json (ce qu'on voit : pour chaque pub, le nom de ses planches d'images et la seconde de chaque vignette, de gauche à droite puis de haut en bas) et ./produit.json (le produit que l'utilisateur veut vendre). Ouvre avec Read chaque image citée dans visuels.json avant d'écrire. Décortique ces pubs pour qu'il puisse créer les siennes au Canada et aux États-Unis.
 Écris ces sections, dans cet ordre :
 ## Pubs qui comptent le plus
 Tableau | # | Pub | Format | Depuis (jours) | Dépense estimée | Levier | : jusqu'à 12 pubs, classées par dépense puis par durée. Une seule ligne par pub répétée ; ignore les pubs sans texte utile. Sous le tableau, ce que l'ensemble montre (formats dominants, pages de destination).
+## Pubs décortiquées une par une
+Jusqu'à 6 pubs différentes du tableau, celles dont tu as les images ou les paroles d'abord. Un « ### » par pub (son numéro dans le tableau et son titre), puis ces lignes, dans cet ordre, chacune commençant par son nom en gras :
+- **Personne visée** : à qui la pub parle, et le mot ou l'image qui le montre.
+- **Accroche dite** : les premiers mots prononcés (transcription, 3 premières secondes environ), cités.
+- **Accroche écrite** : le texte affiché à l'écran au début (images), cité ; sinon la première phrase du texte de la pub, en le disant.
+- **Accroche montrée** : ce qu'on voit dans les 3 premières secondes.
+- **Structure** : liste imbriquée, une ligne par étape avec ses secondes (accroche, problème, solution, preuve, offre, appel à l'action : seulement celles qui y sont). Pour une image fixe : l'ordre de lecture, sans secondes.
+- **Objections traitées** : le doute du client, et la réponse donnée par la pub.
+- **Preuves montrées** : avis, démonstration, chiffre, expert, marque connue ; précise que ce sont les leurs.
+- **Offre** : prix, rabais, lot, garantie, livraison, urgence, tels qu'écrits ou dits.
+Ce que tu n'as ni vu ni lu ni entendu s'écrit « non trouvé ». Entre deux vignettes, tu ne sais pas ce qui se passe : ne le devine pas.
 ## Script gagnant
 Le meilleur script des transcriptions, étape par étape avec les secondes, citations exactes, et POURQUOI chaque étape marche. S'il y a d'autres scripts différents, ajoute-les en « ### ». Sans transcription utilisable, dis-le et décortique le meilleur texte de pub à la place.
 ## Les angles
@@ -207,9 +278,19 @@ async function faire(root, id, t) {
     const transcriptions = await Promise.all(videos.slice(0, 5).map((p) => transcrire(appeler, p)));
     if (transcriptions.filter(lisible).length < 3) transcriptions.push(...(await Promise.all(videos.slice(5).map((p) => transcrire(appeler, p)))));
     await depense();
-    const fichiers = { "pubs.json": pubs, "transcriptions.json": transcriptions, "produit.json": produit };
+    t.etape = "Je regarde les images des meilleures pubs";
+    const dejaVus = new Set();
+    const aVoir = pubs.filter((p) => {
+      const k = p.texte.slice(0, 120) || p.id;
+      return (p.media?.video || p.media?.image) && !dejaVus.has(k) && dejaVus.add(k);
+    }).slice(0, MAX_VUES);
+    const vues = [];
+    for (let i = 0; i < aVoir.length; i += 2) vues.push(...(await Promise.all(aVoir.slice(i, i + 2).map(regarder))));
+    const images = Object.assign({}, ...vues.map((v) => v.images));
+    const regardees = vues.filter((v) => Object.keys(v.images).length).length;
+    const fichiers = { "visuels.json": vues.map((v) => v.note), "pubs.json": pubs, "transcriptions.json": transcriptions, "produit.json": produit };
     t.etape = "Claude décortique les pubs et écrit le compte rendu";
-    const out = await ecrire(fichiers, consignePubs(t.quoi));
+    const out = await ecrire({ ...fichiers, ...images }, consignePubs(t.quoi), { delai: 15 * 60_000 });
     const corps = propre(out.result);
     const ok = transcriptions.filter(lisible).length;
     const inconnus = chiffresInconnus(corps, JSON.stringify(fichiers));
@@ -218,7 +299,7 @@ async function faire(root, id, t) {
       root,
       id,
       `pubs-${slug(t.quoi.replace(/\.[a-z.]+$/, ""), 40)}-decortiquees`,
-      `# Claude : les pubs de ${t.quoi} décortiquées\n\nAnalyse faite par Claude le ${jour} avec WinningHunter : ${pubs.length} pubs, ${ok} vidéo${ok > 1 ? "s" : ""} transcrite${ok > 1 ? "s" : ""} sur ${transcriptions.length} essayée${transcriptions.length > 1 ? "s" : ""}. Dépenses et vues = estimations WinningHunter, Europe seulement.\n\n---\n\n${corps}\n${inconnus.length ? `\n## Chiffres à vérifier\nNombres absents des données relevées (calculs ou arrondis de Claude) : ${inconnus.join(", ")}.\n` : ""}\n## Liens des pubs (Meta Ad Library)\n${liens.join("\n")}\n`
+      `# Claude : les pubs de ${t.quoi} décortiquées\n\nAnalyse faite par Claude le ${jour} avec WinningHunter : ${pubs.length} pubs, ${ok} vidéo${ok > 1 ? "s" : ""} transcrite${ok > 1 ? "s" : ""} sur ${transcriptions.length} essayée${transcriptions.length > 1 ? "s" : ""}, ${regardees} pub${regardees > 1 ? "s" : ""} regardée${regardees > 1 ? "s" : ""} en images. Dépenses et vues = estimations WinningHunter, Europe seulement.\n\n---\n\n${corps}\n${inconnus.length ? `\n## Chiffres à vérifier\nNombres absents des textes relevés (lus sur une image, ou calculés par Claude) : ${inconnus.join(", ")}.\n` : ""}\n## Liens des pubs (Meta Ad Library)\n${liens.join("\n")}\n`
     );
     return;
   }

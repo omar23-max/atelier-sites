@@ -160,7 +160,7 @@ export function lancer(dossier, consigne, { modele, delai = 9 * 60_000, signal, 
         // pas de JSON : erreur plus bas
       }
       if (!out && signal?.aborted) return ko(new Error("Demande abandonnée."));
-      if (!out) return ko(new Error(err?.killed ? "Claude a mis trop de temps (plus de 9 min)." : `Claude n'a pas répondu (${String(stderr || err?.message || "").slice(0, 300)})`));
+      if (!out) return ko(new Error(err?.killed ? `Claude a mis trop de temps (plus de ${Math.round(delai / 60_000)} min).` : `Claude n'a pas répondu (${String(stderr || err?.message || "").slice(0, 300)})`));
       if (out.is_error) return ko(new Error(`Claude : ${String(out.result ?? out.subtype ?? "erreur").slice(0, 300)}`));
       ok(out);
     });
@@ -178,7 +178,7 @@ export function jsonDe(texte) {
 export async function dossierDeTravail(fichiers) {
   const d = join(TRAVAIL, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   await mkdir(d, { recursive: true });
-  for (const [nom, v] of Object.entries(fichiers)) await writeFile(join(d, nom), typeof v === "string" && nom.endsWith(".md") ? v : JSON.stringify(v, null, 2), "utf8");
+  for (const [nom, v] of Object.entries(fichiers)) await writeFile(join(d, nom), Buffer.isBuffer(v) || (typeof v === "string" && nom.endsWith(".md")) ? v : JSON.stringify(v, null, 2));
   return d;
 }
 

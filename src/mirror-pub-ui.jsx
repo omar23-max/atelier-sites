@@ -851,10 +851,31 @@ function mdHtml(src) {
       const n = Math.min(6, l.match(/^#+/)[0].length + 1);
       out.push(`<h${n}>${inline(l.replace(/^#+\s*/, ""))}</h${n}>`);
     } else if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
-      const ordered = /^\s*\d+\./.test(l);
-      const items = [];
-      while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, ""));
-      out.push(`<${ordered ? "ol" : "ul"}>${items.map((x) => `<li>${inline(x)}</li>`).join("")}</${ordered ? "ol" : "ul"}>`);
+      // Listes imbriquées selon le retrait, numéros d'origine gardés ; une ligne en retrait
+      // sans puce est la suite du point au-dessus (2026-12-12).
+      const pile = []; // { retrait, balise }
+      let html = "";
+      for (; i < lines.length; i++) {
+        const m = /^(\s*)([-*]|(\d+)\.)\s+(.*)$/.exec(lines[i]);
+        if (!m) {
+          if (!/^\s{2,}\S/.test(lines[i]) || /^\s*\|/.test(lines[i])) break;
+          html += `<br>${inline(lines[i].trim())}`;
+          continue;
+        }
+        const retrait = m[1].replace(/\t/g, "    ").length;
+        const balise = m[3] ? "ol" : "ul";
+        while (pile.length > 1 && retrait < pile.at(-1).retrait) html += `</li></${pile.pop().balise}>`;
+        const h = pile.at(-1);
+        if (h && retrait < h.retrait + 2 && h.balise === balise) html += "</li>";
+        else {
+          if (h && retrait < h.retrait + 2) html += `</li></${pile.pop().balise}>`;
+          html += m[3] && m[3] !== "1" ? `<ol start="${Number(m[3])}">` : `<${balise}>`;
+          pile.push({ retrait, balise });
+        }
+        html += `<li>${inline(m[4])}`;
+      }
+      while (pile.length) html += `</li></${pile.pop().balise}>`;
+      out.push(html);
       continue;
     } else if (/^>\s?/.test(l)) {
       out.push(`<blockquote>${inline(l.replace(/^>\s?/, ""))}</blockquote>`);
