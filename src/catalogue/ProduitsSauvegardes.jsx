@@ -1072,7 +1072,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </div>
           )}
 
-          {!grille && <ResumeFiche x={x} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={[x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
+          {<ResumeFiche x={x} cid={grille ? grille.c.id : null} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={grille ? [grille.c.id] : [x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
 
           {chiffresPub.length > 0 && (
             <section className="psf-carte">
@@ -1184,7 +1184,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             !grille.c.variante && (
               <>
                 <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} />
-                <ImagesSite id={grille.c.id} lien={x.lien || x.boutique} projet={grille.c.lance || null} autres={sitesConcurrents(grille.c.variantes, null, "")} />
+                <ImagesSite id={grille.c.id} lien={x.lien || x.boutique} projet={grille.c.lance || null} autres={sitesConcurrents(grille.c.variantes, grille.c.resume, String(x.boutique ?? "").replace(/^www\./, ""))} />
               </>
             )
           ) : (
@@ -1235,9 +1235,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           {/* Comptes rendus des agents : dans « Avis des agents », en face de chaque agent (2026-12-11).
               Ici, seulement les autres fichiers (maquette HTML, etc.), s'il y en a. */}
           {grille ? (
-            <div className="psf-carte psf-fichiers">
-              <FichiersJoints key={`${grille.c.id}-${versionFichiers}-${grille.c.nbRapports ?? 0}`} id={grille.c.id} candidat={cand} onRange={onChange} lance={grille.c.lance || null} />
-            </div>
+            <FichiersJoints key={`${grille.c.id}-${versionFichiers}-${grille.c.nbRapports ?? 0}`} id={grille.c.id} sansRapports />
           ) : (
             <FichiersJoints key={`${x.source?.candidat ?? x.id}-${versionFichiers}`} id={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : x.id} sansRapports />
           )}

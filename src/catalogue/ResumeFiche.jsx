@@ -13,7 +13,8 @@ const domaine = (u) => {
   }
 };
 
-export function ResumeFiche({ x, cites = [], ids = [], infos = [], onChange }) {
+export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], onChange }) {
+  const cle = cid ? { cid } : { sid: x.id };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [marques, setMarques] = useState([]);
@@ -50,13 +51,13 @@ export function ResumeFiche({ x, cites = [], ids = [], infos = [], onChange }) {
   async function rediger() {
     setBusy(true);
     setErr(null);
-    const r = await post({ action: "resumer", sid: x.id }).catch(() => ({ error: "Réseau." }));
+    const r = await post({ action: "resumer", ...cle }).catch(() => ({ error: "Réseau." }));
     setBusy(false);
     if (r.error) setErr(r.error);
     else onChange?.();
   }
   async function action(a) {
-    await post({ action: a, sid: x.id });
+    await post({ action: a, ...cle });
     onChange?.();
   }
 

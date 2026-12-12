@@ -600,7 +600,7 @@ function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, rech
       </PleinePage>
     );
   const prix = c.prix || (c.mesures ?? []).find(([k]) => /^prix/i.test(k))?.[1] || "";
-  const x = { id: c.id, nom: c.nom, image: c.image, lien: c.lien, boutique: c.boutique, prix, mesures: c.mesures ?? [], verdict: c.verdict, ecarte: ecarte(c), le: c.le, sources: [] };
+  const x = { id: c.id, nom: c.nom, image: c.image, lien: c.lien, boutique: c.boutique, prix, mesures: c.mesures ?? [], verdict: c.verdict, ecarte: ecarte(c), le: c.le, sources: [], resume: c.resume };
   const origineTexte =
     origine && moi && !c.agent ? (
       <>

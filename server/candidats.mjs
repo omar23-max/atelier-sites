@@ -344,7 +344,7 @@ export async function listerCandidats(root) {
   if (existsSync(dr)) for (const d of await readdir(dr)) nbRapports[d] = (await readdir(join(dr, d)).catch(() => [])).filter((x) => FICHIER_RAPPORT.test(x)).length;
   const tous = [...mes, ...agents].filter((c) => !etat.etats[c.id]?.supprime).map((c) => {
     const e = etat.etats[c.id] ?? {};
-    const out = { ...c, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])] };
+    const out = { ...c, resume: c.resume ?? e.resume, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])] };
     if (!out.image && e.image) out.image = e.image;
     // Pas d'image (tes produits) : la première image Amazon sert de vignette.
     if (!out.image && out.imagesAmazon.length) out.image = out.imagesAmazon[0].url;
@@ -923,9 +923,12 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   // Résumé de la fiche (2026-12-11) : ChatGPT propose, l'utilisateur valide. Sources : page produit,
   // relevé, chiffres, contenus Amazon/Reddit collés ; concurrents seulement s'ils y sont nommés.
   if (b.action === "resumer" || b.action === "resumeValider" || b.action === "resumeEffacer") {
+    // Produit de la grille (cid) : résumé gardé avec le produit (mes : sur la ligne ; agents : dans etats).
+    const gCid = !b.sid && /^[pm]-[a-z0-9-]{1,90}$/.test(String(b.cid ?? "")) ? String(b.cid) : null;
+    const cibleResume = (e) => (gCid ? (gCid.startsWith("m-") ? e.mes.find((m) => m.id === gCid) : (e.etats[gCid] ??= {})) : e.sauvegardes.find((y) => y.id === b.sid));
     if (b.action !== "resumer") {
       await muter(root, (e) => {
-        const x = e.sauvegardes.find((y) => y.id === b.sid);
+        const x = cibleResume(e);
         if (!x?.resume) return;
         if (b.action === "resumeValider") x.resume.valide = true;
         else delete x.resume;
@@ -933,12 +936,12 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       return json(res, 200, { ok: true });
     }
     const e0 = await lireEtat(root);
-    const x = e0.sauvegardes.find((y) => y.id === b.sid);
+    const x = gCid ? (await listerCandidats(root)).find((y) => y.id === gCid) : e0.sauvegardes.find((y) => y.id === b.sid);
     if (!x) return json(res, 404, { error: "Produit introuvable." });
     const { loadEnv } = await import("vite");
     const env = loadEnv("development", root, "");
     if (!env.OPENAI_API_KEY) return json(res, 400, { error: "Clé ChatGPT absente." });
-    const cid = x.source?.candidat;
+    const cid = gCid ?? x.source?.candidat;
     const cG = cid ? (await listerCandidats(root)).find((y) => y.id === cid) : null;
     const sources = [];
     let page = "";
@@ -1009,7 +1012,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     };
     if (!resume.produit && !resume.caracteristiques.length) return json(res, 502, { error: "Résumé vide : les sources ne disent pas assez sur le produit." });
     await muter(root, (e) => {
-      const y = e.sauvegardes.find((z) => z.id === b.sid);
+      const y = cibleResume(e);
       if (y) y.resume = resume;
     });
     return json(res, 200, { ok: true, resume });
