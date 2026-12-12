@@ -17,6 +17,7 @@
 //   POST /api/candidats/pubs/<id> { motCle }          → { releve } (1 crédit) : produit
 //        sans boutique (pistes du radar…) → les pubs actives qui en parlent, toutes marques.
 //   POST /api/candidats/pubs/<id>/telecharger { cles, projet } → { items }
+//   POST /api/candidats/pubs/<id>/retirer-boutique | remettre-boutique { domaine } → relevé caché, ou remis
 //   POST /api/candidats/pubs/<id>/retirer | remettre { cles } → pubs cachées de la fiche, ou remises
 //   GET  /api/candidats/pubs/<id>/tiktok[?aussi=<id2>]   → { pubs, retirees, recherches } (server/pubs-tiktok.mjs)
 //   POST /api/candidats/pubs/<id>/tiktok { domaine | motCle } → recherche TikTok (1 à 2 crédits)
@@ -101,27 +102,46 @@ async function changerRetirees(root, id, cles, retirer) {
 
 // Dernier relevé de chaque sorte (2026-12-08) : la boutique et la recherche par nom
 // (toutes marques) sont gardées côte à côte, l'une ne cache plus l'autre.
+// Depuis le 2026-12-12, toutes les boutiques relevées restent : « boutiques » = le dernier relevé
+// de chacune, la plus récente d'abord (« boutique » = la première) ; « cachees » = celles retirées.
+const lireBoutiquesRetirees = async (root, id) => {
+  const l = await readFile(join(dossier(root, id), "boutiques-retirees.json"), "utf8").then(JSON.parse).catch(() => []);
+  return new Set(Array.isArray(l) ? l.map(String) : []);
+};
+async function changerBoutiqueRetiree(root, id, domaine, retirer) {
+  const s = await lireBoutiquesRetirees(root, id);
+  if (retirer === s.has(domaine)) return;
+  retirer ? s.add(domaine) : s.delete(domaine);
+  const f = join(dossier(root, id), "boutiques-retirees.json");
+  await writeFile(`${f}.tmp`, JSON.stringify([...s], null, 1));
+  await rename(`${f}.tmp`, f);
+}
 async function derniersParMode(root, id) {
   const d = dossier(root, id);
-  const out = { boutique: null, "mot-cle": null };
+  const out = { boutique: null, "mot-cle": null, boutiques: [], cachees: [] };
   if (!existsSync(d)) return out;
+  const cachees = await lireBoutiquesRetirees(root, id);
   for (const f of (await readdir(d)).filter((x) => RELEVE.test(x)).sort().reverse()) {
-    if (out.boutique && out["mot-cle"]) break;
     try {
       const r = JSON.parse(await readFile(join(d, f), "utf8"));
-      const m = r.mode === "mot-cle" ? "mot-cle" : "boutique";
-      if (!out[m] && r.trouvees) out[m] = r;
+      if (!r.trouvees) continue;
+      if (r.mode === "mot-cle") out["mot-cle"] ??= r;
+      else if (cachees.has(r.domaine)) out.cachees.includes(r.domaine) || out.cachees.push(r.domaine);
+      else if (!out.boutiques.some((x) => x.domaine === r.domaine)) out.boutiques.push(r);
     } catch {}
   }
+  out.boutique = out.boutiques[0] ?? null;
   const ret = await pubsRetirees(root, id);
   if (ret.size)
-    for (const r of Object.values(out)) {
-      if (!r) continue;
+    for (const r of tousReleves(out)) {
       r.retirees = (r.pubs ?? []).filter((p) => ret.has(String(p.cle)));
       r.pubs = (r.pubs ?? []).filter((p) => !ret.has(String(p.cle)));
     }
   return out;
 }
+
+// Tous les relevés gardés d'une fiche : ses boutiques, puis la recherche par nom.
+const tousReleves = (m) => [...m.boutiques, m["mot-cle"]].filter(Boolean);
 
 async function telecharges(root, id) {
   const d = dossierMedias(root, id);
@@ -160,9 +180,9 @@ async function relever(root, id, domaine, motCle = "") {
     // n'y figurent qu'avec « www. » (constaté le 2026-12-08) → 2e essai seulement si le 1er est vide.
     const essai = (k) => demander(new URLSearchParams({ keyword: k, searchkeyword: "landingurl", sorting: "toprank", sortdirection: "asc", limit: "30", ...recentes }));
     // L'adresse qui a marché la dernière fois passe en premier : un seul crédit (2026-12-12).
-    const avant = (await derniersParMode(root, id)).boutique;
+    const avant = (await derniersParMode(root, id)).boutiques.find((r) => r.domaine === domaine);
     const adresses = [domaine, `www.${domaine}`];
-    if (avant?.www && avant.domaine === domaine) adresses.reverse();
+    if (avant?.www) adresses.reverse();
     let bonne = adresses[0];
     body = await essai(bonne);
     if (!body?.data?.length) (body = await essai((bonne = adresses[1]))), (credits = 2);
@@ -256,6 +276,7 @@ async function relever(root, id, domaine, motCle = "") {
   const f = join(d, `releve-${releve.le.replace(/[:.]/g, "-").slice(0, 19)}.json`);
   await writeFile(`${f}.tmp`, JSON.stringify(releve, null, 1));
   await rename(`${f}.tmp`, f);
+  if (domaine) await changerBoutiqueRetiree(root, id, domaine, false); // relevée de nouveau : elle revient
   return releve;
 }
 
@@ -319,7 +340,7 @@ export async function copierPubsVersProjet(root, projet, ids, { reclasser = fals
 
 async function telecharger(root, id, cles, projet) {
   const m = await derniersParMode(root, id);
-  const pubs = [...(m.boutique?.pubs ?? []), ...(m["mot-cle"]?.pubs ?? []), ...(await lireTiktok(root, id)).pubs];
+  const pubs = [...tousReleves(m).flatMap((r) => r.pubs ?? []), ...(await lireTiktok(root, id)).pubs];
   if (!pubs.length) throw Object.assign(new Error("Fais d'abord un relevé des pubs."), { status: 400 });
   const voulues = pubs.filter((p, i) => cles.includes(p.cle) && pubs.findIndex((q) => q.cle === p.cle) === i).slice(0, 12);
   const d = dossierMedias(root, id);
@@ -375,7 +396,7 @@ async function trouverAngles(root, id, cles) {
   if (!key) throw Object.assign(new Error("Clé Gemini absente (GEMINI_API_KEY)."), { status: 400 });
   const m = await derniersParMode(root, id);
   const pubs = new Map();
-  for (const r of [m.boutique, m["mot-cle"]]) for (const p of r?.pubs ?? []) if (cles.includes(p.cle) && !pubs.has(p.cle)) pubs.set(p.cle, p);
+  for (const r of tousReleves(m)) for (const p of r.pubs ?? []) if (cles.includes(p.cle) && !pubs.has(p.cle)) pubs.set(p.cle, p);
   if (!pubs.size) throw Object.assign(new Error("Pubs introuvables dans les relevés."), { status: 404 });
   const faits = {};
   const erreurs = [];
@@ -562,12 +583,16 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     if (!releve && ID.test(aussi ?? "")) (releve = await dernierReleve(root, aussi)), (ou = releve ? aussi : id);
     // Les deux sortes de relevé, chacune avec le produit où elle est rangée (fiche ou grille).
     const ici = await derniersParMode(root, id);
-    const la = ID.test(aussi ?? "") ? await derniersParMode(root, aussi) : { boutique: null, "mot-cle": null };
-    const releves = {};
-    for (const mode of ["boutique", "mot-cle"]) {
-      const quel = ici[mode] ? id : la[mode] ? aussi : null;
-      releves[mode] = quel ? { releve: ici[mode] ?? la[mode], id: quel, telecharges: await telecharges(root, quel), angles: await lireAngles(root, quel) } : null;
-    }
+    const la = ID.test(aussi ?? "") ? await derniersParMode(root, aussi) : { boutique: null, "mot-cle": null, boutiques: [], cachees: [] };
+    const entree = async (releve, quel) => ({ releve, id: quel, telecharges: await telecharges(root, quel), angles: await lireAngles(root, quel) });
+    const releves = { boutiques: [] };
+    releves["mot-cle"] = ici["mot-cle"] ? await entree(ici["mot-cle"], id) : la["mot-cle"] ? await entree(la["mot-cle"], aussi) : null;
+    for (const r of ici.boutiques) releves.boutiques.push(await entree(r, id));
+    // Une boutique relevée aux deux endroits : celle de la fiche. Retirée de la fiche : elle ne revient pas par la grille.
+    for (const r of la.boutiques) if (!ici.boutiques.some((x) => x.domaine === r.domaine) && !ici.cachees.includes(r.domaine)) releves.boutiques.push(await entree(r, aussi));
+    releves.boutiques.sort((a, b) => String(b.releve.le).localeCompare(String(a.releve.le)));
+    releves.boutique = releves.boutiques[0] ?? null;
+    releves.cachees = [...ici.cachees.map((domaine) => ({ domaine, id })), ...la.cachees.filter((c) => !ici.cachees.includes(c) && !releves.boutiques.some((x) => x.releve.domaine === c)).map((domaine) => ({ domaine, id: aussi }))];
     return json(res, 200, { releve, releves, id: ou, telecharges: await telecharges(root, ou), cle: Boolean(await cleWH(root)), enCours: enCours.has(id) });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
@@ -577,6 +602,13 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)) : [];
       if (!cles.length) return json(res, 400, { error: "Coche au moins une pub." });
       return json(res, 200, await telecharger(root, id, cles, String(b.projet ?? "")));
+    }
+    if (parts[3] === "retirer-boutique" || parts[3] === "remettre-boutique") {
+      const domaine = domaineDe(b.domaine);
+      const m = await derniersParMode(root, id);
+      if (!m.cachees.includes(domaine) && !m.boutiques.some((r) => r.domaine === domaine)) return json(res, 404, { error: "Boutique introuvable dans les relevés." });
+      await changerBoutiqueRetiree(root, id, domaine, parts[3] === "retirer-boutique");
+      return json(res, 200, { ok: true });
     }
     if (parts[3] === "retirer" || parts[3] === "remettre") {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 100) : [];
@@ -606,12 +638,12 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
 
 // Angles des pubs analysées d'un produit (2026-12-09), en texte pour l'étape « Angles » d'un projet.
 // ids : les fiches liées au projet. Observations de concurrents (interprétation Gemini), pas des preuves.
-// Pubs relevées d une fiche, pour son projet (2026-12-11) : dernier relevé par mode (boutique, mot-clé).
+// Pubs relevées d une fiche, pour son projet (2026-12-11) : le dernier relevé de chaque boutique, et la recherche par nom.
 export async function pubsReleveesPourProjet(root, ids) {
   const out = [];
   for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
     const m = await derniersParMode(root, id);
-    for (const r of [m.boutique, m["mot-cle"]].filter(Boolean)) {
+    for (const r of tousReleves(m)) {
       out.push({
         le: r.le || null,
         mode: r.mode,

@@ -82,6 +82,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   // Deux onglets (2026-12-08) : « La boutique » (relevé de son adresse) et
   // « Toutes les marques » (recherche par nom, marques à cocher). Les deux relevés sont gardés.
   const [vue, setVue] = useState(null);
+  // Toutes les boutiques relevées restent (2026-12-12) : celle qu'on regarde. Par défaut, celle du
+  // produit si elle est relevée, sinon la dernière relevée.
+  const [boutique, setBoutique] = useState("");
   // Recherche par nom (2026-12-08) : marques cochées = tous les chiffres et les pubs portent sur elles seules.
   const cleMarques = `atl-sp-marques-${aussi || id}`;
   const [filtre, setFiltreBrut] = useState(() => {
@@ -104,15 +107,21 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         setEtat(e);
         setVue((v) => {
           const choix = v ?? e.releve?.mode ?? (domaineDe(lien) ? "boutique" : "mot-cle");
-          setDomaine((d) => d || valeurPour(choix, e));
+          setDomaine((d) => d || valeurPour(choix, e, ""));
           return choix;
         });
       })
       .catch(() => setEtat({ releve: null, telecharges: [] }));
-  const valeurPour = (mode, e = etat) => (mode === "boutique" ? e?.releves?.boutique?.releve?.domaine || domaineDe(lien) : e?.releves?.["mot-cle"]?.releve?.motCle || nomCourt(nom));
+  const boutiqueDuProduit = (e = etat) => {
+    const l = e?.releves?.boutiques ?? [];
+    return l.find((b) => b.releve.domaine === domaineDe(lien)) ?? l[0] ?? null;
+  };
+  const entreePour = (mode, e = etat, b = boutique) => (mode === "boutique" ? (e?.releves?.boutiques ?? []).find((x) => x.releve.domaine === b) ?? boutiqueDuProduit(e) : e?.releves?.[mode] ?? null);
+  const valeurPour = (mode, e = etat, b = boutique) => (mode === "boutique" ? entreePour(mode, e, b)?.releve.domaine || domaineDe(lien) : e?.releves?.["mot-cle"]?.releve?.motCle || nomCourt(nom));
   useEffect(() => {
     setEtat(null);
     setVue(null);
+    setBoutique("");
     setCoches([]);
     setDomaine("");
     charger();
@@ -126,17 +135,62 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
     setMsg(null);
   }
 
+  function voirBoutique(d) {
+    setVue("boutique");
+    setBoutique(d);
+    setDomaine(d);
+    setCoches([]);
+    setToutes(false);
+    setMsg(null);
+  }
+  // Plusieurs boutiques cochées dans « Toutes les marques » : l'une après l'autre (2026-12-12).
+  async function releverPlusieurs(domaines) {
+    setOccupe(true);
+    const ok = [];
+    const vides = [];
+    const rates = [];
+    let credits = 0;
+    for (const [i, d] of domaines.entries()) {
+      setMsg(`Relevé ${i + 1} sur ${domaines.length} chez WinningHunter : ${d}…`);
+      const x = await fetch(`/api/candidats/pubs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domaine: d }) }).then((q) => q.json()).catch(() => ({ error: "pas de réponse" }));
+      credits += x.releve?.credits ?? 0;
+      if (x.error) rates.push(`${d} (${x.error})`);
+      else (x.releve.trouvees ? ok : vides).push(d);
+    }
+    await charger();
+    if (ok.length) voirBoutique(ok[0]);
+    setMsg([ok.length ? `${ok.length} boutique${ok.length > 1 ? "s" : ""} relevée${ok.length > 1 ? "s" : ""} : ${ok.join(", ")}.` : "", vides.length ? `Aucune pub active trouvée pour ${vides.join(", ")}.` : "", rates.length ? `⚠ Pas relevé : ${rates.join(", ")}.` : "", `${credits} crédit${credits > 1 ? "s" : ""}.`].filter(Boolean).join(" "));
+    setOccupe(false);
+    if (ok.length) onReleve?.();
+  }
+  // Retirer une boutique de la fiche, ou la remettre : son relevé reste en fichier, gratuit.
+  async function changerBoutique(action, d, ou) {
+    setOccupe(true);
+    const x = await fetch(`/api/candidats/pubs/${ou}/${action}-boutique`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domaine: d }) }).then((q) => q.json()).catch(() => ({ error: "Le changement n'a pas abouti." }));
+    if (x.error) setMsg(`⚠ ${x.error}`);
+    else {
+      setBoutique(action === "remettre" ? d : "");
+      setDomaine(action === "remettre" ? d : "");
+      setCoches([]);
+      setMsg(action === "remettre" ? null : `${d} retirée de la fiche.`);
+      await charger();
+      onReleve?.();
+    }
+    setOccupe(false);
+  }
+
   async function relever(valeur = domaine) {
-    const boutique = estDomaine(valeur);
+    const enBoutique = estDomaine(valeur);
     if (valeur !== domaine) setDomaine(valeur);
     setOccupe(true);
-    setMsg(`Relevé en cours chez WinningHunter (${boutique ? "1 à 2 crédits" : "1 crédit"})…`);
+    setMsg(`Relevé en cours chez WinningHunter (${enBoutique ? "1 à 2 crédits" : "1 crédit"})…`);
     try {
-      const r = await fetch(`/api/candidats/pubs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(boutique ? { domaine: valeur } : { motCle: valeur }) }).then((x) => x.json());
+      const r = await fetch(`/api/candidats/pubs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(enBoutique ? { domaine: valeur } : { motCle: valeur }) }).then((x) => x.json());
       if (r.error) return setMsg(`⚠ ${r.error}`);
-      setMsg(r.releve.trouvees ? null : boutique ? `Aucune pub active trouvée pour ${r.releve.domaine} chez WinningHunter (${r.releve.credits} crédit${r.releve.credits > 1 ? "s" : ""}). Ce qui était affiché avant est gardé.` : "Aucune pub active trouvée pour ce nom. Essaie le nom du produit en anglais, plus court (ex. « neck pillow »). Ce qui était affiché avant est gardé.");
+      setMsg(r.releve.trouvees ? null : enBoutique ? `Aucune pub active trouvée pour ${r.releve.domaine} chez WinningHunter (${r.releve.credits} crédit${r.releve.credits > 1 ? "s" : ""}). Ce qui était affiché avant est gardé.` : "Aucune pub active trouvée pour ce nom. Essaie le nom du produit en anglais, plus court (ex. « neck pillow »). Ce qui était affiché avant est gardé.");
       setCoches([]);
-      if (r.releve.trouvees) setVue(boutique ? "boutique" : "mot-cle");
+      if (r.releve.trouvees) setVue(enBoutique ? "boutique" : "mot-cle");
+      if (r.releve.trouvees && enBoutique) setBoutique(r.releve.domaine);
       await charger();
       onReleve?.();
     } catch {
@@ -210,7 +264,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
 
   // Les 5 pubs les plus durables du relevé affiché, pour la partie « Décision » (2026-12-12).
   useEffect(() => {
-    const e = etat?.releves?.[vue];
+    const e = etat ? entreePour(vue) : null;
     const r = e?.releve;
     onNb?.(r?.pubs?.length ?? 0);
     const vus = new Set();
@@ -225,13 +279,15 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       .filter((p) => !p.titre || (!vus.has(p.titre) && vus.add(p.titre)))
       .slice(0, 5);
     // Chiffres du relevé de la boutique : ils comblent les chiffres clés absents de la fiche.
-    const b = etat?.releves?.boutique?.releve;
+    const b = boutiqueDuProduit()?.releve;
     const releve = b ? { domaine: b.domaine, le: b.le, actives: b.actives?.maintenant ?? null, visites: b.visites ?? null } : null;
     onTops?.({ releve, liste, source: r ? (r.mode === "mot-cle" ? `recherche « ${r.motCle} »` : r.domaine) : "" });
-  }, [etat, vue]);
+  }, [etat, vue, boutique]);
 
   if (!etat) return <section className="sp"><p className="sp-muted">Lecture des statistiques des pubs…</p></section>;
-  const entree = etat.releves?.[vue] ?? null;
+  const entree = entreePour(vue);
+  const boutiques = etat.releves?.boutiques ?? [];
+  const cachees = etat.releves?.cachees ?? [];
   const r = entree?.releve ?? null;
   const fichiers = entree?.telecharges ?? [];
   const angles = entree?.angles ?? {};
@@ -261,10 +317,10 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       <div className="sp-commande">
       <div className="sp-onglets" role="tablist" aria-label="Sorte de relevé">
         {[
-          ["boutique", "La boutique"],
+          ["boutique", boutiques.length > 1 ? `Les boutiques (${boutiques.length})` : "La boutique"],
           ["mot-cle", "Toutes les marques"],
         ].map(([mode, lab]) => {
-          const e = etat.releves?.[mode];
+          const e = entreePour(mode);
           return (
             <button key={mode} type="button" role="tab" aria-selected={vue === mode} className={`sp-onglet${vue === mode ? " is-on" : ""}`} onClick={() => changerVue(mode)}>
               {lab}
@@ -280,6 +336,39 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         </button>
       </div>
       </div>
+      {vue === "boutique" && boutiques.length > 0 && (
+        <div className="sp-boutiques">
+          {boutiques.length > 1 && (
+            <div className="sp-boutiques__choix" role="group" aria-label="Boutiques relevées">
+              {boutiques.map(({ releve: b }) => (
+                <button key={b.domaine} type="button" aria-pressed={b.domaine === r?.domaine} className={b.domaine === r?.domaine ? "is-on" : ""} onClick={() => voirBoutique(b.domaine)}>
+                  {b.domaine}
+                  <small>{b.pubs.length} pub{b.pubs.length > 1 ? "s" : ""} · {jourCourt(b.le)}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="sp-muted">
+            Pour ajouter une boutique, écris son adresse au-dessus : celles déjà relevées restent.{" "}
+            <button type="button" className="sp-lien" disabled={occupe} title="Son relevé reste gardé : tu pourras la remettre" onClick={() => changerBoutique("retirer", r.domaine, entree.id)}>
+              Retirer {r.domaine} de la fiche
+            </button>
+          </p>
+        </div>
+      )}
+      {vue === "boutique" && cachees.length > 0 && (
+        <p className="sp-muted">
+          Retirée{cachees.length > 1 ? "s" : ""} de la fiche :{" "}
+          {cachees.map((c) => (
+            <span key={c.domaine}>
+              {c.domaine}{" "}
+              <button type="button" className="sp-lien" disabled={occupe} onClick={() => changerBoutique("remettre", c.domaine, c.id)}>
+                Remettre
+              </button>{" "}
+            </span>
+          ))}
+        </p>
+      )}
       {!etat.cle && <p className="sp-alerte">La clé WinningHunter n'est pas enregistrée : colle-la une fois dans le Canvas (bouton WH).</p>}
       {msg && <p className="sp-msg">{msg}</p>}
     </div>
@@ -291,6 +380,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const motCle = r.mode === "mot-cle";
   const nomsMarques = (r.marques ?? []).map((m) => m.nom);
   const choisies = motCle ? filtre.filter((n) => nomsMarques.includes(n)) : [];
+  const dejaRelevee = (d) => boutiques.some((b) => b.releve.domaine === d);
+  const aRelever = motCle ? [...new Set((r.marques ?? []).filter((m) => choisies.includes(m.nom) && m.domaine && !/myshopify\.com$/.test(m.domaine) && !dejaRelevee(m.domaine)).map((m) => m.domaine))] : [];
   const vues = choisies.length ? r.pubs.filter((p) => choisies.includes(p.page ?? "")) : r.pubs;
   const top = [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).slice(0, 8);
   const parDuree = [...top].filter((p) => p.jours != null).sort((x, y) => y.jours - x.jours);
@@ -391,7 +482,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         </div>
         <div className="sp-tuile">
           <small>Chiffre d'affaires estimé</small>
-          {venteWL ? (
+          {venteWL && (motCle || !domaineDe(lien) || r.domaine === domaineDe(lien)) ? (
             <>
               <b>{venteWL.replace(/\s*\(.*$/, "")}</b>
               <span className="sp-muted">sur 30 jours · {/\(/.test(venteWL) ? `fourchette ${venteWL.replace(/^[^(]*\(|\)$/g, "")} · ` : ""}estimation Whitelabeler{dateWL ? ` du ${dateWL}` : ""}</span>
@@ -448,14 +539,24 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                       {m.pubs} pub{m.pubs > 1 ? "s" : ""} dans cette recherche{m.actives > 0 ? ` · ${m.actives} pubs actives sur sa page` : ""}{m.actives > 0 && m.m1 > 0 ? ` (${signe(ecart(m.m1, m.actives))} en 1 mois)` : ""}
                     </small>
                   </span>
-                  {m.domaine && !/myshopify\.com$/.test(m.domaine) && (
-                    <button type="button" className="sp-lien" disabled={occupe || !etat.cle} onClick={() => relever(m.domaine)} title="Le relevé de cette boutique remplacera cette recherche dans la fiche (elle reste gardée en fichier).">
+                  {m.domaine && dejaRelevee(m.domaine) && (
+                    <button type="button" className="sp-lien" onClick={() => voirBoutique(m.domaine)}>
+                      Voir sa boutique
+                    </button>
+                  )}
+                  {m.domaine && !dejaRelevee(m.domaine) && !/myshopify\.com$/.test(m.domaine) && (
+                    <button type="button" className="sp-lien" disabled={occupe || !etat.cle} onClick={() => relever(m.domaine)} title="Ajoutée à côté des boutiques déjà relevées ; cette recherche reste dans son onglet.">
                       Relever sa boutique (1 à 2 crédits)
                     </button>
                   )}
                 </li>
               ))}
             </ul>
+            {aRelever.length > 0 && (
+              <button type="button" className="sp-btn" disabled={occupe || !etat.cle} onClick={() => releverPlusieurs(aRelever)}>
+                {aRelever.length > 1 ? `Relever les ${aRelever.length} boutiques cochées` : "Relever la boutique cochée"} ({aRelever.length} à {aRelever.length * 2} crédits)
+              </button>
+            )}
             <p className="sp-muted">
               {choisies.length ? (
                 <>

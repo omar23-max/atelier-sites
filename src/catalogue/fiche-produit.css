@@ -390,3 +390,11 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 @media (prefers-reduced-motion: reduce) { .fp * { transition: none !important; } }
 
 .fp .fp-doc__date { font-size: 14px; font-weight: 400; margin-left: 6px; white-space: nowrap; }
+
+/* Boutiques relevées, toutes gardées (2026-12-12) */
+.fp .sp-boutiques { margin: 0 0 14px; }
+.fp .sp-boutiques__choix { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.fp .sp-boutiques__choix button { display: flex; flex-direction: column; align-items: flex-start; border: 1px solid var(--trait); background: #fff; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; color: var(--encre); cursor: pointer; }
+.fp .sp-boutiques__choix button.is-on { border-color: var(--encre); background: var(--fond); font-weight: 600; }
+.fp .sp-boutiques__choix small { font-size: 12.5px; font-weight: 400; color: var(--doux); }
+.fp .sp-marques + .sp-btn { align-self: flex-start; width: fit-content; margin: 4px 0; }
