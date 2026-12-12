@@ -329,16 +329,19 @@ const TYPES_PRODUIT = [
   ["concurrent", "Concurrents directs", "Le même type de produit vendu par une autre marque"],
   ["substitut", "Produits de substitution", "Un autre type de produit qui répond au même besoin"],
 ];
-function AvisEtVariantes({ c, onChange, onDiscuter = null }) {
+function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = null }) {
   const [err, setErr] = useState(null);
   const [rapports, setRapports] = useState([]);
   const [lu, setLu] = useState({}); // fichier → texte
   useEffect(() => {
-    fetch(`/api/candidats/rapports/${c.id}`)
-      .then((r) => r.json())
-      .then((d) => setRapports(d.rapports ?? []))
-      .catch(() => setRapports([]));
-  }, [c.id, c.nbRapports, (c.analyses ?? []).length]);
+    let fini = false;
+    const ids = [...new Set([c.id, sid].filter(Boolean))];
+    // La fiche Whitelabeler relevée est déjà dans « Détails de la recherche ».
+    Promise.all(ids.map((id) => fetch(`/api/candidats/rapports/${id}`).then((r) => r.json()).then((d) => (d.rapports ?? []).map((r) => ({ ...r, candidat: r.candidat ?? id }))).catch(() => []))).then((l) => !fini && setRapports(l.flat().filter((r) => !/claude-fiche-whitelabeler/.test(r.fichier))));
+    return () => {
+      fini = true;
+    };
+  }, [c.id, sid, c.nbRapports, (c.analyses ?? []).length]);
   // Rapport d'un avis : même agent, date la plus proche (chaque rapport sert une seule fois).
   const pris = new Set();
   const rapportDe = (a) => {
@@ -369,7 +372,7 @@ function AvisEtVariantes({ c, onChange, onDiscuter = null }) {
         <div className="ps-fiche__rech psf-avis__texte">
           <Markdown text={lu[r.fichier]} />
         </div>
-        <RangerReponse texte={lu[r.fichier]} agent={r.agent} candidat={c} onFait={onChange} />
+        {relie && <RangerReponse texte={lu[r.fichier]} agent={r.agent} candidat={c} onFait={onChange} />}
       </>
     );
   const [tri, setTri] = useState(false);
@@ -394,7 +397,7 @@ function AvisEtVariantes({ c, onChange, onDiscuter = null }) {
   }
   // « Retenu des conversations » (2026-12-08) : comme dans la fiche de la grille.
   const parRubrique = (c.ajouts ?? []).reduce((m, a, i) => ((m[a.rubrique] = [...(m[a.rubrique] ?? []), { ...a, i }]), m), {});
-  if (!analyses.length && !trouve && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
+  if (!analyses.length && !trouve && !rapports.length && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
   async function retirerAjout(a) {
     setErr(null);
     const r = await post({ action: "retirerAjout", id: c.id, index: a.i, texte: a.texte });
@@ -414,7 +417,7 @@ function AvisEtVariantes({ c, onChange, onDiscuter = null }) {
           ⚠ Les agents ne sont pas d'accord : {c.desaccord.map((d) => `${d.titre} (${date(d.le)}) : ${d.verdict}`).join(" · ")}. Le verdict affiché est le plus récent.
         </p>
       )}
-      {(analyses.length > 0 || trouve) && (
+      {(analyses.length > 0 || trouve || rapports.length > 0) && (
         <>
           <h3>Avis des agents {nbAgents > 0 && <small>({nbAgents} agent{nbAgents > 1 ? "s" : ""})</small>}</h3>
           <ul className="psf-avis__liste">
@@ -453,7 +456,7 @@ function AvisEtVariantes({ c, onChange, onDiscuter = null }) {
                 <li key={r.fichier}>
                   <div className="psf-avis__ligne">
                     <span>
-                      <b>{r.agent}</b> <span className="psf-avis__date">{date(r.le)} · compte rendu</span>
+                      <b>{nomRapport(r)}</b> <span className="psf-avis__date">{date(r.le)} · compte rendu</span>
                     </span>
                     {liensRapport(r)}
                   </div>
@@ -848,13 +851,15 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
 }
 
 // Fiche (2026-12-03) : un chiffre relevé → valeur, précision, tendance.
+// Mêmes chiffres clés relevés sous un autre nom (Claude, WinningHunter) : ventes, visites, pubs, Trustpilot.
+const KPI_AUTRES = [/^(ventes|boutique) 30 j \(estim|^.+ · ventes estimées$/i, /^visites\s*\/\s*mois$|^.+ · visites /i, /^(.+ · )?pubs actives( \([^)]*\))?$/i, /^.+ · trustpilot$/i];
 function decouperChiffre(v) {
   const t = String(v ?? "").trim();
   const tm = t.match(/[▲▼]\s*[\d.,]+\s*%\s*\w*/);
   const tendance = tm ? tm[0].replace(/1mo$/, "sur 1 mois") : "";
   let reste = tm ? t.replace(tm[0], "").trim() : t;
-  const tp = reste.match(/^([\d.]+\s*\/\s*5)\s*(.*)$/);
-  if (tp) return { val: tp[1], sous: tp[2].replace(/reviews?/, "avis"), tendance };
+  const tp = reste.match(/^([\d.,]+\s*\/\s*5)\s*(.*)$/);
+  if (tp) return { val: tp[1], sous: tp[2].replace(/reviews?/, "avis").replace(/^\((.*)\)$/, "$1"), tendance };
   const p = reste.match(/^(.*?)\s*\((.*)\)$/);
   if (p) return { val: p[1], sous: p[2].replace(" to ", " à "), tendance };
   if (/^[–-]\s*No reviews yet/i.test(reste)) return { val: "–", sous: "pas encore d'avis", tendance };
@@ -929,15 +934,17 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     ["Trustpilot", "Trustpilot"],
   ];
   const mes = new Map((x.mesures ?? []).map(([k, v]) => [k, v]));
-  const cartes = KPI.filter(([k]) => mes.has(k)).map(([k, l]) => ({ label: l, ...decouperChiffre(mes.get(k)) }));
-  const masques = new Set([...KPI.map(([k]) => k), "Prix", ...(grille ? [] : ["Score prometteur", "Teemdrop"])]);
+  const cleKpi = (k, i) => (mes.has(k) ? k : [...mes.keys()].find((m) => KPI_AUTRES[i].test(m)));
+  const clesKpi = KPI.map(([k], i) => cleKpi(k, i));
+  const cartes = KPI.map(([k, l], i) => clesKpi[i] && { label: clesKpi[i] === k ? l : clesKpi[i], ...decouperChiffre(mes.get(clesKpi[i])) }).filter(Boolean);
+  const masques = new Set([...KPI.map(([k]) => k), ...clesKpi.filter(Boolean), "Prix", ...(grille ? [] : ["Score prometteur", "Teemdrop"])]);
   const autres = (x.mesures ?? []).filter(([k]) => !(cartes.length && masques.has(k)) && (grille || !MESURES_RESUME.has(k)));
   const infosResume = grille ? [] : (x.mesures ?? []).filter(([k]) => MESURES_RESUME.has(k));
   // Lignes « publicités / marchés » du relevé, montées avec les autres chiffres (pas pour la grille).
   const lignesPub = grille ? [] : [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].map((m) => [m[1], m[2]]).filter(([k, v]) => LIGNE_PUB.test(k) && v && v !== "—");
   const chiffresPub = [...autres, ...lignesPub];
   const teem = lireTeemdrop(x.teemdropInfo);
-  const agentsUtiles = (grille || x.source?.candidat || wl) && onDiscuter && agentsChat.length > 0;
+  const agentsUtiles = onDiscuter && agentsChat.length > 0;
   return (
     <div className="ps-fiche" onMouseDown={(e) => e.target === e.currentTarget && onFermer()}>
       <div className="ps-fiche__panneau psf" role="dialog" aria-label={`Fiche « ${x.nom} »`}>
@@ -1172,7 +1179,15 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           </section>
           )}
 
-          {cand && <AvisEtVariantes c={cand} onChange={onChange} onDiscuter={onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />}
+          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} relie={Boolean(cand)} onChange={onChange} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
+          {!cand && !grille && (
+            <section className="psf-carte">
+              <h3>Amazon / Reddit</h3>
+              <button type="button" className="psf-btn" onClick={assurerCandidat} title="Relie le produit à la grille (il reste dans ce dossier), puis ouvre la zone où coller">
+                ＋ Coller des avis ou une page Amazon / Reddit
+              </button>
+            </section>
+          )}
           {cand && (
             <section className="psf-carte">
               <h3>Amazon / Reddit</h3>
@@ -1237,7 +1252,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           {grille ? (
             <FichiersJoints key={`${grille.c.id}-${versionFichiers}-${grille.c.nbRapports ?? 0}`} id={grille.c.id} sansRapports />
           ) : (
-            <FichiersJoints key={`${x.source?.candidat ?? x.id}-${versionFichiers}`} id={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : x.id} sansRapports />
+            [...new Set([x.id, aSaCase(x) ? x.source.candidat : null].filter(Boolean))].map((id) => <FichiersJoints key={`${id}-${versionFichiers}`} id={id} sansRapports />)
           )}
 
           {cand && (
