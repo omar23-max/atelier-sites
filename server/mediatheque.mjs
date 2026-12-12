@@ -94,11 +94,11 @@ async function indexPubsWh(root) {
   for (const id of existsSync(base) ? await readdir(base) : []) {
     const d = join(base, id, "pubs");
     if (!existsSync(d)) continue;
-    for (const f of (await readdir(d)).filter((x) => /^releve-.*\.json$/.test(x)).sort()) {
+    for (const f of (await readdir(d)).filter((x) => /^(releve-.*|tiktok)\.json$/.test(x)).sort()) {
       const c = await parDate(cacheReleves, join(d, f), async () => ({ r: await lire(join(d, f), {}) }));
       for (const p of c?.r?.pubs ?? []) {
         if (!p?.cle) continue;
-        idx.set(String(p.cle), { marque: p.page || null, debut: p.debut || null, jours: p.jours ?? null, pays: Array.isArray(p.pays) ? p.pays.slice(0, 8) : [], lien: p.lien || null, texte: String(p.texte || p.titre || "").slice(0, 300), active: p.active ?? null });
+        idx.set(String(p.cle), { marque: p.page || null, debut: p.debut || null, jours: p.jours ?? null, pays: Array.isArray(p.pays) ? p.pays.slice(0, 8) : [], lien: (f === "tiktok.json" ? p.page_de_vente : p.lien) || null, texte: String(p.texte || p.titre || "").slice(0, 300), active: p.active ?? null });
       }
     }
   }

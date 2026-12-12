@@ -49,7 +49,7 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
       <h3>Décortiquer avec Claude</h3>
       <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "pubs", domaine: dom }))}>
         <label htmlFor={`dec-d-${id}`}>Les pubs d'une marque</label>
-        <p className="psf-avis__date">Pour ses meilleures pubs : la personne visée, les accroches (dite, écrite, montrée), la structure seconde par seconde, les objections, les preuves et l'offre. Puis ses tests, ses pages, ce que disent les autres marques, les trous du marché et des accroches pour ton produit.</p>
+        <p className="psf-avis__date">Pour ses meilleures pubs : la personne visée, les accroches (dite, écrite, montrée), la structure seconde par seconde, les objections, les preuves et l'offre. Puis ses tests, ses pages, ses pubs TikTok, ce que disent les autres marques, les trous du marché et des accroches pour ton produit.</p>
         <div className="psf-dec__rang">
           <input id={`dec-d-${id}`} type="text" value={dom} onChange={(e) => setDom(e.target.value)} placeholder="adresse de la boutique, ex. snoozeband.com" disabled={enCours} />
           <button type="submit" className="psf-dec__go" disabled={enCours || !dom.trim()}>Décortiquer les pubs avec Claude</button>
@@ -61,7 +61,7 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
         <textarea id={`dec-s-${id}`} rows={3} maxLength={1500} value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Ex. : compare les offres et les garanties des 3 plus gros concurrents" disabled={enCours} />
         <button type="submit" className="psf-dec__go" disabled={enCours || sujet.trim().length < 10}>Décortiquer ce sujet</button>
       </form>
-      <p className="psf-avis__date">Recherche approfondie : environ 45 crédits WinningHunter pour les pubs, 30 au plus pour un sujet, et une partie de ton forfait Claude. Compte de 5 à 15 minutes ; tu peux fermer la fiche pendant ce temps.</p>
+      <p className="psf-avis__date">Recherche approfondie : environ 55 crédits WinningHunter pour les pubs, 30 au plus pour un sujet, et une partie de ton forfait Claude. Compte de 5 à 15 minutes ; tu peux fermer la fiche pendant ce temps.</p>
       <div role="status" aria-live="polite">
         {enCours && <p className="psf-dec__etat">{t.etape}… {min > 0 ? `(${min} min)` : ""}<br /><span className="psf-avis__date">{t.quoi}</span></p>}
         {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}

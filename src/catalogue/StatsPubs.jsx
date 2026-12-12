@@ -23,7 +23,7 @@ function SansApercu({ pub, court }) {
   if (court) return pub ? <a href={lienPub(pub)} target="_blank" rel="noreferrer" title="Aperçu expiré ou non fourni par WinningHunter : voir la pub sur Facebook">Voir</a> : <span title="Aperçu non fourni par WinningHunter">—</span>;
   return <span className="sp-muted sp-sansapercu">Aperçu expiré ou non fourni par WinningHunter{pub ? <> · <a href={lienPub(pub)} target="_blank" rel="noreferrer">voir la pub sur Facebook</a></> : null}</span>;
 }
-function Lecteur({ video, image, onFermer }) {
+export function Lecteur({ video, image, onFermer }) {
   useEffect(() => {
     const k = (e) => e.key === "Escape" && onFermer();
     window.addEventListener("keydown", k);
@@ -48,7 +48,7 @@ function Apercu({ src, pub, court, media = null, onOuvrir = null }) {
   return href ? <a className="sp-lienpub" href={href} target="_blank" rel="noreferrer" onClick={ouvrir} title={media ? "Voir la pub ici" : "Voir la pub sur Facebook"}>{img}</a> : img;
 }
 
-const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
+export const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const jourCourt = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short" }) : "");
 const ecart = (avant, apres) => (avant > 0 && apres != null ? Math.round(((apres - avant) / avant) * 100) : null);
 const signe = (v) => (v == null ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)} %`);
@@ -60,8 +60,8 @@ const niveau = (s) => NIVEAU[String(s ?? "").toLowerCase()] ?? "";
 const mesure = (mesures, nom) => (mesures ?? []).find(([k]) => k === nom)?.[1] ?? null;
 
 // Nom proposé pour la recherche : sans ™ ® ni ce qui suit un tiret ou une barre (un nom long trouve moins).
-const nomCourt = (t) => String(t ?? "").replace(/[™®©]/g, "").split(/\s[-–—|·:]\s/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
-const estDomaine = (t) => /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,24}(\/\S*)?$/i.test(String(t ?? "").trim());
+export const nomCourt = (t) => String(t ?? "").replace(/[™®©]/g, "").split(/\s[-–—|·:]\s/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
+export const estDomaine = (t) => /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,24}(\/\S*)?$/i.test(String(t ?? "").trim());
 
 export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null, onTops = null, onNb = null }) {
   const [etat, setEtat] = useState(null);
@@ -719,7 +719,7 @@ function ResumeAngles({ pubs, angles }) {
   );
 }
 
-function domaineDe(t) {
+export function domaineDe(t) {
   try {
     const s = String(t ?? "").trim();
     return s ? new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`).hostname.replace(/^www\./, "").toLowerCase() : "";

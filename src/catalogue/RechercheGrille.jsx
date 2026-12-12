@@ -7,7 +7,8 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
-import { StatsPubs } from "./StatsPubs.jsx";
+import { StatsPubs, domaineDe } from "./StatsPubs.jsx";
+import { PubsTiktok } from "./PubsTiktok.jsx";
 import { ImagesSite } from "./ImagesSite.jsx";
 
 const ORDRE = { "feu vert": 0, "à analyser": 1, "à surveiller": 2, "écarté": 3 };
@@ -746,7 +747,10 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
           ))}
         </div>
       )}
+      {!c.variante && <h3 className="sp-chapitre">Pubs Meta <small>Facebook et Instagram</small></h3>}
       {!c.variante && <StatsPubs id={c.id} lien={c.lien || c.boutique} nom={c.sujet || c.nom} mesures={c.mesures} projet={c.lance || null} onReleve={recharger} />}
+      {!c.variante && <h3 className="sp-chapitre">Pubs TikTok</h3>}
+      {!c.variante && <PubsTiktok key={`tiktok-${c.id}`} id={c.id} domaine={domaineDe(c.lien || c.boutique)} nom={c.sujet || c.nom} projet={c.lance || null} />}
       {!c.variante && <ImagesSite id={c.id} lien={c.lien || c.boutique} projet={c.lance || null} />}
       <div className="rg__texte">
         {c.produitConcret && <p><b>Produit :</b> {c.produitConcret}</p>}

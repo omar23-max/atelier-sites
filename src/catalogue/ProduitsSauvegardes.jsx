@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
+import { PubsTiktok } from "./PubsTiktok.jsx";
 import { ResumeFiche, ConcurrentsFiche } from "./ResumeFiche.jsx";
 import { Decision, Documents, Icone, Menu, MenuParties, Partie, toutTelecharger } from "./FicheParties.jsx";
 import { pretPourProjet } from "../engine/remplissage-auto.js";
@@ -1604,6 +1605,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
 
             {!estVariante && (
               <Partie cle="pubs" titre="Pubs" {...P}>
+                <h3 className="sp-chapitre">Pubs Meta <small>Facebook et Instagram</small></h3>
                 <StatsPubs
                   id={idMedias}
                   aussi={grille ? null : idsFiche[1]}
@@ -1616,6 +1618,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   onTops={setTops}
                   onNb={compter("pubs")}
                 />
+                <h3 className="sp-chapitre">Pubs TikTok</h3>
+                <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} />
               </Partie>
             )}
 

@@ -8,10 +8,12 @@
 // autres rapports du produit (agents/rapports/<id>/).
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { domaineDe, enregistrer } from "./pubs-produit.mjs";
+import { garderTiktok, tiktokCourtes } from "./pubs-tiktok.mjs";
 
 const ID = /^[pms]-[a-z0-9-]{1,90}$/;
 const DOMAINE = /^[a-z0-9.-]{1,100}\.[a-z]{2,24}$/;
@@ -22,6 +24,7 @@ const MAX_PUBS = 60; // pubs différentes données à Claude
 const MAX_VIDEOS = 25; // vidéos transcrites pour la marque
 const MAX_VUES = 14; // pubs de la marque regardées en images (téléchargement direct, aucun crédit)
 const MAX_MARCHE = 24; // pubs d'autres marques, pour repérer ce que personne ne dit
+const MAX_TIKTOK = { marque: 6, marche: 5 }; // vidéos TikTok regardées et écoutées
 const MAX_APPELS_SUJET = 12; // par tour, deux tours
 const travaux = new Map(); // id → { type, quoi, etape, debut, fin, erreur, fichier, credits }
 export const decortiquagesEnCours = () => [...travaux.entries()].filter(([, t]) => !t.fin).map(([id]) => id);
@@ -106,7 +109,7 @@ async function transcrire(appeler, pub) {
   return { ...base, resultat: "transcription indisponible" };
 }
 
-// Boutique, pages et TikTok : seulement les champs utiles.
+// Boutique et pages : seulement les champs utiles.
 const garder = (o, cles) => Object.fromEntries(cles.filter((k) => o?.[k] != null && o[k] !== "").map((k) => [k, typeof o[k] === "string" ? court(o[k], 300) : o[k]]));
 const BOUTIQUE = ["domain", "name", "owner_country", "currency", "30d_rev_estimated_min", "30d_rev_estimated_max", "monthly_visits", "monthly_visits_historical", "aov", "products_published", "created_at", "category_v2_l1", "category_v2_l3"];
 const boutiqueCourte = (r) => {
@@ -116,8 +119,6 @@ const boutiqueCourte = (r) => {
   return { ...(Object.keys(o).length > 2 ? o : { brut: court(JSON.stringify(s), 6000) }), meilleures_ventes: (s.bestsellers ?? []).slice(0, 6).map((b) => garder(b, ["title", "price"])) };
 };
 const pagesCourtes = (r) => (r?.landers ?? []).map((l) => ({ page: court(l.url, 200), type: l.page_type, pubs_actives: l.active_ad_count, jours: l.running_days, depuis: court(l.first_seen_at, 10), annonceurs: (l.advertisers ?? []).slice(0, 4).map((a) => a.name) }));
-const tiktokCourtes = (r) => (r?.ads ?? []).slice(0, 20).map((a) => ({ id: a.productid, page: court(a.pageName, 80), texte: court(a.description, 500), aimes: a.likeCount, partages: a.shareCount, pays: (a.countries ?? []).filter((c) => /^[A-Z]{2}$/.test(c)).slice(0, 10), derniere_vue: court(a.updated_at, 10), page_de_vente: court(a.urlStore, 200) }));
-
 // Ce qu'on VOIT dans une pub : planches d'images tirées de la vidéo (les 3 premières secondes,
 // puis la suite), ou l'image fixe. Les temps exacts sont notés pour que Claude ne les devine pas.
 const outil = (cmd, args) => new Promise((ok, ko) => execFile("nice", [cmd, ...args], { timeout: 60_000, maxBuffer: 1 << 24 }, (e, so) => (e ? ko(e) : ok(so))));
@@ -133,7 +134,21 @@ async function planche(dir, video, temps, nom, colonnes, largeur) {
   await outil("ffmpeg", ["-loglevel", "error", "-y", "-i", join(dir, `${nom}-%02d.jpg`), "-vf", `tile=${Math.min(colonnes, pris.length)}x${Math.ceil(pris.length / colonnes)}`, "-frames:v", "1", "-q:v", "4", f]);
   return { image: await readFile(f), temps: pris };
 }
-async function regarder(pub) {
+// Paroles d'une vidéo sans passer par WinningHunter : modèle local du serveur, gratuit (scripts/paroles.py).
+const PYTHON_VOIX = process.env.PAROLES_PYTHON || "/home/ubuntu/outils/rea-video-venv/bin/python";
+const SCRIPT_VOIX = fileURLToPath(new URL("../scripts/paroles.py", import.meta.url));
+async function ecouter(dir, video) {
+  try {
+    const son = join(dir, "son.wav");
+    await outil("ffmpeg", ["-loglevel", "error", "-y", "-i", video, "-t", "180", "-ac", "1", "-ar", "16000", son]);
+    const l = JSON.parse(await outil(PYTHON_VOIX, [SCRIPT_VOIX, son]));
+    return l.length ? l.slice(0, 80).map((s) => `${s.debut}-${s.fin} s : ${court(s.texte, 500)}`) : "aucune parole";
+  } catch (e) {
+    console.warn(`[decortiquer] paroles non lues : ${court(e?.message, 160)}`);
+    return "non écoutée";
+  }
+}
+async function regarder(pub, { ecoute = false } = {}) {
   const note = { id: pub.id, titre: pub.titre };
   const images = {};
   const dir = await mkdtemp(join(tmpdir(), "pub-vue-"));
@@ -149,6 +164,7 @@ async function regarder(pub) {
         if (debut) (images[`pub-${pub.id}-debut.jpg`] = debut.image), (note.debut = { fichier: `pub-${pub.id}-debut.jpg`, secondes: debut.temps });
         if (suite) (images[`pub-${pub.id}-suite.jpg`] = suite.image), (note.suite = { fichier: `pub-${pub.id}-suite.jpg`, secondes: suite.temps });
         note.duree_s = Math.round(duree);
+        if (ecoute) note.paroles = await ecouter(dir, f);
       }
     } else if (pub.media?.image) {
       const f = join(dir, await enregistrer(pub.media.image, join(dir, "source")));
@@ -195,13 +211,18 @@ const REGLES = `Règles :
 const consigneMarche = (marque) => `Lis ./produit.json (le produit que l'utilisateur veut vendre) et ./exemples.json (des pubs de ${marque}). Donne 3 recherches en anglais (2 à 4 mots chacune) pour trouver dans la bibliothèque de pubs Meta les AUTRES marques qui vendent le même genre de produit ou règlent le même problème. Jamais un nom de marque.
 Réponds UNIQUEMENT par ce JSON : {"recherches": ["...", "...", "..."]}`;
 
+const consigneChoix = `Lis ./produit.json (le produit que l'utilisateur veut vendre) et ./tiktok.json (pubs TikTok trouvées par mots-clés, donc souvent hors sujet). Garde seulement celles qui vendent le même genre de produit ou règlent le même problème ; écarte le reste (cosmétiques, etc.). Classe les gardées de la plus utile à étudier à la moins utile : proche du produit d'abord, puis récente, puis forte en dépense ou en mentions « j'aime ».
+Réponds UNIQUEMENT par ce JSON : {"ids": ["...", "..."]} (liste vide si aucune ne convient).`;
+
 const consignePubs = (marque) => `Décortique les pubs Meta de la marque ${marque}, pour que l'utilisateur puisse créer les siennes au Canada et aux États-Unis. Lis tous ces fichiers en entier avant d'écrire (par morceaux si un fichier est trop long) :
 - ./pubs-principales.json : ses pubs les plus importantes (« copies » = autres pubs avec la même image ou vidéo ; « versions » = pubs relevées avec ce même texte, deux exemples au plus sont donnés) ; ./pubs-autres.json : d'autres pubs de la marque, textes raccourcis.
 - ./transcriptions.json : paroles des vidéos, avec les secondes.
 - ./visuels.json : ce qu'on voit. Pour chaque pub, le nom de ses planches d'images et la seconde de chaque vignette, de gauche à droite puis de haut en bas. Ouvre avec Read chaque image citée.
 - ./boutique.json : chiffres estimés de la boutique et pages vers lesquelles ses pubs envoient (parfois vide).
 - ./marche.json : pubs d'AUTRES marques du même marché (avec leurs paroles quand on les a). Ne les mélange jamais avec celles de ${marque}.
+- ./tiktok.json : pubs TikTok de la marque (« marque ») et d'autres marques (« marche »). Pour celles qui ont « vu » : planches d'images à ouvrir avec Read, comme ci-dessus, et paroles transcrites par une machine, qui se trompe sur certains mots (le nom de la marque surtout) : en cas de doute, suis les sous-titres des images ou écris « (transcription incertaine) ». La dépense TikTok est une estimation. Regarde bien « etat » : beaucoup sont anciennes.
 - ./produit.json : le produit que l'utilisateur veut vendre.
+Les sections sur la marque portent sur Facebook et Instagram ; TikTok a sa propre section.
 Écris ces sections, dans cet ordre :
 ## Pubs qui comptent le plus
 Tableau | # | Pub | Format | Depuis (jours) | Dépense estimée | Levier | : jusqu'à 20 pubs, classées par dépense puis par durée. Ignore les pubs sans texte utile. Sous le tableau, ce que l'ensemble montre : formats dominants, pubs les plus copiées, ce qui est diffusé au Canada ou aux États-Unis, ce qui a été lancé récemment.
@@ -224,6 +245,11 @@ Les pages vers lesquelles ses pubs envoient (tableau | Page | Type | Pubs active
 Le meilleur script des transcriptions, étape par étape avec les secondes, citations exactes, et POURQUOI chaque étape marche. S'il y a d'autres scripts différents, ajoute-les en « ### ». Sans transcription utilisable, dis-le et décortique le meilleur texte de pub à la place.
 ## Les angles
 Un « ### » par angle : à qui il parle, la douleur ou le désir, la preuve dans les pubs (laquelle, durée, dépense), l'accroche exacte, pourquoi ça marche.
+## Sur TikTok
+D'abord combien de pubs TikTok ont été relevées pour la marque, et de quand elles datent. S'il n'y en a aucune, dis-le en une phrase et passe au marché.
+Tableau | Pub | Marque | Dernière vue | J'aime | Dépense estimée | Accroche | : jusqu'à 10 pubs, la marque d'abord.
+Puis un « ### » par pub qui a « vu » et qui t'apprend quelque chose (6 au plus), avec les mêmes lignes que dans « Pubs décortiquées une par une », en court.
+Finis par « ### TikTok ou Facebook » : ce qui se dit ou se montre sur l'un et pas sur l'autre, et ce que ça change pour ses vidéos. Reste prudent si les pubs sont peu nombreuses ou anciennes.
 ## Ce que dit le reste du marché
 Les autres marques de marche.json : leurs angles, accroches et offres qui reviennent (cite la marque et la durée). Puis « ### Les trous » : publics, objections, preuves ou angles que tu ne vois chez personne dans ces données et qui iraient à SON produit. Rappelle que c'est vrai seulement pour les pubs relevées.
 ## Les leviers
@@ -233,7 +259,7 @@ Promesses santé, preuves qui appartiennent à la marque, promos permanentes, fo
 ## Accroches proposées (FR québécois / EN)
 15 accroches originales pour SON produit, dont au moins 4 qui visent les trous, en français et en anglais, sans copier la marque ; « (à vérifier) » si elle affirme quelque chose sur le produit.
 ## Ordre de test
-5 pubs à tourner d'abord : angle, format, durée, accroche.
+5 pubs à tourner d'abord : angle, format, durée, accroche, et plateforme (Facebook et Instagram, TikTok, ou les deux).
 ${REGLES}`;
 
 const consignePlan = (sujet, suite = false) => `L'utilisateur veut que tu étudies ce sujet, à propos du produit décrit dans ./produit.json (les anciens rapports sont dans ./rapport-*.md) :
@@ -242,7 +268,7 @@ ${suite ? "Tu as déjà reçu les relevés ./releve-*.json. Lis-les, puis demand
 - get_store_top_ads { "domain": "boutique.com" } : 10 meilleures pubs Meta d'une boutique
 - get_store_details { "domain": "boutique.com" } : trafic, revenus estimés, produits
 - search_facebook_ads { "keyword": "sleep headphones", "countries": "US,CA", "sort_by": "longestrunning|adspend|pageactiveads|relevance" } : pubs Meta sur un mot-clé (en anglais)
-- get_ad_transcript { "ad": "numéro de la pub" } : paroles d'une pub vidéo déjà relevée (champ id)
+- get_ad_transcript { "ad": "numéro de la pub" } : paroles d'une pub vidéo déjà relevée, Facebook ou TikTok (champ id)
 - find_similar_shops { "domain": "boutique.com" } : boutiques semblables, avec trafic et revenus estimés
 - search_landers { "keyword": "marque ou mot-clé" } : pages vers lesquelles les pubs envoient
 - search_tiktok_ads { "keyword": "sleep headphones" } : pubs TikTok les plus aimées
@@ -413,6 +439,30 @@ async function faire(root, id, t) {
       marche.push(p);
     }
 
+    t.etape = "Je relève ses pubs TikTok et celles du marché";
+    const tiktok = (args) => appeler("search_tiktok_ads", { limit: 30, ...args }).then(tiktokCourtes).catch(() => []);
+    const memeNom = (p) => marque.length > 3 && p.page.toLowerCase().replace(/[^a-z0-9]/g, "").includes(marque.replace(/[^a-z0-9]/g, ""));
+    const uniques = (l) => [...new Map(l.map((p) => [p.id, p])).values()];
+    // Même vidéo publiée plusieurs fois : une seule gardée.
+    const parVideo = (l) => [...new Map(l.slice().reverse().map((p) => [p.media.video ?? p.id, p])).values()].reverse();
+    const recent = (a, b) => Number(b.etat === "en cours") - Number(a.etat === "en cours") || (b.depense_estimee_usd ?? 0) - (a.depense_estimee_usd ?? 0);
+    const tkMarque = parVideo(
+      uniques([
+        ...(await parPaquets([...new Set([principale, t.quoi])], 2, (domain) => appeler("get_store_top_ads", { domain, platform: "tiktok" }).then((x) => tiktokCourtes(x?.data)).catch(() => []))).flat(),
+        ...(marque.length > 3 ? await tiktok({ keyword: marque }) : []),
+      ])
+        .filter((p) => deLaMarque(p.page_de_vente) || memeNom(p))
+        .sort(recent)
+    ).slice(0, 25);
+    const tkVus = new Map();
+    const tkMarche = parVideo(uniques((await parPaquets(recherches.flatMap((keyword) => ["adspend", "lastseen"].map((sort_by) => ({ keyword, sort_by }))), 3, tiktok)).flat()).filter((p) => !deLaMarque(p.page_de_vente) && !memeNom(p)).sort(recent))
+      .filter((p) => {
+        const d = domaineDe(p.page_de_vente) || p.page;
+        tkVus.set(d, (tkVus.get(d) ?? 0) + 1);
+        return tkVus.get(d) <= 2;
+      })
+      .slice(0, 20);
+
     t.etape = "J'écoute les vidéos";
     const lisible = (x) => (x.paroles ?? []).join(" ").length >= 200; // un vrai script, pas « Thank you. »
     const transcriptions = await parPaquets(pubs.filter((p) => p.video).slice(0, MAX_VIDEOS), 2, (p) => transcrire(appeler, p));
@@ -423,8 +473,25 @@ async function faire(root, id, t) {
     const vues = [];
     const aVoir = pubs.filter((p) => p.media?.video || p.media?.image).slice(0, MAX_VUES * 2);
     const bonnes = () => vues.filter((v) => Object.keys(v.images).length).length;
-    while (aVoir.length && bonnes() < MAX_VUES) vues.push(...(await parPaquets(aVoir.splice(0, 2), 2, regarder)));
-    const images = Object.assign({}, ...vues.map((v) => v.images));
+    while (aVoir.length && bonnes() < MAX_VUES) vues.push(...(await parPaquets(aVoir.splice(0, 2), 2, (p) => regarder(p))));
+    // Marché TikTok : la recherche par mots ramène aussi du hors-sujet (« sleep mask » = cosmétiques).
+    // Claude choisit celles qui valent d'être regardées.
+    const tkChoix = tkMarche.length
+      ? await ecrire({ "produit.json": produit, "tiktok.json": tkMarche }, consigneChoix, { delai: 3 * 60_000 })
+          .then((o) => new Set((jsonDe(o.result).ids ?? []).map(String)))
+          .catch(() => new Set(tkMarche.map((p) => p.id)))
+      : new Set();
+    const tkPertinentes = tkMarche.filter((p) => tkChoix.has(p.id));
+    // Elles sont aussi rangées dans la fiche (partie « Pubs », chapitre « Pubs TikTok »).
+    if (tkMarque.length + tkPertinentes.length) await garderTiktok(root, id, [...tkMarque, ...tkPertinentes], { mode: "analyse", valeur: t.quoi }).catch((e) => console.warn(`[decortiquer] pubs TikTok non rangées : ${court(e?.message, 160)}`));
+    t.etape = "Je regarde et j'écoute les vidéos TikTok";
+    const vuesTiktok = await parPaquets([...tkMarque.slice(0, MAX_TIKTOK.marque), ...tkPertinentes.slice(0, MAX_TIKTOK.marche)], 2, (p) => regarder(p, { ecoute: true }));
+    const avecVue = (p) => {
+      const n = vuesTiktok.find((v) => v.note.id === p.id)?.note;
+      return n ? { ...p, vu: { ...n, id: undefined, titre: undefined } } : p;
+    };
+    t.etape = "Claude décortique les pubs et écrit le compte rendu";
+    const images = Object.assign({}, ...[...vues, ...vuesTiktok].map((v) => v.images));
     const regardees = vues.filter((v) => Object.keys(v.images).length).length;
     const leger = (p, n) => ({ ...p, texte: court(p.texte, n), description: undefined });
     const fichiers = {
@@ -434,6 +501,7 @@ async function faire(root, id, t) {
       "transcriptions.json": transcriptions,
       "boutique.json": { adresse_principale: principale, estimations: details.filter(Boolean), pages_de_destination: pagesCourtes(pages).filter((x) => deLaMarque(x.page)) },
       "marche.json": { recherches, pubs: marche.map((p) => ({ ...leger(p, 700), paroles: parolesMarche.find((x) => x.id === p.id)?.paroles })) },
+      "tiktok.json": { marque: tkMarque.map(avecVue), marche: tkPertinentes.map(avecVue) },
       "produit.json": produit,
     };
     t.etape = "Claude décortique les pubs et écrit le compte rendu";
@@ -441,12 +509,13 @@ async function faire(root, id, t) {
     const corps = propre(out.result);
     const ok = transcriptions.filter(lisible).length;
     const inconnus = chiffresInconnus(corps, JSON.stringify(fichiers));
+    const liensTiktok = [...tkMarque, ...tkPertinentes].slice(0, 20).map((p) => `- ${p.lien} (${(p.page || domaineDe(p.page_de_vente) || "marque inconnue").slice(0, 40)} : ${p.texte.replace(/\s+/g, " ").slice(0, 60)})`);
     const liens = pubs.filter((p) => p.lien).slice(0, 25).map((p) => `- ${p.lien} (${(p.titre || p.texte || p.page).replace(/\s+/g, " ").slice(0, 70)})`);
     t.fichier = await ranger(
       root,
       id,
       `pubs-${slug(t.quoi.replace(/\.[a-z.]+$/, ""), 40)}-decortiquees`,
-      `# Claude : les pubs de ${t.quoi} décortiquées\n\nAnalyse faite par Claude le ${jour} avec WinningHunter : ${pubs.length} pubs différentes de la marque (${vusId.size} relevées), ${marche.length} pubs d'autres marques, ${ok} vidéo${ok > 1 ? "s" : ""} de la marque transcrite${ok > 1 ? "s" : ""} sur ${transcriptions.length}, ${regardees} pub${regardees > 1 ? "s" : ""} regardée${regardees > 1 ? "s" : ""} en images. Dépenses et vues = estimations WinningHunter, Europe seulement.\n\n---\n\n${corps}\n${inconnus.length ? `\n## Chiffres à vérifier\nNombres absents des textes relevés (lus sur une image, ou calculés par Claude) : ${inconnus.join(", ")}.\n` : ""}\n## Liens des pubs (Meta Ad Library)\n${liens.join("\n")}\n`
+      `# Claude : les pubs de ${t.quoi} décortiquées\n\nAnalyse faite par Claude le ${jour} avec WinningHunter : ${pubs.length} pubs différentes de la marque (${vusId.size} relevées), ${marche.length} pubs d'autres marques, ${tkMarque.length + tkPertinentes.length} pubs TikTok (${tkMarque.length} de la marque), ${ok} vidéo${ok > 1 ? "s" : ""} de la marque transcrite${ok > 1 ? "s" : ""} sur ${transcriptions.length}, ${regardees} pub${regardees > 1 ? "s" : ""} regardée${regardees > 1 ? "s" : ""} en images. Dépenses et vues = estimations WinningHunter (pour Facebook et Instagram, Europe seulement).\n\n---\n\n${corps}\n${inconnus.length ? `\n## Chiffres à vérifier\nNombres absents des textes relevés (lus sur une image, ou calculés par Claude) : ${inconnus.join(", ")}.\n` : ""}\n## Liens des pubs (Meta Ad Library)\n${liens.join("\n")}\n${liensTiktok.length ? `\n## Liens des pubs TikTok (compte WinningHunter requis)\n${liensTiktok.join("\n")}\n` : ""}`
     );
     return;
   }
@@ -456,6 +525,7 @@ async function faire(root, id, t) {
   const anciens = Object.fromEntries(rapports.map((r, i) => [`rapport-${i + 1}.md`, r.texte]));
   const releves = [];
   const faits = new Set();
+  const tiktoks = new Map();
   const fichiersReleves = () => Object.fromEntries(releves.map((r, i) => [`releve-${String(i + 1).padStart(2, "0")}.json`, r]));
   const unAppel = async (a) => {
     const g = a?.args ?? {};
@@ -475,8 +545,16 @@ async function faire(root, id, t) {
       } else if (a.outil === "get_store_details") note({ domain }, boutiqueCourte(await appeler(a.outil, { domain })));
       else if (a.outil === "find_similar_shops") note({ domain }, ((await appeler(a.outil, { domain, size: 20 }))?.similar_shops ?? []).map(boutiqueCourte));
       else if (a.outil === "search_landers") note({ keyword }, pagesCourtes(await appeler(a.outil, { keyword, size: 25 })));
-      else if (a.outil === "search_tiktok_ads") note({ keyword }, tiktokCourtes(await appeler(a.outil, { keyword, limit: 20 })));
-      else if (a.outil === "get_ad_transcript") note({ ad: g.ad }, await transcrire(appeler, { id: String(g.ad) }));
+      else if (a.outil === "search_tiktok_ads") {
+        const l = tiktokCourtes(await appeler(a.outil, { keyword, limit: 20 }));
+        for (const p of l) tiktoks.set(p.id, p);
+        note({ keyword }, l);
+      }
+      else if (a.outil === "get_ad_transcript") {
+        // TikTok : WinningHunter ne transcrit que Meta, le serveur écoute la vidéo lui-même.
+        const tk = tiktoks.get(String(g.ad));
+        note({ ad: String(g.ad) }, tk ? { id: tk.id, paroles: (await regarder(tk, { ecoute: true })).note.paroles ?? "vidéo indisponible", note: "transcription automatique, mots à vérifier" } : await transcrire(appeler, { id: String(g.ad) }));
+      }
       else if (a.outil === "search_facebook_ads") {
         const countries = String(g.countries ?? "US,CA").split(",").map((c) => c.trim().toUpperCase()).filter((c) => /^(US|CA|GB|AU|FR|DE|IT)$/.test(c)).join(",") || "US,CA";
         const sort_by = ["longestrunning", "adspend", "pageactiveads", "relevance"].includes(g.sort_by) ? g.sort_by : "relevance";
@@ -502,6 +580,9 @@ async function faire(root, id, t) {
   await depense();
   t.etape = "Claude cherche et écrit le compte rendu";
   const out = await ecrire({ ...base, ...anciens, ...fichiersReleves() }, consigneSujet(t.quoi), { web: true, delai: 20 * 60_000 });
+  // Les pubs TikTok citées dans le compte rendu sont aussi rangées dans la fiche (chapitre « Pubs TikTok »).
+  const citees = [...tiktoks.values()].filter((p) => String(out.result).includes(p.id));
+  if (citees.length) await garderTiktok(root, id, citees, { mode: "sujet", valeur: court(t.quoi.replace(/\s+/g, " "), 80) }).catch((e) => console.warn(`[decortiquer] pubs TikTok non rangées : ${court(e?.message, 160)}`));
   const titre = court(String(plan.titre ?? "").replace(/[\r\n#]+/g, " "), 90) || court(t.quoi, 60);
   t.fichier = await ranger(
     root,

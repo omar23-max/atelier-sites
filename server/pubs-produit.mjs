@@ -18,6 +18,8 @@
 //        sans boutique (pistes du radar…) → les pubs actives qui en parlent, toutes marques.
 //   POST /api/candidats/pubs/<id>/telecharger { cles, projet } → { items }
 //   POST /api/candidats/pubs/<id>/retirer | remettre { cles } → pubs cachées de la fiche, ou remises
+//   GET  /api/candidats/pubs/<id>/tiktok[?aussi=<id2>]   → { pubs, retirees, recherches } (server/pubs-tiktok.mjs)
+//   POST /api/candidats/pubs/<id>/tiktok { domaine | motCle } → recherche TikTok (1 à 2 crédits)
 //   GET  /api/candidats/pubs/<id>/media/<fichier>     → le fichier
 //   POST /api/candidats/pubs/<id>/angles { cles }     → { angles } : l'IA (Gemini Flash) lit le
 //        texte et l'image de chaque pub et PROPOSE son angle (2026-12-08). Gardé à part, dans
@@ -25,6 +27,7 @@
 import { existsSync, createReadStream } from "node:fs";
 import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
+import { etatTiktok, lireTiktok, releverTiktok } from "./pubs-tiktok.mjs";
 
 const ID = /^[pms]-[a-z0-9-]{1,90}$/;
 const PROJET = /^[a-z0-9][a-z0-9-]{1,90}$/;
@@ -256,7 +259,8 @@ async function relever(root, id, domaine, motCle = "") {
   return releve;
 }
 
-const HOTES = (h) => /(^|\.)winninghunter\.com$|(^|\.)fbcdn\.net$|(^|\.)cdninstagram\.com$/.test(h);
+// linodeobjects : là où WinningHunter range les vidéos des pubs TikTok.
+const HOTES = (h) => /(^|\.)winninghunter\.com$|(^|\.)fbcdn\.net$|(^|\.)cdninstagram\.com$|^adslibrary\.eu-central-1\.linodeobjects\.com$/.test(h);
 const signature = (b) => {
   const l = b.subarray(0, 12).toString("latin1");
   return l.startsWith("\xff\xd8\xff") ? "image/jpeg" : l.startsWith("\x89PNG") ? "image/png" : l.startsWith("GIF8") ? "image/gif" : l.startsWith("RIFF") && l.endsWith("WEBP") ? "image/webp" : l.slice(4, 8) === "ftyp" ? "video/mp4" : "";
@@ -315,7 +319,7 @@ export async function copierPubsVersProjet(root, projet, ids, { reclasser = fals
 
 async function telecharger(root, id, cles, projet) {
   const m = await derniersParMode(root, id);
-  const pubs = [...(m.boutique?.pubs ?? []), ...(m["mot-cle"]?.pubs ?? [])];
+  const pubs = [...(m.boutique?.pubs ?? []), ...(m["mot-cle"]?.pubs ?? []), ...(await lireTiktok(root, id)).pubs];
   if (!pubs.length) throw Object.assign(new Error("Fais d'abord un relevé des pubs."), { status: 400 });
   const voulues = pubs.filter((p, i) => cles.includes(p.cle) && pubs.findIndex((q) => q.cle === p.cle) === i).slice(0, 12);
   const d = dossierMedias(root, id);
@@ -332,7 +336,8 @@ async function telecharger(root, id, cles, projet) {
       const principal = p.video ?? p.image ?? p.poster;
       if (!principal) throw new Error("aucun fichier dans le relevé");
       const f = await enregistrer(principal, join(d, base));
-      if (p.video && p.poster) await enregistrer(p.poster, join(d, base)).catch(() => null);
+      const apercu = p.video && (p.poster ?? p.image); // TikTok : « image » est l'aperçu de la vidéo
+      if (apercu) await enregistrer(apercu, join(d, base)).catch(() => null);
       items.push({ cle: p.cle, ok: true, fichier: f });
     } catch (e) {
       items.push({ cle: p.cle, ok: false, error: e.message });
@@ -431,6 +436,32 @@ Réponds en JSON, en français :
   return { angles: faits, erreurs };
 }
 
+// Pubs TikTok d'une fiche : celles rangées sous la fiche et sous sa case de la grille, réunies.
+// « ou » dit où chacune est rangée (pour télécharger ou retirer au bon endroit).
+async function tiktokFiche(root, ids) {
+  const pubs = new Map();
+  const retirees = new Map();
+  const recherches = [];
+  const enleve = new Set();
+  for (const id of ids) for (const c of await pubsRetirees(root, id)) enleve.add(c);
+  for (const id of ids) {
+    const t = await lireTiktok(root, id);
+    const ici = await pubsRetirees(root, id);
+    const fichiers = await telecharges(root, id);
+    recherches.push(...t.recherches);
+    for (const p of t.pubs) {
+      const local = (re) => fichiers.find((f) => f.startsWith(`wh-${p.cle}.`) && re.test(f));
+      const url = (f) => (f ? `/api/candidats/pubs/${id}/media/${f}` : null);
+      const v = local(/\.(mp4|webm|mov)$/);
+      const o = { ...p, etat: etatTiktok(p.derniere_vue), marque: p.page || domaineDe(p.page_de_vente).replace(/^([a-z]+\.)?tiktok\.com$/, "") || "marque non indiquée", ou: id, video: url(v) ?? p.video, image: url(local(/\.(jpg|png|webp|gif)$/)) ?? p.image, telechargee: v ? url(v) : null };
+      const cible = enleve.has(p.cle) ? retirees : pubs;
+      const deja = cible.get(p.cle);
+      if (!deja || (enleve.has(p.cle) ? ici.has(p.cle) : !deja.telechargee && o.telechargee)) cible.set(p.cle, o);
+    }
+  }
+  return { pubs: [...pubs.values()], retirees: [...retirees.values()], recherches: recherches.sort((a, b) => String(b.le).localeCompare(String(a.le))).slice(0, 10), cle: Boolean(await cleWH(root)) };
+}
+
 export async function pubsRoute(req, res, parts, { root, readBody, json }) {
   const id = parts[2] ?? "";
   if (!ID.test(id)) return json(res, 400, { error: "Produit invalide." });
@@ -500,6 +531,28 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     if (n && PROJET.test(projet) && existsSync(join(root, "projets", `${projet}.json`))) projetCopie = await copierPubsVersProjet(root, projet, [id]);
     if (n) await ecrireMeta(meta);
     return json(res, 200, await reponse({ ajoutees: n, ko, projet: projetCopie ? projet : null }));
+  }
+  if (parts[3] === "tiktok") {
+    const aussi = new URL(req.url, "http://x").searchParams.get("aussi");
+    const ids = [...new Set([id, aussi])].filter((x) => ID.test(x ?? ""));
+    if (req.method === "GET") return json(res, 200, await tiktokFiche(root, ids));
+    if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
+    const b = (await readBody(req).catch(() => ({}))) || {};
+    const motCle = String(b.motCle ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const domaine = motCle ? "" : domaineDe(b.domaine);
+    if (motCle ? motCle.length < 3 : !DOMAINE.test(domaine) || /myshopify\.com$/.test(domaine)) return json(res, 400, { error: motCle ? "Écris au moins 3 lettres." : "Écris l'adresse de la boutique (ex. mantasleep.com)." });
+    const cle = await cleWH(root);
+    if (!cle) return json(res, 400, { error: "Clé WinningHunter absente : colle-la une fois dans le Canvas (bouton WH)." });
+    if (enCours.has(`tiktok:${id}`)) return json(res, 409, { error: "Une recherche TikTok est déjà en cours pour ce produit." });
+    enCours.add(`tiktok:${id}`);
+    try {
+      const recherche = await releverTiktok(root, id, { domaine, motCle, cle });
+      return json(res, 200, { recherche, ...(await tiktokFiche(root, ids)) });
+    } catch (e) {
+      return json(res, 502, { error: `WinningHunter : ${String(e?.message ?? "pas de réponse").slice(0, 200)}` });
+    } finally {
+      enCours.delete(`tiktok:${id}`);
+    }
   }
   if (req.method === "GET" && !parts[3]) {
     const aussi = new URL(req.url, "http://x").searchParams.get("aussi");
