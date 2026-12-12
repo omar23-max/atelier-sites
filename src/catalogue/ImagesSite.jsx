@@ -16,6 +16,11 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
   // Marque des images affichées (2026-12-11) : nom du concurrent choisi, sinon le site lu.
   const [marque, setMarque] = useState("");
   const [fichiers, setFichiers] = useState([]);
+  const [meta, setMeta] = useState({});
+  const recu = (d) => {
+    setFichiers(d.fichiers ?? []);
+    setMeta(d.meta ?? {});
+  };
   const [trouvees, setTrouvees] = useState(null);
   const [choix, setChoix] = useState([]);
   const [occupe, setOccupe] = useState(null);
@@ -28,7 +33,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
     setTrouvees(null);
     setChoix([]);
     setMsg(null);
-    fetch(`${base}/site`).then((r) => r.json()).then((d) => setFichiers(d.fichiers ?? [])).catch(() => setFichiers([]));
+    fetch(`${base}/site`).then((r) => r.json()).then(recu).catch(() => recu({}));
   }, [id]);
   useEffect(() => {
     if (!grande) return;
@@ -71,10 +76,10 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
     setOccupe("ajoute");
     setMsg(null);
     try {
-      const r = await fetch(`${base}/site`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: choix, projet }) });
+      const r = await fetch(`${base}/site`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: choix, projet, marque }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Échec.");
-      setFichiers(d.fichiers ?? []);
+      recu(d);
       setChoix([]);
       setMsg(`${d.ajoutees} image${d.ajoutees > 1 ? "s" : ""} gardée${d.ajoutees > 1 ? "s" : ""}${d.projet ? `, copiée${d.ajoutees > 1 ? "s" : ""} dans la médiathèque du projet « ${d.projet} »` : ""}.${d.ko?.length ? ` ${d.ko.length} refusée${d.ko.length > 1 ? "s" : ""} (${d.ko[0].error}).` : ""}`);
     } catch (e) {
@@ -86,7 +91,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
   async function retirer(f) {
     const r = await fetch(`${base}/site/retirer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fichier: f }) });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) setFichiers(d.fichiers ?? []);
+    if (r.ok) recu(d);
   }
   const src = (f) => `${base}/media/${f}`;
 
@@ -124,19 +129,30 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
       {fichiers.length > 0 && (
         <>
           <h4 className="sp-site__titre">Gardées ({fichiers.length})</h4>
-          <div className="sp-site__grille">
-            {fichiers.map((f) => (
-              <figure key={f} className="sp-site__img sp-site__img--gardee">
-                <button type="button" className="sp-site__voir" onClick={() => setGrande({ liste: fichiers.map(src), i: fichiers.indexOf(f) })} title="Voir en grand">
-                  {/\.(mp4|webm|mov)$/.test(f) ? <video src={src(f)} muted preload="metadata" /> : <img src={src(f)} alt="" loading="lazy" />}
-                </button>
-                <figcaption>
-                  <a className="sp-lien" href={`${src(f)}?telecharger`}>⬇</a>
-                  <button type="button" className="sp-lien" onClick={() => retirer(f)}>Retirer</button>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+          {/* Une rangée par marque (2026-12-11) ; les images gardées avant n'ont pas de marque. */}
+          {[...new Set(fichiers.map((f) => meta[f]?.marque || ""))].sort((x, y) => (x ? 0 : 1) - (y ? 0 : 1)).map((mq) => {
+            const groupe = fichiers.filter((f) => (meta[f]?.marque || "") === mq);
+            return (
+              <div key={mq || "-"} className="sp-site__groupe">
+                <h5 className="sp-site__marque sp-site__gmarque">
+                  {mq || "Gardées avant le classement par marque"} <small>· {groupe.length} image{groupe.length > 1 ? "s" : ""}</small>
+                </h5>
+                <div className="sp-site__grille">
+                  {groupe.map((f) => (
+                    <figure key={f} className="sp-site__img sp-site__img--gardee">
+                      <button type="button" className="sp-site__voir" onClick={() => setGrande({ liste: groupe.map(src), i: groupe.indexOf(f) })} title="Voir en grand">
+                        {/\.(mp4|webm|mov)$/.test(f) ? <video src={src(f)} muted preload="metadata" /> : <img src={src(f)} alt="" loading="lazy" />}
+                      </button>
+                      <figcaption>
+                        <a className="sp-lien" href={`${src(f)}?telecharger`}>⬇</a>
+                        <button type="button" className="sp-lien" onClick={() => retirer(f)}>Retirer</button>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </>
       )}
       {trouvees?.length > 0 && (

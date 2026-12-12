@@ -394,14 +394,25 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
   if (parts[3] === "site") {
     const d = dossierMedias(root, id);
     const liste = async () => (existsSync(d) ? (await readdir(d)).filter((f) => SITE.test(f)).sort() : []);
-    if (req.method === "GET") return json(res, 200, { fichiers: await liste() });
+    // Marque de chaque image gardée (2026-12-11), pour les ranger par site.
+    const fMeta = join(dossier(root, id), "site.json");
+    const lireMeta = async () => JSON.parse(await readFile(fMeta, "utf8").catch(() => "{}"));
+    const ecrireMeta = async (m) => {
+      await mkdir(dossier(root, id), { recursive: true });
+      await writeFile(`${fMeta}.tmp`, JSON.stringify(m, null, 1));
+      await rename(`${fMeta}.tmp`, fMeta);
+    };
+    const reponse = async (plus = {}) => ({ ...plus, fichiers: await liste(), meta: await lireMeta() });
+    if (req.method === "GET") return json(res, 200, await reponse());
     if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
     const b = (await readBody(req).catch(() => ({}))) || {};
     if (parts[4] === "retirer") {
       const f = String(b.fichier ?? "");
       if (!SITE.test(f)) return json(res, 400, { error: "Fichier invalide." });
       if (existsSync(join(d, f))) await unlink(join(d, f));
-      return json(res, 200, { fichiers: await liste() });
+      const m = await lireMeta();
+      if (m[f]) delete m[f], await ecrireMeta(m);
+      return json(res, 200, await reponse());
     }
     const urls = (Array.isArray(b.urls) ? b.urls : []).filter((u) => typeof u === "string" && /^https?:\/\//.test(u)).slice(0, 30);
     if (!urls.length) return json(res, 400, { error: "Coche au moins une image." });
@@ -409,10 +420,14 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     await mkdir(d, { recursive: true });
     const ko = [];
     let n = 0;
+    const marque = String(b.marque ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const meta = await lireMeta();
     for (const u of urls) {
       try {
         const { buf, ext, court } = await telechargerMedia(u);
-        await writeFile(join(d, `site-${court.slice(0, 50)}-${Date.now().toString(36)}.${ext}`), buf);
+        const nomF = `site-${court.slice(0, 50)}-${Date.now().toString(36)}.${ext}`;
+        await writeFile(join(d, nomF), buf);
+        meta[nomF] = { marque, origine: u.slice(0, 600), le: new Date().toISOString() };
         n++;
       } catch (e) {
         ko.push({ url: u, error: e.message });
@@ -421,7 +436,8 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     const projet = String(b.projet ?? "");
     let projetCopie = 0;
     if (n && PROJET.test(projet) && existsSync(join(root, "projets", `${projet}.json`))) projetCopie = await copierPubsVersProjet(root, projet, [id]);
-    return json(res, 200, { ajoutees: n, ko, projet: projetCopie ? projet : null, fichiers: await liste() });
+    if (n) await ecrireMeta(meta);
+    return json(res, 200, await reponse({ ajoutees: n, ko, projet: projetCopie ? projet : null }));
   }
   if (req.method === "GET" && !parts[3]) {
     const aussi = new URL(req.url, "http://x").searchParams.get("aussi");
