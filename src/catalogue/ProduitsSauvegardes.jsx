@@ -82,6 +82,14 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   const [liste, setListe] = useState(null);
   // ?fiche=<id> (lien « Ouvrir la fiche produit » du projet, lot 5) : la fiche s'ouvre directement.
   const [ouvert, setOuvert] = useState(() => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("fiche") : null)); // id du produit dont la fiche est ouverte
+  // Fiche ouverte gardée dans l adresse (?fiche=) : un rafraîchissement la rouvre (2026-12-11).
+  useEffect(() => {
+    if (typeof location === "undefined") return;
+    const u = new URL(location.href);
+    if (ouvert) u.searchParams.set("fiche", ouvert);
+    else u.searchParams.delete("fiche");
+    if (u.href !== location.href) history.replaceState(history.state, "", u.href);
+  }, [ouvert]);
   const [filtre, setFiltre] = useState("tous");
   const [vueEcartes, setVueEcartes] = useState(false); // « Écartés » du dossier
   const [ajout, setAjout] = useState(false);
