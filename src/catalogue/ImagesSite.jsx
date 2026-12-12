@@ -103,16 +103,6 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
         <button type="button" className="sp-btn" disabled={!!occupe || !adresse.trim()} onClick={() => chercher()}>
           {occupe === "cherche" ? "Lecture de la page…" : "🔎 Chercher les images"}
         </button>
-        {trouvees?.length > 0 && (
-          <>
-            <button type="button" className="sp-lien" onClick={() => setChoix(choix.length ? [] : trouvees.map((m) => m.url).slice(0, 30))}>
-              {choix.length ? "Tout décocher" : "Tout cocher"}
-            </button>
-            <button type="button" className="sp-btn" disabled={!!occupe || !choix.length} onClick={ajouter}>
-              {occupe === "ajoute" ? "Enregistrement…" : `＋ Garder la sélection (${choix.length})`}
-            </button>
-          </>
-        )}
       </div>
       {autres.length > 0 && (
         <div className="sp-site__barre sp-site__autres">
@@ -151,15 +141,24 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
       )}
       {trouvees?.length > 0 && (
         <>
-          <h4 className="sp-site__titre sp-site__marque">
-            {marque || "Images trouvées"} <small>· {trouvees.length} image{trouvees.length > 1 ? "s" : ""} · clique sur une image pour la cocher</small>
-          </h4>
+          {/* Garder la sélection à côté de la marque affichée (2026-12-11) : on voit qu'il porte sur ces images-là. */}
+          <div className="sp-site__entete">
+            <h4 className="sp-site__titre sp-site__marque">
+              {marque || "Images trouvées"} <small>· {trouvees.length} image{trouvees.length > 1 ? "s" : ""} · clique sur une image pour la cocher</small>
+            </h4>
+            <button type="button" className="sp-lien" onClick={() => setChoix(choix.length ? [] : trouvees.map((m) => m.url).slice(0, 30))}>
+              {choix.length ? "Tout décocher" : "Tout cocher"}
+            </button>
+            <button type="button" className="sp-btn" disabled={!!occupe || !choix.length} onClick={ajouter}>
+              {occupe === "ajoute" ? "Enregistrement…" : `＋ Garder ${choix.length || ""} image${choix.length > 1 ? "s" : ""} de ${marque || "ce site"}`}
+            </button>
+          </div>
           <div className="sp-site__grille">
             {trouvees.map((m) => {
               const on = choix.includes(m.url);
               return (
                 <figure key={m.url} className={`sp-site__img${on ? " is-on" : ""}`}>
-                  <button type="button" className="sp-site__voir sp-site__cocher" onClick={() => (on || choix.length < 30) && setChoix(on ? choix.filter((x) => x !== m.url) : [...choix, m.url])} title={on ? "Décocher" : "Cocher pour garder"}>
+                  <button type="button" className="sp-site__voir sp-site__cocher" onClick={() => setChoix((c) => (c.includes(m.url) ? c.filter((x) => x !== m.url) : c.length < 30 ? [...c, m.url] : c))} title={on ? "Décocher" : "Cocher pour garder"}>
                     <img src={m.url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.closest("figure").style.display = "none")} />
                     {on && <span className="sp-site__ok">✓</span>}
                   </button>
