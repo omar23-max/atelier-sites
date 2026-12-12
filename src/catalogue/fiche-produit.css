@@ -187,6 +187,13 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .fp-md .atl-mir__md table { display: block; overflow-x: auto; font-size: 14px; border-collapse: collapse; }
 .fp .fp-md .atl-mir__md :is(th, td) { width: auto; min-width: 90px; text-align: left; padding: 8px 14px 8px 0; background: none !important; border-bottom: 1px solid var(--trait); color: var(--encre); font-weight: 400; vertical-align: top; overflow-wrap: break-word; }
 .fp .fp-md .atl-mir__md th { color: var(--doux); }
+/* Tableaux des comptes rendus (2026-12-12) : la 1re colonne ne prend plus 40 % de la largeur, les valeurs courtes
+   restent étroites, le texte ne touche plus les bordures. */
+.fp .fp-md .atl-mir__md .atl-mir__tbl table { display: table; width: 100%; overflow: visible; }
+.fp .fp-md .atl-mir__md .atl-mir__tbl { overflow-x: auto; }
+.fp .fp-md .atl-mir__md .atl-mir__tbl :is(th, td) { width: auto; min-width: 110px; padding: 8px 12px; }
+.fp .fp-md .atl-mir__md .atl-mir__tbl .atl-mir__court { width: 1%; min-width: 0; }
+.fp .fp-md .atl-mir__md .atl-mir__tbl td.atl-mir__court { white-space: nowrap; }
 .fp .fp-md .atl-mir__md blockquote { margin: 6px 0 10px; padding: 8px 14px; border: 0; border-radius: 8px; background: rgba(29, 33, 41, .045); }
 
 /* Résumé */

@@ -844,7 +844,11 @@ function mdHtml(src) {
       while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
       const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
       const body = rows.filter((r) => !/^\s*\|[\s:|-]+\|\s*$/.test(r));
-      out.push(`<div class="atl-mir__tbl"><table>${body.map((r, k) => `<tr>${cells(r).map((c) => (k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join("")}</tr>`).join("")}</table></div>`);
+      // Colonnes de valeurs courtes (numéro, jours, dépense) : marquées pour rester étroites (2026-12-12).
+      const lignes = body.map(cells);
+      const etroite = (lignes[0] ?? []).map((_, j) => lignes.length > 1 && lignes.slice(1).every((l) => String(l[j] ?? "").trim().length <= 12));
+      const cl = (j) => (etroite[j] ? ` class="atl-mir__court"` : "");
+      out.push(`<div class="atl-mir__tbl"><table>${lignes.map((l, k) => `<tr>${l.map((c, j) => (k === 0 ? `<th${cl(j)}>${inline(c)}</th>` : `<td${cl(j)}>${inline(c)}</td>`)).join("")}</tr>`).join("")}</table></div>`);
       continue;
     }
     if (/^#{1,6}\s/.test(l)) {
