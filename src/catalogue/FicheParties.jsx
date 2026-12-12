@@ -310,8 +310,18 @@ export async function toutTelecharger(liens) {
 }
 
 // Tous les documents du produit : comptes rendus (agents, Claude) et fichiers joints, une seule liste.
-export function Documents({ ids, version, nomRapport, onNb }) {
+// Retirer (2026-12-12) : le document quitte la fiche, avec l'avis de l'agent qui va avec ; rien n'est
+// supprimé, « Remettre » le ramène. onChanger(action, lignes) enregistre et rend un message d'erreur.
+const avisDe = (r, avis) => {
+  const ecart = (a) => Math.abs(Date.parse(a.le) - Date.parse(r.le));
+  return (avis ?? []).filter((a) => a.agent === r.agent && ecart(a) < 600000).sort((a, b) => ecart(a) - ecart(b))[0] ?? null;
+};
+export function Documents({ ids, version, nomRapport, onNb, avis = [], onChanger }) {
   const [liste, setListe] = useState(null);
+  const [retires, setRetires] = useState([]);
+  const [voirRetires, setVoirRetires] = useState(false);
+  const [occupe, setOccupe] = useState(false);
+  const [info, setInfo] = useState(null); // { texte, err }
   const [rate, setRate] = useState(false); // une liste n'a pas pu être lue
   const [lu, setLu] = useState({});
   const cle = ids.filter(Boolean).join("|");
@@ -328,20 +338,25 @@ export function Documents({ ids, version, nomRapport, onNb }) {
       if (fini) return;
       setRate(l.some((d) => d.rate));
       const vus = new Set();
-      const out = [];
-      for (const d of l) {
-        for (const r of d.rapports ?? []) {
-          if (vus.has(r.fichier)) continue;
-          vus.add(r.fichier);
-          const u = `/api/candidats/rapport/${r.candidat ?? d.id}/${encodeURIComponent(r.fichier)}`;
-          out.push({ fichier: r.fichier, nom: nomRapport(r), sorte: /claude/i.test(r.agent ?? r.fichier) ? "compte rendu de Claude" : "compte rendu d'agent", le: r.le, taille: r.taille, lire: u, tel: `${u}?telecharger` });
+      const ranger = (cleR, cleA, avisDeLa) => {
+        const out = [];
+        for (const d of l) {
+          for (const r of d[cleR] ?? []) {
+            if (vus.has(r.fichier)) continue;
+            vus.add(r.fichier);
+            const u = `/api/candidats/rapport/${r.candidat ?? d.id}/${encodeURIComponent(r.fichier)}`;
+            out.push({ fichier: r.fichier, nom: nomRapport(r), sorte: /claude/i.test(r.agent ?? r.fichier) ? "compte rendu de Claude" : "compte rendu d'agent", le: r.le, taille: r.taille, lire: u, tel: `${u}?telecharger`, ligne: { candidat: r.candidat ?? d.id, fichier: r.fichier, avis: avisDe(r, avisDeLa) } });
+          }
+          for (const a of d[cleA] ?? []) {
+            const u = `/api/candidats/fichier/${d.id}/${encodeURIComponent(a.fichier)}`;
+            out.push({ fichier: `${d.id}/${a.fichier}`, nom: a.fichier, sorte: "fichier joint", taille: a.taille, ouvrir: u, tel: `${u}?telecharger`, ligne: { candidat: d.id, fichier: a.fichier } });
+          }
         }
-        for (const a of d.autres ?? []) {
-          const u = `/api/candidats/fichier/${d.id}/${encodeURIComponent(a.fichier)}`;
-          out.push({ fichier: `${d.id}/${a.fichier}`, nom: a.fichier, sorte: "fichier joint", taille: a.taille, ouvrir: u, tel: `${u}?telecharger` });
-        }
-      }
-      out.sort((a, b) => String(b.le ?? "").localeCompare(String(a.le ?? "")));
+        out.sort((a, b) => String(b.le ?? "").localeCompare(String(a.le ?? "")));
+        return out;
+      };
+      const out = ranger("rapports", "autres", avis);
+      setRetires(ranger("retires", "autresRetires", l.flatMap((d) => d.avisRetires ?? [])));
       setListe(out);
       onNb?.(out.length);
     });
@@ -356,7 +371,54 @@ export function Documents({ ids, version, nomRapport, onNb }) {
       .catch(() => "Ce document n'a pas pu être lu. Réessaie dans un moment.");
     setLu((o) => ({ ...o, [d.fichier]: t }));
   }
+  async function changer(action, d) {
+    setOccupe(true);
+    setInfo(null);
+    const { avis: a, ...f } = d.ligne;
+    const err = await onChanger(action, [{ ...f, ...(a ? { avis: { agent: a.agent, le: a.le } } : {}) }]);
+    setOccupe(false);
+    setInfo(err ? { err: true, texte: err } : { texte: action === "retirerAnalyses" ? `« ${d.nom} » est retiré${a ? ", avec l'avis de l'agent" : ""}. Tu peux le remettre sous la liste.` : `« ${d.nom} » est remis dans la fiche.` });
+  }
   if (!liste) return <p className="fp-doux">Lecture des documents…</p>;
+  const ligne = (d, retire = false) => (
+    <li key={d.fichier}>
+      <div className="fp-docs__l" title={d.fichier}>
+        <b>{d.nom}</b>
+        <span className="fp-doux">{[d.sorte, jour(d.le), d.taille ? `${Math.max(1, Math.round(d.taille / 1024))} Ko` : ""].filter(Boolean).join(", ")}</span>
+        <span className="fp-act">
+          {d.lire ? (
+            <button type="button" className="fp-lien" aria-expanded={lu[d.fichier] != null} onClick={() => lire(d)}>
+              {lu[d.fichier] != null ? "Replier" : "Lire"}
+            </button>
+          ) : (
+            <a className="fp-lien" href={d.ouvrir} target="_blank" rel="noreferrer">
+              Ouvrir
+            </a>
+          )}
+          <a className="fp-lien is-gris" href={d.tel}>
+            Télécharger
+          </a>
+          {onChanger && (
+            <button
+              type="button"
+              className={retire ? "fp-lien" : "fp-lien is-gris"}
+              disabled={occupe}
+              aria-label={`${retire ? "Remettre" : "Retirer"} ${d.nom}, ${jour(d.le)}`}
+              title={retire ? "Remet le document dans la fiche" : `Retire le document de la fiche${d.ligne.avis ? ", avec l'avis de l'agent" : ""} (tu peux le remettre)`}
+              onClick={() => changer(retire ? "remettreAnalyses" : "retirerAnalyses", d)}
+            >
+              {retire ? "Remettre" : "Retirer"}
+            </button>
+          )}
+        </span>
+      </div>
+      {lu[d.fichier] != null && (
+        <div className="psf-rech fp-md fp-lecture">
+          <Markdown text={lu[d.fichier]} liens />
+        </div>
+      )}
+    </li>
+  );
   return (
     <>
       <div className="fp-tete2">
@@ -373,35 +435,18 @@ export function Documents({ ids, version, nomRapport, onNb }) {
         </p>
       )}
       {!liste.length && !rate && <p className="fp-doux">Aucun document pour l'instant. Les comptes rendus des agents arrivent ici dès qu'ils ont fini.</p>}
-      <ul className="fp-docs">
-        {liste.map((d) => (
-          <li key={d.fichier}>
-            <div className="fp-docs__l" title={d.fichier}>
-              <b>{d.nom}</b>
-              <span className="fp-doux">{[d.sorte, jour(d.le), d.taille ? `${Math.max(1, Math.round(d.taille / 1024))} Ko` : ""].filter(Boolean).join(", ")}</span>
-              <span className="fp-act">
-                {d.lire ? (
-                  <button type="button" className="fp-lien" aria-expanded={lu[d.fichier] != null} onClick={() => lire(d)}>
-                    {lu[d.fichier] != null ? "Replier" : "Lire"}
-                  </button>
-                ) : (
-                  <a className="fp-lien" href={d.ouvrir} target="_blank" rel="noreferrer">
-                    Ouvrir
-                  </a>
-                )}
-                <a className="fp-lien is-gris" href={d.tel}>
-                  Télécharger
-                </a>
-              </span>
-            </div>
-            {lu[d.fichier] != null && (
-              <div className="psf-rech fp-md fp-lecture">
-                <Markdown text={lu[d.fichier]} liens />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      <p role="status" aria-live="polite" className={info?.err ? "fp-alerte" : "fp-petit fp-doux"}>
+        {info?.texte}
+      </p>
+      <ul className="fp-docs">{liste.map((d) => ligne(d))}</ul>
+      {retires.length > 0 && (
+        <div className="fp-retirees">
+          <button type="button" className="cat-linkbtn" aria-expanded={voirRetires} onClick={() => setVoirRetires(!voirRetires)}>
+            {voirRetires ? "Masquer" : "Voir"} les documents retirés ({retires.length})
+          </button>
+          {voirRetires && <ul className="fp-docs is-retires">{retires.map((d) => ligne(d, true))}</ul>}
+        </div>
+      )}
     </>
   );
 }

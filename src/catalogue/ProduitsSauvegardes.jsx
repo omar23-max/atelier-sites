@@ -1662,7 +1662,16 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
 
             <Partie cle="images" titre="Images et fichiers" {...P}>
               {!estVariante && <ImagesSite id={idMedias} lien={x.lien || x.boutique} projet={projetLie} autres={sitesConcurrents(variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""))} onNb={compter("images")} />}
-              <Documents ids={idsFiche} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nomRapport={nomRapport} onNb={compter("docs")} />
+              <Documents ids={idsFiche} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nomRapport={nomRapport} onNb={compter("docs")}
+                avis={cand?.analyses ?? []}
+                onChanger={async (action, lignes) => {
+                  const r = await post({ action, id: cand?.id ?? idMedias, lignes }).catch(() => ({ error: "Échec de l'enregistrement : réessaie." }));
+                  if (r.error) return r.error;
+                  setVersionFichiers((v) => v + 1);
+                  onChange?.();
+                  return null;
+                }}
+              />
             </Partie>
 
             <Partie cle="infos" titre="Informations classées" {...P}>

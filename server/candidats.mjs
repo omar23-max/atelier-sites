@@ -961,19 +961,25 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     // Autres fichiers joints (2026-12-01) : maquette HTML, PDF, images… du même dossier.
     const dir = dossierRapports(root, parts[2]);
     const { stat } = await import("node:fs/promises");
-    const autres = [];
-    if (existsSync(dir))
-      for (const f of (await readdir(dir)).filter((x) => FICHIER_JOINT.test(x) && !FICHIER_RAPPORT.test(x)).sort()) {
-        const st = await stat(join(dir, f)).catch(() => null);
-        autres.push({ fichier: f, taille: st?.size ?? 0 });
-      }
+    const joints = async (d) => {
+      const out = [];
+      if (existsSync(d))
+        for (const f of (await readdir(d)).filter((x) => FICHIER_JOINT.test(x) && !FICHIER_RAPPORT.test(x)).sort()) {
+          const st = await stat(join(d, f)).catch(() => null);
+          out.push({ fichier: f, taille: st?.size ?? 0 });
+        }
+      return out;
+    };
+    const autres = await joints(dir);
+    const autresRetires = await joints(join(dir, "_retires"));
     // Analyses retirées (2026-12-12) : fichiers dans _retires/, avis dans avisRetires ; rien n'est supprimé.
     const e = await lireEtat(root);
     const avisRetires = [...(e.mes.find((x) => x.id === parts[2])?.avisRetires ?? []), ...(e.etats[parts[2]]?.avisRetires ?? [])];
-    return json(res, 200, { rapports: await listerRapports(root, parts[2]), autres, retires: await listerRapports(root, parts[2], "_retires"), avisRetires });
+    return json(res, 200, { rapports: await listerRapports(root, parts[2]), autres, retires: await listerRapports(root, parts[2], "_retires"), avisRetires, autresRetires });
   }
   if (req.method === "GET" && parts[1] === "fichier" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "") && FICHIER_JOINT.test(parts[3] ?? "")) {
-    const f = join(dossierRapports(root, parts[2]), parts[3]);
+    let f = join(dossierRapports(root, parts[2]), parts[3]);
+    if (!existsSync(f)) f = join(dossierRapports(root, parts[2]), "_retires", parts[3]); // retiré de la fiche, encore lisible
     if (!existsSync(f)) return json(res, 404, { error: "Fichier introuvable." });
     const ext = parts[3].split(".").pop().toLowerCase();
     const TYPES = { html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", txt: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8", md: "text/markdown; charset=utf-8" };
@@ -1084,7 +1090,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const retirer = b.action === "retirerAnalyses";
     const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 60);
     const ID = /^[pms]-[a-z0-9-]{1,90}$/;
-    if (!lignes.length || lignes.some((l) => (l.fichier && (!ID.test(l.candidat ?? "") || !FICHIER_RAPPORT.test(l.fichier))) || (l.avis && !ID.test(id)))) return json(res, 400, { error: "Analyse inconnue." });
+    if (!lignes.length || lignes.some((l) => (l.fichier && (!ID.test(l.candidat ?? "") || !(FICHIER_RAPPORT.test(l.fichier) || FICHIER_JOINT.test(l.fichier)))) || (l.avis && !ID.test(id)))) return json(res, 400, { error: "Analyse inconnue." });
     const { rename } = await import("node:fs/promises");
     for (const l of lignes.filter((x) => x.fichier)) {
       const dir = dossierRapports(root, l.candidat);
@@ -1095,7 +1101,9 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       await rename(de, vers);
     }
     const avis = lignes.filter((l) => l.avis);
-    const touches = new Set([id, ...lignes.map((l) => l.candidat)].filter((v) => ID.test(v ?? "")));
+    // Un simple fichier joint (image, PDF…) n'a pas servi au résumé.
+    const lus = lignes.filter((l) => l.avis || FICHIER_RAPPORT.test(l.fichier ?? ""));
+    const touches = new Set((lus.length ? [id, ...lus.map((l) => l.candidat)] : []).filter((v) => ID.test(v ?? "")));
       await muter(root, (e) => {
         // Le résumé s'appuyait sur ces comptes rendus : signalé « à refaire » (le texte reste).
         for (const r of [...e.mes.filter((x) => touches.has(x.id)), ...[...touches].map((t) => e.etats[t]), ...e.sauvegardes.filter((x) => touches.has(x.id) || touches.has(x.source?.candidat))]) if (r?.resume) r.resume.perime = true;
