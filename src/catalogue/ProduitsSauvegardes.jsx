@@ -2,14 +2,17 @@
 // Copies des produits retenus, d'où qu'ils viennent : grille, résultats des
 // agents, WinningHunter, Claude, ou ajoutés à la main. Un produit reste ici
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
-import { ResumeFiche } from "./ResumeFiche.jsx";
+import { ResumeFiche, ConcurrentsFiche } from "./ResumeFiche.jsx";
+import { Decision, Documents, Icone, Menu, MenuParties, Partie, toutTelecharger } from "./FicheParties.jsx";
+import { pretPourProjet } from "../engine/remplissage-auto.js";
+import "./fiche-produit.css";
 import { AnglesFiche, PassagesAngles, useAngles } from "./AnglesFiche.jsx";
 import { DecortiquerClaude } from "./DecortiquerClaude.jsx";
-// Lignes du relevé reprises dans « Publicités, croissance, marchés » et mesures reprises dans le Résumé (2026-12-11).
-const LIGNE_PUB = /^(Pays visés|Budget pub|Pubs actives depuis)/i;
+// Mesures reprises dans le Résumé (2026-12-11).
 const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
 import { ImagesSite } from "./ImagesSite.jsx";
 import { RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
@@ -19,13 +22,6 @@ import { InfosFiche } from "./InfosFiche.jsx";
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 // Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
-// La grille « Détails de la recherche » est affichée (au moins une ligne en plus des mesures) :
-// les sources y prennent la case vide (2026-12-11).
-function sourcesDansGrille(x) {
-  const deja = new Set(["Boutique", "Prix", "Niche", "Page produit", ...(x.mesures ?? []).map(([k]) => k)]);
-  return [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].some(([, k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k) && !LIGNE_PUB.test(k));
-}
-
 // Sites concurrents pour « Images du site » (2026-12-11) : classés « Concurrent direct », puis ceux du résumé.
 function sitesConcurrents(variantes, resume, soi) {
   const out = [];
@@ -54,11 +50,11 @@ export function LiensVariante({ v }) {
     <span className="rg__varliens">
       {v.lien && (
         <a href={v.lien} target="_blank" rel="noopener noreferrer" title={v.lien}>
-          🔗 {dom}
+          {dom}
         </a>
       )}
       <a href={`https://www.google.com/search?q=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Google">
-        🔎 Google
+        Google
       </a>
       <a href={`https://www.amazon.com/s?k=${q}`} target="_blank" rel="noopener noreferrer" title="Chercher ce produit sur Amazon">
         Amazon
@@ -331,7 +327,8 @@ const TYPES_PRODUIT = [
   ["concurrent", "Concurrents directs", "Le même type de produit vendu par une autre marque"],
   ["substitut", "Produits de substitution", "Un autre type de produit qui répond au même besoin"],
 ];
-function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles = [], onChange, onDiscuter = null }) {
+// partie : « avis », « cites » (produits nommés) ou « retenu » (des conversations) — 2026-12-12.
+function AvisEtVariantes({ partie, c, onNb = null, sid = null, resume = false, relie = true, angles = [], onChange, onDiscuter = null }) {
   const [ouverts, setOuverts] = useState([]); // comptes rendus dont les angles sont dépliés
   const [err, setErr] = useState(null);
   const [rapports, setRapports] = useState([]);
@@ -341,6 +338,7 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
   const [voirRetires, setVoirRetires] = useState(false);
   const [occupe, setOccupe] = useState(false);
   useEffect(() => {
+    if (partie !== "avis") return;
     let fini = false;
     const ids = [...new Set([c.id, sid].filter(Boolean))];
     // La fiche Whitelabeler relevée est déjà dans « Détails de la recherche ».
@@ -390,20 +388,20 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
   }
   const liensRapport = (r) =>
     r && (
-      <span className="psf-avis__rapport">
-        <button type="button" className="cat-linkbtn" onClick={() => lireRapport(r)}>
-          {lu[r.fichier] != null ? "Replier" : "📄 Lire le compte rendu"}
-        </button>{" "}
-        <a className="cat-linkbtn" href={`/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}?telecharger`}>
+      <>
+        <button type="button" className="cat-linkbtn" aria-expanded={lu[r.fichier] != null} onClick={() => lireRapport(r)}>
+          {lu[r.fichier] != null ? "Replier" : "Lire"}
+        </button>
+        <a className="cat-linkbtn is-gris" href={`/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}?telecharger`}>
           Télécharger
         </a>
-      </span>
+      </>
     );
   const texteRapport = (r) =>
     r && lu[r.fichier] != null && (
       <>
-        <div className="ps-fiche__rech psf-avis__texte">
-          <Markdown text={lu[r.fichier]} />
+        <div className="psf-rech fp-md fp-lecture">
+          <Markdown text={lu[r.fichier]} liens />
         </div>
         {relie && <RangerReponse texte={lu[r.fichier]} agent={r.agent} candidat={c} onFait={onChange} />}
       </>
@@ -419,24 +417,22 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
   const ordonnees = [...visibles.filter((l) => !deconseille(l)), ...visibles.filter(deconseille)];
   const avecAngles = visibles.filter((l) => angleDe(l.r)?.passages.length).map((l) => l.r.fichier);
   const tousOuverts = avecAngles.length > 0 && avecAngles.every((f) => ouverts.includes(f));
-  const anglesLigne = (r) => {
-    const d = angleDe(r);
-    if (!d?.passages.length) return null;
+  const boutonAngles = (r) => {
+    const n = angleDe(r)?.passages.length;
+    if (!n) return null;
     const ouvert = ouverts.includes(r.fichier);
     return (
-      <>
-        <button type="button" className="cat-linkbtn psf-avis__angles" aria-expanded={ouvert} onClick={() => setOuverts(ouvert ? ouverts.filter((f) => f !== r.fichier) : [...ouverts, r.fichier])}>
-          {ouvert ? "▾ Cacher ses angles" : `▸ Voir ses angles (${d.passages.length} passage${d.passages.length > 1 ? "s" : ""})`}
-        </button>
-        {ouvert && <PassagesAngles passages={d.passages} />}
-      </>
+      <button type="button" className="cat-linkbtn" aria-expanded={ouvert} onClick={() => setOuverts(ouvert ? ouverts.filter((f) => f !== r.fichier) : [...ouverts, r.fichier])}>
+        {ouvert ? "Cacher ses angles" : `Ses angles (${n})`}
+      </button>
     );
   };
+  const anglesLigne = (r) => r && ouverts.includes(r.fichier) && angleDe(r)?.passages.length > 0 && <PassagesAngles passages={angleDe(r).passages} />;
   const lignesRetirees = apparier([...retires.avis].reverse(), retires.fichiers);
   // Remplacée : le même agent a rendu depuis un nouveau compte rendu (même marché).
   const anciennes = lignes.filter((l) => lignes.some((n) => n !== l && n.r && n.agent === l.agent && String(n.le) > String(l.le) && (!n.a?.marche || !l.a?.marche || n.a.marche === l.a.marche)));
   const boutonRetirer = (l) => (
-    <button type="button" className="cat-linkbtn psf-avis__retirer" disabled={Boolean(occupe)} onClick={() => changerAnalyses("retirerAnalyses", [l])} title="Retire l'avis et son compte rendu de la fiche (tu peux les remettre)">
+    <button type="button" className="cat-linkbtn is-gris" disabled={Boolean(occupe)} onClick={() => changerAnalyses("retirerAnalyses", [l])} title="Retire l'avis et son compte rendu de la fiche (tu peux les remettre)">
       Retirer
     </button>
   );
@@ -460,7 +456,11 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
   }
   // « Retenu des conversations » (2026-12-08) : comme dans la fiche de la grille.
   const parRubrique = (c.ajouts ?? []).reduce((m, a, i) => ((m[a.rubrique] = [...(m[a.rubrique] ?? []), { ...a, i }]), m), {});
-  if (!visibles.length && !trouve && !lignesRetirees.length && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
+  // Demande restée sans réponse (2026-12-11) : cachée dès que le même agent a donné un avis plus récent.
+  const montrees = ordonnees.filter(({ a, r }) => !(a && !r && !a.verdict && a.score == null && analyses.some((b) => b !== a && b.agent === a.agent && String(b.le) > String(a.le))));
+  useEffect(() => {
+    onNb?.(montrees.length + (trouve ? 1 : 0));
+  }, [montrees.length, trouve]);
   async function retirerAjout(a) {
     setErr(null);
     const r = await post({ action: "retirerAjout", id: c.id, index: a.i, texte: a.texte });
@@ -473,83 +473,81 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
     if (r.error) return setErr(r.error);
     onChange();
   }
+  const telecharges = montrees.filter((l) => l.r).map(({ r }) => `/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}?telecharger`);
   return (
-    <section className="psf-carte psf-avis">
-      {c.desaccord && (
-        <p className="rg__alerte">
-          ⚠ Les agents ne sont pas d'accord : {c.desaccord.map((d) => `${d.titre} (${date(d.le)}) : ${d.verdict}`).join(" · ")}. Le verdict affiché est le plus récent.
-        </p>
-      )}
-      {(visibles.length > 0 || trouve || lignesRetirees.length > 0) && (
+    <div className="fp-bloc">
+      {partie === "avis" && (
         <>
-          <h3>Avis des agents {nbAgents > 0 && <small>({nbAgents} agent{nbAgents > 1 ? "s" : ""})</small>}</h3>
-          {anciennes.length > 0 && (
-            <p className="psf-avis__menage">
+          {c.desaccord && (
+            <p className="fp-alerte">
+              <b>Les agents ne sont pas d'accord.</b> {c.desaccord.map((d) => `${d.titre} (${date(d.le)}) : ${d.verdict}`).join(" · ")}. Le verdict affiché est le plus récent.
+            </p>
+          )}
+          <div className="fp-outils">
+            {avecAngles.length > 1 && (
+              <button type="button" className="fp-btn" onClick={() => setOuverts(tousOuverts ? [] : avecAngles)}>
+                {tousOuverts ? "Replier tous les angles" : "Déplier tous les angles"}
+              </button>
+            )}
+            {telecharges.length > 1 && (
+              <button type="button" className="fp-btn" onClick={() => toutTelecharger(telecharges)}>
+                Tout télécharger ({telecharges.length})
+              </button>
+            )}
+            {anciennes.length > 0 && (
               <button
                 type="button"
-                className="psf-btn"
-                disabled={occupe}
+                className="fp-btn"
+                disabled={Boolean(occupe)}
                 onClick={() => window.confirm(`Retirer ${anciennes.length} analyse${anciennes.length > 1 ? "s" : ""} refaite${anciennes.length > 1 ? "s" : ""} depuis ?\n\n${anciennes.map((l) => `• ${l.agent} (${date(l.le)})`).join("\n")}\n\nLa plus récente de chaque agent reste. Tu pourras les remettre.${resume ? " Le résumé sera refait par ChatGPT (1 appel), à valider ensuite." : ""}`) && retirerAnciennes()}
                 title="Garde la dernière analyse de chaque agent, retire les précédentes"
               >
-                🧹 Retirer les anciennes analyses ({anciennes.length}){resume ? " et refaire le résumé" : ""}
+                Retirer les anciennes ({anciennes.length}){resume ? " et refaire le résumé" : ""}
               </button>
+            )}
+          </div>
+          {occupe === "resume" && (
+            <p className="fp-doux" role="status">
+              ChatGPT refait le résumé à partir des analyses gardées, jusqu'à une minute.
             </p>
           )}
-          {occupe === "resume" && <p className="psf-avis__date">ChatGPT refait le résumé à partir des analyses gardées… (jusqu'à 1 min)</p>}
-          {avecAngles.length > 1 && (
-            <p className="psf-avis__menage">
-              <button type="button" className="psf-btn" onClick={() => setOuverts(tousOuverts ? [] : avecAngles)}>
-                {tousOuverts ? "Replier tous les angles" : "Déplier tous les angles"}
-              </button>
-            </p>
-          )}
-          <ul className="psf-avis__liste">
-            {ordonnees.map((l, i) => {
+          {!montrees.length && !trouve && <p className="fp-doux">Aucun avis pour l'instant. « Lancer des agents », en haut, leur fait étudier ce produit.</p>}
+          <ul className="fp-avis">
+            {montrees.map((l) => {
               const { a, r } = l;
-              // Compte rendu sans avis enregistré : gardé ici pour ne rien perdre.
-              if (!a)
-                return (
-                  <li key={r.fichier}>
-                    <div className="psf-avis__ligne">
-                      <span>
-                        <b>{nomRapport(r)}</b> <span className="psf-avis__date">{date(r.le)} · compte rendu</span>{" "}
-                        {deconseille(l) && <span className="psf-avis__verdict is-rouge" title="Ce compte rendu conseille de chercher autre chose (parfois pour un autre produit que celui de la fiche)">déconseillé</span>}
-                      </span>
-                      <span className="psf-avis__droite">
-                        {liensRapport(r)}
-                        {boutonRetirer(l)}
-                      </span>
-                    </div>
-                    {texteRapport(r)}
-                    {anglesLigne(r)}
-                  </li>
-                );
-              // Demande de confirmation sans analyse (2026-12-11) : cachée dès que le même agent
-              // a donné un avis plus récent (les données ne sont pas modifiées).
-              if (!r && !a.verdict && a.score == null && analyses.some((b) => b !== a && b.agent === a.agent && String(b.le) > String(a.le))) return null;
               return (
-                <li key={i}>
-                  <div className="psf-avis__ligne">
-                    <span>
-                      <b>{a.agent}</b> <span className="psf-avis__date">{date(a.le)}</span>{" "}
-                      {a.verdict ? <span className={`psf-avis__verdict ${VERDICTS[a.verdict] ?? ""}`}>{a.verdict}</span> : <span className="psf-avis__date">pas d'avis tranché</span>}
-                      {a.score != null ? <b> {a.score}/10</b> : null}
-                      {a.marche ? <span className="psf-avis__date"> · marché {a.marche}</span> : null}
+                <li key={r?.fichier ?? `${a.agent}-${a.le}`}>
+                  <div className="fp-avis__l">
+                    <span className="fp-avis__qui">
+                      <b>{a ? a.agent : nomRapport(r)}</b>
+                      <span className="fp-doux">{[date(l.le), a?.marche ? `marché ${a.marche}` : ""].filter(Boolean).join(", ")}</span>
                     </span>
-                    <span className="psf-avis__droite">
-                    {r ? liensRapport(r) : a.slug && onDiscuter ? (
-                      // Pas de compte rendu : l'agent n'a pas fait l'analyse (il attend une réponse, ex. « ready »).
-                      <span className="psf-avis__rapport">
-                        <button type="button" className="cat-linkbtn" onClick={() => onDiscuter(a.slug)} title="L'agent attend ta réponse avant de lancer l'analyse : ouvre la conversation">
-                          💬 Pas de compte rendu · ouvrir la conversation
+                    <span className="fp-avis__note">{a?.score != null ? <b>{String(a.score).replace(".", ",")}</b> : null}</span>
+                    <span>
+                      {a?.verdict ? (
+                        <span className={`fp-tag ${VERDICTS[a.verdict] ?? ""}`}>{a.verdict}</span>
+                      ) : deconseille(l) ? (
+                        <span className="fp-tag is-rouge" title="Ce compte rendu conseille de chercher autre chose (parfois pour un autre produit que celui de la fiche)">
+                          déconseillé
+                        </span>
+                      ) : a && !r ? (
+                        <span className="fp-tag is-orange">attend ta réponse</span>
+                      ) : (
+                        <span className="fp-doux">sans verdict</span>
+                      )}
+                    </span>
+                    <span className={a?.resume ? "" : "fp-doux"}>{a?.resume || (r ? "Compte rendu complet" : "L'agent attend ta réponse avant de lancer l'analyse : pas encore de compte rendu.")}</span>
+                    <span className="fp-act">
+                      {liensRapport(r)}
+                      {boutonAngles(r)}
+                      {!r && a?.slug && onDiscuter && (
+                        <button type="button" className="cat-linkbtn" onClick={() => onDiscuter(a.slug)}>
+                          Ouvrir la conversation
                         </button>
-                      </span>
-                    ) : null}
-                    {boutonRetirer(l)}
+                      )}
+                      {boutonRetirer(l)}
                     </span>
                   </div>
-                  {a.resume ? <p>{a.resume}</p> : null}
                   {texteRapport(r)}
                   {anglesLigne(r)}
                 </li>
@@ -557,17 +555,28 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
             })}
             {trouve && (
               <li>
-                <b>{c.sources?.[0]?.titre ?? "Agent de recherche"}</b> <span className="psf-avis__date">piste trouvée · {date(c.sources?.[0]?.le)}</span> <span className={`psf-avis__verdict ${VERDICTS[c.verdictTrouve] ?? ""}`}>{c.verdictTrouve}</span>
+                <div className="fp-avis__l">
+                  <span className="fp-avis__qui">
+                    <b>{c.sources?.[0]?.titre ?? "Agent de recherche"}</b>
+                    <span className="fp-doux">{date(c.sources?.[0]?.le)}</span>
+                  </span>
+                  <span />
+                  <span>
+                    <span className={`fp-tag ${VERDICTS[c.verdictTrouve] ?? ""}`}>{c.verdictTrouve}</span>
+                  </span>
+                  <span className="fp-doux">Verdict donné quand l'agent a trouvé la piste</span>
+                  <span />
+                </div>
               </li>
             )}
           </ul>
           {lignesRetirees.length > 0 && (
-            <div className="psf-avis__retirees">
+            <div className="fp-retirees">
               <button type="button" className="cat-linkbtn" onClick={() => setVoirRetires(!voirRetires)}>
                 {voirRetires ? "Masquer" : "Voir"} les analyses retirées ({lignesRetirees.length})
               </button>
               {voirRetires && (
-                <ul className="psf-avis__liste">
+                <ul className="fp-avis is-retires">
                   {lignesRetirees.map((l, i) => (
                     <li key={i}>
                       <div className="psf-avis__ligne">
@@ -576,7 +585,7 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
                         </span>
                         <span className="psf-avis__droite">
                           {liensRapport(l.r)}
-                          <button type="button" className="cat-linkbtn" disabled={occupe} onClick={() => changerAnalyses("remettreAnalyses", [l])}>
+                          <button type="button" className="cat-linkbtn" disabled={Boolean(occupe)} onClick={() => changerAnalyses("remettreAnalyses", [l])}>
                             Remettre
                           </button>
                         </span>
@@ -590,24 +599,24 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
           )}
         </>
       )}
-      {variantes.length > 0 && (
+      {partie === "cites" && (
         <>
-          <h3>
-            Produits cités par les agents <small>({variantes.length})</small>
-            {nonClasses > 0 && (
-              <button type="button" className="psf-lien" disabled={tri} onClick={trierIA} title="Un petit appel ChatGPT propose un classement ; tu peux corriger chaque produit ensuite">
-                {tri ? "Tri en cours…" : `Trier avec l'IA (${nonClasses} non classé${nonClasses > 1 ? "s" : ""})`}
+          {nonClasses > 0 && (
+            <div className="fp-outils">
+              <button type="button" className="fp-btn" disabled={tri} onClick={trierIA} title="Un petit appel ChatGPT propose un classement ; tu peux corriger chaque produit ensuite">
+                {tri ? "Tri en cours…" : `Trier les non classés avec l'IA (${nonClasses})`}
               </button>
-            )}
-          </h3>
+            </div>
+          )}
           {[...TYPES_PRODUIT, ["", "Non classés", "Pas encore triés"]].map(([type, titre, aide]) => {
             const l = variantes.map((v, i) => ({ v, i })).filter(({ v }) => (type ? v.type === type : !TYPES_PRODUIT.some(([t]) => t === v.type)));
             if (!l.length) return null;
             return (
               <div key={type || "non"} className="psf-types">
-                <h4 title={aide}>
-                  {titre} <small>({l.length})</small>
-                </h4>
+                <h3>
+                  {titre} <small>{l.length}</small>
+                </h3>
+                <p className="fp-doux">{aide}.</p>
                 <div className="psf-variantes">
                   {l.map(({ v, i }) => (
                     <div key={`${v.nom}-${i}`} className="psf-variante">
@@ -642,9 +651,9 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
           })}
         </>
       )}
-      {Object.keys(parRubrique).length > 0 && (
+      {partie === "retenu" && Object.keys(parRubrique).length > 0 && (
         <>
-          <h3>Retenu des conversations <small>({c.ajouts.length})</small></h3>
+          <h3>Retenu des conversations <small>{c.ajouts.length}</small></h3>
           <div className="rg__ajouts psf-retenu">
             <div className="rg__ajouts-cols">
               {Object.entries(parRubrique).map(([r, l]) => (
@@ -666,8 +675,8 @@ function AvisEtVariantes({ c, sid = null, resume = false, relie = true, angles =
           </div>
         </>
       )}
-      {err && <p className="psf-msg">⚠ {err}</p>}
-    </section>
+      {err && <p className="fp-msg" role="alert">{err}</p>}
+    </div>
   );
 }
 
@@ -733,8 +742,10 @@ function BilanEnvoi({ projet, envoi }) {
 
 // « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
 // (ou en choisit un) ; la fiche entière part dans ses Fondations.
-function EnvoyerProjet({ x, onFait, compact = false }) {
-  const [ouvert, setOuvert] = useState(false);
+// direct (2026-12-12) : le formulaire s'affiche tout de suite, sous l'en-tête de la fiche.
+function EnvoyerProjet({ x, onFait, compact = false, direct = false, onFermer = null }) {
+  const [ouvert, setOuvertBrut] = useState(direct);
+  const setOuvert = (v) => (setOuvertBrut(v), !v && onFermer?.());
   const [projets, setProjets] = useState([]);
   const [choix, setChoix] = useState("");
   const [nom, setNom] = useState(x.nom.replace(/[™®©]/g, "").slice(0, 80));
@@ -764,7 +775,7 @@ function EnvoyerProjet({ x, onFait, compact = false }) {
     return (
       <span className="ps__envoyer-l">
         <button type="button" className={compact ? "cat-linkbtn ps__envoyer" : "cat-btn"} onClick={() => setOuvert(true)} title="Crée le projet (ou choisis-en un) et y envoie toute la fiche, déjà préparée par l'IA si tu le veux">
-          📂 Envoyer vers un projet
+          Envoyer vers un projet
         </button>
         {pret && (
           <small className={`ps__pret ${pret.pret ? "is-ok" : "is-manque"}`} title={pret.points.map((p) => `${p.ok ? "✓" : "✗"} ${p.texte}`).join(" · ")}>
@@ -849,8 +860,7 @@ export function ReperValidation({ v }) {
 const COUT_AGENT = [1, 1.6]; // $ par réponse d'agent (WinningHunter + web), mesuré le 2026-11-25
 const PAR_DEFAUT = ["whitelabeler-product-validator-v-1", "whitelabeler-niche-analyser-v-1"];
 const nomCourt = (t) => t.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "").replace(/\s+V\.?\d+$/, "");
-export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, onFini, candidat = null }) {
-  const [ouvert, setOuvert] = useState(false);
+function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null, setOuvert }) {
   const [choix, setChoix] = useState(() => {
     try {
       const m = JSON.parse(localStorage.getItem("atl-validation-agents") ?? "null");
@@ -914,6 +924,106 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
     setOuvert(false);
     onFini?.();
   }
+  return { cand, etat, err, busy, enCours, dejaFaite, coches, cocher, n, cout, lancer, nbFaits };
+}
+
+// « Lancer des agents » de la nouvelle fiche (2026-12-12) : un menu dans l'en-tête, et une bande
+// en bas de l'écran tant que le travail tourne, ou s'il s'est arrêté.
+const ETAT_AGENT = { "en attente": "en attente", "en cours": "en cours", fait: "terminé", erreur: "erreur", interrompu: "interrompu" };
+function LancerAgents({ ouvert, setOuvert, voirAvis, children, ...p }) {
+  const { x, agentsChat, onDiscuter } = p;
+  const { cand, etat, err, busy, enCours, coches, cocher, n, cout, lancer, nbFaits } = useLancement({ ...p, setOuvert });
+  const [vu, setVu] = useState(null); // lancement terminé dont l'avertissement a été fermé
+  const total = etat?.agents?.length ?? 0;
+  const arret = Boolean(etat && !enCours && etat.agents.some((a) => a.statut !== "fait"));
+  const suivi = total > 0 && (
+    <ul className="fp-suivi">
+      {etat.agents.map((a) => (
+        <li key={a.slug} className={`is-${a.statut.replace(" ", "-")}`}>
+          <b>{a.titre}</b> <span>{ETAT_AGENT[a.statut] ?? a.statut}{a.erreur ? ` : ${a.erreur}` : ""}</span>
+          {a.statut === "fait" && onDiscuter && (
+            <button type="button" className="fp-lien" onClick={() => (setOuvert(false), onDiscuter(a.slug, { id: cand, nom: x.nom }))}>
+              Voir la réponse
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <>
+      <Menu
+        libelle={
+          <>
+            {enCours ? `Agents en cours (${nbFaits} sur ${total})` : "Lancer des agents"} <Icone nom="bas" />
+          </>
+        }
+        ouvert={ouvert}
+        setOuvert={setOuvert}
+        className="fp-menu--agents"
+      >
+        <div className="fp-lance">
+          {enCours ? (
+            <p>
+              <b>Les agents travaillent.</b> Tu peux fermer la fiche, ils continuent.
+            </p>
+          ) : (
+            <>
+              <p>
+                <b>Lancer des agents</b>
+              </p>
+              {agentsChat.map((a) => (
+                <label key={a.slug} title={a.accroche || undefined}>
+                  <input type="checkbox" checked={coches.has(a.slug)} onChange={() => cocher(a.slug)} /> {nomCourt(a.titre)}
+                </label>
+              ))}
+              <p className="fp-petit fp-doux">
+                {n ? `${n} agent${n > 1 ? "s" : ""} : environ ${cout}, recherches WinningHunter et web comprises.` : "Coche un ou plusieurs agents."} Ils passent l'un après l'autre, 1 à 2 minutes chacun.
+              </p>
+              <button type="button" className="fp-btn is-p" disabled={busy || !n} onClick={lancer}>
+                {busy ? "Lancement…" : "Lancer"}
+              </button>
+            </>
+          )}
+          {err && (
+            <p className="fp-msg" role="alert">
+              {err}
+            </p>
+          )}
+        </div>
+        {children}
+        {total > 0 && (
+          <div className="fp-seul">
+            <p>
+              <b>{enCours ? "En ce moment" : "Dernier lancement"}</b> <span className="fp-doux">{date(etat.le)}</span>
+            </p>
+            {suivi}
+            {nbFaits > 0 && (
+              <button type="button" className="fp-lien" onClick={voirAvis}>
+                Voir les avis dans la fiche
+              </button>
+            )}
+          </div>
+        )}
+      </Menu>
+      {(enCours || (arret && vu !== etat.le)) && (
+        <div className={`fp-bandeau${arret ? " is-arret" : ""}`} role="status">
+          <b>{enCours ? `Agents en cours, ${nbFaits} sur ${total} terminé${nbFaits > 1 ? "s" : ""}.` : etat.statut === "interrompue" ? "Lancement interrompu par un redémarrage : relance les agents restants." : "Un agent n'a pas pu finir."}</b>
+          {suivi}
+          {arret && (
+            <button type="button" className="fp-lien" onClick={() => setVu(etat.le)}>
+              Masquer
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, onFini, candidat = null }) {
+  const [ouvert, setOuvert] = useState(false);
+  const { cand, etat, err, busy, enCours, dejaFaite, coches, cocher, n, cout, lancer } = useLancement({ x, agentsChat, assurerCandidat, onFini, candidat, setOuvert });
   const ICONE = { "en attente": "⏳", "en cours": "🔄", fait: "✅", erreur: "⚠", interrompu: "⏹" };
   return (
     <div className="psf-multi">
@@ -993,25 +1103,74 @@ function lireTeemdrop(info) {
 // recherches faites (Claude, WinningHunter, agents) et les suites possibles.
 // Fiche unique (2026-12-08, lot 2) : la même fiche s'ouvre depuis la grille (prop `grille` :
 // produit de la grille, ses boutons et ses textes) et depuis les dossiers.
-export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onChange, onDiscuter, agentsChat, onGrille }) {
+export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onChange, onDiscuter, agentsChat }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const [recherche, setRecherche] = useState(x.recherche ?? "");
   const [editRech, setEditRech] = useState(false);
   const [rechComplet, setRechComplet] = useState(false);
-  const [onglet, setOnglet] = useState(() => localStorage.getItem("atl-fiche-onglet") || "fiche");
-  useEffect(() => localStorage.setItem("atl-fiche-onglet", onglet), [onglet]);
+  // Partie ouverte (2026-12-12, lot 3) : gardée dans l'adresse (?partie=), pour l'actualisation.
+  const [partie, setPartie] = useState(() => {
+    const p = new URLSearchParams(location.search);
+    return p.get("infos") ? "infos" : p.get("partie") || "decision";
+  });
+  const [tout, setToutBrut] = useState(() => localStorage.getItem("atl-fiche-tout") === "1");
+  const setTout = (v) => (localStorage.setItem("atl-fiche-tout", v ? "1" : "0"), setToutBrut(v));
+  const [infosVues, setInfosVues] = useState(partie === "infos"); // lues seulement quand on les ouvre
+  const [menu, setMenu] = useState(null); // "agents" | "plus"
+  const [envoi, setEnvoi] = useState(false);
+  const [nbs, setNbs] = useState({}); // compteurs du menu
+  const compter = (cle) => (n) => setNbs((o) => (o[cle] === n ? o : { ...o, [cle]: n }));
+  const [tops, setTops] = useState({ liste: [], source: "" });
+  const panneau = useRef(null);
+  const tete = useRef(null);
   const [agent, setAgent] = useState(agentsChat[0]?.slug ?? "");
   const [msg, setMsg] = useState(null);
   const lien = lienWeb(x.lien || x.boutique);
   useEffect(() => {
-    const k = (e) => e.key === "Escape" && onFermer();
+    // Échap : ferme d'abord le menu ou l'image ouverte, puis la fiche.
+    const k = (e) => e.key === "Escape" && !document.querySelector(".fp-menu.is-ouvert, .sp-lecteur, .psi-panneau") && onFermer();
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [onFermer]);
+  // À la fermeture : l'adresse oublie la partie, et le focus revient où il était.
+  useEffect(() => {
+    const avant = document.activeElement;
+    const fond = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panneau.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = fond;
+      const u = new URL(location.href);
+      u.searchParams.delete("partie");
+      history.replaceState(null, "", u);
+      avant?.focus?.({ preventScroll: true });
+    };
+  }, []);
+  useEffect(() => {
+    const u = new URL(location.href);
+    u.searchParams.set("partie", partie);
+    history.replaceState(null, "", u);
+    if (partie === "infos") setInfosVues(true);
+  }, [partie]);
+  // Hauteur de l'en-tête collé : le menu de gauche se cale dessous.
+  useEffect(() => {
+    if (!tete.current) return;
+    const o = new ResizeObserver(() => panneau.current?.style.setProperty("--fp-tete", `${tete.current?.offsetHeight ?? 77}px`));
+    o.observe(tete.current);
+    return () => o.disconnect();
+  }, []);
+  function aller(cle) {
+    setPartie(cle);
+    setMenu(null);
+    requestAnimationFrame(() => {
+      if (tout) document.getElementById(`fp-${cle}`)?.scrollIntoView();
+      else panneau.current?.scrollTo({ top: 0 });
+    });
+  }
   // Valider avec un agent (2026-12-02) : le produit entre dans la grille (Mes produits),
   // relié à cette fiche, puis la discussion s'ouvre ; ses rapports restent joints ici.
   const [versionAvis, setVersionAvis] = useState(0); // analyse retirée ou remise
-  const [fente, setFente] = useState(null); // endroit du bloc « Angles » où StatsPubs dessine les angles mesurés
+  const [fente, setFente] = useState(null); // endroit de la partie « Angles » où StatsPubs dessine les angles mesurés
   const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
   const anglesDocs = useAngles(grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null], `${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`);
   // Le produit doit exister dans la grille (Mes produits) pour parler aux agents : créé et relié au besoin.
@@ -1020,9 +1179,9 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     let id = x.source?.candidat;
     if (!id) {
       // Les chiffres relevés partent avec le produit : l'agent les lit dans sa fiche.
-      const chiffres = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
-      const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", chiffres ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${chiffres}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
-      if (r.error || !r.id) return setMsg(`⚠ ${r.error ?? "Ajout impossible"}`), null;
+      const releves = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
+      const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", releves ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${releves}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
+      if (r.error || !r.id) return setMsg(r.error ?? "Le produit n'a pas pu être ajouté à la grille."), null;
       id = r.id;
       await post({ action: "modifierSauve", sid: x.id, candidat: id });
       onChange();
@@ -1044,392 +1203,457 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     onFermer();
     onChange();
   }
-  async function versGrille() {
-    const r = await post({ action: "ajouterProduits", items: [{ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }], agent: "Produits à lancer" });
-    setMsg(r.error ? `⚠ ${r.error}` : "✓ Ajouté à la grille (Mes produits) : tu peux l'y faire analyser par les agents.");
-  }
-  // Chiffres en cartes (comme la page Whitelabeler) + le reste en tableau.
+  // Chiffres clés (Décision) + le reste en tableau (Produit).
   const KPI = [
-    ["Ventes estimées (30 j)", "Ventes estimées · 30 j"],
-    ["Visites / mois", "Visites / mois"],
+    ["Ventes estimées (30 j)", "Ventes estimées (30 j)"],
+    ["Visites / mois", "Visites par mois"],
     ["Pubs actives", "Pubs actives"],
     ["Trustpilot", "Trustpilot"],
   ];
   const mes = new Map((x.mesures ?? []).map(([k, v]) => [k, v]));
   const cleKpi = (k, i) => (mes.has(k) ? k : [...mes.keys()].find((m) => KPI_AUTRES[i].test(m)));
   const clesKpi = KPI.map(([k], i) => cleKpi(k, i));
-  const cartes = KPI.map(([k, l], i) => clesKpi[i] && { label: clesKpi[i] === k ? l : clesKpi[i], ...decouperChiffre(mes.get(clesKpi[i])) }).filter(Boolean);
-  const masques = new Set([...KPI.map(([k]) => k), ...clesKpi.filter(Boolean), "Prix", ...(grille ? [] : ["Score prometteur", "Teemdrop"])]);
-  const autres = (x.mesures ?? []).filter(([k]) => !(cartes.length && masques.has(k)) && (grille || !MESURES_RESUME.has(k)));
+  const cartes = KPI.map(([k, l], i) => clesKpi[i] && { label: clesKpi[i] === k ? l : clesKpi[i].replace(/ · /g, ", "), ...decouperChiffre(mes.get(clesKpi[i])) }).filter(Boolean);
+  const masques = new Set([...clesKpi.filter(Boolean), "Prix", ...(grille ? [] : ["Score prometteur", "Teemdrop"])]);
+  const autres = (x.mesures ?? []).filter(([k]) => !masques.has(k) && (grille || !MESURES_RESUME.has(k)));
   const infosResume = grille ? [] : (x.mesures ?? []).filter(([k]) => MESURES_RESUME.has(k));
-  // Lignes « publicités / marchés » du relevé, montées avec les autres chiffres (pas pour la grille).
-  const lignesPub = grille ? [] : [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].map((m) => [m[1], m[2]]).filter(([k, v]) => LIGNE_PUB.test(k) && v && v !== "—");
-  const chiffresPub = [...autres, ...lignesPub];
+  // Lignes du relevé écrites en tableau : montrées avec les autres chiffres, sans doublon.
+  const deja = new Set(["Boutique", "Prix", "Niche", "Page produit", ...(x.mesures ?? []).map(([k]) => k)]);
+  const lignesRech = [...String(x.recherche ?? "").matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].map((m) => [m[1], m[2]]).filter(([k, v]) => k && v && v !== "—" && !/^:?-+:?$/.test(k) && !deja.has(k));
+  const chiffres = [...autres, ...lignesRech];
   const teem = lireTeemdrop(x.teemdropInfo);
   const agentsUtiles = onDiscuter && agentsChat.length > 0;
-  return (
-    <div className="ps-fiche" onMouseDown={(e) => e.target === e.currentTarget && onFermer()}>
-      <div className="ps-fiche__panneau psf" role="dialog" aria-label={`Fiche « ${x.nom} »`}>
-        <header className="psf-tete">
-          <div className="psf-img">{x.image ? <img src={x.image} alt="" /> : <span>📦</span>}</div>
-          <div className="psf-titre">
-            <h2>{x.nom}</h2>
-            <p className="psf-boutique">
-              {x.boutique || (lien ? lien.replace(/^https?:\/\/(www\.)?/, "").split("/")[0] : "")}
-              {mes.get("Niche") ? <span className="psf-chip">{mes.get("Niche")}</span> : null}
-            </p>
-            <div className="psf-prixligne">
-              {x.prix && <span className="psf-prix">{x.prix}</span>}
-              {typeof x.score === "number" && <span className={`psf-score${x.score >= 8.5 ? " is-haut" : x.score >= 7 ? " is-moyen" : ""}`}>Score {x.score} / 10</span>}
-              {x.prometteur && <span className="psf-chip is-top">⭐ Parmi les plus prometteurs</span>}
-              {x.verdict && <span className="psf-chip">{x.verdict}</span>}
-              {x.ecarte && <span className="psf-chip is-off">Écarté</span>}
-            </div>
-            <div className="psf-liens">
-              {lien && (
-                <a href={lien} target="_blank" rel="noreferrer noopener">
-                  Voir la page produit ↗
-                </a>
-              )}
-              {x.boutique && (
-                <a href={`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&media_type=all&q=%22${encodeURIComponent(x.boutique)}%22&search_type=keyword_exact_phrase`} target="_blank" rel="noreferrer noopener">
-                  Pubs des concurrents ↗
-                </a>
-              )}
-            </div>
-            <p className="psf-source">
-              {grille ? (
-                grille.origine
-              ) : (
-                <>
-                  {SOURCES[x.source?.type] ?? "Autre"}
-                  {x.source?.agent ? ` · ${x.source.agent}` : ""} · sauvegardé le {date(x.le)}
-                </>
-              )}
-            </p>
-          </div>
-          <button type="button" className="psf-fermer" onClick={onFermer} aria-label="Fermer">
-            ×
-          </button>
-        </header>
-
-        <div className="psf-actions">
-          {agentsUtiles && <ValidationAgents x={x} {...(grille ? { candidat: grille.c.id } : {})} agentsChat={agentsChat} assurerCandidat={assurerCandidat} onDiscuter={onDiscuter} onFini={() => (onChange(), setVersionFichiers((v) => v + 1))} />}
-          {agentsUtiles && (
-            <div className="psf-valider psf-valider--un">
-              <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
-                {agentsChat.map((a) => (
-                  <option key={a.slug} value={a.slug}>
-                    {a.titre.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "")}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="psf-btn is-primaire" onClick={validerAvec} title={wl ? "Le produit entre dans la grille, relié à cette fiche, et la discussion avec l'agent s'ouvre (message prêt)" : "Discussion avec l'agent, message prêt"}>
-                💬 Discuter avec un seul agent
-              </button>
-            </div>
-          )}
-          {grille ? grille.boutons : (
-          <div className="psf-boutons">
-            {wl ? (
-              <button type="button" className="psf-btn is-plein" onClick={deplacer} title="Le produit passe dans « Produits à lancer »">
-                → Produits à lancer
-              </button>
-            ) : (
-              <EnvoyerProjet x={x} onFait={onChange} />
-            )}
-            <button
-              type="button"
-              className="psf-btn"
-              onClick={async () => {
-                await post({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte });
-                onFermer();
-                onChange();
-              }}
-              title={x.ecarte ? "Le remettre dans le dossier" : "Le ranger dans « Écartés » (pas supprimé)"}
-            >
-              {x.ecarte ? "Remettre" : "Écarter"}
-            </button>
-            {(!wl || x.ecarte) && peutRevenirGrille(x) && (
-              <button
-                type="button"
-                className="psf-btn"
-                onClick={async () => {
+  const cid = grille ? grille.c.id : null;
+  const idsFiche = grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null];
+  const derniereAnalyse = cand?.analyses?.map((a) => a.le).sort().pop() ?? null;
+  const perime = Boolean(x.resume && (x.resume.perime || (derniereAnalyse && String(derniereAnalyse) > String(x.resume.le))));
+  // Points encore inconnus : ceux de « Prêt pour un projet », plus les chiffres clés absents.
+  const FAIRE = {
+    agents: ["Lancer des agents", () => (panneau.current?.scrollTo({ top: 0 }), setMenu("agents"))],
+    clients: ["Coller des avis", () => aller("collages")],
+    ...(grille ? {} : { recherche: ["Ajouter des détails", () => (aller("produit"), setEditRech(true))] }),
+  };
+  const pret = x.pret ?? pretPourProjet(x, cand);
+  const absents = KPI.filter((_, i) => !clesKpi[i]).map(([, l]) => (l === "Trustpilot" ? "note Trustpilot" : l.toLowerCase()));
+  const manque = [
+    ...pret.points.filter((p) => !p.ok).map((p) => ({ texte: `${p.texte.replace(" (Amazon et Reddit refusent l'IA : à coller toi-même)", "")}.`, action: FAIRE[p.cle]?.[0], faire: FAIRE[p.cle]?.[1] })),
+    ...(absents.length ? [{ texte: `Non relevé : ${absents.join(", ")}.` }] : []),
+    ...(!x.resume
+      ? [{ texte: "Pas encore de résumé du produit.", action: "Le rédiger", faire: () => aller("produit") }]
+      : !x.resume.valide
+        ? [{ texte: "Le résumé proposé n'est pas encore validé.", action: "Le relire", faire: () => aller("produit") }]
+        : []),
+  ];
+  const variantes = cand?.variantes ?? [];
+  const retenus = cand?.ajouts ?? [];
+  const estVariante = Boolean(grille?.c.variante);
+  const parties = [
+    ["decision", "Décision"],
+    ["produit", "Produit"],
+    ["concurrents", "Concurrents", nbs.concurrents],
+    ...(estVariante ? [] : [["angles", "Angles"], ["pubs", "Pubs", nbs.pubs]]),
+    ["avis", "Avis des agents", nbs.avis],
+    ["idees", "Produits cités", variantes.length],
+    ["collages", "Amazon et Reddit", (cand?.collages?.length ?? 0) + (cand?.imagesAmazon?.length ?? 0)],
+    ["images", "Images et fichiers", (nbs.images ?? 0) + (nbs.docs ?? 0)],
+    ["infos", "Informations classées"],
+    ["notes", "Notes et sources", (x.sources?.length ?? 0) + retenus.length],
+  ];
+  const active = parties.some(([k]) => k === partie) ? partie : "decision";
+  const P = { active, tout };
+  const actionsPlus = grille
+    ? grille.menu
+    : [
+        {
+          nom: x.ecarte ? "Remettre dans le dossier" : "Écarter",
+          aide: x.ecarte ? "Il n'est plus écarté" : "Rangé dans « Écartés », pas supprimé",
+          faire: async () => {
+            await post({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte });
+            onFermer();
+            onChange();
+          },
+        },
+        ...((!wl || x.ecarte) && peutRevenirGrille(x)
+          ? [
+              {
+                nom: libelleRetour(x).replace("↩ ", ""),
+                aide: venuDeWhitelabeler(x) ? "Sa fiche est gardée" : "Il quitte ce dossier avec ses infos et ses fichiers",
+                faire: async () => {
                   await remettreGrille(x);
                   onFermer();
                   onChange();
-                }}
-                title={venuDeWhitelabeler(x) ? "Il retourne dans son dossier d origine : « Whitelabeler à valider » (fiche gardée)" : aSaCase(x) ? "Il retourne dans la grille et quitte ce dossier" : "Il est déplacé dans la grille (Mes produits) avec ses infos et ses fichiers, et quitte ce dossier"}
+                },
+              },
+            ]
+          : []),
+        { nom: "Supprimer", danger: true, faire: supprimer },
+      ];
+  const ouvrirConv = cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null;
+  const projetLie = (grille ? grille.c.lance : x.projet) || null;
+  const idMedias = grille ? grille.c.id : x.id;
+  return createPortal(
+    <div className="ps-fiche">
+      <div className="fp" role="dialog" aria-modal="true" aria-label={`Fiche « ${x.nom} »`} ref={panneau} tabIndex={-1}>
+        <header className="fp-tete" ref={tete}>
+          <span className="fp-img">{x.image ? <img src={x.image} alt="" /> : null}</span>
+          <div className="fp-id">
+            <h1>{x.nom}</h1>
+            <p>
+              {x.prix && <b>{x.prix}</b>}
+              {lien && (
+                <a href={lien} target="_blank" rel="noreferrer noopener" title={lien}>
+                  {domaineBoutique(lien) || "Voir la page produit"}
+                </a>
+              )}
+              {x.boutique && lien && domaineBoutique(x.boutique) && domaineBoutique(x.boutique) !== domaineBoutique(lien) && (
+                <a href={lienWeb(x.boutique)} target="_blank" rel="noreferrer noopener" title="Boutique relevée">
+                  {domaineBoutique(x.boutique)}
+                </a>
+              )}
+              {x.boutique && (
+                <a href={`https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&media_type=all&q=%22${encodeURIComponent(x.boutique)}%22&search_type=keyword_exact_phrase`} target="_blank" rel="noreferrer noopener" title={`Pubs actives qui citent ${x.boutique}`}>
+                  Pubs des concurrents
+                </a>
+              )}
+              {x.ecarte && <span className="fp-tag is-rouge">Écarté</span>}
+              {typeof x.score === "number" && (
+                <span title="Score de repérage donné par Whitelabeler, à ne pas confondre avec les notes des agents">
+                  Repérage {String(x.score).replace(".", ",")} sur 10{x.prometteur ? ", parmi les plus prometteurs" : ""}
+                </span>
+              )}
+              <span className="fp-doux">
+                {grille ? (
+                  grille.origine
+                ) : (
+                  <>
+                    {SOURCES[x.source?.type] ?? "Autre"}
+                    {x.source?.agent ? `, ${x.source.agent}` : ""}, sauvegardé le {date(x.le)}
+                  </>
+                )}
+              </span>
+            </p>
+          </div>
+          <div className="fp-actions">
+            {agentsUtiles && (
+              <LancerAgents
+                x={x}
+                agentsChat={agentsChat}
+                assurerCandidat={assurerCandidat}
+                onDiscuter={onDiscuter}
+                onFini={() => (onChange(), setVersionFichiers((v) => v + 1))}
+                candidat={cid}
+                ouvert={menu === "agents"}
+                setOuvert={(v) => setMenu(v ? "agents" : null)}
+                voirAvis={() => aller("avis")}
               >
-                {libelleRetour(x)}
+                <div className="fp-seul">
+                  <label htmlFor="fp-agent">Discuter avec un agent</label>
+                  <span>
+                    <select id="fp-agent" value={agent} onChange={(e) => setAgent(e.target.value)}>
+                      {agentsChat.map((a) => (
+                        <option key={a.slug} value={a.slug}>
+                          {nomCourt(a.titre)}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="button" className="fp-btn" onClick={validerAvec} title="La discussion s'ouvre avec un message prêt ; l'agent reçoit la fiche du produit">
+                      Ouvrir
+                    </button>
+                  </span>
+                </div>
+              </LancerAgents>
+            )}
+            {grille ? (
+              grille.principal
+            ) : wl ? (
+              <button type="button" className="fp-btn is-p" onClick={deplacer} title="Le produit passe dans « Produits à lancer »">
+                Vers Produits à lancer
+              </button>
+            ) : x.projet ? (
+              <a className="fp-btn is-p" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`} title={`Projet « ${x.projet} »`}>
+                Ouvrir le projet
+              </a>
+            ) : (
+              <button type="button" className="fp-btn is-p" aria-expanded={envoi} onClick={() => (setEnvoi(!envoi), panneau.current?.scrollTo({ top: 0 }))}>
+                Envoyer vers un projet
               </button>
             )}
-            <button type="button" className="psf-btn is-danger" onClick={supprimer}>
-              Supprimer
+            <Menu libelle={<Icone nom="points" />} titre="Autres actions" ouvert={menu === "plus"} setOuvert={(v) => setMenu(v ? "plus" : null)}>
+              {actionsPlus.map((a) => (
+                <button key={a.nom} type="button" className={`fp-choix${a.danger ? " is-rouge" : ""}`} onClick={() => (setMenu(null), a.faire())}>
+                  {a.nom}
+                  {a.aide && <small>{a.aide}</small>}
+                </button>
+              ))}
+            </Menu>
+            <button type="button" className="fp-btn" onClick={onFermer} aria-label="Fermer la fiche">
+              <Icone nom="fermer" />
             </button>
           </div>
-          )}
-          {msg && <p className="psf-msg">{msg}</p>}
-        </div>
-
-        {/* Lot 3 (2026-12-08) : les mêmes sources rangées en 8 rubriques, à côté de la fiche (rien n'est retiré). */}
-        <div className="psf-onglets" role="tablist">
-          <button type="button" role="tab" aria-selected={onglet === "fiche"} className={onglet === "fiche" ? "is-on" : ""} onClick={() => setOnglet("fiche")}>
-            Fiche
-          </button>
-          <button type="button" role="tab" aria-selected={onglet === "infos"} className={onglet === "infos" ? "is-on" : ""} onClick={() => setOnglet("infos")}>
-            Informations classées
-          </button>
-        </div>
-        {onglet === "infos" && (
-          <div className="psf-corps">
-            <InfosFiche cid={grille ? grille.c.id : cand?.id ?? (/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null)} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => setOnglet("fiche")} />
+        </header>
+        {envoi && !x.projet && !grille && !wl && (
+          <div className="fp-envoi">
+            <EnvoyerProjet x={x} direct onFermer={() => setEnvoi(false)} onFait={onChange} />
           </div>
         )}
-        {onglet === "fiche" && (
-        <div className="psf-corps">
-          {cartes.length > 0 && (
-            <div className="psf-kpis">
-              {cartes.map((c) => (
-                <div key={c.label} className="psf-kpi">
-                  <span className="psf-kpi__label">{c.label}</span>
-                  <span className="psf-kpi__val">{c.val}</span>
-                  {c.sous && <span className="psf-kpi__sous">{c.sous}</span>}
-                  {c.tendance && <span className={`psf-kpi__tend ${c.tendance.startsWith("▲") ? "is-up" : "is-down"}`}>{c.tendance}</span>}
-                </div>
-              ))}
-            </div>
-          )}
+        {(msg || grille?.msg) && (
+          <p className="fp-msg is-bande" role="alert">
+            {msg || grille.msg}
+          </p>
+        )}
 
-          {<ResumeFiche x={x} derniereAnalyse={(cand ?? grille?.c)?.analyses?.map((a) => a.le).sort().pop() ?? null} cid={grille ? grille.c.id : null} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={grille ? [grille.c.id] : [x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
-
-          <AnglesFiche
-            docs={anglesDocs}
-            nom={nomRapport}
-            setFente={grille?.c.variante ? null : setFente}
-            outils={(d) => (
-              <>
-                <a className="cat-linkbtn" href={`/api/candidats/rapport/${d.candidat}/${encodeURIComponent(d.fichier)}?telecharger`}>Télécharger</a>
-                <button
-                  type="button"
-                  className="cat-linkbtn psf-avis__retirer"
-                  title="Retire ce compte rendu de la fiche (à remettre depuis « Avis des agents »)"
-                  onClick={async () => {
-                    const r = await post({ action: "retirerAnalyses", id: cand?.id ?? (grille ? grille.c.id : x.id), lignes: [{ candidat: d.candidat, fichier: d.fichier }] }).catch(() => ({ error: "Échec de l'enregistrement." }));
-                    if (r.error) return window.alert(r.error);
-                    setVersionFichiers((v) => v + 1);
-                    onChange?.();
-                  }}
-                >
-                  Retirer
-                </button>
-              </>
-            )}
-            pied={(d) => cand && <RangerReponse texte={d.texte} agent={d.agent} candidat={cand} onFait={onChange} />}
-          >
-            <DecortiquerClaude
-              key={`dec-${grille ? grille.c.id : x.id}`}
-              id={grille ? grille.c.id : x.id}
-              domaine={domaineBoutique(x.lien || x.boutique)}
-              onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())}
-            />
-          </AnglesFiche>
-
-          {chiffresPub.length > 0 && (
-            <section className="psf-carte">
-              <h3>{grille ? (cartes.length ? "Autres chiffres" : "Chiffres relevés") : "Publicités, croissance, marchés"}</h3>
-              <dl className="psf-tableau">
-                {chiffresPub.map(([k, v], i) => (
-                  <div key={i}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
+        <div className="fp-corps">
+          <MenuParties parties={parties} active={active} aller={aller} tout={tout} setTout={setTout} />
+          <main className="fp-main">
+            <section id="fp-decision" className="fp-partie" hidden={!tout && active !== "decision"}>
+              <Decision
+                x={x}
+                cand={cand}
+                cartes={cartes}
+                manque={manque}
+                docs={anglesDocs}
+                nomRapport={nomRapport}
+                tops={tops.liste}
+                sourceTops={tops.source}
+                nbPubs={nbs.pubs}
+                aller={aller}
+                onDiscuter={ouvrirConv}
+                perime={perime}
+                projet={!grille && x.projet ? <EnvoyerProjet x={x} onFait={onChange} /> : null}
+              />
             </section>
-          )}
 
-          {grille?.infos}
-
-          {(!grille || x.recherche) && (
-          <section className="psf-carte">
-            <h3>
-              Détails de la recherche
-              {!grille && (
-                <button type="button" className="psf-lien" onClick={() => setEditRech(!editRech)}>
-                  {editRech ? "Fermer" : x.recherche ? "Modifier" : "Ajouter des détails"}
-                </button>
-              )}
-            </h3>
-            {editRech ? (
-              <>
-                <textarea className="psf-zone" rows={12} value={recherche} placeholder="Colle ici le compte rendu complet de la recherche (Claude, WinningHunter, un agent…). Le format Markdown (titres, listes) est accepté." onChange={(e) => setRecherche(e.target.value)} />
-                <button
-                  type="button"
-                  className="psf-btn is-plein"
-                  onClick={async () => {
-                    await post({ action: "modifierSauve", sid: x.id, recherche });
-                    setEditRech(false);
-                    onChange();
-                  }}
-                >
-                  Enregistrer
-                </button>
-              </>
-            ) : x.recherche ? (
-              (() => {
-                const deja = new Set(["Boutique", "Prix", "Niche", "Page produit", ...(x.mesures ?? []).map(([k]) => k)]);
-                const enPlus = [...x.recherche.matchAll(/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)]
-                  .map((m) => [m[1], m[2]])
-                  .filter(([k, v]) => k && v && v !== "—" && !/^-+$/.test(k) && !deja.has(k) && (grille || !LIGNE_PUB.test(k)));
-                return (
-                  <>
-                    {enPlus.length > 0 && !rechComplet && (
-                      <dl className="psf-tableau psf-tableau--serre">
-                        {enPlus.map(([k, v], i) => (
-                          <div key={i}>
-                            <dt>{k}</dt>
-                            <dd>{v}</dd>
-                          </div>
-                        ))}
-                        {x.sources?.length > 0 && (
-                          <div className="psf-tableau__sources">
-                            <dt>Sources</dt>
-                            <dd>
-                              <ul>
-                                {x.sources.map((s, i) => (
-                                  <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.titre || s.url}</a> : s.titre}</li>
-                                ))}
-                              </ul>
-                            </dd>
-                          </div>
-                        )}
-                      </dl>
-                    )}
-                    <button type="button" className="psf-lien psf-rech__plus" onClick={() => setRechComplet(!rechComplet)}>
-                      {rechComplet ? "Replier le relevé" : enPlus.length ? "Voir le relevé complet" : "Afficher le relevé"}
-                    </button>
-                    {rechComplet && (
-                      <div className="psf-rech">
-                        <Markdown text={x.recherche} />
+            <Partie cle="produit" titre="Produit" {...P}>
+              <ResumeFiche x={x} derniereAnalyse={derniereAnalyse} cid={cid} infos={infosResume} onChange={onChange} />
+              {chiffres.length > 0 && (
+                <>
+                  <h3>Chiffres relevés</h3>
+                  <dl className="fp-tableau">
+                    {chiffres.map(([k, v], i) => (
+                      <div key={i}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
                       </div>
-                    )}
-                  </>
-                );
-              })()
-            ) : (
-              <p className="psf-vide">Pas encore de compte rendu détaillé pour ce produit. Tu peux en coller un avec « Ajouter des détails ».</p>
+                    ))}
+                  </dl>
+                </>
+              )}
+              {grille?.infos}
+              {x.teemdrop && (
+                <>
+                  <h3>Fournisseur</h3>
+                  {teem?.nom && <p>{teem.nom}</p>}
+                  {teem ? (
+                    <dl className="fp-tableau">
+                      <div>
+                        <dt>Prix à l'unité</dt>
+                        <dd>{teem.unite} $</dd>
+                      </div>
+                      <div>
+                        <dt>Livré aux États-Unis</dt>
+                        <dd>{teem.livre} $</dd>
+                      </div>
+                      {teem.marge && (
+                        <div>
+                          <dt>Marge au prix de vente</dt>
+                          <dd>{teem.marge} %</dd>
+                        </div>
+                      )}
+                    </dl>
+                  ) : (
+                    <p>{x.teemdropInfo || "Produit disponible sur Teemdrop."}</p>
+                  )}
+                  <p>
+                    <a className="fp-btn" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
+                      Ouvrir sur Teemdrop
+                    </a>
+                  </p>
+                </>
+              )}
+              {(!grille || x.recherche) && (
+                <>
+                  <h3>Relevé complet de la recherche</h3>
+                  {editRech ? (
+                    <>
+                      <textarea className="psf-zone" rows={12} value={recherche} aria-label="Relevé de la recherche" placeholder="Colle ici le compte rendu complet de la recherche (Claude, WinningHunter, un agent…). Les titres et les listes en Markdown sont acceptés." onChange={(e) => setRecherche(e.target.value)} />
+                      <span className="fp-act is-gauche">
+                        <button
+                          type="button"
+                          className="fp-btn is-p"
+                          onClick={async () => {
+                            await post({ action: "modifierSauve", sid: x.id, recherche });
+                            setEditRech(false);
+                            onChange();
+                          }}
+                        >
+                          Enregistrer
+                        </button>
+                        <button type="button" className="fp-lien is-gris" onClick={() => (setEditRech(false), setRecherche(x.recherche ?? ""))}>
+                          Annuler
+                        </button>
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      {!x.recherche && <p className="fp-doux">Pas encore de compte rendu détaillé pour ce produit.</p>}
+                      <span className="fp-act is-gauche">
+                        {x.recherche && (
+                          <button type="button" className="fp-lien" aria-expanded={rechComplet} onClick={() => setRechComplet(!rechComplet)}>
+                            {rechComplet ? "Replier le relevé" : "Afficher le relevé"}
+                          </button>
+                        )}
+                        {!grille && (
+                          <button type="button" className="fp-lien is-gris" onClick={() => setEditRech(true)}>
+                            {x.recherche ? "Modifier" : "Ajouter des détails"}
+                          </button>
+                        )}
+                      </span>
+                      {rechComplet && (
+                        <div className="psf-rech fp-md fp-lecture">
+                          <Markdown text={x.recherche} liens />
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </Partie>
+
+            <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, et celles trouvées dans les pubs. Les plus documentées d'abord." {...P}>
+              <ConcurrentsFiche x={x} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} />
+            </Partie>
+
+            {!estVariante && (
+              <Partie cle="angles" titre="Angles" {...P}>
+                <AnglesFiche
+                  docs={anglesDocs}
+                  nom={nomRapport}
+                  setFente={setFente}
+                  allerPubs={() => aller("pubs")}
+                  outils={(d) => (
+                    <>
+                      <a className="fp-lien" href={`/api/candidats/rapport/${d.candidat}/${encodeURIComponent(d.fichier)}?telecharger`}>
+                        Télécharger
+                      </a>
+                      <button
+                        type="button"
+                        className="fp-lien is-gris"
+                        title="Retire ce compte rendu de la fiche (à remettre depuis « Avis des agents »)"
+                        onClick={async () => {
+                          const r = await post({ action: "retirerAnalyses", id: cand?.id ?? idMedias, lignes: [{ candidat: d.candidat, fichier: d.fichier }] }).catch(() => ({ error: "Échec de l'enregistrement." }));
+                          if (r.error) return window.alert(r.error);
+                          setVersionFichiers((v) => v + 1);
+                          onChange?.();
+                        }}
+                      >
+                        Retirer
+                      </button>
+                    </>
+                  )}
+                  pied={(d) => cand && <RangerReponse texte={d.texte} agent={d.agent} candidat={cand} onFait={onChange} />}
+                >
+                  <DecortiquerClaude key={`dec-${idMedias}`} id={idMedias} domaine={domaineBoutique(x.lien || x.boutique)} onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())} />
+                </AnglesFiche>
+              </Partie>
             )}
-            {x.sources?.length > 0 && !(x.recherche && !editRech && !rechComplet && sourcesDansGrille(x)) && (
-              <div className="psf-sources">
-                <h4>Sources</h4>
-                <ul>
+
+            {!estVariante && (
+              <Partie cle="pubs" titre="Pubs" {...P}>
+                <StatsPubs
+                  id={idMedias}
+                  aussi={grille ? null : idsFiche[1]}
+                  lien={x.lien || x.boutique}
+                  nom={grille?.c.sujet || x.nom}
+                  mesures={x.mesures}
+                  projet={projetLie}
+                  onReleve={grille ? onChange : null}
+                  fente={fente}
+                  onTops={setTops}
+                  onNb={compter("pubs")}
+                />
+              </Partie>
+            )}
+
+            <Partie cle="avis" titre="Avis des agents" intro="Une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>
+              <AvisEtVariantes
+                key={`avis-${versionFichiers}`}
+                partie="avis"
+                c={cand ?? { id: x.id }}
+                sid={grille ? null : x.id}
+                resume={Boolean(x.resume)}
+                relie={Boolean(cand)}
+                angles={anglesDocs}
+                onNb={compter("avis")}
+                onChange={() => (setVersionAvis((v) => v + 1), onChange())}
+                onDiscuter={ouvrirConv}
+              />
+            </Partie>
+
+            <Partie cle="idees" titre="Produits cités par les agents" intro={variantes.length ? "Classés par sorte. Tu peux corriger le classement de chacun, ou en faire un produit à part dans la grille." : null} {...P}>
+              {variantes.length ? <AvisEtVariantes partie="cites" c={cand} onChange={onChange} /> : <p className="fp-doux">Aucun produit cité. Les variantes, les éléments d'offre et les concurrents nommés par les agents se rangent ici après leur analyse.</p>}
+            </Partie>
+
+            <Partie cle="collages" titre="Amazon et Reddit" intro={`Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit${projetLie ? ", et copié dans les Fondations de son projet" : ""}.`} {...P}>
+              <ContenusColles
+                pleine
+                c={cand ?? { id: null }}
+                recharger={onChange}
+                action={async (corps) => {
+                  const id = cand?.id ?? (await assurerCandidat());
+                  if (!id) return null;
+                  const r = await post({ id, ...corps }).catch(() => null);
+                  return r && !r.error ? r : null;
+                }}
+              />
+            </Partie>
+
+            <Partie cle="images" titre="Images et fichiers" {...P}>
+              {!estVariante && <ImagesSite id={idMedias} lien={x.lien || x.boutique} projet={projetLie} autres={sitesConcurrents(variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""))} onNb={compter("images")} />}
+              <Documents ids={idsFiche} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nomRapport={nomRapport} onNb={compter("docs")} />
+            </Partie>
+
+            <Partie cle="infos" titre="Informations classées" {...P}>
+              {(infosVues || tout) && <InfosFiche cid={cand?.id ?? cid ?? idsFiche[1]} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => (aller("decision"), setEnvoi(true))} />}
+            </Partie>
+
+            <Partie cle="notes" titre="Notes et sources" {...P}>
+              {!grille && (
+                <>
+                  <h3>Tes notes</h3>
+                  <textarea className="psf-zone" rows={5} value={notes} aria-label="Tes notes" placeholder="Idée, fournisseur, prix visé…" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
+                  <p className="fp-petit fp-doux">Enregistrées quand tu quittes la zone de texte.</p>
+                </>
+              )}
+              {retenus.length > 0 && <AvisEtVariantes partie="retenu" c={cand} onChange={onChange} />}
+              <h3>Sources de la recherche{x.sources?.length ? ` (${x.sources.length})` : ""}</h3>
+              {x.sources?.length > 0 ? (
+                <ul className="fp-cols">
                   {x.sources.map((s, i) => (
-                    <li key={i}>{s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.titre || s.url}</a> : s.titre}</li>
+                    <li key={i}>
+                      {s.url ? (
+                        <a href={s.url} target="_blank" rel="noreferrer noopener">
+                          {s.titre || s.url}
+                        </a>
+                      ) : (
+                        s.titre
+                      )}
+                    </li>
                   ))}
                 </ul>
-              </div>
-            )}
-          </section>
-          )}
-
-          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} resume={Boolean(x.resume)} relie={Boolean(cand)} angles={anglesDocs} onChange={() => (setVersionAvis((v) => v + 1), onChange())} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
-          {!cand && !grille && (
-            <section className="psf-carte">
-              <h3>Amazon / Reddit</h3>
-              <button type="button" className="psf-btn" onClick={assurerCandidat} title="Relie le produit à la grille (il reste dans ce dossier), puis ouvre la zone où coller">
-                ＋ Coller des avis ou une page Amazon / Reddit
-              </button>
-            </section>
-          )}
-          {cand && (
-            <section className="psf-carte">
-              <h3>Amazon / Reddit</h3>
-              <ContenusColles c={cand} recharger={onChange} action={async (corps) => { const r = await post({ id: cand.id, ...corps }).catch(() => null); return r && !r.error ? r : null; }} />
-            </section>
-          )}
-
-          {grille ? (
-            !grille.c.variante && (
-              <>
-                <StatsPubs id={grille.c.id} lien={x.lien || x.boutique} nom={grille.c.sujet || x.nom} mesures={x.mesures} projet={grille.c.lance || null} onReleve={onChange} fente={fente} />
-                <ImagesSite id={grille.c.id} lien={x.lien || x.boutique} projet={grille.c.lance || null} autres={sitesConcurrents(grille.c.variantes, grille.c.resume, String(x.boutique ?? "").replace(/^www\./, ""))} />
-              </>
-            )
-          ) : (
-            <>
-              <StatsPubs id={x.id} aussi={/^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null} lien={x.lien || x.boutique} nom={x.nom} mesures={x.mesures} projet={x.projet || null} fente={fente} />
-              <ImagesSite id={x.id} lien={x.lien || x.boutique} projet={x.projet || null} autres={sitesConcurrents(cand?.variantes, x.resume, String(x.boutique ?? "").replace(/^www\./, ""))} />
-            </>
-          )}
-
-          {/* Fournisseur en bas, sous les images du site (2026-12-11) */}
-          {x.teemdrop && (
-            <section className="psf-carte psf-teem">
-              <h3>Fournisseur</h3>
-              <div className="psf-teem__tete">
-                <span className="psf-teem__logo">T</span>
-                <span className="psf-surtitre">Fournisseur · Teemdrop</span>
-              </div>
-              {teem?.nom && <p className="psf-teem__nom">{teem.nom}</p>}
-              <div className="psf-teem__ligne">
-                {teem ? (
-                  <div className="psf-teem__chiffres">
-                    <span>
-                      <b>{teem.unite} $</b>
-                      <small>l'unité</small>
-                    </span>
-                    <span>
-                      <b>{teem.livre} $</b>
-                      <small>livré aux États-Unis</small>
-                    </span>
-                    {teem.marge && (
-                      <span className="is-marge">
-                        <b>{teem.marge} %</b>
-                        <small>de marge au prix de vente</small>
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <p>{x.teemdropInfo || "Produit disponible sur Teemdrop."}</p>
-                )}
-                <a className="psf-btn is-plein" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
-                  Ouvrir sur Teemdrop ↗
-                </a>
-              </div>
-            </section>
-          )}
-
-
-          {/* Comptes rendus des agents : dans « Avis des agents », en face de chaque agent (2026-12-11).
-              Ici, seulement les autres fichiers (maquette HTML, etc.), s'il y en a. */}
-          {grille ? (
-            <FichiersJoints key={`${grille.c.id}-${versionFichiers}-${grille.c.nbRapports ?? 0}`} id={grille.c.id} sansRapports />
-          ) : (
-            [...new Set([x.id, aSaCase(x) ? x.source.candidat : null].filter(Boolean))].map((id) => <FichiersJoints key={`${id}-${versionFichiers}`} id={id} sansRapports />)
-          )}
-
-          {cand && (
-            <section className="psf-carte">
-              <CoutsPanneau key={`couts-${cand.id}`} cle={`produit-${cand.id}`} titre="Dépense IA sur ce produit" compact />
-            </section>
-          )}
-
-          {!grille && (
-          <section className="psf-carte">
-            <h3>Tes notes</h3>
-            <textarea className="psf-zone" rows={4} value={notes} placeholder="Idée, fournisseur, prix visé…" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
-          </section>
-          )}
+              ) : (
+                <p className="fp-doux">Aucune source enregistrée avec ce produit.</p>
+              )}
+              <h3>Dépense IA sur ce produit</h3>
+              {cand ? <CoutsPanneau key={`couts-${cand.id}`} cle={`produit-${cand.id}`} titre="Total" compact /> : <p className="fp-doux">Aucune dépense enregistrée : ce produit n'est pas encore relié à la grille des agents.</p>}
+            </Partie>
+          </main>
         </div>
-        )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
-// Fichiers joints au produit (2026-12-01) : comptes rendus complets (Claude,
-// agents) et autres fichiers (maquette HTML…) rangés avec le produit de la grille.
 // Adresse de boutique proposée pour « Décortiquer les pubs » (vide pour une place de marché).
 const domaineBoutique = (t) => {
   try {
@@ -1444,97 +1668,6 @@ const nomRapport = (r) =>
     .replace(/^claude-/, "Claude · ")
     .replace(/-/g, " ")
     .replace(/^\w/, (c) => c.toUpperCase());
-function FichiersJoints({ id, candidat = null, onRange = null, lance = undefined, sansRapports = false }) {
-  const [liste, setListe] = useState(null);
-  const [ouvert, setOuvert] = useState({}); // fichier → texte
-  useEffect(() => {
-    fetch(`/api/candidats/rapports/${id}`)
-      .then((r) => r.json())
-      .then(setListe)
-      .catch(() => setListe({ rapports: [], autres: [] }));
-  }, [id]);
-  if (!liste || ((sansRapports || !liste.rapports?.length) && !liste.autres?.length)) return null;
-  if (sansRapports)
-    return (
-      <div className="psf-carte psf-fichiers">
-        <section>
-          <h4>Fichiers joints ({liste.autres.length})</h4>
-          <ul className="ps-fiche__fichiers">
-            {liste.autres.map((a) => (
-              <li key={a.fichier}>
-                <div className="ps-fiche__fichier">
-                  <span>
-                    {/\.html?$/i.test(a.fichier) ? "🖥" : "📎"} <b>{a.fichier}</b> <small className="cat-muted">{Math.max(1, Math.round(a.taille / 1024))} Ko</small>
-                  </span>
-                  <span>
-                    <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}`} target="_blank" rel="noreferrer">
-                      Ouvrir
-                    </a>{" "}
-                    <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}?telecharger`}>
-                      Télécharger
-                    </a>
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-    );
-  async function lire(f) {
-    if (ouvert[f] != null) return setOuvert((o) => ({ ...o, [f]: undefined }));
-    const r0 = (liste?.rapports ?? []).find((r) => r.fichier === f);
-    const t = await fetch(`/api/candidats/rapport/${r0?.candidat ?? id}/${encodeURIComponent(f)}`).then((r) => r.text());
-    setOuvert((o) => ({ ...o, [f]: t }));
-  }
-  const ko = (n) => `${Math.max(1, Math.round(n / 1024))} Ko`;
-  return (
-    <section>
-      <h4>Fichiers joints ({(liste.rapports?.length ?? 0) + (liste.autres?.length ?? 0)})</h4>
-      {lance !== undefined && liste.rapports?.length > 0 && <p className="cat-muted">Chaque réponse d'un agent sur ce produit, gardée telle quelle{lance ? ` ; ils suivent le produit dans les Fondations du projet ${lance}` : " ; ils suivront le produit dans les Fondations quand tu le lanceras"}.</p>}
-      <ul className="ps-fiche__fichiers">
-        {(liste.rapports ?? []).map((r) => (
-          <li key={r.fichier}>
-            <div className="ps-fiche__fichier">
-              <span>📄 <b>{nomRapport(r)}</b> <small className="cat-muted">{r.le ? new Date(r.le).toLocaleDateString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""} · {ko(r.taille)}</small></span>
-              <span>
-                <button type="button" className="cat-linkbtn" onClick={() => lire(r.fichier)}>
-                  {ouvert[r.fichier] != null ? "Replier" : "Lire"}
-                </button>{" "}
-                <a className="cat-linkbtn" href={`/api/candidats/rapport/${r.candidat ?? id}/${encodeURIComponent(r.fichier)}?telecharger`}>
-                  Télécharger
-                </a>
-              </span>
-            </div>
-            {ouvert[r.fichier] != null && (
-              <div className="ps-fiche__rech">
-                <Markdown text={ouvert[r.fichier]} />
-              </div>
-            )}
-            {candidat && ouvert[r.fichier] && <RangerReponse texte={ouvert[r.fichier]} agent={nomRapport(r)} candidat={candidat} onFait={onRange} />}
-          </li>
-        ))}
-        {(liste.autres ?? []).map((a) => (
-          <li key={a.fichier}>
-            <div className="ps-fiche__fichier">
-              <span>
-                {/\.html?$/i.test(a.fichier) ? "🖥" : "📎"} <b>{a.fichier}</b> <small className="cat-muted">{ko(a.taille)}</small>
-              </span>
-              <span>
-                <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}`} target="_blank" rel="noreferrer">
-                  Ouvrir
-                </a>{" "}
-                <a className="cat-linkbtn" href={`/api/candidats/fichier/${id}/${encodeURIComponent(a.fichier)}?telecharger`}>
-                  Télécharger
-                </a>
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, onOuvrir }) {
   const [notes, setNotes] = useState(x.notes ?? "");

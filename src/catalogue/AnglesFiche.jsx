@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { passagesAngles } from "./passages-angles.js";
+import { Icone } from "./FicheParties.jsx";
 
 const jour = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 
@@ -37,7 +38,7 @@ export function useAngles(ids, version) {
 
 export function PassagesAngles({ passages }) {
   return (
-    <div className="psf-rech psf-ang__texte">
+    <div className="psf-rech fp-md fp-lecture">
       {passages.map((p, i) => (
         <Markdown key={i} text={p} liens />
       ))}
@@ -45,38 +46,60 @@ export function PassagesAngles({ passages }) {
   );
 }
 
-// outils(d) : liens de la ligne (télécharger, retirer) ; pied(d) : sous le texte ; children : « Décortiquer avec Claude ».
-export function AnglesFiche({ docs, nom, setFente = null, outils, pied, children }) {
+// Une recherche complète, une rubrique par volet (2026-12-12) : le texte reste mot pour mot.
+function Rubriques({ texte }) {
+  const morceaux = [{ titre: null, lignes: [] }];
+  let code = false;
+  for (const l of texte.split("\n")) {
+    if (/^```/.test(l)) code = !code;
+    const h = code ? null : /^## (.+)$/.exec(l);
+    if (h) morceaux.push({ titre: h[1].replace(/[*_`]/g, ""), lignes: [] });
+    else morceaux.at(-1).lignes.push(l);
+  }
+  return morceaux.map((m, i) => {
+    const t = m.lignes.join("\n").trim();
+    const corps = t ? (
+      <div className="psf-rech fp-md">
+        <Markdown text={t} liens />
+      </div>
+    ) : null;
+    if (!m.titre) return corps && <div key={i}>{corps}</div>;
+    return (
+      <details key={i} className="fp-volet" open={/accroche/i.test(m.titre)}>
+        <summary>
+          <Icone nom="droite" />
+          {m.titre}
+        </summary>
+        {corps}
+      </details>
+    );
+  });
+}
+
+// outils(d) : liens du document (télécharger, retirer) ; pied(d) : sous le texte ; children : « Décortiquer avec Claude ».
+export function AnglesFiche({ docs, nom, setFente, allerPubs, outils, pied, children }) {
   const recherches = docs.filter((d) => d.entier);
   return (
-    <section className="psf-carte psf-ang">
-      <h3>Angles</h3>
-      {setFente && (
-        <>
-          <h4>Mesurés dans les pubs : ceux qui durent</h4>
-          <div className="psf-ang__mesures" ref={setFente} />
-        </>
-      )}
-      {recherches.length > 0 && (
-        <>
-          <h4>Recherches de Claude : pourquoi ils marchent, scripts et accroches</h4>
-          {recherches.map((d) => {
-            const titres = [...d.texte.matchAll(/^## (.+)$/gm)].map((m) => m[1].replace(/[*_`]/g, ""));
-            return (
-              <details key={d.fichier} className="psf-ang__doc">
-                <summary>
-                  <b>{nom(d)}</b> <span className="psf-avis__date">{jour(d.le)} · recherche complète</span>
-                  {titres.length > 0 && <span className="psf-ang__titres">{titres.slice(0, 9).join(" · ")}</span>}
-                </summary>
-                <div className="psf-ang__outils">{outils(d)}</div>
-                <PassagesAngles passages={d.passages} />
-                {pied(d)}
-              </details>
-            );
-          })}
-        </>
-      )}
+    <div className="psf-ang">
+      <h3>Mesurés dans les pubs : ceux qui durent</h3>
+      <div className="fp-mesures" ref={setFente} />
+      <p className="fp-doux fp-sans">
+        Pas encore d'angles mesurés : il faut d'abord un relevé des pubs.{" "}
+        <button type="button" className="fp-lien" onClick={allerPubs}>
+          Aller aux pubs
+        </button>
+      </p>
+      {recherches.map((d) => (
+        <section key={d.fichier} className="fp-doc">
+          <h3>{nom(d)}</h3>
+          <p className="fp-doc__info">
+            <span className="fp-doux">Recherche complète du {jour(d.le)}, mot pour mot.</span> {outils(d)}
+          </p>
+          <Rubriques texte={d.passages.join("\n\n")} />
+          {pied(d)}
+        </section>
+      ))}
       {children}
-    </section>
+    </div>
   );
 }

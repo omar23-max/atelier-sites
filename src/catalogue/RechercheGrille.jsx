@@ -617,9 +617,9 @@ function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, rech
   const infos = (
     <>
       {texte && (
-        <section className="psf-carte">
+        <>
           <h3>Ce que dit la recherche</h3>
-          <div className="rg__texte">
+          <div className="fp-textes">
             {c.parent && <p className="cat-muted">Idée suggérée par {c.agentTitre || c.agent} en analysant « {c.parent.nom} ».</p>}
             {c.ancien && <p className="cat-muted">Piste gardée parce que tu l'as travaillée : elle n'est plus dans les 3 derniers résultats de l'agent (chiffres de sa dernière apparition).</p>}
             {c.produitConcret && <p><b>Produit :</b> {c.produitConcret}</p>}
@@ -629,42 +629,28 @@ function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, rech
             {c.prochaineEtape && <p><b>Prochaine étape conseillée :</b> {c.prochaineEtape}</p>}
             {c.notes && <p><b>{c.agent ? "Pourquoi l'agent le propose" : "Ce que tu sais"} :</b> {c.notes}</p>}
           </div>
-        </section>
-      )}
-      {!moi && <p className="cat-muted">Chiffres relevés par WinningHunter à la date du résultat, sur un échantillon ; verdict et textes = interprétation de l'IA, à vérifier.</p>}
-      {msg && <p className="psf-msg">{msg}</p>}
-    </>
-  );
-  const boutons = (
-    <div className="psf-boutons">
-      {c.lance ? <span className="rg__ok">✓ Lancé dans le projet <b>{c.lance}</b> (Projets → ce projet)</span> : <Lancer c={c} onFait={recharger} />}
-      {!moi && c.sources[0] && (
-        <button type="button" className="psf-btn" onClick={() => onOuvrir(c.sources[0].agent, { fichier: c.sources[0].fichier, pid: c.sources[0].pid, nom: c.nom })}>
-          Voir le résultat complet de l'agent
-        </button>
-      )}
-      {moi && (
-        <button type="button" className="psf-btn" onClick={() => setEdit(true)}>
-          Modifier
-        </button>
-      )}
-      {moi ? (
-        <button type="button" className="psf-btn is-danger" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "retirer" })) && onRetire()}>
-          Retirer
-        </button>
-      ) : (
-        <>
-          <button type="button" className="psf-btn" onClick={async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger()}>
-            {c.statut === "écarté" ? "Remettre dans la grille" : "Écarter"}
-          </button>
-          <button type="button" className="psf-btn is-danger" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider) et ne reviendra pas, même si un agent le retrouve. Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "supprimer" })) && onRetire()}>
-            Supprimer
-          </button>
         </>
       )}
-    </div>
+      {!moi && <p className="cat-muted">Chiffres relevés par WinningHunter à la date du résultat, sur un échantillon ; verdict et textes = interprétation de l'IA, à vérifier.</p>}
+    </>
   );
-  return <Fiche x={x} cand={c} grille={{ c, origine: origineTexte, boutons, infos }} onFermer={onFermer} onChange={recharger} onDiscuter={onDiscuter} agentsChat={analyse.concat(agentsChat.filter((a) => !analyse.includes(a)))} />;
+  const suppr = (fin) => `Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider)${fin}. Les projets et les rapports ne sont pas touchés.`;
+  const principal = c.lance ? (
+    <a className="fp-btn is-p" href={`/catalogue.html#projet-${encodeURIComponent(c.lance)}`} title={`Lancé dans le projet « ${c.lance} »`}>
+      Ouvrir le projet
+    </a>
+  ) : (
+    <Lancer c={c} onFait={recharger} classe="fp-btn is-p" />
+  );
+  const menu = [
+    !moi && c.sources[0] && { nom: "Voir le résultat complet de l'agent", faire: () => onOuvrir(c.sources[0].agent, { fichier: c.sources[0].fichier, pid: c.sources[0].pid, nom: c.nom }) },
+    moi && { nom: "Modifier", aide: "Nom, lien, prix, image, notes", faire: () => setEdit(true) },
+    !moi && { nom: c.statut === "écarté" ? "Remettre dans la grille" : "Écarter", faire: async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger() },
+    moi
+      ? { nom: "Supprimer", danger: true, faire: async () => window.confirm(suppr("")) && (await action({ action: "retirer" })) && onRetire() }
+      : { nom: "Supprimer", danger: true, faire: async () => window.confirm(suppr(" et ne reviendra pas, même si un agent le retrouve")) && (await action({ action: "supprimer" })) && onRetire() },
+  ].filter(Boolean);
+  return <Fiche x={x} cand={c} grille={{ c, origine: origineTexte, principal, menu, msg, infos }} onFermer={onFermer} onChange={recharger} onDiscuter={onDiscuter} agentsChat={analyse.concat(agentsChat.filter((a) => !analyse.includes(a)))} />;
 }
 
 // Ancienne fiche de la grille, gardée (non utilisée) le temps de valider la fiche unique.
@@ -886,7 +872,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
   );
 }
 
-function Lancer({ c, onFait }) {
+function Lancer({ c, onFait, classe = "cat-btn" }) {
   // 2026-12-02 : « Lancer ce produit » le range dans « Produits à lancer » ; c'est de
   // là qu'on l'envoie vers un projet (existant ou à créer) pour les Fondations.
   const [etat, setEtat] = useState(null); // null | "…" | "ok" | "deja" | message d'erreur
@@ -906,7 +892,7 @@ function Lancer({ c, onFait }) {
     );
   return (
     <>
-      <button type="button" className="cat-btn" disabled={etat === "…"} onClick={go} title="Range ce produit dans « Produits à lancer », avec tout ce qui a été trouvé ; tu l'enverras ensuite vers un projet (existant ou à créer)">
+      <button type="button" className={classe} disabled={etat === "…"} onClick={go} title="Range ce produit dans « Produits à lancer », avec tout ce qui a été trouvé ; tu l'enverras ensuite vers un projet (existant ou à créer)">
         {etat === "…" ? "…" : "Lancer ce produit"}
       </button>
       {etat && etat.startsWith("⚠") && <span className="rg__err" role="alert">{etat}</span>}
@@ -1095,14 +1081,14 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
       {!items && (
         <span className="rg-ranger__btns">
           <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("produits")} title="Les produits proposés dans cette réponse deviennent des cellules (≈ 1 centime ChatGPT)">
-            ▦ Ajouter à la grille
+            Ajouter à la grille
           </button>
           <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("sauves")} title="Les produits de cette réponse (et le produit discuté) vont dans « Produits à lancer » ; aperçu à cocher (≈ 1 centime ChatGPT). Tu peux aussi écrire « envoie vers produits sauvegardés ».">
-            📁 Produits à lancer
+            Produits à lancer
           </button>
           {candidat && (
             <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("piste")} title={candidat.projet ? "Concurrents, prix, mots des clients, risques… rangés dans la cellule et ajoutés aux notes de recherche du projet (≈ 1 centime ChatGPT)" : "Concurrents, prix, mots des clients, risques… rangés dans la cellule de ce produit (≈ 1 centime ChatGPT)"}>
-              ＋ Ajouter à cette piste
+              Ajouter à cette piste
             </button>
           )}
         </span>
@@ -1147,12 +1133,22 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
 
 // Contenus collés (Amazon, Reddit) et images Amazon d'un produit de la grille : bloc partagé
 // par la fiche de la grille et celle de « Produits à lancer » (2026-12-08).
-export function ContenusColles({ c, action, recharger }) {
+// pleine (2026-12-12) : dans sa propre partie de la fiche, la zone de collage est ouverte.
+export function ContenusColles({ c, action, recharger, pleine = false }) {
   const date = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
   return (
-  <div className="rg__collages">
+  <div className={pleine ? "fp-collages" : "rg__collages"}>
+    {pleine ? (
+      <>
+        <h3>Déjà collé</h3>
+        {!c.collages?.length && !c.imagesAmazon?.length && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis Amazon d'un concurrent, les bons et les mauvais.</p>}
+      </>
+    ) : (
+      <>
     <b>Contenus collés (Amazon, Reddit)</b>{" "}
     <span className="cat-muted">Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit{c.lance ? ", et copié dans les Fondations de son projet" : ""}.</span>
+      </>
+    )}
     {(c.collages ?? []).map((x, i) => (
       <details key={i} className="rg__collage">
         <summary>
@@ -1179,10 +1175,10 @@ export function ContenusColles({ c, action, recharger }) {
       </div>
     )}
     <CollerAvis
-      compact
+      compact={!pleine}
       onImages={async (fichiers) => {
         const urls = [];
-        for (const f of fichiers) urls.push(await televerser(`recherche-${c.id}`.slice(0, 80), f));
+        for (const f of fichiers) urls.push(await televerser(`recherche-${c.id ?? "produit"}`.slice(0, 80), f));
         const b = await action({ action: "images", urls });
         if (!b) return { erreur: "Échec de l'enregistrement." };
         recharger();

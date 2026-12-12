@@ -63,7 +63,7 @@ const mesure = (mesures, nom) => (mesures ?? []).find(([k]) => k === nom)?.[1] ?
 const nomCourt = (t) => String(t ?? "").replace(/[™®©]/g, "").split(/\s[-–—|·:]\s/)[0].replace(/\s+/g, " ").trim().slice(0, 60);
 const estDomaine = (t) => /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,24}(\/\S*)?$/i.test(String(t ?? "").trim());
 
-export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null }) {
+export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null, onTops = null, onNb = null }) {
   const [etat, setEtat] = useState(null);
   const [domaine, setDomaine] = useState("");
   const [msg, setMsg] = useState(null);
@@ -76,6 +76,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   // Filtre par format dans « Pubs à modeler » (2026-12-08) : tri des pubs déjà relevées, gratuit.
   const [format, setFormat] = useState("tout");
   const [msgAngle, setMsgAngle] = useState(null);
+  // Tri et angle des « Pubs à modeler » (2026-12-12), gratuits.
+  const [tri, setTri] = useState("rang");
+  const [angleChoisi, setAngleChoisi] = useState("");
   // Deux onglets (2026-12-08) : « La boutique » (relevé de son adresse) et
   // « Toutes les marques » (recherche par nom, marques à cocher). Les deux relevés sont gardés.
   const [vue, setVue] = useState(null);
@@ -205,6 +208,25 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
     }
   }
 
+  // Les 5 pubs les plus durables du relevé affiché, pour la partie « Décision » (2026-12-12).
+  useEffect(() => {
+    const e = etat?.releves?.[vue];
+    const r = e?.releve;
+    onNb?.(r?.pubs?.length ?? 0);
+    const vus = new Set();
+    const liste = [...(r?.pubs ?? [])]
+      .filter((p) => p.jours > 0)
+      .map((p) => {
+        const im = (e.telecharges ?? []).find((f) => f.startsWith(`wh-${p.cle}.`) && /\.(jpg|png|webp|gif)$/.test(f));
+        const g = e.angles?.[p.cle];
+        return { cle: p.cle, jours: p.jours, page: p.page || r.domaine || "", type: g?.type || "", titre: g?.accroche || p.titre || "", image: im ? `/api/candidats/pubs/${e.id}/media/${im}` : valide(p.poster) || valide(p.image) };
+      })
+      .sort((a, b) => b.jours - a.jours)
+      .filter((p) => !p.titre || (!vus.has(p.titre) && vus.add(p.titre)))
+      .slice(0, 5);
+    onTops?.({ liste, source: r ? (r.mode === "mot-cle" ? `recherche « ${r.motCle} »` : r.domaine) : "" });
+  }, [etat, vue]);
+
   if (!etat) return <section className="sp"><p className="sp-muted">Lecture des statistiques des pubs…</p></section>;
   const entree = etat.releves?.[vue] ?? null;
   const r = entree?.releve ?? null;
@@ -222,7 +244,6 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const entete = (
     <div className="sp-entete">
       <div>
-        <h3>Statistiques des pubs</h3>
         <p className="sp-muted">
           {r?.mode === "mot-cle"
             ? `Recherche WinningHunter du ${jour(r.le)} · « ${r.motCle} » · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} de ${r.marques?.length ?? 0} marque${(r.marques?.length ?? 0) > 1 ? "s" : ""}. Les chiffres sont ceux de ce jour-là.`
@@ -237,8 +258,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       <div className="sp-commande">
       <div className="sp-onglets" role="tablist" aria-label="Sorte de relevé">
         {[
-          ["boutique", "🏬 La boutique"],
-          ["mot-cle", "🔎 Toutes les marques"],
+          ["boutique", "La boutique"],
+          ["mot-cle", "Toutes les marques"],
         ].map(([mode, lab]) => {
           const e = etat.releves?.[mode];
           return (
@@ -252,7 +273,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       <div className="sp-releve sp-releve--barre">
         <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder={vue === "boutique" ? "adresse de la boutique (ex. mindlyplay.com)" : "nom du produit, en anglais (ex. neck pillow)"} aria-label={vue === "boutique" ? "Adresse de la boutique" : "Nom du produit"} />
         <button type="button" className="sp-btn" disabled={occupe || domaine.trim().length < 3 || !etat.cle} onClick={() => relever()}>
-          {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "↻ Mettre à jour (1 crédit)" : "📊 Relever la boutique (1 crédit)") : r?.motCle === domaine.trim() ? "↻ Refaire la recherche (1 crédit)" : "🔎 Chercher les pubs de ce produit (1 crédit)"}
+          {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "Mettre à jour (1 crédit)" : "Relever la boutique (1 crédit)") : r?.motCle === domaine.trim() ? "Refaire la recherche (1 crédit)" : "Chercher les pubs de ce produit (1 crédit)"}
         </button>
       </div>
       </div>
@@ -281,7 +302,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const depuis30 = vues.filter((p) => (p.jours != null ? p.jours <= 30 : p.debut && new Date(r.le) - new Date(p.debut) <= 30 * 86400000));
   const estVideo = (p) => Boolean(p.video);
   const nVideos = vues.filter(estVideo).length;
-  const formatees = [...vues].filter((p) => format === "tout" || (format === "video") === estVideo(p)).sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999));
+  const formatees = [...vues].filter((p) => format === "tout" || (format === "video") === estVideo(p)).filter((p) => !angleChoisi || angles[p.cle]?.type === angleChoisi).sort((x, y) => (tri === "duree" ? (y.jours ?? -1) - (x.jours ?? -1) : (x.rang ?? 999) - (y.rang ?? 999)));
+  const typesAngle = [...new Set(vues.map((p) => angles[p.cle]?.type).filter(Boolean))].sort();
   const affichees = toutes ? formatees : formatees.slice(0, 8);
   // Angle de chaque pub (2026-12-08) : proposé par l'IA sur demande, jamais tout seul.
   const sansAngle = [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).filter((p) => !angles[p.cle]).slice(0, 30);
@@ -307,7 +329,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
     <div className="sp-angles-action">
       {sansAngle.length ? (
         <button type="button" className="sp-btn sp-btn--doux" disabled={occupe} onClick={chercherAngles}>
-          🧭 Trouver l'angle des pubs ({sansAngle.length})
+          Trouver l'angle des pubs ({sansAngle.length})
         </button>
       ) : (
         <span className="sp-muted">Angles proposés par l'IA (Gemini Flash) d'après le texte et l'image de chaque pub.</span>
@@ -484,7 +506,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         {(() => {
           const bloc = (
         <div className={fente ? "sp sp-angles-fiche" : "sp-carte sp-carte--angles"}>
-          {fente ? <p className="sp-muted">{motCle ? `D'après la recherche « ${r.motCle} »${choisies.length ? ` (${choisies.join(", ")})` : ", toutes marques"}` : `D'après les pubs de ${r.domaine}`}, relevé du {jourCourt(r.le)} (pour en changer : « Statistiques des pubs », plus bas)</p> : <h4>Angles qui marchent le mieux</h4>}
+          {fente ? <p className="sp-muted">{motCle ? `D'après la recherche « ${r.motCle} »${choisies.length ? ` (${choisies.join(", ")})` : ", toutes marques"}` : `D'après les pubs de ${r.domaine}`}, relevé du {jourCourt(r.le)} (pour en changer : partie « Pubs »)</p> : <h4>Angles qui marchent le mieux</h4>}
           {vues.some((p) => angles[p.cle]?.type) ? (
             <ResumeAngles pubs={vues} angles={angles} />
           ) : (
@@ -505,17 +527,35 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
           </div>
           <div className="sp-releve">
             <div className="sp-formats" role="group" aria-label="Format des pubs">
-              {[["tout", "Tout", vues.length], ["video", "🎬 Vidéos", nVideos], ["image", "🖼 Images", vues.length - nVideos]].map(([k, lab, n]) => (
+              {[["tout", "Tout", vues.length], ["video", "Vidéos", nVideos], ["image", "Images", vues.length - nVideos]].map(([k, lab, n]) => (
                 <button key={k} type="button" className={format === k ? "is-on" : ""} disabled={!n && k !== "tout"} onClick={() => setFormat(k)}>
                   {lab} ({n})
                 </button>
               ))}
             </div>
-            <button type="button" className="sp-lien" onClick={() => setCoches(coches.length ? [] : affichees.map((p) => p.cle).filter((c) => !local({ cle: c })).slice(0, 12))}>
+            {typesAngle.length > 0 && (
+              <label>
+                Angle{" "}
+                <select value={angleChoisi} onChange={(e) => setAngleChoisi(e.target.value)}>
+                  <option value="">tous</option>
+                  {typesAngle.map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Trier par{" "}
+              <select value={tri} onChange={(e) => setTri(e.target.value)}>
+                <option value="rang">ordre WinningHunter</option>
+                <option value="duree">durée</option>
+              </select>
+            </label>
+            <button type="button" className="sp-lien" title="12 pubs au plus par téléchargement, parmi celles affichées" onClick={() => setCoches(coches.length ? [] : affichees.map((p) => p.cle).filter((c) => !local({ cle: c })).slice(0, 12))}>
               {coches.length ? "Tout décocher" : "Tout cocher"}
             </button>
             <button type="button" className="sp-btn" disabled={occupe || !coches.length} onClick={telecharger}>
-              ⬇ Télécharger la sélection ({coches.length})
+              Télécharger la sélection ({coches.length})
             </button>
             <button type="button" className="sp-dl sp-retirer" disabled={occupe || !coches.length} onClick={() => changerPubs("retirer", coches)} title="Les enlever de la fiche (tu pourras les remettre)">
               Retirer la sélection ({coches.length})
@@ -540,7 +580,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                   <span className="sp-actions-pub">
                     {(l || valide(video) || valide(image)) && (
                       <button type="button" className="sp-dl" disabled={occupe} onClick={() => telechargerUne(p)} title="Enregistrer la pub sur ton ordinateur (elle est aussi rangée dans les fichiers du produit)">
-                        ⬇ Télécharger
+                        Télécharger
                       </button>
                     )}
                     <button type="button" className="sp-dl sp-retirer" disabled={occupe} onClick={() => changerPubs("retirer", [p.cle])} title="Enlever cette pub de la fiche (tu pourras la remettre)">
@@ -562,7 +602,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             );
           })}
         </div>
-        {!affichees.length && <p className="sp-muted">{r.retirees?.length && !vues.length ? "Toutes les pubs de ce relevé ont été retirées." : "Aucune pub de ce format dans ce relevé."}</p>}
+        {!affichees.length && <p className="sp-muted">{r.retirees?.length && !vues.length ? "Toutes les pubs de ce relevé ont été retirées." : "Aucune pub avec ces filtres. Élargis le format, l'angle ou les marques."}</p>}
         {r.retirees?.length > 0 && (
           <div className="sp-retirees">
             <button type="button" className="sp-lien" aria-expanded={voirRetirees} onClick={() => setVoirRetirees(!voirRetirees)}>
@@ -621,27 +661,56 @@ function ResumeAngles({ pubs, angles }) {
         const meilleure = [...g.pubs].sort((x, y) => (y.jours ?? 0) - (x.jours ?? 0))[0];
         return { ...g, n: g.pubs.length, longues: jours.filter((j) => j >= 90).length, moyenne: Math.round(jours.reduce((a, b) => a + b, 0) / jours.length), meilleure };
       })
-      .sort((x, y) => y.longues - x.longues || y.moyenne - x.moyenne || y.n - x.n)
-      .slice(0, 3);
+      .sort((x, y) => y.longues - x.longues || y.moyenne - x.moyenne || y.n - x.n);
   };
-  const blocs = [["🎬 Vidéos", groupes(true)], ["🖼 Images", groupes(false)]].filter(([, l]) => l.length);
+  const blocs = [["Vidéos", groupes(true)], ["Images", groupes(false)]].filter(([, l]) => l.length);
+  const max = Math.max(90, ...blocs.flatMap(([, l]) => l.map((g) => g.moyenne)));
   return (
     <div className="sp-angles-mieux">
+      <p className="sp-muted">
+        Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable. Durées relevées par WinningHunter ; l'angle de chaque pub est une proposition de l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""} sur {pubs.length}.
+      </p>
       {blocs.map(([lab, l]) => (
         <div key={lab}>
-          <span className="sp-angles-mieux__format">{lab}</span>
-          <ul>
-            {l.map((g) => (
-              <li key={g.type}>
-                <b>{g.type}</b> · {g.n} pub{g.n > 1 ? "s" : ""}
-                {g.longues ? `, dont ${g.longues} en ligne depuis 90 j ou plus` : ""} · {g.moyenne} j en moyenne
-                {g.meilleure?.angle?.accroche ? <span className="cat-muted"> · ex. « {g.meilleure.angle.accroche} » ({g.meilleure.jours ?? "?"} j{g.meilleure.page ? `, ${g.meilleure.page}` : ""})</span> : null}
-              </li>
-            ))}
-          </ul>
+          <h4>{lab}</h4>
+          <table className="fp-table fp-angles">
+            <thead>
+              <tr>
+                <th>Angle</th>
+                <th className="fp-n">Pubs</th>
+                <th className="fp-n">90 j ou plus</th>
+                <th>Durée moyenne</th>
+                <th>Accroche la plus durable</th>
+              </tr>
+            </thead>
+            <tbody>
+              {l.map((g) => (
+                <tr key={g.type}>
+                  <td>
+                    <b>{g.type}</b>
+                  </td>
+                  <td className="fp-n">{g.n}</td>
+                  <td className="fp-n">{g.longues}</td>
+                  <td className="fp-duree">
+                    <span className="fp-barre">
+                      <i style={{ width: `${Math.max(2, (g.moyenne / max) * 100)}%` }} />
+                      <u style={{ left: `${(90 / max) * 100}%` }} />
+                    </span>
+                    <b>{g.moyenne} j</b>
+                  </td>
+                  <td>
+                    {g.meilleure?.angle?.accroche ? <>« {g.meilleure.angle.accroche} » </> : null}
+                    <span className="fp-petit fp-doux">
+                      {g.meilleure?.page ? `${g.meilleure.page}, ` : ""}
+                      {g.meilleure?.jours ?? "?"} j
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ))}
-      <p className="sp-muted">Classés par durée de diffusion (WinningHunter) ; l'angle de chaque pub est proposé par l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""} sur {pubs.length}.</p>
     </div>
   );
 }

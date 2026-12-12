@@ -46,7 +46,7 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
   const min = enCours ? Math.floor((Date.now() - Date.parse(t.debut)) / 60000) : 0;
   return (
     <div className="psf-dec">
-      <h4>Décortiquer avec Claude</h4>
+      <h3>Décortiquer avec Claude</h3>
       <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "pubs", domaine: dom }))}>
         <label htmlFor={`dec-d-${id}`}>Les pubs d'une marque</label>
         <p className="psf-avis__date">Ses meilleures pubs, les scripts des vidéos, les angles et des accroches pour ton produit.</p>
@@ -63,8 +63,8 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
       </form>
       <p className="psf-avis__date">Coût : 16 crédits WinningHunter au plus pour les pubs, 7 au plus pour un sujet, et une partie de ton forfait Claude. Compte quelques minutes ; tu peux fermer la fiche pendant ce temps.</p>
       <div role="status" aria-live="polite">
-        {enCours && <p className="psf-dec__etat">⏳ {t.etape}… {min > 0 ? `(${min} min)` : ""}<br /><span className="psf-avis__date">{t.quoi}</span></p>}
-        {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">✓ Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}
+        {enCours && <p className="psf-dec__etat">{t.etape}… {min > 0 ? `(${min} min)` : ""}<br /><span className="psf-avis__date">{t.quoi}</span></p>}
+        {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}
         {(err || (t?.fin && t.erreur)) && <p className="psf-dec__etat est-err">{err || t.erreur}</p>}
       </div>
     </div>

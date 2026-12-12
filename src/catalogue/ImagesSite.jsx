@@ -10,7 +10,7 @@ const complete = (u) => {
 };
 
 // autres : sites concurrents [{ nom, url }] (classés « Concurrent direct », résumé) — 2026-12-11.
-export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
+export function ImagesSite({ id, lien = "", projet = null, autres = [], onNb = null }) {
   const [adresse, setAdresse] = useState(complete(lien));
   const [autre, setAutre] = useState("");
   // Marque des images affichées (2026-12-11) : nom du concurrent choisi, sinon le site lu.
@@ -19,6 +19,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
   const [meta, setMeta] = useState({});
   const recu = (d) => {
     setFichiers(d.fichiers ?? []);
+    onNb?.(d.fichiers?.length ?? 0);
     setMeta(d.meta ?? {});
   };
   const [trouvees, setTrouvees] = useState(null);
@@ -99,14 +100,14 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
     <section className="sp sp-site">
       <div className="sp-entete">
         <div>
-          <h3>🖼 Images du site</h3>
+          <h3>Images du site</h3>
           <p className="sp-muted">Les photos de la page du produit (lecture gratuite, sans crédit WinningHunter). Coche celles à garder : elles vont dans les fichiers du produit, puis dans la médiathèque du projet{projet ? ` (« ${projet} »)` : " quand tu l'envoies vers un projet"}.</p>
         </div>
       </div>
       <div className="sp-site__barre">
         <input type="text" className="sp-site__adresse" value={adresse} placeholder="Adresse de la page produit (ex. https://boutique.com/products/…)" onChange={(e) => setAdresse(e.target.value)} onKeyDown={(e) => e.key === "Enter" && chercher()} />
         <button type="button" className="sp-btn" disabled={!!occupe || !adresse.trim()} onClick={() => chercher()}>
-          {occupe === "cherche" ? "Lecture de la page…" : "🔎 Chercher les images"}
+          {occupe === "cherche" ? "Lecture de la page…" : "Chercher les images"}
         </button>
       </div>
       {autres.length > 0 && (
@@ -121,7 +122,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
             ))}
           </select>
           <button type="button" className="sp-btn" disabled={!!occupe || !autre} onClick={() => chercher(autre, autres.find((a) => a.url === autre)?.nom || "")}>
-            🔎 Chercher les images
+            Chercher les images
           </button>
         </div>
       )}
@@ -144,7 +145,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
                         {/\.(mp4|webm|mov)$/.test(f) ? <video src={src(f)} muted preload="metadata" /> : <img src={src(f)} alt="" loading="lazy" />}
                       </button>
                       <figcaption>
-                        <a className="sp-lien" href={`${src(f)}?telecharger`}>⬇</a>
+                        <a className="sp-lien" href={`${src(f)}?telecharger`}>Télécharger</a>
                         <button type="button" className="sp-lien" onClick={() => retirer(f)}>Retirer</button>
                       </figcaption>
                     </figure>
@@ -166,7 +167,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
               {choix.length ? "Tout décocher" : "Tout cocher"}
             </button>
             <button type="button" className="sp-btn" disabled={!!occupe || !choix.length} onClick={ajouter}>
-              {occupe === "ajoute" ? "Enregistrement…" : `＋ Garder ${choix.length || ""} image${choix.length > 1 ? "s" : ""} de ${marque || "ce site"}`}
+              {occupe === "ajoute" ? "Enregistrement…" : `Garder ${choix.length || ""} image${choix.length > 1 ? "s" : ""} de ${marque || "ce site"}`}
             </button>
           </div>
           <div className="sp-site__grille">

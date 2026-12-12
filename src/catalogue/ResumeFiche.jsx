@@ -14,35 +14,14 @@ const domaine = (u) => {
   }
 };
 
-export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], derniereAnalyse = null, onChange }) {
+export function ResumeFiche({ x, cid = null, infos = [], derniereAnalyse = null, onChange }) {
   const cle = cid ? { cid } : { sid: x.id };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
-  const [marques, setMarques] = useState([]);
   const rs = x.resume;
   // Analyses retirées ou refaites depuis la rédaction : le texte reste affiché, mais signalé.
   const perime = rs && (rs.perime || (derniereAnalyse && String(derniereAnalyse) > String(rs.le)));
   const soi = domaine(x.lien || x.boutique);
-
-  // Marques relevées par WinningHunter (fiche ou produit de la grille), sans IA.
-  useEffect(() => {
-    let fini = false;
-    (async () => {
-      const out = [];
-      for (const id of ids.filter(Boolean)) {
-        const d = await fetch(`/api/candidats/pubs/${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => null);
-        for (const k of ["mot-cle", "boutique"]) for (const m of d?.releves?.[k]?.releve?.marques ?? []) out.push({ nom: m.nom, site: m.domaine || "", pubs: m.pubs });
-      }
-      if (!fini) setMarques(out);
-    })();
-    return () => {
-      fini = true;
-    };
-  }, [ids.join("|")]);
-
-  const classes = cites.map((v) => ({ nom: v.nom, site: domaine(v.lien || ""), lien: v.lien || "", note: v.notes || "", source: `classé · ${v.agent || "agent"}` }));
-  const concurrents = regrouperConcurrents([...classes, ...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? [])], soi);
-  const origine = (v) => (v.source === "WinningHunter" ? `${v.pubs ?? "?"} pubs (WinningHunter)` : v.source?.startsWith("classé") ? `Concurrent direct (${v.source.slice(9)})` : `cité : ${v.source || "sources"}`);
 
   async function rediger() {
     setBusy(true);
@@ -58,8 +37,7 @@ export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], d
   }
 
   return (
-    <section className="psf-carte psf-resume">
-      <h3>Résumé</h3>
+    <div className="psf-resume">
       <dl className="psf-tableau psf-resume__faits">
         {(x.lien || x.boutique) && (
           <div>
@@ -84,7 +62,7 @@ export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], d
       </dl>
       {rs ? (
         <div className="psf-resume__texte">
-          {perime && <p className="psf-resume__avis">⚠ Les analyses des agents ont changé depuis ce résumé : clique sur « Refaire le résumé » pour repartir des comptes rendus actuels.</p>}
+          {perime && <p className="psf-resume__avis">Les analyses des agents ont changé depuis ce résumé : clique sur « Refaire le résumé » pour repartir des comptes rendus actuels.</p>}
           {!rs.valide && <p className="psf-resume__avis">Proposé par {rs.modele || "l'IA"} le {new Date(rs.le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à partir de : {rs.sources?.join(", ") || "la fiche"}. Vérifie, puis valide.</p>}
           {rs.produit && (
             <p>
@@ -112,38 +90,13 @@ export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], d
       ) : (
         <p className="psf-vide">Pas encore de résumé. ChatGPT peut le rédiger à partir de la page du produit, du relevé et des contenus Amazon collés (rien d'inventé : seulement ce que disent ces sources).</p>
       )}
-      {concurrents.length > 0 && (
-        <div className="psf-resume__conc">
-          <b>Concurrents ({concurrents.length})</b>
-          <ul>
-            {concurrents.map((c, i) => (
-              <li key={i}>
-                {c.site ? (
-                  <a href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener">{c.nom || c.site}</a>
-                ) : (
-                  <b>{c.nom}</b>
-                )}
-                {c.site && c.nom && c.site !== c.nom ? <span className="psf-resume__dom"> · {c.site}</span> : null}
-                <span className="psf-resume__dom"> · {[...new Set(c.avis.map(origine))].join(" · ")}</span>
-                {c.autres.length > 0 && <span className="psf-resume__dom"> · aussi : {c.autres.join(", ")}</span>}
-                {c.avis.filter((v) => v.note).map((v, j, l) => (
-                  <div key={j} className="psf-resume__note">
-                    {l.length > 1 && <b>{v.source.replace(/^classé · /, "")} : </b>}
-                    {v.note}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <div className="psf-resume__actions">
         <button type="button" className="psf-btn" disabled={busy} onClick={rediger}>
-          {busy ? "ChatGPT rédige… (jusqu'à 1 min)" : rs ? "↻ Refaire le résumé" : "✨ Rédiger le résumé (ChatGPT)"}
+          {busy ? "ChatGPT rédige… (jusqu'à 1 min)" : rs ? "Refaire le résumé" : "Rédiger le résumé (ChatGPT)"}
         </button>
         {rs && !rs.valide && (
           <button type="button" className="psf-btn is-plein" onClick={() => action("resumeValider")}>
-            ✓ Valider
+            Valider le résumé
           </button>
         )}
         {rs && (
@@ -151,8 +104,81 @@ export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], d
             Effacer
           </button>
         )}
-        {err && <span className="psf-resume__err">⚠ {err}</span>}
+        {err && <span className="psf-resume__err" role="alert">{err}</span>}
       </div>
-    </section>
+    </div>
+  );
+}
+
+// Concurrents (2026-12-12) : une ligne par marque, avec toutes les remarques et leurs sources.
+export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb }) {
+  const [marques, setMarques] = useState([]);
+  const rs = x.resume;
+  const soi = domaine(x.lien || x.boutique);
+  // Marques relevées par WinningHunter (fiche ou produit de la grille), sans IA.
+  useEffect(() => {
+    let fini = false;
+    (async () => {
+      const out = [];
+      for (const id of ids.filter(Boolean)) {
+        const d = await fetch(`/api/candidats/pubs/${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => null);
+        for (const k of ["mot-cle", "boutique"]) for (const m of d?.releves?.[k]?.releve?.marques ?? []) out.push({ nom: m.nom, site: m.domaine || "", pubs: m.pubs });
+      }
+      if (!fini) setMarques(out);
+    })();
+    return () => {
+      fini = true;
+    };
+  }, [ids.join("|"), version]);
+
+  const classes = cites.map((v) => ({ nom: v.nom, site: domaine(v.lien || ""), lien: v.lien || "", note: v.notes || "", source: `classé · ${v.agent || "agent"}` }));
+  const concurrents = regrouperConcurrents([...classes, ...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? [])], soi);
+  const origine = (v) => (v.source === "WinningHunter" ? "pubs (WinningHunter)" : v.source?.startsWith("classé") ? v.source.slice(9) : v.source || "résumé");
+  const pubsDe = (c) => Math.max(0, ...c.avis.filter((v) => v.source === "WinningHunter").map((v) => v.pubs ?? 0));
+  const notesDe = (c) => c.avis.filter((v) => v.note).length;
+  const ranges = [...concurrents].sort((a, b) => notesDe(b) - notesDe(a) || pubsDe(b) - pubsDe(a));
+  useEffect(() => {
+    onNb?.(ranges.length);
+  }, [ranges.length]);
+  if (!ranges.length) return <p className="fp-doux">Aucun concurrent connu. Ils arrivent avec le résumé du produit, les avis des agents et le relevé des pubs « Toutes les marques ».</p>;
+  return (
+    <table className="fp-table fp-conc">
+      <thead>
+        <tr>
+          <th>Marque</th>
+          <th className="fp-n">Pubs trouvées</th>
+          <th>À retenir</th>
+          <th>Cité par</th>
+        </tr>
+      </thead>
+      <tbody>
+        {ranges.map((c, i) => {
+          const avec = c.avis.filter((v) => v.note);
+          return (
+            <tr key={i}>
+              <td className="fp-qui">
+                <b>{c.nom || c.site}</b>
+                {c.site && (
+                  <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener">
+                    {c.site}
+                  </a>
+                )}
+                {c.autres.length > 0 && <span className="fp-petit fp-doux">aussi : {c.autres.join(", ")}</span>}
+              </td>
+              <td className="fp-n">{pubsDe(c) || ""}</td>
+              <td>
+                {avec.map((v, j) => (
+                  <p key={j}>
+                    {avec.length > 1 && <b>{v.source.replace(/^classé · /, "")} : </b>}
+                    {v.note}
+                  </p>
+                ))}
+              </td>
+              <td className="fp-doux">{[...new Set(c.avis.map(origine))].join(", ")}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
