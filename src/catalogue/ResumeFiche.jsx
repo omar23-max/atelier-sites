@@ -110,9 +110,13 @@ export function ResumeFiche({ x, cid = null, infos = [], derniereAnalyse = null,
   );
 }
 
+// Places de marché et réseaux : pas la boutique d'une marque.
+const PLACES = /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|etsy\.com|walmart\.(com|ca)|aliexpress\.[a-z.]+|alibaba\.com|temu\.com|facebook\.com|instagram\.com|tiktok\.com|youtube\.com|reddit\.com|google\.[a-z.]+|myshopify\.com)$/;
+
 // Concurrents (2026-12-12) : une ligne par marque, avec toutes les remarques et leurs sources.
-export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb }) {
+export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb, onListe }) {
   const [marques, setMarques] = useState([]);
+  const [relevees, setRelevees] = useState([]); // boutiques dont les pubs ont été relevées
   const rs = x.resume;
   const soi = domaine(x.lien || x.boutique);
   // Marques relevées par WinningHunter (fiche ou produit de la grille), sans IA.
@@ -120,11 +124,13 @@ export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb }
     let fini = false;
     (async () => {
       const out = [];
+      const bout = [];
       for (const id of ids.filter(Boolean)) {
         const d = await fetch(`/api/candidats/pubs/${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => null);
+        for (const b of d?.releves?.boutiques ?? []) bout.push(b.releve.domaine);
         for (const k of ["mot-cle", "boutique"]) for (const m of d?.releves?.[k]?.releve?.marques ?? []) out.push({ nom: m.nom, site: m.domaine || "", pubs: m.pubs });
       }
-      if (!fini) setMarques(out);
+      if (!fini) (setMarques(out), setRelevees(bout));
     })();
     return () => {
       fini = true;
@@ -140,6 +146,16 @@ export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb }
   useEffect(() => {
     onNb?.(ranges.length);
   }, [ranges.length]);
+  // Les mêmes concurrents, pour le menu de « Décortiquer avec Claude » (2026-12-12) : ceux dont
+  // l'adresse est connue et qui ont leur propre boutique, puis les boutiques relevées non citées.
+  const menu = [];
+  for (const c of [...ranges.filter((c) => c.sur).map((c) => ({ nom: c.nom || "", site: domaine(c.site || ""), pubs: pubsDe(c) })), ...relevees.map((site) => ({ nom: "", site, pubs: 0 }))])
+    if (c.site && c.site !== soi && !PLACES.test(c.site) && !menu.some((m) => m.site === c.site)) menu.push(c);
+  for (const c of ranges) if (!c.sur && c.nom) menu.push({ nom: c.nom, site: "", pubs: 0 }); // adresse à écrire à la main
+  const cleMenu = JSON.stringify(menu);
+  useEffect(() => {
+    onListe?.(menu);
+  }, [cleMenu]);
   if (!ranges.length) return <p className="fp-doux">Aucun concurrent connu. Ils arrivent avec le résumé du produit, les avis des agents et le relevé des pubs « Toutes les marques ».</p>;
   return (
     <table className="fp-table fp-conc">
@@ -158,6 +174,7 @@ export function ConcurrentsFiche({ x, cites = [], ids = [], version = "", onNb }
             <tr key={i}>
               <td className="fp-qui">
                 <b>{c.nom || c.site}</b>
+                {c.site && !c.sur && <span className="fp-petit fp-doux">boutique inconnue, cité sur</span>}
                 {c.site && (
                   <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener">
                     {c.site}

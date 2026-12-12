@@ -1124,6 +1124,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const [nbs, setNbs] = useState({}); // compteurs du menu
   const compter = (cle) => (n) => setNbs((o) => (o[cle] === n ? o : { ...o, [cle]: n }));
   const [tops, setTops] = useState({ liste: [], source: "" });
+  const [concurrents, setConcurrents] = useState([]); // ceux de la partie « Concurrents », avec leur adresse
   const panneau = useRef(null);
   const tete = useRef(null);
   const [agent, setAgent] = useState(agentsChat[0]?.slug ?? "");
@@ -1568,7 +1569,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </Partie>
 
             <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, et celles trouvées dans les pubs. Les plus documentées d'abord." {...P}>
-              <ConcurrentsFiche x={x} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} />
+              <ConcurrentsFiche x={x} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} onListe={setConcurrents} />
             </Partie>
 
             <Partie cle="angles" titre="Angles" {...P}>
@@ -1599,7 +1600,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   )}
                   pied={(d) => cand && <RangerReponse texte={d.texte} agent={d.agent} candidat={cand} onFait={onChange} />}
                 >
-                  <DecortiquerClaude key={`dec-${idMedias}`} id={idMedias} domaine={domaineBoutique(x.lien || x.boutique)} onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())} />
+                  <DecortiquerClaude key={`dec-${idMedias}`} id={idMedias} domaine={domaineBoutique(x.lien || x.boutique)} concurrents={concurrents} onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())} />
                 </AnglesFiche>
             </Partie>
 

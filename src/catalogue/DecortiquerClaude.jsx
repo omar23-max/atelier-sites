@@ -2,7 +2,9 @@
 // Affiché dans le bloc « Angles » ; le compte rendu arrive juste au-dessus.
 import { useEffect, useRef, useState } from "react";
 
-export function DecortiquerClaude({ id, domaine = "", onFini }) {
+export function DecortiquerClaude({ id, domaine = "", concurrents: tous = [], onFini }) {
+  const concurrents = tous.filter((c) => c.site);
+  const sansAdresse = tous.filter((c) => !c.site);
   const [dom, setDom] = useState(domaine);
   const [sujet, setSujet] = useState("");
   const [t, setT] = useState(null);
@@ -50,8 +52,33 @@ export function DecortiquerClaude({ id, domaine = "", onFini }) {
       <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "pubs", domaine: dom }))}>
         <label htmlFor={`dec-d-${id}`}>Les pubs d'une marque</label>
         <p className="psf-avis__date">Pour ses meilleures pubs : la personne visée, les accroches (dite, écrite, montrée), la structure seconde par seconde, les objections, les preuves et l'offre. Puis ses tests, ses pages, ses pubs TikTok, ce que disent les autres marques, les trous du marché et des accroches pour ton produit.</p>
+        {concurrents.length > 0 && (
+          <div className="psf-dec__rang">
+            <select aria-label="Choisir une marque de la fiche" value={dom === domaine || concurrents.some((c) => c.site === dom) ? dom : ""} onChange={(e) => setDom(e.target.value)} disabled={enCours}>
+              {domaine ? <option value={domaine}>Boutique du produit · {domaine}</option> : <option value="">Choisis un concurrent de la fiche ({concurrents.length})…</option>}
+              {domaine && dom !== domaine && !concurrents.some((c) => c.site === dom) && <option value="">Autre adresse</option>}
+              <optgroup label="Concurrents de la fiche">
+                {concurrents.map((c) => (
+                  <option key={c.site} value={c.site}>
+                    {c.nom && c.nom.toLowerCase() !== c.site ? `${c.nom} · ${c.site}` : c.site}
+                    {c.pubs > 0 ? ` (${c.pubs} pub${c.pubs > 1 ? "s" : ""} relevée${c.pubs > 1 ? "s" : ""})` : ""}
+                  </option>
+                ))}
+              </optgroup>
+              {sansAdresse.length > 0 && (
+                <optgroup label="Boutique inconnue : écris l'adresse en dessous">
+                  {sansAdresse.map((c) => (
+                    <option key={c.nom} disabled>
+                      {c.nom}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
+        )}
         <div className="psf-dec__rang">
-          <input id={`dec-d-${id}`} type="text" value={dom} onChange={(e) => setDom(e.target.value)} placeholder="adresse de la boutique, ex. snoozeband.com" disabled={enCours} />
+          <input id={`dec-d-${id}`} type="text" value={dom} onChange={(e) => setDom(e.target.value)} placeholder={concurrents.length ? "ou écris une autre adresse, ex. snoozeband.com" : "adresse de la boutique, ex. snoozeband.com"} disabled={enCours} />
           <button type="submit" className="psf-dec__go" disabled={enCours || !dom.trim()}>Décortiquer les pubs avec Claude</button>
         </div>
       </form>
