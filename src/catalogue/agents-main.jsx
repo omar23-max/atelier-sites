@@ -2,6 +2,7 @@
 // Même en-tête que le catalogue, avec le menu Page · Agents army · Studio ·
 // Canvas · Catalogue.
 import "./notif-validations.js"; // notification « validation terminée » (2026-12-03)
+import "./notif-attente.js"; // fenêtre « un agent attend ta réponse » (2026-12-11)
 import "./version-check.js";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

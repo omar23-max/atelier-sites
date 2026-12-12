@@ -119,6 +119,16 @@ export function AgentsArmy({ espace = null }) {
     setCur(slug);
     memoriser(slug, cand, true);
   }
+  // Lien de la fenêtre « attend ta réponse » (2026-12-11) : ouvre la conversation du produit.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const id = q.get("discuter");
+    if (!id || !q.get("agent") || !/^[pm]-[a-z0-9-]{1,90}$/.test(id)) return;
+    discuter(q.get("agent"), { id, nom: q.get("nom") || "" });
+    q.delete("discuter");
+    q.delete("nom");
+    history.replaceState(history.state, "", `${location.pathname}${q.toString() ? `?${q}` : ""}${location.hash}`);
+  }, []);
   function choisir(slug, cible = null) {
     setCandidatChat(null);
     setCibleOmar(cible);

@@ -18,6 +18,9 @@ export async function agentsRoute(req, res, parts, { root, readBody, json }) {
   const indexFile = join(dir, "index.json");
   // Validation d'un produit par plusieurs agents, l'un après l'autre (2026-12-03).
   if (parts[1] === "validation") return (await import("./validation.mjs")).validationRoute(req, res, parts, { root, readBody, json, port: req.socket.localPort });
+  // Agents qui attendent une réponse (2026-12-11) : la dernière réponse demande une
+  // confirmation (« réponds ready »…). Lecture seule ; sert la fenêtre « attend ta réponse ».
+  if (parts[1] === "attente" && !parts[2]) return json(res, 200, { attente: await agentsEnAttente(root) });
   const readIndex = async () => {
     try {
       return JSON.parse(await readFile(indexFile, "utf8"));
@@ -457,4 +460,41 @@ async function runClaude(root, env, system, messages, web) {
   const searched = blocks.some((b) => b.type === "server_tool_use" || b.type === "web_search_tool_result");
   if (!text) throw new Error(msg.stop_reason === "max_tokens" ? "Réponse trop longue, coupée : redemande en plus court." : "Réponse vide de Claude.");
   return { text, sources, searched };
+}
+
+// Une réponse d'agent qui attend une confirmation explicite avant de travailler.
+const ATTEND = /\b(r[ée]ponds?|r[ée]pondez|tape[sz]?|[ée]cris|reply|type)\b[\s\S]{0,40}?\b(ready|go|oui|yes|ok)\b|\b(ta|votre|your) confirmation\b/i;
+const nomAgent = (slug) =>
+  slug
+    .replace(/^(shopfunnels|whitelabeler)-/, "")
+    .replace(/-v-\d+$/, "")
+    .split("-")
+    .map((m) => (m === "ai" ? "AI" : m.charAt(0).toUpperCase() + m.slice(1)))
+    .join(" ");
+async function agentsEnAttente(root) {
+  const { readdir, stat } = await import("node:fs/promises");
+  const base = join(root, "agents", "conversations");
+  const dossiers = [];
+  for (const d of await readdir(base).catch(() => [])) {
+    if (d === "_candidats") for (const c of await readdir(join(base, d)).catch(() => [])) dossiers.push({ chemin: join(base, d, c), candidat: c });
+    else dossiers.push({ chemin: join(base, d), projet: d === "_aucun" ? null : d });
+  }
+  const limite = Date.now() - 7 * 86400e3;
+  const out = [];
+  for (const d of dossiers) {
+    for (const f of await readdir(d.chemin).catch(() => [])) {
+      if (!f.endsWith(".json")) continue;
+      const fichier = join(d.chemin, f);
+      const st = await stat(fichier).catch(() => null);
+      if (!st || st.mtimeMs < limite) continue;
+      const c = await readFile(fichier, "utf8").then(JSON.parse).catch(() => null);
+      const der = c?.messages?.at(-1);
+      if (!c || c.statut !== "pret" || der?.role !== "assistant" || !ATTEND.test(String(der.text ?? ""))) continue;
+      const premier = String(c.messages.find((m) => m.role === "user")?.text ?? "");
+      const produit = (/produit\s*:\s*(.{2,120}?)\s*\(/i.exec(premier) ?? [])[1] ?? null;
+      const slug = f.slice(0, -5);
+      out.push({ slug, agent: nomAgent(slug), candidat: d.candidat ?? null, projet: d.projet ?? null, produit, le: der.le ?? c.modifie ?? null, extrait: String(der.text).replace(/[#*>_`]/g, "").replace(/\s+/g, " ").trim().slice(0, 220) });
+    }
+  }
+  return out.sort((a, b) => String(b.le).localeCompare(String(a.le)));
 }

@@ -1,4 +1,5 @@
 import "./catalogue/notif-validations.js"; // notification « validation terminée » (2026-12-03)
+import "./catalogue/notif-attente.js"; // fenêtre « un agent attend ta réponse » (2026-12-11)
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";

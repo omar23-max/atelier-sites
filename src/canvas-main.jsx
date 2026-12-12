@@ -3,6 +3,7 @@
 // l'éditeur (avant : la page s'affichait d'abord, le Canvas plusieurs
 // secondes après). ?page=<nom> : la page du projet dont le Canvas s'ouvre.
 import "./catalogue/notif-validations.js"; // notification « validation terminée » (2026-12-03)
+import "./catalogue/notif-attente.js"; // fenêtre « un agent attend ta réponse » (2026-12-11)
 import "./catalogue/version-check.js";
 import { createRoot } from "react-dom/client";
 import "./tokens.css";
