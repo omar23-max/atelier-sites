@@ -2,7 +2,7 @@
 //   GET  /api/candidats/decortiquer/<id>                        → { travail }
 //   POST /api/candidats/decortiquer/<id> { type: "pubs", domaine }
 //   POST /api/candidats/decortiquer/<id> { type: "sujet", sujet }
-// L'atelier interroge WinningHunter lui-même (nombre d'appels borné), puis Claude (Claude Code
+// L'atelier interroge WinningHunter lui-même (nombre d'appels borné par le temps, pas par les crédits), puis Claude (Claude Code
 // du serveur, forfait de l'utilisateur) lit ces données et écrit un compte rendu. Claude ne
 // reçoit jamais la clé et n'écrit aucun fichier : le compte rendu est rangé ici, avec les
 // autres rapports du produit (agents/rapports/<id>/).
@@ -15,10 +15,14 @@ import { domaineDe, enregistrer } from "./pubs-produit.mjs";
 
 const ID = /^[pms]-[a-z0-9-]{1,90}$/;
 const DOMAINE = /^[a-z0-9.-]{1,100}\.[a-z]{2,24}$/;
-const OUTILS = new Set(["get_store_top_ads", "search_facebook_ads", "get_store_details", "get_ad_transcript", "check_credits"]);
-const MAX_VIDEOS = 10; // essayées, par groupes de 5, jusqu'à 3 scripts lisibles
-const MAX_VUES = 8; // pubs regardées en images (téléchargement direct, aucun crédit)
-const MAX_APPELS_SUJET = 5;
+const OUTILS = new Set(["get_store_top_ads", "search_facebook_ads", "get_store_details", "get_ad_transcript", "check_credits", "find_similar_shops", "search_landers", "search_tiktok_ads"]);
+// Profondeur (2026-12-12) : le quota WinningHunter est large, on relève donc beaucoup. Ce qui
+// borne, c'est le temps et ce que Claude peut lire d'un coup.
+const MAX_PUBS = 60; // pubs différentes données à Claude
+const MAX_VIDEOS = 25; // vidéos transcrites pour la marque
+const MAX_VUES = 14; // pubs de la marque regardées en images (téléchargement direct, aucun crédit)
+const MAX_MARCHE = 24; // pubs d'autres marques, pour repérer ce que personne ne dit
+const MAX_APPELS_SUJET = 12; // par tour, deux tours
 const travaux = new Map(); // id → { type, quoi, etape, debut, fin, erreur, fichier, credits }
 export const decortiquagesEnCours = () => [...travaux.entries()].filter(([, t]) => !t.fin).map(([id]) => id);
 
@@ -49,6 +53,7 @@ function pubCourte(a) {
     derniere_vue: court(a.lastSeen, 10),
     depense_estimee_europe_usd: rond(a.total_eu_adspend),
     vues_estimees_europe: rond(a.total_eu_views),
+    pays: (Array.isArray(a.countries) ? a.countries : []).filter((c) => /^[A-Z]{2}$/.test(c)).slice(0, 12),
     page_de_vente: court(a.urlStore, 300),
     pubs_actives_de_la_page: num(a.total_active_ads_on_page),
     lien: /^\d{5,25}$/.test(id) ? `https://www.facebook.com/ads/library/?id=${id}` : null,
@@ -58,9 +63,14 @@ const http = (v) => (/^https:\/\//.test(String(v ?? "")) ? String(v) : null);
 function mediaDe(a) {
   const v = a.videos?.[0] ?? {};
   const c = Array.isArray(a.cards) ? a.cards.find((x) => x?.video || x?.video_hd_url || x?.video_sd_url) ?? a.cards.find((x) => x && typeof x === "object") ?? {} : {};
+  // Copies de WinningHunter d'abord : les adresses de Facebook expirent.
+  const choix = (...l) => {
+    const ok = l.map(http).filter(Boolean);
+    return ok.find((u) => /^https:\/\/[^/]*winninghunter\.com\//.test(u)) ?? ok[0] ?? null;
+  };
   return {
-    video: http(a.video) ?? http(v.video_hd_url) ?? http(v.video_sd_url) ?? http(a.facebook_video_url) ?? http(c.video) ?? http(c.video_hd_url) ?? http(c.video_sd_url),
-    image: http(a.image) ?? http(a.facebook_image_url) ?? http(c.resized_image_url) ?? http(c.original_image_url) ?? http(c.image) ?? http(a.poster) ?? http(v.video_preview_image_url),
+    video: choix(a.video, c.video, v.video_hd_url, v.video_sd_url, a.facebook_video_url, c.video_hd_url, c.video_sd_url),
+    image: choix(a.image, c.image, a.poster, a.facebook_image_url, c.resized_image_url, c.original_image_url, v.video_preview_image_url),
   };
 }
 const listePubs = (r) => {
@@ -75,15 +85,38 @@ async function creditsRestants(appeler) {
   return num(c?.credits?.total_remaining ?? c?.total_remaining);
 }
 
-async function transcrire(appeler, pub) {
-  try {
-    const t = await appeler("get_ad_transcript", { ad_url_or_id: pub.id });
-    if (!t?.transcript || /^\W*(outro )?music\W*$/i.test(t.transcript)) return { id: pub.id, titre: pub.titre, resultat: t?.transcript ? "musique seulement" : "vidéo non téléchargeable" };
-    return { id: pub.id, titre: pub.titre, segments: (t.segments ?? []).slice(0, 150).map((s) => ({ debut_s: Math.round(s.start), fin_s: Math.round(s.end), texte: court(s.text, 500) })), texte: t.segments?.length ? undefined : court(t.transcript, 6000) };
-  } catch {
-    return { id: pub.id, titre: pub.titre, resultat: "transcription indisponible" };
-  }
+// Deux à la fois au plus : WinningHunter refuse une partie des transcriptions demandées ensemble.
+async function parPaquets(liste, taille, fn) {
+  const out = [];
+  for (let i = 0; i < liste.length; i += taille) out.push(...(await Promise.all(liste.slice(i, i + taille).map(fn))));
+  return out;
 }
+async function transcrire(appeler, pub) {
+  const base = { id: pub.id, titre: pub.titre };
+  for (let essai = 0; essai < 3; essai++) {
+    try {
+      const t = await appeler("get_ad_transcript", { ad_url_or_id: pub.id });
+      if (!t?.transcript || /^\W*(outro )?music\W*$/i.test(t.transcript)) return { ...base, resultat: t?.transcript ? "musique seulement" : "aucune parole" };
+      const paroles = (t.segments ?? []).slice(0, 150).map((s) => `${Math.round(s.start)}-${Math.round(s.end)} s : ${court(s.text, 500)}`);
+      return { ...base, paroles: paroles.length ? paroles : [court(t.transcript, 6000)] };
+    } catch {
+      await new Promise((ok) => setTimeout(ok, 1500 * (essai + 1)));
+    }
+  }
+  return { ...base, resultat: "transcription indisponible" };
+}
+
+// Boutique, pages et TikTok : seulement les champs utiles.
+const garder = (o, cles) => Object.fromEntries(cles.filter((k) => o?.[k] != null && o[k] !== "").map((k) => [k, typeof o[k] === "string" ? court(o[k], 300) : o[k]]));
+const BOUTIQUE = ["domain", "name", "owner_country", "currency", "30d_rev_estimated_min", "30d_rev_estimated_max", "monthly_visits", "monthly_visits_historical", "aov", "products_published", "created_at", "category_v2_l1", "category_v2_l3"];
+const boutiqueCourte = (r) => {
+  const s = r?.store ?? r?.shop ?? r?.data ?? r;
+  if (!s || typeof s !== "object") return null;
+  const o = garder(s, BOUTIQUE);
+  return { ...(Object.keys(o).length > 2 ? o : { brut: court(JSON.stringify(s), 6000) }), meilleures_ventes: (s.bestsellers ?? []).slice(0, 6).map((b) => garder(b, ["title", "price"])) };
+};
+const pagesCourtes = (r) => (r?.landers ?? []).map((l) => ({ page: court(l.url, 200), type: l.page_type, pubs_actives: l.active_ad_count, jours: l.running_days, depuis: court(l.first_seen_at, 10), annonceurs: (l.advertisers ?? []).slice(0, 4).map((a) => a.name) }));
+const tiktokCourtes = (r) => (r?.ads ?? []).slice(0, 20).map((a) => ({ id: a.productid, page: court(a.pageName, 80), texte: court(a.description, 500), aimes: a.likeCount, partages: a.shareCount, pays: (a.countries ?? []).filter((c) => /^[A-Z]{2}$/.test(c)).slice(0, 10), derniere_vue: court(a.updated_at, 10), page_de_vente: court(a.urlStore, 200) }));
 
 // Ce qu'on VOIT dans une pub : planches d'images tirées de la vidéo (les 3 premières secondes,
 // puis la suite), ou l'image fixe. Les temps exacts sont notés pour que Claude ne les devine pas.
@@ -145,7 +178,7 @@ async function contexte(root, id) {
   for (const i of ids) {
     const dir = join(root, "agents", "rapports", i);
     if (!existsSync(dir)) continue;
-    for (const f of (await readdir(dir)).filter((n) => /^\d{4}-.*\.md$/.test(n))) rapports.push({ f, texte: court(await readFile(join(dir, f), "utf8"), 30000) });
+    for (const f of (await readdir(dir)).filter((n) => /^\d{4}-.*\.md$/.test(n))) rapports.push({ f, texte: court(await readFile(join(dir, f), "utf8"), 60000) });
   }
   rapports.sort((a, b) => (a.f < b.f ? 1 : -1));
   return { produit: { nom: x.nom ?? e.sujet ?? id, lien: x.lien ?? "", boutique: x.boutique ?? "", prix: x.prix ?? "", notes: court(x.notes, 2000), resume: x.resume ?? e.resume ?? null }, rapports: rapports.slice(0, 6) };
@@ -159,12 +192,21 @@ const REGLES = `Règles :
 - Français simple du Québec, phrases courtes ; tutoie l'utilisateur. Les textes de pubs anglais sont cités en anglais, entre guillemets.
 - Personne ne peut répondre : ne pose aucune question. Ta réponse finale est UNIQUEMENT le compte rendu en Markdown, sans titre principal, sans phrase avant ni après. Sections en « ## ».`;
 
-const consignePubs = (marque) => `Lis ./pubs.json (pubs Meta de la marque ${marque}), ./transcriptions.json (paroles des vidéos, avec les secondes), ./visuels.json (ce qu'on voit : pour chaque pub, le nom de ses planches d'images et la seconde de chaque vignette, de gauche à droite puis de haut en bas) et ./produit.json (le produit que l'utilisateur veut vendre). Ouvre avec Read chaque image citée dans visuels.json avant d'écrire. Décortique ces pubs pour qu'il puisse créer les siennes au Canada et aux États-Unis.
+const consigneMarche = (marque) => `Lis ./produit.json (le produit que l'utilisateur veut vendre) et ./exemples.json (des pubs de ${marque}). Donne 3 recherches en anglais (2 à 4 mots chacune) pour trouver dans la bibliothèque de pubs Meta les AUTRES marques qui vendent le même genre de produit ou règlent le même problème. Jamais un nom de marque.
+Réponds UNIQUEMENT par ce JSON : {"recherches": ["...", "...", "..."]}`;
+
+const consignePubs = (marque) => `Décortique les pubs Meta de la marque ${marque}, pour que l'utilisateur puisse créer les siennes au Canada et aux États-Unis. Lis tous ces fichiers en entier avant d'écrire (par morceaux si un fichier est trop long) :
+- ./pubs-principales.json : ses pubs les plus importantes (« copies » = autres pubs avec la même image ou vidéo ; « versions » = pubs relevées avec ce même texte, deux exemples au plus sont donnés) ; ./pubs-autres.json : d'autres pubs de la marque, textes raccourcis.
+- ./transcriptions.json : paroles des vidéos, avec les secondes.
+- ./visuels.json : ce qu'on voit. Pour chaque pub, le nom de ses planches d'images et la seconde de chaque vignette, de gauche à droite puis de haut en bas. Ouvre avec Read chaque image citée.
+- ./boutique.json : chiffres estimés de la boutique et pages vers lesquelles ses pubs envoient (parfois vide).
+- ./marche.json : pubs d'AUTRES marques du même marché (avec leurs paroles quand on les a). Ne les mélange jamais avec celles de ${marque}.
+- ./produit.json : le produit que l'utilisateur veut vendre.
 Écris ces sections, dans cet ordre :
 ## Pubs qui comptent le plus
-Tableau | # | Pub | Format | Depuis (jours) | Dépense estimée | Levier | : jusqu'à 12 pubs, classées par dépense puis par durée. Une seule ligne par pub répétée ; ignore les pubs sans texte utile. Sous le tableau, ce que l'ensemble montre (formats dominants, pages de destination).
+Tableau | # | Pub | Format | Depuis (jours) | Dépense estimée | Levier | : jusqu'à 20 pubs, classées par dépense puis par durée. Ignore les pubs sans texte utile. Sous le tableau, ce que l'ensemble montre : formats dominants, pubs les plus copiées, ce qui est diffusé au Canada ou aux États-Unis, ce qui a été lancé récemment.
 ## Pubs décortiquées une par une
-Jusqu'à 6 pubs différentes du tableau, celles dont tu as les images ou les paroles d'abord. Un « ### » par pub (son numéro dans le tableau et son titre), puis ces lignes, dans cet ordre, chacune commençant par son nom en gras :
+Jusqu'à 10 pubs différentes du tableau, celles dont tu as les images ou les paroles d'abord. Un « ### » par pub (son numéro dans le tableau et son titre), puis ces lignes, dans cet ordre, chacune commençant par son nom en gras :
 - **Personne visée** : à qui la pub parle, et le mot ou l'image qui le montre.
 - **Accroche dite** : les premiers mots prononcés (transcription, 3 premières secondes environ), cités.
 - **Accroche écrite** : le texte affiché à l'écran au début (images), cité ; sinon la première phrase du texte de la pub, en le disant.
@@ -174,31 +216,41 @@ Jusqu'à 6 pubs différentes du tableau, celles dont tu as les images ou les par
 - **Preuves montrées** : avis, démonstration, chiffre, expert, marque connue ; précise que ce sont les leurs.
 - **Offre** : prix, rabais, lot, garantie, livraison, urgence, tels qu'écrits ou dits.
 Ce que tu n'as ni vu ni lu ni entendu s'écrit « non trouvé ». Entre deux vignettes, tu ne sais pas ce qui se passe : ne le devine pas.
+## Ce que la marque teste
+Même pub avec plusieurs accroches, même accroche avec plusieurs images, même vidéo vers plusieurs pages : ce qui change, ce qui reste, et ce que ça dit de ce qu'elle cherche. Cite les pubs. Si rien ne se compare, dis-le.
+## Après le clic
+Les pages vers lesquelles ses pubs envoient (tableau | Page | Type | Pubs actives | Depuis (jours) | Angle qui y mène |), et si la page reprend la promesse de la pub d'après son adresse. Tu n'as pas lu ces pages : dis-le.
 ## Script gagnant
 Le meilleur script des transcriptions, étape par étape avec les secondes, citations exactes, et POURQUOI chaque étape marche. S'il y a d'autres scripts différents, ajoute-les en « ### ». Sans transcription utilisable, dis-le et décortique le meilleur texte de pub à la place.
 ## Les angles
 Un « ### » par angle : à qui il parle, la douleur ou le désir, la preuve dans les pubs (laquelle, durée, dépense), l'accroche exacte, pourquoi ça marche.
+## Ce que dit le reste du marché
+Les autres marques de marche.json : leurs angles, accroches et offres qui reviennent (cite la marque et la durée). Puis « ### Les trous » : publics, objections, preuves ou angles que tu ne vois chez personne dans ces données et qui iraient à SON produit. Rappelle que c'est vrai seulement pour les pubs relevées.
 ## Les leviers
 Liste numérotée des mécaniques qui reviennent (fausse critique, preuve sociale, offre…).
 ## À ne pas copier
 Promesses santé, preuves qui appartiennent à la marque, promos permanentes, formulations refusées par Meta.
 ## Accroches proposées (FR québécois / EN)
-10 accroches originales pour SON produit, en français et en anglais, sans copier la marque ; « (à vérifier) » si elle affirme quelque chose sur le produit.
+15 accroches originales pour SON produit, dont au moins 4 qui visent les trous, en français et en anglais, sans copier la marque ; « (à vérifier) » si elle affirme quelque chose sur le produit.
 ## Ordre de test
-3 à 5 pubs à tourner d'abord : angle, format, durée, accroche.
+5 pubs à tourner d'abord : angle, format, durée, accroche.
 ${REGLES}`;
 
-const consignePlan = (sujet) => `L'utilisateur veut que tu étudies ce sujet, à propos du produit décrit dans ./produit.json (les anciens rapports sont dans ./rapport-*.md) :
+const consignePlan = (sujet, suite = false) => `L'utilisateur veut que tu étudies ce sujet, à propos du produit décrit dans ./produit.json (les anciens rapports sont dans ./rapport-*.md) :
 <sujet>${sujet}</sujet>
-Avant d'écrire, choisis les données WinningHunter utiles : entre 0 et ${MAX_APPELS_SUJET} appels (chacun coûte un crédit, n'en prends que si le sujet le demande). Outils possibles :
+${suite ? "Tu as déjà reçu les relevés ./releve-*.json. Lis-les, puis demande ce qui manque encore pour répondre à fond : creuser une marque découverte, écouter les meilleures vidéos, comparer un concurrent de plus. Ne redemande pas la même chose. Aucun appel si c'est complet." : "Avant d'écrire, choisis les données WinningHunter utiles. Va en profondeur : compare plusieurs marques et plusieurs mots-clés quand le sujet s'y prête. Tu auras un deuxième tour après avoir lu les résultats."} Jusqu'à ${MAX_APPELS_SUJET} appels. Outils possibles :
 - get_store_top_ads { "domain": "boutique.com" } : 10 meilleures pubs Meta d'une boutique
 - get_store_details { "domain": "boutique.com" } : trafic, revenus estimés, produits
-- search_facebook_ads { "keyword": "sleep headphones", "countries": "US,CA", "sort_by": "longestrunning|adspend|pageactiveads|relevance" } : pubs sur un mot-clé (en anglais)
+- search_facebook_ads { "keyword": "sleep headphones", "countries": "US,CA", "sort_by": "longestrunning|adspend|pageactiveads|relevance" } : pubs Meta sur un mot-clé (en anglais)
+- get_ad_transcript { "ad": "numéro de la pub" } : paroles d'une pub vidéo déjà relevée (champ id)
+- find_similar_shops { "domain": "boutique.com" } : boutiques semblables, avec trafic et revenus estimés
+- search_landers { "keyword": "marque ou mot-clé" } : pages vers lesquelles les pubs envoient
+- search_tiktok_ads { "keyword": "sleep headphones" } : pubs TikTok les plus aimées
 Réponds UNIQUEMENT par ce JSON : {"titre": "titre court du compte rendu, 3 à 7 mots", "appels": [{"outil": "...", "args": {...}}]}`;
 
 const consigneSujet = (sujet) => `L'utilisateur veut que tu décortiques ce sujet, à propos du produit décrit dans ./produit.json :
 <sujet>${sujet}</sujet>
-Données : ./winninghunter.json (relevés demandés pour ce sujet, parfois vide), ./rapport-*.md (anciens rapports de la fiche). Complète avec la recherche web si c'est utile (8 recherches au plus).
+Données : ./releve-*.json (relevés WinningHunter demandés pour ce sujet, parfois aucun ; lis-les tous), ./rapport-*.md (anciens rapports de la fiche). Complète avec la recherche web si c'est utile (15 recherches au plus).
 Écris un compte rendu approfondi et concret : commence par « ## En bref » (la réponse en 3 à 5 lignes), puis les sections « ## » que le sujet demande (tableaux pour comparer, citations exactes, scripts étape par étape si on parle de pubs, accroches FR / EN si on parle d'angles), et finis par « ## Ce que je ferais » et « ## Sources » (seulement les pages vraiment trouvées, avec leur lien). Sépare ce qui est observé de ce qui est ton avis.
 ${REGLES}`;
 
@@ -253,53 +305,148 @@ async function faire(root, id, t) {
 
   if (t.type === "pubs") {
     t.etape = "Je relève les pubs de la marque";
-    let l = listePubs(await appeler("get_store_top_ads", { domain: t.quoi }));
-    if (!l.length) l = listePubs(await appeler("get_store_top_ads", { domain: `www.${t.quoi}` }).catch(() => null));
     const marque = t.quoi.split(".").find((x) => !["shop", "store", "www", "my", "get", "try"].includes(x));
-    const chercher = async (sort_by) =>
-      listePubs(await appeler("search_facebook_ads", { keyword: t.quoi, searchkeyword: "landingurl", sort_by, ...recentes() }).catch(() => null)).filter((p) => {
-        // Même marque sur une autre adresse (snoozeband.com et snoozeband.co.uk) : gardée.
-        const d = domaineDe(p.page_de_vente);
-        return d === t.quoi || d.endsWith(`.${t.quoi}`) || d.split(".").includes(marque);
-      });
-    const longues = [...(await chercher("adspend")), ...(await chercher("longestrunning"))];
-    const pubs = [];
-    for (const p of [...l, ...longues]) if (!pubs.some((x) => x.id === p.id)) pubs.push(p);
-    if (!pubs.length) {
+    // Même marque sur une autre adresse (snoozeband.com et snoozeband.co.uk) : gardée.
+    const deLaMarque = (u) => {
+      const d = domaineDe(u);
+      return d === t.quoi || d.endsWith(`.${t.quoi}`) || d.split(".").includes(marque);
+    };
+    const chercher = async (args, pages = 1) => {
+      const l = [];
+      let scroll;
+      for (let n = 0; n < pages; n++) {
+        const r = await appeler("search_facebook_ads", { ...args, ...(scroll && { scroll }) }).catch(() => null);
+        l.push(...listePubs(r));
+        scroll = r?.scroll ?? r?.data?.scroll;
+        if (!scroll) break;
+      }
+      return l;
+    };
+    const parPage = (keyword, sort_by, plus = recentes(), pages = 1) => chercher({ keyword, searchkeyword: "landingurl", sort_by, ...plus }, pages).then((l) => l.filter((p) => deLaMarque(p.page_de_vente)));
+    const premieres = (
+      await parPaquets([t.quoi, `www.${t.quoi}`], 2, async (domain) => {
+        try {
+          return listePubs(await appeler("get_store_top_ads", { domain }));
+        } catch (e) {
+          if (domain === t.quoi) throw e;
+          return [];
+        }
+      })
+    ).flat();
+    const demandes = [
+      () => parPage(t.quoi, "adspend", recentes(), 2),
+      () => parPage(t.quoi, "longestrunning", recentes(), 2),
+      () => parPage(t.quoi, "mostrecent"),
+      ...(marque.length > 3
+        ? [
+            () => parPage(marque, "adspend", { countries: "US,CA", ...recentes() }, 2),
+            () => parPage(marque, "longestrunning", { countries: "US,CA", ...recentes() }),
+            () => parPage(marque, "longestrunning", {}), // anciennes pubs comprises
+          ]
+        : []),
+    ];
+    const [parDepense, parDuree, nouvelles, ameriqueDepense = [], ameriqueDuree = [], anciennes = []] = await parPaquets(demandes, 3, (f) => f());
+    // Une ligne par image ou vidéo différente ; « copies » dit combien d'autres pubs la réutilisent.
+    const parFichier = new Map();
+    const vusId = new Set();
+    for (const p of [...premieres, ...parDepense, ...parDuree, ...ameriqueDepense, ...ameriqueDuree, ...nouvelles, ...anciennes]) {
+      if (vusId.has(p.id)) continue;
+      vusId.add(p.id);
+      const k = p.media?.video ?? p.media?.image ?? (p.texte.slice(0, 120) || p.id);
+      const g = parFichier.get(k);
+      if (!g) parFichier.set(k, Object.defineProperty({ ...p, copies: 0, autres_accroches: [] }, "media", { value: p.media, enumerable: false }));
+      else {
+        g.copies++;
+        const a = p.texte.split("\n")[0].slice(0, 160);
+        if (a && a !== g.texte.split("\n")[0].slice(0, 160) && !g.autres_accroches.includes(a) && g.autres_accroches.length < 4) g.autres_accroches.push(a);
+      }
+    }
+    if (!parFichier.size) {
       await depense();
       throw new Error(`WinningHunter n'a aucune pub pour ${t.quoi}. Vérifie l'adresse, ou essaie l'adresse d'un concurrent.`);
     }
-    pubs.sort((a, b) => (b.depense_estimee_europe_usd ?? 0) - (a.depense_estimee_europe_usd ?? 0) || (b.jours ?? 0) - (a.jours ?? 0));
-    t.etape = "J'écoute les meilleures vidéos";
-    const textes = new Set();
-    const videos = pubs.filter((p) => p.video && !textes.has(p.texte.slice(0, 120)) && textes.add(p.texte.slice(0, 120))).slice(0, MAX_VIDEOS);
-    // Un vrai script : au moins 200 lettres de paroles (pas « Thank you. »).
-    const lisible = (x) => (x.segments?.map((s) => s.texte).join(" ") ?? x.texte ?? "").length >= 200;
-    const transcriptions = await Promise.all(videos.slice(0, 5).map((p) => transcrire(appeler, p)));
-    if (transcriptions.filter(lisible).length < 3) transcriptions.push(...(await Promise.all(videos.slice(5).map((p) => transcrire(appeler, p)))));
+    // Dépense (Europe seulement), durée et Amérique du Nord à tour de rôle : une pub vue
+    // surtout aux États-Unis n'a pas de dépense mesurée, elle serait toujours dernière.
+    const toutes = [...parFichier.values()];
+    const enCours = (p) => (p.etat === "en cours" ? 1 : 0);
+    const files = [
+      toutes.filter((p) => p.depense_estimee_europe_usd).sort((a, b) => b.depense_estimee_europe_usd - a.depense_estimee_europe_usd),
+      toutes.slice().sort((a, b) => enCours(b) - enCours(a) || (b.jours ?? 0) - (a.jours ?? 0)),
+      toutes.filter((p) => p.pays.some((c) => c === "US" || c === "CA")).sort((a, b) => enCours(b) - enCours(a) || b.copies - a.copies || (b.jours ?? 0) - (a.jours ?? 0)),
+    ];
+    const choisies = new Set();
+    for (let n = 0; n < toutes.length; n++) for (const f of files) if (f[n]) choisies.add(f[n]);
+    // Même texte sur beaucoup d'images : deux exemples suffisent, « versions » garde le compte.
+    const memeTexte = (p) => `${p.titre}|${p.texte.slice(0, 200)}`;
+    const versions = new Map();
+    for (const p of toutes) versions.set(memeTexte(p), (versions.get(memeTexte(p)) ?? 0) + 1);
+    const places = new Map();
+    const pubs = [...choisies]
+      .filter((p) => {
+        const k = memeTexte(p);
+        places.set(k, (places.get(k) ?? 0) + 1);
+        p.versions = versions.get(k);
+        return places.get(k) <= 2;
+      })
+      .slice(0, MAX_PUBS);
+    // Boutique : l'adresse vers laquelle ses pubs envoient le plus (snoozeband.eu est vide, tout part vers .co.uk).
+    const adresses = {};
+    for (const p of toutes) if (deLaMarque(p.page_de_vente)) adresses[domaineDe(p.page_de_vente)] = (adresses[domaineDe(p.page_de_vente)] ?? 0) + 1;
+    const principale = Object.entries(adresses).sort((a, b) => b[1] - a[1])[0]?.[0] ?? t.quoi;
+
+    t.etape = "Je regarde sa boutique et les autres marques du marché";
+    const [details, pages, mots] = await Promise.all([
+      Promise.all([...new Set([principale, t.quoi])].map((domain) => appeler("get_store_details", { domain }).then(boutiqueCourte).catch(() => null))),
+      appeler("search_landers", { keyword: marque, size: 25 }).catch(() => null),
+      ecrire({ "produit.json": produit, "exemples.json": pubs.slice(0, 5).map((p) => ({ titre: p.titre, texte: court(p.texte, 400) })) }, consigneMarche(t.quoi), { delai: 3 * 60_000 })
+        .then((o) => jsonDe(o.result).recherches)
+        .catch(() => []),
+    ]);
+    const recherches = (Array.isArray(mots) ? mots : []).map((m) => court(m, 60)).filter((m) => m.length > 2).slice(0, 3);
+    const ailleurs = (await parPaquets(recherches.flatMap((keyword) => ["longestrunning", "adspend"].map((sort_by) => ({ keyword, sort_by, countries: "US,CA", ...recentes() }))), 3, (a) => chercher(a))).flat();
+    const parMarque = new Map();
+    const marche = [];
+    for (const p of ailleurs) {
+      const d = domaineDe(p.page_de_vente);
+      if (!d || deLaMarque(p.page_de_vente) || marche.some((x) => x.id === p.id || (p.texte && x.texte === p.texte)) || (parMarque.get(d) ?? 0) >= 3 || marche.length >= MAX_MARCHE) continue;
+      parMarque.set(d, (parMarque.get(d) ?? 0) + 1);
+      marche.push(p);
+    }
+
+    t.etape = "J'écoute les vidéos";
+    const lisible = (x) => (x.paroles ?? []).join(" ").length >= 200; // un vrai script, pas « Thank you. »
+    const transcriptions = await parPaquets(pubs.filter((p) => p.video).slice(0, MAX_VIDEOS), 2, (p) => transcrire(appeler, p));
+    const parolesMarche = await parPaquets(marche.filter((p) => p.video).slice(0, 8), 2, (p) => transcrire(appeler, p));
     await depense();
     t.etape = "Je regarde les images des meilleures pubs";
-    const dejaVus = new Set();
-    const aVoir = pubs.filter((p) => {
-      const k = p.texte.slice(0, 120) || p.id;
-      return (p.media?.video || p.media?.image) && !dejaVus.has(k) && dejaVus.add(k);
-    }).slice(0, MAX_VUES);
+    // Image indisponible : la pub suivante prend la place.
     const vues = [];
-    for (let i = 0; i < aVoir.length; i += 2) vues.push(...(await Promise.all(aVoir.slice(i, i + 2).map(regarder))));
+    const aVoir = pubs.filter((p) => p.media?.video || p.media?.image).slice(0, MAX_VUES * 2);
+    const bonnes = () => vues.filter((v) => Object.keys(v.images).length).length;
+    while (aVoir.length && bonnes() < MAX_VUES) vues.push(...(await parPaquets(aVoir.splice(0, 2), 2, regarder)));
     const images = Object.assign({}, ...vues.map((v) => v.images));
     const regardees = vues.filter((v) => Object.keys(v.images).length).length;
-    const fichiers = { "visuels.json": vues.map((v) => v.note), "pubs.json": pubs, "transcriptions.json": transcriptions, "produit.json": produit };
+    const leger = (p, n) => ({ ...p, texte: court(p.texte, n), description: undefined });
+    const fichiers = {
+      "pubs-principales.json": pubs.slice(0, 25),
+      "pubs-autres.json": pubs.slice(25).map((p) => leger(p, 400)),
+      "visuels.json": vues.map((v) => v.note),
+      "transcriptions.json": transcriptions,
+      "boutique.json": { adresse_principale: principale, estimations: details.filter(Boolean), pages_de_destination: pagesCourtes(pages).filter((x) => deLaMarque(x.page)) },
+      "marche.json": { recherches, pubs: marche.map((p) => ({ ...leger(p, 700), paroles: parolesMarche.find((x) => x.id === p.id)?.paroles })) },
+      "produit.json": produit,
+    };
     t.etape = "Claude décortique les pubs et écrit le compte rendu";
-    const out = await ecrire({ ...fichiers, ...images }, consignePubs(t.quoi), { delai: 15 * 60_000 });
+    const out = await ecrire({ ...fichiers, ...images }, consignePubs(t.quoi), { delai: 25 * 60_000 });
     const corps = propre(out.result);
     const ok = transcriptions.filter(lisible).length;
     const inconnus = chiffresInconnus(corps, JSON.stringify(fichiers));
-    const liens = pubs.filter((p) => p.lien).slice(0, 15).map((p) => `- ${p.lien} (${(p.titre || p.texte || p.page).replace(/\s+/g, " ").slice(0, 70)})`);
+    const liens = pubs.filter((p) => p.lien).slice(0, 25).map((p) => `- ${p.lien} (${(p.titre || p.texte || p.page).replace(/\s+/g, " ").slice(0, 70)})`);
     t.fichier = await ranger(
       root,
       id,
       `pubs-${slug(t.quoi.replace(/\.[a-z.]+$/, ""), 40)}-decortiquees`,
-      `# Claude : les pubs de ${t.quoi} décortiquées\n\nAnalyse faite par Claude le ${jour} avec WinningHunter : ${pubs.length} pubs, ${ok} vidéo${ok > 1 ? "s" : ""} transcrite${ok > 1 ? "s" : ""} sur ${transcriptions.length} essayée${transcriptions.length > 1 ? "s" : ""}, ${regardees} pub${regardees > 1 ? "s" : ""} regardée${regardees > 1 ? "s" : ""} en images. Dépenses et vues = estimations WinningHunter, Europe seulement.\n\n---\n\n${corps}\n${inconnus.length ? `\n## Chiffres à vérifier\nNombres absents des textes relevés (lus sur une image, ou calculés par Claude) : ${inconnus.join(", ")}.\n` : ""}\n## Liens des pubs (Meta Ad Library)\n${liens.join("\n")}\n`
+      `# Claude : les pubs de ${t.quoi} décortiquées\n\nAnalyse faite par Claude le ${jour} avec WinningHunter : ${pubs.length} pubs différentes de la marque (${vusId.size} relevées), ${marche.length} pubs d'autres marques, ${ok} vidéo${ok > 1 ? "s" : ""} de la marque transcrite${ok > 1 ? "s" : ""} sur ${transcriptions.length}, ${regardees} pub${regardees > 1 ? "s" : ""} regardée${regardees > 1 ? "s" : ""} en images. Dépenses et vues = estimations WinningHunter, Europe seulement.\n\n---\n\n${corps}\n${inconnus.length ? `\n## Chiffres à vérifier\nNombres absents des textes relevés (lus sur une image, ou calculés par Claude) : ${inconnus.join(", ")}.\n` : ""}\n## Liens des pubs (Meta Ad Library)\n${liens.join("\n")}\n`
     );
     return;
   }
@@ -307,31 +454,54 @@ async function faire(root, id, t) {
   t.etape = "Claude choisit les données utiles";
   const base = { "produit.json": produit };
   const anciens = Object.fromEntries(rapports.map((r, i) => [`rapport-${i + 1}.md`, r.texte]));
-  const plan = jsonDe((await ecrire({ ...base, ...anciens }, consignePlan(t.quoi))).result);
   const releves = [];
-  for (const a of (brut && Array.isArray(plan.appels) ? plan.appels : []).slice(0, MAX_APPELS_SUJET)) {
+  const faits = new Set();
+  const fichiersReleves = () => Object.fromEntries(releves.map((r, i) => [`releve-${String(i + 1).padStart(2, "0")}.json`, r]));
+  const unAppel = async (a) => {
     const g = a?.args ?? {};
-    t.etape = `WinningHunter : relevé ${releves.length + 1}`;
+    const domain = domaineDe(g.domain);
+    const keyword = court(g.keyword, 80);
+    const parDomaine = ["get_store_top_ads", "get_store_details", "find_similar_shops"].includes(a?.outil);
+    if (parDomaine ? !DOMAINE.test(domain) : a?.outil === "get_ad_transcript" ? !/^\d{5,25}$/.test(String(g.ad ?? "")) : keyword.length < 3) return;
+    const note = (args, resultat) => releves.push({ outil: a.outil, ...args, resultat });
+    const cle = JSON.stringify([a.outil, parDomaine ? domain : g.ad ?? keyword, g.sort_by, g.countries]);
+    if (faits.has(cle)) return;
+    faits.add(cle);
     try {
-      if (a.outil === "get_store_top_ads" || a.outil === "get_store_details") {
-        const domain = domaineDe(g.domain);
-        if (!DOMAINE.test(domain)) continue;
-        const r = await appeler(a.outil, { domain });
-        releves.push({ outil: a.outil, domain, resultat: a.outil === "get_store_top_ads" ? listePubs(r) : court(JSON.stringify(r), 15000) });
-      } else if (a.outil === "search_facebook_ads") {
-        const keyword = court(g.keyword, 80);
-        if (keyword.length < 3) continue;
+      if (a.outil === "get_store_top_ads") {
+        let l = listePubs(await appeler(a.outil, { domain }));
+        if (!l.length) l = listePubs(await appeler(a.outil, { domain: `www.${domain}` }));
+        note({ domain }, l);
+      } else if (a.outil === "get_store_details") note({ domain }, boutiqueCourte(await appeler(a.outil, { domain })));
+      else if (a.outil === "find_similar_shops") note({ domain }, ((await appeler(a.outil, { domain, size: 20 }))?.similar_shops ?? []).map(boutiqueCourte));
+      else if (a.outil === "search_landers") note({ keyword }, pagesCourtes(await appeler(a.outil, { keyword, size: 25 })));
+      else if (a.outil === "search_tiktok_ads") note({ keyword }, tiktokCourtes(await appeler(a.outil, { keyword, limit: 20 })));
+      else if (a.outil === "get_ad_transcript") note({ ad: g.ad }, await transcrire(appeler, { id: String(g.ad) }));
+      else if (a.outil === "search_facebook_ads") {
         const countries = String(g.countries ?? "US,CA").split(",").map((c) => c.trim().toUpperCase()).filter((c) => /^(US|CA|GB|AU|FR|DE|IT)$/.test(c)).join(",") || "US,CA";
         const sort_by = ["longestrunning", "adspend", "pageactiveads", "relevance"].includes(g.sort_by) ? g.sort_by : "relevance";
-        releves.push({ outil: a.outil, keyword, countries, sort_by, resultat: listePubs(await appeler(a.outil, { keyword, countries, sort_by, ...recentes() })) });
+        note({ keyword, countries, sort_by }, listePubs(await appeler(a.outil, { keyword, countries, sort_by, ...recentes() })).map((p) => ({ ...p, texte: court(p.texte, 700) })));
       }
     } catch (e) {
-      releves.push({ outil: a.outil, erreur: court(e.message, 200) });
+      releves.push({ outil: a.outil, ...g, erreur: court(e.message, 200) });
     }
+  };
+  let plan = {};
+  for (const suite of [false, true]) {
+    if (suite && (!brut || !releves.length)) break;
+    t.etape = suite ? "Claude lit les relevés et creuse" : "Claude choisit les données utiles";
+    // Au 2e tour, un plan illisible ne fait pas perdre ce qui est déjà relevé.
+    const p = await ecrire({ ...base, ...anciens, ...fichiersReleves() }, consignePlan(t.quoi, suite)).then((o) => jsonDe(o.result)).catch((e) => {
+      if (!suite) throw e;
+      return {};
+    });
+    if (!suite) plan = p;
+    t.etape = suite ? "WinningHunter : deuxième série de relevés" : "WinningHunter : première série de relevés";
+    if (brut && Array.isArray(p.appels)) await parPaquets(p.appels.slice(0, MAX_APPELS_SUJET), 2, unAppel);
   }
   await depense();
   t.etape = "Claude cherche et écrit le compte rendu";
-  const out = await ecrire({ ...base, ...anciens, "winninghunter.json": releves }, consigneSujet(t.quoi), { web: true });
+  const out = await ecrire({ ...base, ...anciens, ...fichiersReleves() }, consigneSujet(t.quoi), { web: true, delai: 20 * 60_000 });
   const titre = court(String(plan.titre ?? "").replace(/[\r\n#]+/g, " "), 90) || court(t.quoi, 60);
   t.fichier = await ranger(
     root,
