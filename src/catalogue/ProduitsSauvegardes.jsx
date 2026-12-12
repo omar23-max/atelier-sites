@@ -420,6 +420,9 @@ function AvisEtVariantes({ c, onChange, onDiscuter = null }) {
           <ul className="psf-avis__liste">
             {analyses.map((a, i) => {
               const r = rapportDe(a);
+              // Demande de confirmation sans analyse (2026-12-11) : cachée dès que le même agent
+              // a donné un avis plus récent (les données ne sont pas modifiées).
+              if (!r && !a.verdict && a.score == null && analyses.some((b) => b !== a && b.agent === a.agent && String(b.le) > String(a.le))) return null;
               return (
                 <li key={i}>
                   <div className="psf-avis__ligne">
