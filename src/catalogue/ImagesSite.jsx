@@ -32,11 +32,16 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
   }, [id]);
   useEffect(() => {
     if (!grande) return;
-    const k = (e) => e.key === "Escape" && setGrande(null);
+    const k = (e) => {
+      if (e.key === "Escape") setGrande(null);
+      if (e.key === "ArrowLeft") aller(-1);
+      if (e.key === "ArrowRight") aller(1);
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [grande]);
 
+  const aller = (d) => setGrande((g) => (g ? { ...g, i: (g.i + d + g.liste.length) % g.liste.length } : g));
   async function chercher(force, nomMarque = "") {
     const url = complete(force || adresse);
     if (force) setAdresse(url);
@@ -132,7 +137,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
           <div className="sp-site__grille">
             {fichiers.map((f) => (
               <figure key={f} className="sp-site__img sp-site__img--gardee">
-                <button type="button" className="sp-site__voir" onClick={() => setGrande(src(f))} title="Voir en grand">
+                <button type="button" className="sp-site__voir" onClick={() => setGrande({ liste: fichiers.map(src), i: fichiers.indexOf(f) })} title="Voir en grand">
                   {/\.(mp4|webm|mov)$/.test(f) ? <video src={src(f)} muted preload="metadata" /> : <img src={src(f)} alt="" loading="lazy" />}
                 </button>
                 <figcaption>
@@ -162,7 +167,7 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
                     <label className="sp-coche">
                       <input type="checkbox" checked={on} disabled={!on && choix.length >= 30} onChange={() => setChoix(on ? choix.filter((x) => x !== m.url) : [...choix, m.url])} /> Garder
                     </label>
-                    <button type="button" className="sp-site__ouvrir" onClick={() => setGrande(m.url)}>
+                    <button type="button" className="sp-site__ouvrir" onClick={() => setGrande({ liste: trouvees.map((t) => t.url), i: trouvees.indexOf(m) })}>
                       Ouvrir
                     </button>
                   </figcaption>
@@ -176,7 +181,17 @@ export function ImagesSite({ id, lien = "", projet = null, autres = [] }) {
         <div className="sp-lecteur" onClick={() => setGrande(null)}>
           <div className="sp-lecteur__boite" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="sp-lecteur__x" onClick={() => setGrande(null)} aria-label="Fermer">×</button>
-            {/\.(mp4|webm|mov)$/.test(grande) ? <video src={grande} controls autoPlay playsInline /> : <img src={grande} alt="" referrerPolicy="no-referrer" />}
+            {(() => {
+              const u = grande.liste[grande.i];
+              return /\.(mp4|webm|mov)$/.test(u) ? <video key={u} src={u} controls autoPlay playsInline /> : <img key={u} src={u} alt="" referrerPolicy="no-referrer" />;
+            })()}
+            {grande.liste.length > 1 && (
+              <>
+                <button type="button" className="sp-lecteur__fl is-g" onClick={() => aller(-1)} aria-label="Image précédente">‹</button>
+                <button type="button" className="sp-lecteur__fl is-d" onClick={() => aller(1)} aria-label="Image suivante">›</button>
+                <span className="sp-lecteur__num">{grande.i + 1} / {grande.liste.length}</span>
+              </>
+            )}
           </div>
         </div>
       )}
