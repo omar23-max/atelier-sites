@@ -3,6 +3,7 @@
 // sources de la fiche (page produit, relevé, contenus collés), à valider. Les concurrents
 // relevés par WinningHunter (« Toutes les marques ») s'ajoutent sans IA.
 import { useEffect, useState } from "react";
+import { regrouperConcurrents } from "./concurrents.js";
 
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 const domaine = (u) => {
@@ -39,16 +40,9 @@ export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], d
     };
   }, [ids.join("|")]);
 
-  const vus = new Set([soi]);
-  const concurrents = [];
   const classes = cites.map((v) => ({ nom: v.nom, site: domaine(v.lien || ""), lien: v.lien || "", note: v.notes || "", source: `classé · ${v.agent || "agent"}` }));
-  for (const c of [...classes, ...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? [])]) {
-    const cle = (c.site || c.nom || "").toLowerCase();
-    if (!cle || vus.has(cle) || vus.has(String(c.nom).toLowerCase())) continue;
-    vus.add(cle);
-    vus.add(String(c.nom).toLowerCase());
-    concurrents.push(c);
-  }
+  const concurrents = regrouperConcurrents([...classes, ...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? [])], soi);
+  const origine = (v) => (v.source === "WinningHunter" ? `${v.pubs ?? "?"} pubs (WinningHunter)` : v.source?.startsWith("classé") ? `Concurrent direct (${v.source.slice(9)})` : `cité : ${v.source || "sources"}`);
 
   async function rediger() {
     setBusy(true);
@@ -130,8 +124,14 @@ export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], d
                   <b>{c.nom}</b>
                 )}
                 {c.site && c.nom && c.site !== c.nom ? <span className="psf-resume__dom"> · {c.site}</span> : null}
-                <span className="psf-resume__dom"> · {c.source === "WinningHunter" ? `${c.pubs ?? "?"} pubs (WinningHunter)` : c.source?.startsWith("classé") ? `Concurrent direct (${c.source.slice(9)})` : `cité : ${c.source || "sources"}`}</span>
-                {c.note && <div className="psf-resume__note">{c.note}</div>}
+                <span className="psf-resume__dom"> · {[...new Set(c.avis.map(origine))].join(" · ")}</span>
+                {c.autres.length > 0 && <span className="psf-resume__dom"> · aussi : {c.autres.join(", ")}</span>}
+                {c.avis.filter((v) => v.note).map((v, j, l) => (
+                  <div key={j} className="psf-resume__note">
+                    {l.length > 1 && <b>{v.source.replace(/^classé · /, "")} : </b>}
+                    {v.note}
+                  </div>
+                ))}
               </li>
             ))}
           </ul>
