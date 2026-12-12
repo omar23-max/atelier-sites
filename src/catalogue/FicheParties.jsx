@@ -3,7 +3,7 @@
 // qui les entoure. Aucun appel IA : tout vient des données déjà dans la fiche.
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
-import { passagesDecision, derniersAvis, titreDecision } from "./passages-decision.js";
+import { passagesDecision, derniersAvis, titreDecision, docDeAvis } from "./passages-decision.js";
 
 const TRACES = { bas: "m6 9 6 6 6-6", droite: "m9 6 6 6-6 6", points: "M5 12h.01M12 12h.01M19 12h.01", fermer: "m6 6 12 12M18 6 6 18" };
 export const Icone = ({ nom }) => (
@@ -22,7 +22,8 @@ export function Menu({ libelle, titre, ouvert, setOuvert, className = "", childr
   useEffect(() => {
     if (!ouvert) return;
     const clic = (e) => !ref.current?.contains(e.target) && setOuvert(false);
-    const touche = (e) => e.key === "Escape" && (setOuvert(false), ref.current?.querySelector("button")?.focus());
+    // preventDefault : la fiche sait que cet Échap a déjà servi.
+    const touche = (e) => e.key === "Escape" && !e.defaultPrevented && (e.preventDefault(), setOuvert(false), ref.current?.querySelector("button")?.focus());
     document.addEventListener("mousedown", clic);
     document.addEventListener("keydown", touche);
     return () => (document.removeEventListener("mousedown", clic), document.removeEventListener("keydown", touche));
@@ -97,12 +98,12 @@ const sousTitres = (textes) => [...textes.join("\n").matchAll(/^#{1,6}\s+(.+)$/g
 
 // Passages des comptes rendus, un volet par document ; le plus récent est ouvert s'il est court.
 function Passages({ liste, nomRapport }) {
-  return liste.map(({ d, textes }, i) => (
-    <details key={d.fichier} className="fp-volet" open={i === 0 && textes.join("").length < 900}>
+  return liste.map(({ d, textes, note }, i) => (
+    <details key={d.fichier} className="fp-volet" open={i === 0 && !note && textes.join("").length < 900}>
       <summary>
         <Icone nom="droite" />
         <span>
-          {nomRapport(d)} <span className="fp-doux">{jour(d.le)}</span>
+          {nomRapport(d)} <span className="fp-doux">{[jour(d.le), note].filter(Boolean).join(", ")}</span>
           {sousTitres(textes).length > 0 && <small>{sousTitres(textes).join(" · ")}</small>}
         </span>
       </summary>
@@ -125,9 +126,16 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
   const desaccord = new Set(verdicts).size > 1;
   const positions = new Map();
   for (const g of rendus) if (g.avis.verdict) positions.set(g.avis.verdict, [...(positions.get(g.avis.verdict) ?? []), `${g.agent} (${jour(g.avis.le)})`]);
-  // Comptes rendus qui étudient ce produit (ceux qui conseillent autre chose et les recherches de pubs sont à part).
-  const lus = docs.filter((d) => !d.ecarte && !d.entier).map((d) => ({ d, p: passagesDecision(d.texte) }));
-  const prendre = (sorte) => lus.filter((l) => l.p[sorte].length).map((l) => ({ d: l.d, textes: l.p[sorte] }));
+  const marches = new Set(rendus.map((g) => g.avis.marche).filter(Boolean));
+  // Comptes rendus qui étudient ce produit. À part : les recherches de pubs, et ceux qui déconseillent
+  // un autre produit (aucun avis de cette fiche ne leur correspond).
+  const lus = docs
+    .filter((d) => !d.entier && !(d.ecarte && !(cand?.analyses ?? []).some((a) => a.verdict && docDeAvis(a, [d]))))
+    .map((d) => ({ d, p: passagesDecision(d.texte), note: docs.some((y) => y !== d && y.agent && y.agent === d.agent && !y.entier && String(y.le) > String(d.le)) ? "ancien : cet agent a refait son analyse depuis" : "" }));
+  const prendre = (sorte) => {
+    const l = lus.filter((y) => y.p[sorte].length).map((y) => ({ d: y.d, textes: y.p[sorte], note: y.note }));
+    return [...l.filter((y) => !y.note), ...l.filter((y) => y.note)];
+  };
   const conditions = prendre("conditions");
   const alertes = prendre("alertes");
   const inconnues = prendre("inconnues");
@@ -143,8 +151,13 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
     <>
       <div className="fp-deux">
         <div>
-          <h2>{titreDecision(rendus, x.verdict)}</h2>
+          <h2>{titreDecision(rendus, x.verdict, docs)}</h2>
           <p className="fp-intro">{compte.join(" ")}</p>
+          {docs.erreurs > 0 && (
+            <p className="fp-alerte" role="alert">
+              Des comptes rendus n'ont pas pu être lus : cette page est incomplète. Recharge la page pour réessayer.
+            </p>
+          )}
           {notes.length > 0 && <Echelle notes={notes} />}
           {desaccord && (
             <p className="fp-alerte">
@@ -171,7 +184,7 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
                     <tr key={agent}>
                       <td className="fp-qui"><b>{agent}</b></td>
                       <td className="fp-n">{a.score != null ? <b>{nombre(a.score)}</b> : <span className="fp-doux">sans note</span>}</td>
-                      <td>{a.verdict ? <span className={`fp-tag ${TAG[a.verdict] ?? ""}`}>{a.verdict}</span> : <span className="fp-doux">pas d'avis tranché</span>}</td>
+                      <td>{a.verdict ? <span className={`fp-tag ${TAG[a.verdict] ?? ""}`}>{a.verdict}</span> : <span className="fp-doux">pas d'avis tranché</span>}{marches.size > 1 && a.marche ? <small className="fp-doux"> {a.marche}</small> : null}</td>
                       <td>{a.resume || <button type="button" className="fp-lien" onClick={() => aller("avis")}>Lire son compte rendu</button>}</td>
                     </tr>
                   ))}
@@ -207,7 +220,7 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
           )}
           {(alertes.length > 0 || cand?.risques?.length > 0) && (
             <>
-              <h3>Signaux d'alerte</h3>
+              <h3>Risques et signaux d'alerte</h3>
               {cand?.risques?.length > 0 && <p>{cand.risques.join(" · ")}</p>}
               <Passages liste={alertes} nomRapport={nomRapport} />
             </>
@@ -299,6 +312,7 @@ export async function toutTelecharger(liens) {
 // Tous les documents du produit : comptes rendus (agents, Claude) et fichiers joints, une seule liste.
 export function Documents({ ids, version, nomRapport, onNb }) {
   const [liste, setListe] = useState(null);
+  const [rate, setRate] = useState(false); // une liste n'a pas pu être lue
   const [lu, setLu] = useState({});
   const cle = ids.filter(Boolean).join("|");
   useEffect(() => {
@@ -308,10 +322,11 @@ export function Documents({ ids, version, nomRapport, onNb }) {
         fetch(`/api/candidats/rapports/${id}`)
           .then((r) => r.json())
           .then((d) => ({ id, ...d }))
-          .catch(() => ({ id }))
+          .catch(() => ({ id, rate: true }))
       )
     ).then((l) => {
       if (fini) return;
+      setRate(l.some((d) => d.rate));
       const vus = new Set();
       const out = [];
       for (const d of l) {
@@ -352,7 +367,12 @@ export function Documents({ ids, version, nomRapport, onNb }) {
           </button>
         )}
       </div>
-      {!liste.length && <p className="fp-doux">Aucun document pour l'instant. Les comptes rendus des agents arrivent ici dès qu'ils ont fini.</p>}
+      {rate && (
+        <p className="fp-alerte" role="alert">
+          La liste des documents n'a pas pu être lue en entier. Recharge la page pour réessayer.
+        </p>
+      )}
+      {!liste.length && !rate && <p className="fp-doux">Aucun document pour l'instant. Les comptes rendus des agents arrivent ici dès qu'ils ont fini.</p>}
       <ul className="fp-docs">
         {liste.map((d) => (
           <li key={d.fichier}>

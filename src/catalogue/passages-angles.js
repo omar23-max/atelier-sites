@@ -8,7 +8,8 @@ export function passagesAngles(texte, fichier = "") {
   // En-tête du fichier (titre, date) retiré : il est déjà sur la ligne du compte rendu.
   const m = /^\s*#[^\n]*\n[\s\S]{0,900}?\n---\s*\n/.exec(t);
   const lignes = (m ? t.slice(m[0].length) : t).split("\n");
-  const ecarte = /CHERCHER AUTRE CHOSE|CONSIDER ALTERNATIVES/.test(t);
+  // Seulement dans un titre : « je descendrais à CONSIDER ALTERNATIVES si… » n'est pas un verdict.
+  const ecarte = /^#{1,6}\s.*(CHERCHER AUTRE CHOSE|CONSIDER ALTERNATIVES|CONSID[EÈ]RER? (DES |D['’]AUTRES )?ALTERNATIVES)/m.test(t);
   if (/-claude-(sujet-|.*(pubs|scripts|angles|accroches))/.test(fichier)) return { entier: true, ecarte, passages: [t.replace(/^\s*#[^\n]*\n/, "").replace(/\n---\s*\n/, "\n").trim()] };
   const passages = [];
   let code = false;

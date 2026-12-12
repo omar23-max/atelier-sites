@@ -383,7 +383,9 @@ function AvisEtVariantes({ partie, c, onNb = null, sid = null, resume = false, r
   }
   async function lireRapport(r) {
     if (lu[r.fichier] != null) return setLu((o) => ({ ...o, [r.fichier]: undefined }));
-    const t = await fetch(`/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}`).then((x) => x.text());
+    const t = await fetch(`/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}`).then((x) => (x.ok ? x.text() : Promise.reject(x.status))).catch(() => null);
+    if (t == null) return setErr("Ce compte rendu n'a pas pu être lu. Réessaie dans un moment.");
+    setErr(null);
     setLu((o) => ({ ...o, [r.fichier]: t }));
   }
   const liensRapport = (r) =>
@@ -877,7 +879,7 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
   const dejaFaite = !!etat && !enCours;
   const libre = dejaFaite && !touche;
   const nbFaits = (etat?.agents ?? []).filter((a) => a.statut === "fait").length;
-  // Avancement : relu toutes les 5 s tant que la file tourne.
+  // Avancement : relu toutes les 5 s tant que la file tourne, toutes les 30 s sinon.
   useEffect(() => {
     if (!cand) return;
     let fini = false;
@@ -887,9 +889,9 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
         .then((e) => !fini && setEtat(e?.agents?.length ? e : null))
         .catch(() => {});
     lire();
-    const t = setInterval(lire, 5000);
+    const t = setInterval(lire, enCours ? 5000 : 30000);
     return () => ((fini = true), clearInterval(t));
-  }, [cand]);
+  }, [cand, enCours]);
   useEffect(() => {
     if (nbFaits) onFini?.();
   }, [nbFaits]);
@@ -1128,7 +1130,26 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const lien = lienWeb(x.lien || x.boutique);
   useEffect(() => {
     // Échap : ferme d'abord le menu ou l'image ouverte, puis la fiche.
-    const k = (e) => e.key === "Escape" && !document.querySelector(".fp-menu.is-ouvert, .sp-lecteur, .psi-panneau") && onFermer();
+    const k = (e) => {
+      if (e.key === "Tab") return garderFocus(e);
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // Image ou vidéo agrandie, seulement si elle est visible (pas dans une partie cachée).
+      if (document.querySelector(".fp-menu.is-ouvert") || [...document.querySelectorAll(".sp-lecteur, .psi-panneau")].some((n) => n.getClientRects().length)) return;
+      // Pendant la saisie : Échap quitte la zone de texte, il ne ferme pas la fiche.
+      if (e.target.matches?.("input:not([type=checkbox]):not([type=radio]), textarea, select")) return e.target.blur();
+      onFermer();
+    };
+    // Tab reste dans la fiche : la page derrière n'est pas atteignable.
+    const garderFocus = (e) => {
+      const p = panneau.current;
+      if (!p?.contains(document.activeElement)) return;
+      const l = [...p.querySelectorAll("a[href], button, input, select, textarea, summary")].filter((n) => !n.disabled && n.checkVisibility()); // pas les parties cachées ni les volets fermés
+      if (!l.length) return;
+      const bord = e.shiftKey ? l[0] : l.at(-1);
+      if (document.activeElement !== bord && !(e.shiftKey && document.activeElement === p)) return;
+      e.preventDefault();
+      (e.shiftKey ? l.at(-1) : l[0]).focus();
+    };
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [onFermer]);
@@ -1142,6 +1163,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
       document.body.style.overflow = fond;
       const u = new URL(location.href);
       u.searchParams.delete("partie");
+      u.searchParams.delete("infos");
       history.replaceState(null, "", u);
       avant?.focus?.({ preventScroll: true });
     };
@@ -1149,6 +1171,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   useEffect(() => {
     const u = new URL(location.href);
     u.searchParams.set("partie", partie);
+    if (partie !== "infos") u.searchParams.delete("infos"); // sinon l'actualisation y reviendrait
     history.replaceState(null, "", u);
     if (partie === "infos") setInfosVues(true);
   }, [partie]);
@@ -1174,7 +1197,16 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
   const anglesDocs = useAngles(grille ? [grille.c.id] : [x.id, aSaCase(x) ? x.source.candidat : null], `${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`);
   // Le produit doit exister dans la grille (Mes produits) pour parler aux agents : créé et relié au besoin.
-  async function assurerCandidat() {
+  const creation = useRef(null); // { sid, p } : deux clics rapides ne créent qu'un produit
+  function assurerCandidat() {
+    if (creation.current?.sid !== x.id) {
+      const p = creerCandidat();
+      creation.current = { sid: x.id, p };
+      p.then((id) => !id && (creation.current = null), () => (creation.current = null));
+    }
+    return creation.current.p;
+  }
+  async function creerCandidat() {
     if (grille) return grille.c.id;
     let id = x.source?.candidat;
     if (!id) {
@@ -1192,14 +1224,20 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     const id = await assurerCandidat();
     if (id) onDiscuter(agent, { id, nom: x.nom }, messageAgent(agent, x));
   }
+  // Enregistre, et le dit si ça n'a pas marché : la fiche reste ouverte, rien n'est perdu.
+  async function enregistrer(faire) {
+    const r = await Promise.resolve(typeof faire === "function" ? faire() : post(faire)).catch(() => ({ error: "le serveur n'a pas répondu" }));
+    setMsg(r?.error ? `Pas enregistré : ${r.error}` : null);
+    return !r?.error;
+  }
   async function deplacer() {
-    await post({ action: "modifierSauve", sid: x.id, dossier: "lancer" });
+    if (!(await enregistrer({ action: "modifierSauve", sid: x.id, dossier: "lancer" }))) return;
     onFermer();
     onChange();
   }
   async function supprimer() {
     if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
-    await post({ action: "retirerSauve", sid: x.id, partout: true });
+    if (!(await enregistrer({ action: "retirerSauve", sid: x.id, partout: true }))) return;
     onFermer();
     onChange();
   }
@@ -1214,7 +1252,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const cleKpi = (k, i) => (mes.has(k) ? k : [...mes.keys()].find((m) => KPI_AUTRES[i].test(m)));
   const clesKpi = KPI.map(([k], i) => cleKpi(k, i));
   const cartes = KPI.map(([k, l], i) => clesKpi[i] && { label: clesKpi[i] === k ? l : clesKpi[i].replace(/ · /g, ", "), ...decouperChiffre(mes.get(clesKpi[i])) }).filter(Boolean);
-  const masques = new Set([...clesKpi.filter(Boolean), "Prix", ...(grille ? [] : ["Score prometteur", "Teemdrop"])]);
+  // Masquées seulement si la même information est vraiment montrée ailleurs.
+  const masques = new Set([...clesKpi.filter(Boolean), ...(x.prix ? ["Prix"] : []), ...(!grille && typeof x.score === "number" ? ["Score prometteur"] : []), ...(!grille && x.teemdrop ? ["Teemdrop"] : [])]);
   const autres = (x.mesures ?? []).filter(([k]) => !masques.has(k) && (grille || !MESURES_RESUME.has(k)));
   const infosResume = grille ? [] : (x.mesures ?? []).filter(([k]) => MESURES_RESUME.has(k));
   // Lignes du relevé écrites en tableau : montrées avec les autres chiffres, sans doublon.
@@ -1251,7 +1290,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     ["decision", "Décision"],
     ["produit", "Produit"],
     ["concurrents", "Concurrents", nbs.concurrents],
-    ...(estVariante ? [] : [["angles", "Angles"], ["pubs", "Pubs", nbs.pubs]]),
+    ["angles", "Angles"],
+    ...(estVariante ? [] : [["pubs", "Pubs", nbs.pubs]]),
     ["avis", "Avis des agents", nbs.avis],
     ["idees", "Produits cités", variantes.length],
     ["collages", "Amazon et Reddit", (cand?.collages?.length ?? 0) + (cand?.imagesAmazon?.length ?? 0)],
@@ -1268,7 +1308,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           nom: x.ecarte ? "Remettre dans le dossier" : "Écarter",
           aide: x.ecarte ? "Il n'est plus écarté" : "Rangé dans « Écartés », pas supprimé",
           faire: async () => {
-            await post({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte });
+            if (!(await enregistrer({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte }))) return;
             onFermer();
             onChange();
           },
@@ -1277,9 +1317,9 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           ? [
               {
                 nom: libelleRetour(x).replace("↩ ", ""),
-                aide: venuDeWhitelabeler(x) ? "Sa fiche est gardée" : "Il quitte ce dossier avec ses infos et ses fichiers",
+                aide: venuDeWhitelabeler(x) ? "Il retourne dans « Whitelabeler à valider », sa fiche est gardée" : "Il quitte ce dossier avec ses infos et ses fichiers",
                 faire: async () => {
-                  await remettreGrille(x);
+                  if (!(await enregistrer(() => remettreGrille(x)))) return;
                   onFermer();
                   onChange();
                 },
@@ -1318,9 +1358,10 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               {x.ecarte && <span className="fp-tag is-rouge">Écarté</span>}
               {typeof x.score === "number" && (
                 <span title="Score de repérage donné par Whitelabeler, à ne pas confondre avec les notes des agents">
-                  Repérage {String(x.score).replace(".", ",")} sur 10{x.prometteur ? ", parmi les plus prometteurs" : ""}
+                  Repérage {String(x.score).replace(".", ",")} sur 10
                 </span>
               )}
+              {x.prometteur && <span>Parmi les plus prometteurs</span>}
               <span className="fp-doux">
                 {grille ? (
                   grille.origine
@@ -1481,7 +1522,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                           type="button"
                           className="fp-btn is-p"
                           onClick={async () => {
-                            await post({ action: "modifierSauve", sid: x.id, recherche });
+                            if (!(await enregistrer({ action: "modifierSauve", sid: x.id, recherche }))) return;
                             setEditRech(false);
                             onChange();
                           }}
@@ -1523,12 +1564,11 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               <ConcurrentsFiche x={x} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} />
             </Partie>
 
-            {!estVariante && (
-              <Partie cle="angles" titre="Angles" {...P}>
+            <Partie cle="angles" titre="Angles" {...P}>
                 <AnglesFiche
                   docs={anglesDocs}
                   nom={nomRapport}
-                  setFente={setFente}
+                  setFente={estVariante ? null : setFente}
                   allerPubs={() => aller("pubs")}
                   outils={(d) => (
                     <>
@@ -1554,8 +1594,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 >
                   <DecortiquerClaude key={`dec-${idMedias}`} id={idMedias} domaine={domaineBoutique(x.lien || x.boutique)} onFini={() => (setVersionFichiers((v) => v + 1), onChange?.())} />
                 </AnglesFiche>
-              </Partie>
-            )}
+            </Partie>
 
             {!estVariante && (
               <Partie cle="pubs" titre="Pubs" {...P}>
@@ -1620,7 +1659,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               {!grille && (
                 <>
                   <h3>Tes notes</h3>
-                  <textarea className="psf-zone" rows={5} value={notes} aria-label="Tes notes" placeholder="Idée, fournisseur, prix visé…" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes }).then(onChange)} />
+                  <textarea className="psf-zone" rows={5} value={notes} aria-label="Tes notes" placeholder="Idée, fournisseur, prix visé…" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && enregistrer({ action: "modifierSauve", sid: x.id, notes }).then((ok) => ok && onChange())} />
                   <p className="fp-petit fp-doux">Enregistrées quand tu quittes la zone de texte.</p>
                 </>
               )}
@@ -1644,7 +1683,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 <p className="fp-doux">Aucune source enregistrée avec ce produit.</p>
               )}
               <h3>Dépense IA sur ce produit</h3>
-              {cand ? <CoutsPanneau key={`couts-${cand.id}`} cle={`produit-${cand.id}`} titre="Total" compact /> : <p className="fp-doux">Aucune dépense enregistrée : ce produit n'est pas encore relié à la grille des agents.</p>}
+              {cand ? <CoutsPanneau key={`couts-${cand.id}`} cle={`produit-${cand.id}`} titre="Total" compact /> : <p className="fp-doux">Ce produit n'est pas encore relié à la grille des agents : ses dépenses ne sont pas suivies ici.</p>}
             </Partie>
           </main>
         </div>

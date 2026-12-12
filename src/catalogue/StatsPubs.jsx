@@ -302,8 +302,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const depuis30 = vues.filter((p) => (p.jours != null ? p.jours <= 30 : p.debut && new Date(r.le) - new Date(p.debut) <= 30 * 86400000));
   const estVideo = (p) => Boolean(p.video);
   const nVideos = vues.filter(estVideo).length;
-  const formatees = [...vues].filter((p) => format === "tout" || (format === "video") === estVideo(p)).filter((p) => !angleChoisi || angles[p.cle]?.type === angleChoisi).sort((x, y) => (tri === "duree" ? (y.jours ?? -1) - (x.jours ?? -1) : (x.rang ?? 999) - (y.rang ?? 999)));
   const typesAngle = [...new Set(vues.map((p) => angles[p.cle]?.type).filter(Boolean))].sort();
+  const angleActif = typesAngle.includes(angleChoisi) ? angleChoisi : ""; // un autre relevé n'a pas forcément cet angle
+  const formatees = [...vues].filter((p) => format === "tout" || (format === "video") === estVideo(p)).filter((p) => !angleActif || angles[p.cle]?.type === angleActif).sort((x, y) => (tri === "duree" ? (y.jours ?? -1) - (x.jours ?? -1) : (x.rang ?? 999) - (y.rang ?? 999)));
   const affichees = toutes ? formatees : formatees.slice(0, 8);
   // Angle de chaque pub (2026-12-08) : proposé par l'IA sur demande, jamais tout seul.
   const sansAngle = [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).filter((p) => !angles[p.cle]).slice(0, 30);
@@ -425,7 +426,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
               </li>
             ))}
           </ul>
-          <p className="sp-muted">{motCle ? `Les ${top.length} premières pubs de la recherche.` : `Les ${top.length} pubs les mieux classées par WinningHunter.`} Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable.</p>
+          <p className="sp-muted">{motCle ? `Les ${top.length} premières pubs de la recherche.` : `Les ${top.length} pubs les mieux classées par WinningHunter.`} Le trait marque 90 jours. Une longue diffusion est un bon signe, mais la rentabilité n'est pas mesurée.</p>
         </div>
         {motCle ? (
           <div className="sp-carte">
@@ -536,7 +537,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             {typesAngle.length > 0 && (
               <label>
                 Angle{" "}
-                <select value={angleChoisi} onChange={(e) => setAngleChoisi(e.target.value)}>
+                <select value={angleActif} onChange={(e) => setAngleChoisi(e.target.value)}>
                   <option value="">tous</option>
                   {typesAngle.map((a) => (
                     <option key={a}>{a}</option>
@@ -668,7 +669,7 @@ function ResumeAngles({ pubs, angles }) {
   return (
     <div className="sp-angles-mieux">
       <p className="sp-muted">
-        Le trait marque 90 jours : une pub qui dure aussi longtemps est en général rentable. Durées relevées par WinningHunter ; l'angle de chaque pub est une proposition de l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""} sur {pubs.length}.
+        Le trait marque 90 jours. Une longue diffusion est un bon signe, mais la rentabilité n'est pas mesurée. Durées relevées par WinningHunter ; l'angle de chaque pub est une proposition de l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""} sur {pubs.length}.
       </p>
       {blocs.map(([lab, l]) => (
         <div key={lab}>

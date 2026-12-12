@@ -24,3 +24,16 @@ test("dernier avis par agent, attente oubliée après une réponse", () => {
   assert.equal(titreDecision(l.filter((g) => g.avis)), "Les agents ne sont pas d'accord");
   assert.equal(titreDecision([]), "Pas encore d'avis");
 });
+test("sous-rubrique d une autre sorte rangée à part, puis retour", () => {
+  const p = passagesDecision("## Verdict et conditions\nA\n### Données manquantes\nB\n### Prix\nC\n## Risques majeurs\nD");
+  assert.deepEqual(p, { conditions: ["A", "### Prix\nC"], alertes: ["D"], inconnues: ["B"] });
+});
+test("titres numérotés d un niveau plus haut sous un titre vide", () => {
+  assert.deepEqual(passagesDecision("## Conditions\n# 1. Tester\nA\n# 2. Prix\nB\n# Suite\nC").conditions, ["# 1. Tester\nA\n# 2. Prix\nB"]);
+});
+test("feu vert sous conditions dit dans le titre", () => {
+  const g = (agent, resume) => ({ agent, avis: { agent, verdict: "feu vert", le: "2026-12-05", resume } });
+  assert.equal(titreDecision([g("A", "Oui, sous conditions"), g("B", "Bon produit")]), "Feu vert des 2 agents, dont 1 sous conditions");
+  assert.equal(titreDecision([g("A", "")], "", [{ agent: "A", le: "2026-12-05", texte: "## VERDICT : **GO WITH CONDITIONS**" }]), "Feu vert de A, sous conditions");
+  assert.equal(titreDecision([g("A", "")]), "Feu vert de A");
+});

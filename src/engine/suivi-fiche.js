@@ -129,6 +129,8 @@ export function comparerFiche(avant, apres, { complet = true, retirees = new Set
   for (const r of releves) for (const p of r.pubs) if (retirees.has(String(p.cle))) propose("pubs", "retrait", p.cle, { avant: p.titre || p.texte || p.cle, appliquer: (d) => d.pubsReleves.forEach((y) => (y.pubs = y.pubs.filter((q) => q.cle !== p.cle))) });
   // Résumé, marché, nom : pris tout seuls s'il n'y avait rien.
   for (const [cat, libelle, sens, texte] of [["resume", "Résumé du produit", sensResume, texteResume], ["marche", "Marché visé", norm, (m) => String(m)]]) {
+    // Résumé effacé dans la fiche : le projet garde le sien, sauf accord.
+    if (!apres[cat] && avant[cat] && cat === "resume" && complet) propose(cat, "retrait", sens(avant[cat]), { libelle, avant: texte(avant[cat], null), seul: true, appliquer: (d) => (d[cat] = null) });
     if (!apres[cat]) continue;
     if (!avant[cat]) (fusion[cat] = apres[cat]), (ajouts[cat] = 1);
     else if (sens(avant[cat]) === sens(apres[cat])) fusion[cat] = apres[cat];

@@ -17,17 +17,18 @@ export function useAngles(ids, version) {
     let fini = false;
     (async () => {
       const l = [];
+      let erreurs = 0;
       for (const id of new Set(cle.split("|").filter(Boolean))) {
-        const d = await fetch(`/api/candidats/rapports/${id}`).then((r) => r.json()).catch(() => ({}));
+        const d = await fetch(`/api/candidats/rapports/${id}`).then((r) => r.json()).catch(() => (erreurs++, {}));
         for (const r of d.rapports ?? []) if (!/claude-fiche-/.test(r.fichier) && !l.some((x) => x.fichier === r.fichier)) l.push({ ...r, candidat: id });
       }
       const lus = await Promise.all(
         l.map(async (r) => {
-          const t = await fetch(`/api/candidats/rapport/${r.candidat}/${encodeURIComponent(r.fichier)}`).then((x) => (x.ok ? x.text() : "")).catch(() => "");
+          const t = await fetch(`/api/candidats/rapport/${r.candidat}/${encodeURIComponent(r.fichier)}`).then((x) => (x.ok ? x.text() : Promise.reject(x.status))).catch(() => (erreurs++, ""));
           return { ...r, texte: t, ...passagesAngles(t, r.fichier) };
         })
       );
-      if (!fini) setDocs(lus.filter((x) => x.texte).sort((a, b) => String(b.le).localeCompare(String(a.le))));
+      if (!fini) setDocs(Object.assign(lus.filter((x) => x.texte).sort((a, b) => String(b.le).localeCompare(String(a.le))), { erreurs }));
     })();
     return () => {
       fini = true;
@@ -81,14 +82,19 @@ export function AnglesFiche({ docs, nom, setFente, allerPubs, outils, pied, chil
   const recherches = docs.filter((d) => d.entier);
   return (
     <div className="psf-ang">
-      <h3>Mesurés dans les pubs : ceux qui durent</h3>
-      <div className="fp-mesures" ref={setFente} />
-      <p className="fp-doux fp-sans">
-        Pas encore d'angles mesurés : il faut d'abord un relevé des pubs.{" "}
-        <button type="button" className="fp-lien" onClick={allerPubs}>
-          Aller aux pubs
-        </button>
-      </p>
+      {/* Variante : pas de relevé de pubs à elle, seulement les recherches. */}
+      {setFente && (
+        <>
+          <h3>Mesurés dans les pubs : ceux qui durent</h3>
+          <div className="fp-mesures" ref={setFente} />
+          <p className="fp-doux fp-sans">
+            Pas encore d'angles mesurés : il faut d'abord un relevé des pubs.{" "}
+            <button type="button" className="fp-lien" onClick={allerPubs}>
+              Aller aux pubs
+            </button>
+          </p>
+        </>
+      )}
       {recherches.map((d) => (
         <section key={d.fichier} className="fp-doc">
           <h3>{nom(d)}</h3>

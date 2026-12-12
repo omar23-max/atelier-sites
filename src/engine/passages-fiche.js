@@ -83,7 +83,7 @@ export function passagesPourOutil(dossier, outil = "general", place = 6000) {
   };
   const r = d.resume;
   const notes = d.infos?.find((i) => i.cle === "notes")?.valeur;
-  essaie("produitRepere", r ? { description: r.produit || undefined, usage: r.usage || undefined, caracteristiques: r.caracteristiques?.length ? r.caracteristiques : undefined } : undefined);
+  essaie("produitRepere", r ? { ...(r.valide === false ? { statut: "proposé par l'IA, pas encore validé par l'utilisateur" } : {}), description: r.produit || undefined, usage: r.usage || undefined, caracteristiques: r.caracteristiques?.length ? r.caracteristiques : undefined } : undefined);
   if (notes) essaie("notesDeLUtilisateur", String(notes).slice(0, 900));
   essaie("concurrents", (r?.concurrents ?? []).map((c) => c.nom).filter(Boolean));
   if (OFFRES.has(outil)) essaie("offresCitees", (d.variantes ?? []).filter((v) => v.type === "offre").slice(0, 8).map((v) => `${v.nom}${v.notes ? ` : ${v.notes}` : ""}`));
