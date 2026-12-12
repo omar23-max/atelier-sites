@@ -13,12 +13,14 @@ const domaine = (u) => {
   }
 };
 
-export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], onChange }) {
+export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], derniereAnalyse = null, onChange }) {
   const cle = cid ? { cid } : { sid: x.id };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
   const [marques, setMarques] = useState([]);
   const rs = x.resume;
+  // Analyses retirées ou refaites depuis la rédaction : le texte reste affiché, mais signalé.
+  const perime = rs && (rs.perime || (derniereAnalyse && String(derniereAnalyse) > String(rs.le)));
   const soi = domaine(x.lien || x.boutique);
 
   // Marques relevées par WinningHunter (fiche ou produit de la grille), sans IA.
@@ -88,6 +90,7 @@ export function ResumeFiche({ x, cid = null, cites = [], ids = [], infos = [], o
       </dl>
       {rs ? (
         <div className="psf-resume__texte">
+          {perime && <p className="psf-resume__avis">⚠ Les analyses des agents ont changé depuis ce résumé : clique sur « Refaire le résumé » pour repartir des comptes rendus actuels.</p>}
           {!rs.valide && <p className="psf-resume__avis">Proposé par {rs.modele || "l'IA"} le {new Date(rs.le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à partir de : {rs.sources?.join(", ") || "la fiche"}. Vérifie, puis valide.</p>}
           {rs.produit && (
             <p>

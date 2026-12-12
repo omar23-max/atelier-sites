@@ -529,8 +529,8 @@ export async function enregistrerRapportProjet(root, projet, { texte, slug, marc
   });
   return fichier;
 }
-export async function listerRapports(root, id) {
-  const dir = dossierRapports(root, id);
+export async function listerRapports(root, id, sous = "") {
+  const dir = join(dossierRapports(root, id), sous);
   if (!existsSync(dir)) return [];
   const { stat } = await import("node:fs/promises");
   const out = [];
@@ -801,7 +801,10 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         const st = await stat(join(dir, f)).catch(() => null);
         autres.push({ fichier: f, taille: st?.size ?? 0 });
       }
-    return json(res, 200, { rapports: await listerRapports(root, parts[2]), autres });
+    // Analyses retirées (2026-12-12) : fichiers dans _retires/, avis dans avisRetires ; rien n'est supprimé.
+    const e = await lireEtat(root);
+    const avisRetires = [...(e.mes.find((x) => x.id === parts[2])?.avisRetires ?? []), ...(e.etats[parts[2]]?.avisRetires ?? [])];
+    return json(res, 200, { rapports: await listerRapports(root, parts[2]), autres, retires: await listerRapports(root, parts[2], "_retires"), avisRetires });
   }
   if (req.method === "GET" && parts[1] === "fichier" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "") && FICHIER_JOINT.test(parts[3] ?? "")) {
     const f = join(dossierRapports(root, parts[2]), parts[3]);
@@ -815,7 +818,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return createReadStream(f).pipe(res);
   }
   if (req.method === "GET" && parts[1] === "rapport" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "") && FICHIER_RAPPORT.test(parts[3] ?? "")) {
-    const f = join(dossierRapports(root, parts[2]), parts[3]);
+    let f = join(dossierRapports(root, parts[2]), parts[3]);
+    if (!existsSync(f)) f = join(dossierRapports(root, parts[2]), "_retires", parts[3]); // retiré de la fiche, encore lisible depuis un projet
     if (!existsSync(f)) return json(res, 404, { error: "Rapport introuvable." });
     res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", ...(new URL(req.url, "http://x").searchParams.has("telecharger") ? { "Content-Disposition": `attachment; filename="${parts[3]}"` } : {}) });
     return res.end(await readFile(f, "utf8"));
@@ -907,6 +911,37 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       e.sauvegardes = e.sauvegardes.filter((y) => y.id !== x.id);
     });
     return json(res, 200, { ok: true, id: nid });
+  }
+  // Analyses des agents (2026-12-12) : retirer un avis et son compte rendu de la fiche, ou les remettre.
+  // Un compte rendu retiré n'est plus lu par les agents ni par les informations classées.
+  if (b.action === "retirerAnalyses" || b.action === "remettreAnalyses") {
+    const retirer = b.action === "retirerAnalyses";
+    const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 60);
+    const ID = /^[pms]-[a-z0-9-]{1,90}$/;
+    if (!lignes.length || lignes.some((l) => (l.fichier && (!ID.test(l.candidat ?? "") || !FICHIER_RAPPORT.test(l.fichier))) || (l.avis && !ID.test(id)))) return json(res, 400, { error: "Analyse inconnue." });
+    const { rename } = await import("node:fs/promises");
+    for (const l of lignes.filter((x) => x.fichier)) {
+      const dir = dossierRapports(root, l.candidat);
+      const [de, vers] = retirer ? [join(dir, l.fichier), join(dir, "_retires", l.fichier)] : [join(dir, "_retires", l.fichier), join(dir, l.fichier)];
+      if (!existsSync(de)) continue;
+      if (existsSync(vers)) return json(res, 409, { error: "Un compte rendu du même nom est déjà là : rien n'a été écrasé." });
+      await mkdir(join(dir, "_retires"), { recursive: true });
+      await rename(de, vers);
+    }
+    const avis = lignes.filter((l) => l.avis);
+    const touches = new Set([id, ...lignes.map((l) => l.candidat)].filter((v) => ID.test(v ?? "")));
+      await muter(root, (e) => {
+        // Le résumé s'appuyait sur ces comptes rendus : signalé « à refaire » (le texte reste).
+        for (const r of [...e.mes.filter((x) => touches.has(x.id)), ...[...touches].map((t) => e.etats[t]), ...e.sauvegardes.filter((x) => touches.has(x.id) || touches.has(x.source?.candidat))]) if (r?.resume) r.resume.perime = true;
+        const [de, vers] = retirer ? ["analyses", "avisRetires"] : ["avisRetires", "analyses"];
+        for (const cible of [e.mes.find((x) => x.id === id), e.etats[id]].filter(Boolean)) {
+          const pris = (cible[de] ?? []).filter((a) => avis.some((l) => l.avis.agent === a.agent && l.avis.le === a.le));
+          if (!pris.length) continue;
+          cible[de] = cible[de].filter((a) => !pris.includes(a));
+          cible[vers] = [...(cible[vers] ?? []), ...pris].sort((x, y) => String(x.le).localeCompare(String(y.le)));
+        }
+      });
+    return json(res, 200, { ok: true });
   }
   if (b.action === "retirerSauve") {
     // partout (2026-12-02) : « Supprimer » dans un dossier supprime aussi le produit de la grille

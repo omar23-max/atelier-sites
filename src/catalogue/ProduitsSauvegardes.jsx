@@ -329,27 +329,57 @@ const TYPES_PRODUIT = [
   ["concurrent", "Concurrents directs", "Le même type de produit vendu par une autre marque"],
   ["substitut", "Produits de substitution", "Un autre type de produit qui répond au même besoin"],
 ];
-function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = null }) {
+function AvisEtVariantes({ c, sid = null, resume = false, relie = true, onChange, onDiscuter = null }) {
   const [err, setErr] = useState(null);
   const [rapports, setRapports] = useState([]);
   const [lu, setLu] = useState({}); // fichier → texte
+  const [retires, setRetires] = useState({ fichiers: [], avis: [] });
+  const [version, setVersion] = useState(0);
+  const [voirRetires, setVoirRetires] = useState(false);
+  const [occupe, setOccupe] = useState(false);
   useEffect(() => {
     let fini = false;
     const ids = [...new Set([c.id, sid].filter(Boolean))];
     // La fiche Whitelabeler relevée est déjà dans « Détails de la recherche ».
-    Promise.all(ids.map((id) => fetch(`/api/candidats/rapports/${id}`).then((r) => r.json()).then((d) => (d.rapports ?? []).map((r) => ({ ...r, candidat: r.candidat ?? id }))).catch(() => []))).then((l) => !fini && setRapports(l.flat().filter((r) => !/claude-fiche-whitelabeler/.test(r.fichier))));
+    Promise.all(ids.map((id) => fetch(`/api/candidats/rapports/${id}`).then((r) => r.json()).then((d) => ({ id, ...d })).catch(() => ({ id })))).then((l) => {
+      if (fini) return;
+      const tous = (cle) => l.flatMap((d) => (d[cle] ?? []).map((r) => ({ ...r, candidat: r.candidat ?? d.id }))).filter((r) => !/claude-fiche-whitelabeler/.test(r.fichier));
+      setRapports(tous("rapports"));
+      setRetires({ fichiers: tous("retires"), avis: l.flatMap((d) => d.avisRetires ?? []) });
+    });
     return () => {
       fini = true;
     };
-  }, [c.id, sid, c.nbRapports, (c.analyses ?? []).length]);
-  // Rapport d'un avis : même agent, date la plus proche (chaque rapport sert une seule fois).
-  const pris = new Set();
-  const rapportDe = (a) => {
-    const t = Date.parse(a.le || "") || 0;
-    const r = rapports.filter((x) => !pris.has(x.fichier) && x.agent === a.agent).sort((x, y) => Math.abs(Date.parse(x.le) - t) - Math.abs(Date.parse(y.le) - t))[0];
-    if (r) pris.add(r.fichier);
-    return r;
+  }, [c.id, sid, c.nbRapports, (c.analyses ?? []).length, version]);
+  // Rapport d'un avis : même agent, enregistré au même moment (chaque rapport sert une seule fois).
+  const apparier = (avis, fichiers) => {
+    const pris = new Set();
+    const l = avis.map((a) => {
+      const ecart = (x) => Math.abs(Date.parse(x.le) - (Date.parse(a.le || "") || 0));
+      const r = fichiers.filter((x) => !pris.has(x.fichier) && x.agent === a.agent && ecart(x) < 600000).sort((x, y) => ecart(x) - ecart(y))[0];
+      if (r) pris.add(r.fichier);
+      return { a, r, agent: a.agent, le: a.le };
+    });
+    return [...l, ...fichiers.filter((r) => !pris.has(r.fichier)).map((r) => ({ a: null, r, agent: r.agent, le: r.le }))];
   };
+  async function retirerAnciennes() {
+    if (!(await changerAnalyses("retirerAnalyses", anciennes)) || !resume) return;
+    setOccupe("resume");
+    const r = await post({ action: "resumer", ...(sid ? { sid } : { cid: c.id }) }).catch(() => ({ error: "réseau" }));
+    setOccupe(false);
+    if (r.error) return setErr(`Analyses retirées, mais le résumé n'a pas pu être refait : ${r.error}`);
+    onChange();
+  }
+  async function changerAnalyses(action, lignes) {
+    setErr(null);
+    setOccupe(true);
+    const r = await post({ action, id: c.id, lignes: lignes.map((l) => ({ ...(l.r ? { candidat: l.r.candidat, fichier: l.r.fichier } : {}), ...(l.a ? { avis: { agent: l.a.agent, le: l.a.le } } : {}) })) }).catch(() => ({ error: "Échec de l'enregistrement." }));
+    setOccupe(false);
+    setVersion((v) => v + 1);
+    if (r.error) return setErr(r.error), false;
+    onChange();
+    return true;
+  }
   async function lireRapport(r) {
     if (lu[r.fichier] != null) return setLu((o) => ({ ...o, [r.fichier]: undefined }));
     const t = await fetch(`/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}`).then((x) => x.text());
@@ -377,6 +407,15 @@ function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = n
     );
   const [tri, setTri] = useState(false);
   const analyses = [...(c.analyses ?? [])].reverse();
+  const lignes = apparier(analyses, rapports);
+  const lignesRetirees = apparier([...retires.avis].reverse(), retires.fichiers);
+  // Remplacée : le même agent a rendu depuis un nouveau compte rendu (même marché).
+  const anciennes = lignes.filter((l) => lignes.some((n) => n !== l && n.r && n.agent === l.agent && String(n.le) > String(l.le) && (!n.a?.marche || !l.a?.marche || n.a.marche === l.a.marche)));
+  const boutonRetirer = (l) => (
+    <button type="button" className="cat-linkbtn psf-avis__retirer" disabled={Boolean(occupe)} onClick={() => changerAnalyses("retirerAnalyses", [l])} title="Retire l'avis et son compte rendu de la fiche (tu peux les remettre)">
+      Retirer
+    </button>
+  );
   const variantes = c.variantes ?? [];
   const trouve = c.verdictTrouve && !c.id.startsWith("m-");
   const nbAgents = new Set(analyses.map((a) => a.agent).filter(Boolean)).size;
@@ -397,7 +436,7 @@ function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = n
   }
   // « Retenu des conversations » (2026-12-08) : comme dans la fiche de la grille.
   const parRubrique = (c.ajouts ?? []).reduce((m, a, i) => ((m[a.rubrique] = [...(m[a.rubrique] ?? []), { ...a, i }]), m), {});
-  if (!analyses.length && !trouve && !rapports.length && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
+  if (!analyses.length && !trouve && !rapports.length && !lignesRetirees.length && !c.desaccord && !variantes.length && !Object.keys(parRubrique).length) return null;
   async function retirerAjout(a) {
     setErr(null);
     const r = await post({ action: "retirerAjout", id: c.id, index: a.i, texte: a.texte });
@@ -417,12 +456,26 @@ function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = n
           ⚠ Les agents ne sont pas d'accord : {c.desaccord.map((d) => `${d.titre} (${date(d.le)}) : ${d.verdict}`).join(" · ")}. Le verdict affiché est le plus récent.
         </p>
       )}
-      {(analyses.length > 0 || trouve || rapports.length > 0) && (
+      {(analyses.length > 0 || trouve || rapports.length > 0 || lignesRetirees.length > 0) && (
         <>
           <h3>Avis des agents {nbAgents > 0 && <small>({nbAgents} agent{nbAgents > 1 ? "s" : ""})</small>}</h3>
+          {anciennes.length > 0 && (
+            <p className="psf-avis__menage">
+              <button
+                type="button"
+                className="psf-btn"
+                disabled={occupe}
+                onClick={() => window.confirm(`Retirer ${anciennes.length} analyse${anciennes.length > 1 ? "s" : ""} refaite${anciennes.length > 1 ? "s" : ""} depuis ?\n\n${anciennes.map((l) => `• ${l.agent} (${date(l.le)})`).join("\n")}\n\nLa plus récente de chaque agent reste. Tu pourras les remettre.${resume ? " Le résumé sera refait par ChatGPT (1 appel), à valider ensuite." : ""}`) && retirerAnciennes()}
+                title="Garde la dernière analyse de chaque agent, retire les précédentes"
+              >
+                🧹 Retirer les anciennes analyses ({anciennes.length}){resume ? " et refaire le résumé" : ""}
+              </button>
+            </p>
+          )}
+          {occupe === "resume" && <p className="psf-avis__date">ChatGPT refait le résumé à partir des analyses gardées… (jusqu'à 1 min)</p>}
           <ul className="psf-avis__liste">
-            {analyses.map((a, i) => {
-              const r = rapportDe(a);
+            {lignes.filter((l) => l.a).map((l, i) => {
+              const { a, r } = l;
               // Demande de confirmation sans analyse (2026-12-11) : cachée dès que le même agent
               // a donné un avis plus récent (les données ne sont pas modifiées).
               if (!r && !a.verdict && a.score == null && analyses.some((b) => b !== a && b.agent === a.agent && String(b.le) > String(a.le))) return null;
@@ -435,6 +488,7 @@ function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = n
                       {a.score != null ? <b> {a.score}/10</b> : null}
                       {a.marche ? <span className="psf-avis__date"> · marché {a.marche}</span> : null}
                     </span>
+                    <span className="psf-avis__droite">
                     {r ? liensRapport(r) : a.slug && onDiscuter ? (
                       // Pas de compte rendu : l'agent n'a pas fait l'analyse (il attend une réponse, ex. « ready »).
                       <span className="psf-avis__rapport">
@@ -443,6 +497,8 @@ function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = n
                         </button>
                       </span>
                     ) : null}
+                    {boutonRetirer(l)}
+                    </span>
                   </div>
                   {a.resume ? <p>{a.resume}</p> : null}
                   {texteRapport(r)}
@@ -450,15 +506,18 @@ function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = n
               );
             })}
             {/* Comptes rendus sans avis enregistré : gardés ici pour ne rien perdre. */}
-            {rapports
-              .filter((r) => !pris.has(r.fichier))
-              .map((r) => (
+            {lignes
+              .filter((l) => !l.a)
+              .map(({ r, ...l }) => (
                 <li key={r.fichier}>
                   <div className="psf-avis__ligne">
                     <span>
                       <b>{nomRapport(r)}</b> <span className="psf-avis__date">{date(r.le)} · compte rendu</span>
                     </span>
-                    {liensRapport(r)}
+                    <span className="psf-avis__droite">
+                      {liensRapport(r)}
+                      {boutonRetirer({ ...l, r })}
+                    </span>
                   </div>
                   {texteRapport(r)}
                 </li>
@@ -469,6 +528,33 @@ function AvisEtVariantes({ c, sid = null, relie = true, onChange, onDiscuter = n
               </li>
             )}
           </ul>
+          {lignesRetirees.length > 0 && (
+            <div className="psf-avis__retirees">
+              <button type="button" className="cat-linkbtn" onClick={() => setVoirRetires(!voirRetires)}>
+                {voirRetires ? "Masquer" : "Voir"} les analyses retirées ({lignesRetirees.length})
+              </button>
+              {voirRetires && (
+                <ul className="psf-avis__liste">
+                  {lignesRetirees.map((l, i) => (
+                    <li key={i}>
+                      <div className="psf-avis__ligne">
+                        <span>
+                          <b>{l.r ? nomRapport(l.r) : l.agent}</b> <span className="psf-avis__date">{date(l.le)}{l.a?.verdict ? ` · ${l.a.verdict}` : ""}{l.a?.score != null ? ` ${l.a.score}/10` : ""}</span>
+                        </span>
+                        <span className="psf-avis__droite">
+                          {liensRapport(l.r)}
+                          <button type="button" className="cat-linkbtn" disabled={occupe} onClick={() => changerAnalyses("remettreAnalyses", [l])}>
+                            Remettre
+                          </button>
+                        </span>
+                      </div>
+                      {texteRapport(l.r)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </>
       )}
       {variantes.length > 0 && (
@@ -1079,7 +1165,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </div>
           )}
 
-          {<ResumeFiche x={x} cid={grille ? grille.c.id : null} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={grille ? [grille.c.id] : [x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
+          {<ResumeFiche x={x} derniereAnalyse={(cand ?? grille?.c)?.analyses?.map((a) => a.le).sort().pop() ?? null} cid={grille ? grille.c.id : null} cites={(cand?.variantes ?? []).filter((v) => v.type === "concurrent")} ids={grille ? [grille.c.id] : [x.id, /^[pm]-/.test(x.source?.candidat ?? "") ? x.source.candidat : null]} infos={infosResume} onChange={onChange} />}
 
           {chiffresPub.length > 0 && (
             <section className="psf-carte">
@@ -1179,7 +1265,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           </section>
           )}
 
-          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} relie={Boolean(cand)} onChange={onChange} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
+          <AvisEtVariantes key={`avis-${versionFichiers}`} c={cand ?? { id: x.id }} sid={grille ? null : x.id} resume={Boolean(x.resume)} relie={Boolean(cand)} onChange={onChange} onDiscuter={cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null} />
           {!cand && !grille && (
             <section className="psf-carte">
               <h3>Amazon / Reddit</h3>
