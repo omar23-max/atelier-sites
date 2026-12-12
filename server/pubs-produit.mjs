@@ -145,6 +145,7 @@ async function relever(root, id, domaine, motCle = "") {
   };
   let body;
   let credits = 1;
+  let www = false;
   // « activestatus » n'existe pas dans l'API WinningHunter (ignoré) : la recherche par nom
   // renvoyait des pubs arrêtées depuis un an, aux aperçus Facebook expirés (2026-12-11).
   // On ne garde que les pubs vues par WinningHunter ces 14 derniers jours.
@@ -155,8 +156,14 @@ async function relever(root, id, domaine, motCle = "") {
     // WinningHunter cherche l'adresse telle qu'elle est enregistrée : certaines boutiques
     // n'y figurent qu'avec « www. » (constaté le 2026-12-08) → 2e essai seulement si le 1er est vide.
     const essai = (k) => demander(new URLSearchParams({ keyword: k, searchkeyword: "landingurl", sorting: "toprank", sortdirection: "asc", limit: "30", ...recentes }));
-    body = await essai(domaine);
-    if (!body?.data?.length) (body = await essai(`www.${domaine}`)), (credits = 2);
+    // L'adresse qui a marché la dernière fois passe en premier : un seul crédit (2026-12-12).
+    const avant = (await derniersParMode(root, id)).boutique;
+    const adresses = [domaine, `www.${domaine}`];
+    if (avant?.www && avant.domaine === domaine) adresses.reverse();
+    let bonne = adresses[0];
+    body = await essai(bonne);
+    if (!body?.data?.length) (body = await essai((bonne = adresses[1]))), (credits = 2);
+    www = bonne !== domaine;
   }
   const toutes = Array.isArray(body?.data) ? body.data : [];
   // La recherche porte sur l'adresse de la page : on ne garde que les pubs qui mènent vraiment à cette boutique.
@@ -200,6 +207,7 @@ async function relever(root, id, domaine, motCle = "") {
     marques: marques.map(({ k, ...m }) => m),
     source: "WinningHunter · bibliothèque de pubs Meta (Facebook, Instagram)",
     credits,
+    www,
     trouvees: data.length,
     ecartees: toutes.length - data.length,
     totalMarque: nombre(body?.total),

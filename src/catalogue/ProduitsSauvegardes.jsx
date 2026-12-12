@@ -1251,7 +1251,13 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const mes = new Map((x.mesures ?? []).map(([k, v]) => [k, v]));
   const cleKpi = (k, i) => (mes.has(k) ? k : [...mes.keys()].find((m) => KPI_AUTRES[i].test(m)));
   const clesKpi = KPI.map(([k], i) => cleKpi(k, i));
-  const cartes = KPI.map(([k, l], i) => clesKpi[i] && { label: clesKpi[i] === k ? l : clesKpi[i].replace(/ · /g, ", "), ...decouperChiffre(mes.get(clesKpi[i])) }).filter(Boolean);
+  // Pas dans la fiche mais dans le relevé des pubs (2026-12-12) : montrés, avec leur boutique et leur date.
+  const rel = tops.releve;
+  const secours = KPI.map(([, l], i) => {
+    const v = clesKpi[i] ? null : [null, rel?.visites, rel?.actives, null][i];
+    return v > 0 ? { label: l, val: v.toLocaleString("fr-CA"), sous: `${rel.domaine}, relevé du ${date(rel.le)}` } : null;
+  });
+  const cartes = KPI.map(([k, l], i) => secours[i] ?? (clesKpi[i] && { label: clesKpi[i] === k ? l : clesKpi[i].replace(/ · /g, ", "), ...decouperChiffre(mes.get(clesKpi[i])) })).filter(Boolean);
   // Masquées seulement si la même information est vraiment montrée ailleurs.
   const masques = new Set([...clesKpi.filter(Boolean), ...(x.prix ? ["Prix"] : []), ...(!grille && typeof x.score === "number" ? ["Score prometteur"] : []), ...(!grille && x.teemdrop ? ["Teemdrop"] : [])]);
   const autres = (x.mesures ?? []).filter(([k]) => !masques.has(k) && (grille || !MESURES_RESUME.has(k)));
@@ -1273,7 +1279,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     ...(grille ? {} : { recherche: ["Ajouter des détails", () => (aller("produit"), setEditRech(true))] }),
   };
   const pret = x.pret ?? pretPourProjet(x, cand);
-  const absents = KPI.filter((_, i) => !clesKpi[i]).map(([, l]) => (l === "Trustpilot" ? "note Trustpilot" : l.toLowerCase()));
+  const absents = KPI.filter((_, i) => !clesKpi[i] && !secours[i]).map(([, l]) => (l === "Trustpilot" ? "note Trustpilot" : l.toLowerCase()));
   const manque = [
     ...pret.points.filter((p) => !p.ok).map((p) => ({ texte: `${p.texte.replace(" (Amazon et Reddit refusent l'IA : à coller toi-même)", "")}.`, action: FAIRE[p.cle]?.[0], faire: FAIRE[p.cle]?.[1] })),
     ...(absents.length ? [{ texte: `Non relevé : ${absents.join(", ")}.` }] : []),
@@ -1683,7 +1689,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 <p className="fp-doux">Aucune source enregistrée avec ce produit.</p>
               )}
               <h3>Dépense IA sur ce produit</h3>
-              {cand ? <CoutsPanneau key={`couts-${cand.id}`} cle={`produit-${cand.id}`} titre="Total" compact /> : <p className="fp-doux">Ce produit n'est pas encore relié à la grille des agents : ses dépenses ne sont pas suivies ici.</p>}
+              <CoutsPanneau key={`couts-${cand?.id ?? x.id}`} cle={`produit-${cand?.id ?? x.id}`} titre="Total" compact />
+              <p className="fp-petit fp-doux">Les recherches de « Décortiquer avec Claude » utilisent ton forfait Claude : seuls leurs crédits WinningHunter sont comptés. Avant le 12 décembre 2026, le résumé, les relevés et les angles des pubs n'étaient pas comptés ici.</p>
             </Partie>
           </main>
         </div>

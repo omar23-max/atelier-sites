@@ -130,7 +130,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
     const boutique = estDomaine(valeur);
     if (valeur !== domaine) setDomaine(valeur);
     setOccupe(true);
-    setMsg("Relevé en cours chez WinningHunter (1 crédit)…");
+    setMsg(`Relevé en cours chez WinningHunter (${boutique ? "1 à 2 crédits" : "1 crédit"})…`);
     try {
       const r = await fetch(`/api/candidats/pubs/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(boutique ? { domaine: valeur } : { motCle: valeur }) }).then((x) => x.json());
       if (r.error) return setMsg(`⚠ ${r.error}`);
@@ -224,7 +224,10 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       .sort((a, b) => b.jours - a.jours)
       .filter((p) => !p.titre || (!vus.has(p.titre) && vus.add(p.titre)))
       .slice(0, 5);
-    onTops?.({ liste, source: r ? (r.mode === "mot-cle" ? `recherche « ${r.motCle} »` : r.domaine) : "" });
+    // Chiffres du relevé de la boutique : ils comblent les chiffres clés absents de la fiche.
+    const b = etat?.releves?.boutique?.releve;
+    const releve = b ? { domaine: b.domaine, le: b.le, actives: b.actives?.maintenant ?? null, visites: b.visites ?? null } : null;
+    onTops?.({ releve, liste, source: r ? (r.mode === "mot-cle" ? `recherche « ${r.motCle} »` : r.domaine) : "" });
   }, [etat, vue]);
 
   if (!etat) return <section className="sp"><p className="sp-muted">Lecture des statistiques des pubs…</p></section>;
@@ -250,7 +253,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             : r
             ? `Relevé WinningHunter du ${jour(r.le)} · ${r.domaine} · ${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} active${r.trouvees > 1 ? "s" : ""} relevée${r.trouvees > 1 ? "s" : ""} (les mieux classées par WinningHunter). Les chiffres sont ceux de ce jour-là.`
             : vue === "boutique"
-            ? "Pas encore de relevé de la boutique. Le relevé lit ses 30 meilleures pubs actives (Facebook et Instagram) et coûte 1 crédit."
+            ? "Pas encore de relevé de la boutique. Le relevé lit ses 30 meilleures pubs actives (Facebook et Instagram) et coûte 1 crédit, 2 si l'adresse doit être essayée avec « www. »."
             : "Pas encore de recherche par nom. Écris le nom du produit (en anglais, c'est mieux) : la recherche lit les 30 pubs actives qui en parlent, toutes marques confondues, et tu pourras cocher les marques à garder. 1 crédit."}
         </p>
       </div>
@@ -273,7 +276,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       <div className="sp-releve sp-releve--barre">
         <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder={vue === "boutique" ? "adresse de la boutique (ex. mindlyplay.com)" : "nom du produit, en anglais (ex. neck pillow)"} aria-label={vue === "boutique" ? "Adresse de la boutique" : "Nom du produit"} />
         <button type="button" className="sp-btn" disabled={occupe || domaine.trim().length < 3 || !etat.cle} onClick={() => relever()}>
-          {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "Mettre à jour (1 crédit)" : "Relever la boutique (1 crédit)") : r?.motCle === domaine.trim() ? "Refaire la recherche (1 crédit)" : "Chercher les pubs de ce produit (1 crédit)"}
+          {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "Mettre à jour (1 à 2 crédits)" : "Relever la boutique (1 à 2 crédits)") : r?.motCle === domaine.trim() ? "Refaire la recherche (1 crédit)" : "Chercher les pubs de ce produit (1 crédit)"}
         </button>
       </div>
       </div>
@@ -447,7 +450,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                   </span>
                   {m.domaine && !/myshopify\.com$/.test(m.domaine) && (
                     <button type="button" className="sp-lien" disabled={occupe || !etat.cle} onClick={() => relever(m.domaine)} title="Le relevé de cette boutique remplacera cette recherche dans la fiche (elle reste gardée en fichier).">
-                      Relever sa boutique (1 crédit)
+                      Relever sa boutique (1 à 2 crédits)
                     </button>
                   )}
                 </li>

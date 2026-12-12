@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 export const ctxCout = new AsyncLocalStorage();
 const ID = /^[a-z0-9][a-z0-9-]{0,90}$/;
-const CAND = /^[pm]-[a-z0-9-]{1,90}$/;
+const CAND = /^[pms]-[a-z0-9-]{1,90}$/; // grille (p-, m-) ou fiche sauvegardée (s-, 2026-12-12)
 
 // Début d'une requête de l'atelier : ce que l'adresse dit déjà.
 export function debutCout(req, parts) {
@@ -25,6 +25,8 @@ export function debutCout(req, parts) {
     if (v && (k === "candidat" ? CAND : ID).test(v)) st[k] = v;
   }
   if (["validation", "publicites", "brouillons", "fondations-video", "preparer", "coordinateur"].includes(parts[0]) && ID.test(parts[1] ?? "")) st.projet = st.projet ?? parts[1];
+  // Relevés de pubs, angles (Gemini), « Décortiquer avec Claude » : le produit est dans l'adresse.
+  if (parts[0] === "candidats" && ["pubs", "decortiquer"].includes(parts[1]) && CAND.test(parts[2] ?? "")) st.candidat = st.candidat ?? parts[2];
   if (parts[0] === "recherche" && ID.test(parts[1] ?? "")) st.recherche = parts[1];
   return st;
 }
@@ -37,7 +39,7 @@ export function attribuer(p = {}) {
 // Corps d'une requête (readBody) : projet, page, produit suivi.
 export function attribuerCorps(b) {
   if (!b || typeof b !== "object") return;
-  attribuer({ projet: b.projet, page: b.page, candidat: b.candidat || b.suivi || (CAND.test(String(b.id ?? "")) ? b.id : undefined) });
+  attribuer({ projet: b.projet, page: b.page, candidat: b.candidat || b.suivi || (CAND.test(String(b.id ?? "")) ? b.id : undefined) || b.cid || b.sid });
 }
 
 const FOURNISSEURS = [
@@ -255,12 +257,19 @@ async function produitsLances(root, projet) {
   }
   return lances.par.get(projet) ?? [];
 }
+// Fiche sauvegardée et produit de la grille reliés : leurs dépenses se lisent ensemble.
+async function fichesDe(root, garder) {
+  const e = await lireJson(join(root, "agents", "omar-winninghunter", "_candidats.json"), {});
+  return (e.sauvegardes ?? []).filter((s) => CAND.test(s?.id ?? "") && garder(s)).map((s) => `produit-${s.id}`);
+}
 export async function resumeCouts(root, cle) {
   const prix = await lireJson(join(root, "couts", "prix.json"), {});
   const budgets = await lireJson(join(root, "couts", "budgets.json"), {});
   const cles = [cle];
   // Projet : les coûts de la recherche du produit lancé dedans comptent aussi.
   if (cle.startsWith("projet-")) for (const id of await produitsLances(root, cle.slice(7))) cles.push(`produit-${id}`);
+  const projet = cle.startsWith("projet-") ? cle.slice(7) : null;
+  if (projet || /^produit-[pm]-/.test(cle)) for (const k of await fichesDe(root, (s) => (projet && s.projet === projet) || cles.includes(`produit-${s.source?.candidat}`))) if (!cles.includes(k)) cles.push(k);
   const toutes = (await Promise.all(cles.map((k) => lignes(root, k)))).flat().sort((a, b) => String(b.le).localeCompare(String(a.le)));
   const parModele = {};
   const total = { entree: 0, sortie: 0, appelsWh: 0, appels: 0, dollars: 0, sansPrix: 0, estime: 0, appelsInconnus: 0 };
