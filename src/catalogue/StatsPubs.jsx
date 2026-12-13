@@ -84,7 +84,7 @@ const vuesDe = (r) => {
   const toutes = [...(r.pubs ?? []), ...(r.retirees ?? [])];
   const act = toutes.filter((p) => p.active).length;
   const ret = r.retirees?.length ?? 0;
-  return `${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} vue${r.trouvees > 1 ? "s" : ""} dans les 14 jours d'avant${act && act < toutes.length ? `, dont ${act} encore active${act > 1 ? "s" : ""}` : ""}${ret ? `, ${ret} retirée${ret > 1 ? "s" : ""} par toi` : ""}`;
+  return `${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} vue${r.trouvees > 1 ? "s" : ""} dans les 14 jours d'avant${act && act < toutes.length ? `, dont ${act} encore active${act > 1 ? "s" : ""}` : ""}${ret ? `, ${ret} retirée${ret > 1 ? "s" : ""} par toi` : ""}${r.supprimees ? `, ${r.supprimees} supprimée${r.supprimees > 1 ? "s" : ""}` : ""}`;
 };
 
 export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null, onTops = null, onNb = null }) {
@@ -190,17 +190,18 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   }
   // Retirer une boutique de la fiche, ou la remettre : son relevé reste en fichier, gratuit.
   async function changerBoutique(action, d, ou) {
+    if (action === "supprimer" && !window.confirm(`Supprimer définitivement ${d} ?\n\nSes relevés et les angles de ses pubs seront effacés. Les fichiers déjà téléchargés restent.\n\nC'est irréversible : pour la retrouver, il faudra refaire son relevé (1 à 2 crédits WinningHunter).`)) return;
     setOccupe(true);
-    const x = await fetch(`/api/candidats/pubs/${ou}/${action}-boutique`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domaine: d }) }).then((q) => q.json()).catch(() => ({ error: "Le changement n'a pas abouti." }));
+    const x = await fetch(`/api/candidats/pubs/${ou}/${action}-boutique`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domaine: d, aussi: ou === id ? aussi : id }) }).then((q) => q.json()).catch(() => ({ error: "Le changement n'a pas abouti." }));
     if (x.error) setMsg(`⚠ ${x.error}`);
     else {
       // Retirer une autre boutique que celle affichée : on reste où on est.
-      if (action === "remettre" || d === entree?.releve.domaine) {
+      if (action === "remettre" || (action === "retirer" && d === entree?.releve.domaine)) {
         setBoutique(action === "remettre" ? d : "");
         setDomaine(action === "remettre" ? d : "");
         setCoches([]);
       }
-      setMsg(action === "remettre" ? null : `${d} retirée de la fiche.`);
+      setMsg(action === "remettre" ? null : `${d} ${action === "retirer" ? "retirée de la fiche" : "supprimée définitivement"}.`);
       await charger();
       onReleve?.();
     }
@@ -286,13 +287,14 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
 
   // Retirer des pubs de la fiche, ou les remettre (2026-12-12) : rien n'est effacé, gratuit.
   async function changerPubs(action, cles) {
+    if (action === "supprimer" && !window.confirm(`Supprimer définitivement ${cles.length > 1 ? `ces ${cles.length} pubs` : "cette pub"} ?\n\nLeurs textes, leurs angles et leurs fichiers mis de côté seront effacés, et elles ne reviendront pas aux prochains relevés.\n\nC'est irréversible.`)) return;
     setOccupe(true);
     setMsgTel(null);
     try {
       const r = await fetch(`/api/candidats/pubs/${entree?.id ?? id}/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles }) }).then((x) => x.json());
       if (r.error) return setMsgTel(`⚠ ${r.error}`);
       setCoches((l) => l.filter((c) => !cles.includes(c)));
-      setMsgTel(`${cles.length} pub${cles.length > 1 ? "s" : ""} ${action === "retirer" ? "retirée" : "remise"}${cles.length > 1 ? "s" : ""}.`);
+      setMsgTel(`${cles.length} pub${cles.length > 1 ? "s" : ""} ${{ retirer: "retirée", remettre: "remise", supprimer: "supprimée" }[action]}${cles.length > 1 ? "s" : ""}.`);
       if (action === "remettre" && (r.retirees ?? 0) === 0) setVoirRetirees(false);
       await charger();
     } catch {
@@ -411,6 +413,10 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
               {c.domaine}{" "}
               <button type="button" className="sp-lien" disabled={occupe} onClick={() => changerBoutique("remettre", c.domaine, c.id)}>
                 Remettre
+              </button>
+              {" · "}
+              <button type="button" className="sp-lien" disabled={occupe} onClick={() => changerBoutique("supprimer", c.domaine, c.id)}>
+                Supprimer définitivement
               </button>{" "}
             </span>
           ))}
@@ -755,7 +761,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
             );
           })}
         </div>
-        {!affichees.length && <p className="sp-muted">{r.retirees?.length && !vues.length ? "Toutes les pubs de ce relevé ont été retirées." : "Aucune pub avec ces filtres. Élargis le format, l'angle ou les marques."}</p>}
+        {!affichees.length && <p className="sp-muted">{r.retirees?.length && !vues.length ? "Toutes les pubs de ce relevé ont été retirées." : r.supprimees && !vues.length ? "Toutes les pubs de ce relevé ont été supprimées." : "Aucune pub avec ces filtres. Élargis le format, l'angle ou les marques."}</p>}
         {r.retirees?.length > 0 && (
           <div className="sp-retirees">
             <button type="button" className="sp-lien" aria-expanded={voirRetirees} onClick={() => setVoirRetirees(!voirRetirees)}>
@@ -766,6 +772,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                 {r.retirees.length > 1 && (
                   <li>
                     <button type="button" className="sp-dl" disabled={occupe} onClick={() => changerPubs("remettre", r.retirees.map((p) => p.cle))}>Tout remettre</button>
+                    <button type="button" className="sp-dl sp-retirer" disabled={occupe} onClick={() => changerPubs("supprimer", r.retirees.map((p) => p.cle))}>Tout supprimer définitivement</button>
                   </li>
                 )}
                 {r.retirees.map((p) => (
@@ -773,6 +780,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                     {(valide(p.poster) || valide(p.image)) && <img src={valide(p.poster) || valide(p.image)} alt="" loading="lazy" />}
                     <span>{p.page ? <b>{p.page} · </b> : null}{p.titre || p.texte?.slice(0, 60) || "Pub sans titre"}{p.jours != null ? ` · ${p.jours} j` : ""}</span>
                     <button type="button" className="sp-dl" disabled={occupe} onClick={() => changerPubs("remettre", [p.cle])}>Remettre</button>
+                    <button type="button" className="sp-dl sp-retirer" disabled={occupe} title="Supprimer définitivement cette pub" onClick={() => changerPubs("supprimer", [p.cle])}>Supprimer</button>
                   </li>
                 ))}
               </ul>

@@ -141,6 +141,58 @@ async function changerBoutiqueRetiree(root, id, domaine, retirer) {
   await writeFile(`${f}.tmp`, JSON.stringify([...s], null, 1));
   await rename(`${f}.tmp`, f);
 }
+// Suppression définitive (2026-12-12), seulement de ce qui est déjà retiré et après confirmation à l'écran.
+// supprimees.json garde les clés : une pub supprimée ne revient pas au relevé suivant.
+async function pubsSupprimees(root, id) {
+  const l = await readFile(join(dossier(root, id), "supprimees.json"), "utf8").then(JSON.parse).catch(() => []);
+  return new Set(Array.isArray(l) ? l.map(String) : []);
+}
+async function ecrireJson(f, x) {
+  await writeFile(`${f}.tmp`, JSON.stringify(x, null, 1));
+  await rename(`${f}.tmp`, f);
+}
+async function oublierAngles(root, id, cles) {
+  const a = await lireAngles(root, id);
+  const l = cles.filter((c) => c in a);
+  if (!l.length) return;
+  for (const c of l) delete a[c];
+  await ecrireJson(join(dossier(root, id), "angles.json"), a);
+}
+async function supprimerPubs(root, id, demandees) {
+  const d = dossier(root, id);
+  const retirees = await pubsRetirees(root, id);
+  const cles = demandees.filter((c) => retirees.has(c));
+  if (!cles.length) throw Object.assign(new Error("Retire d'abord ces pubs de la fiche."), { status: 400 });
+  await ecrireJson(join(d, "supprimees.json"), [...new Set([...(await pubsSupprimees(root, id)), ...cles])]);
+  for (const f of (await readdir(d)).filter((x) => RELEVE.test(x))) {
+    const r = await readFile(join(d, f), "utf8").then(JSON.parse).catch(() => null);
+    const reste = r?.pubs?.filter((p) => !cles.includes(String(p.cle)));
+    if (!reste || reste.length === r.pubs.length) continue;
+    await ecrireJson(join(d, f), { ...r, supprimees: (r.supprimees ?? 0) + r.pubs.length - reste.length, pubs: reste });
+  }
+  await oublierAngles(root, id, cles);
+  const cote = join(d, "medias-retires");
+  for (const f of existsSync(cote) ? await readdir(cote) : []) if (MEDIA.test(f) && cles.some((c) => f.startsWith(`wh-${c}.`))) await unlink(join(cote, f));
+  return cles.length;
+}
+// Tous les relevés de cette boutique. Les pubs vues aussi ailleurs (recherche par nom) et les fichiers téléchargés restent.
+async function supprimerBoutique(root, id, domaine) {
+  const d = dossier(root, id);
+  if (!existsSync(d)) return;
+  const dedans = new Set();
+  const ailleurs = new Set();
+  const efface = [];
+  for (const f of (await readdir(d)).filter((x) => RELEVE.test(x))) {
+    const r = await readFile(join(d, f), "utf8").then(JSON.parse).catch(() => null);
+    if (!r) continue;
+    const elle = r.mode !== "mot-cle" && r.domaine === domaine;
+    if (elle) efface.push(f);
+    for (const p of r.pubs ?? []) (elle ? dedans : ailleurs).add(String(p.cle));
+  }
+  for (const f of efface) await unlink(join(d, f));
+  await oublierAngles(root, id, [...dedans].filter((c) => !ailleurs.has(c)));
+  await changerBoutiqueRetiree(root, id, domaine, false);
+}
 async function derniersParMode(root, id) {
   const d = dossier(root, id);
   const out = { boutique: null, "mot-cle": null, boutiques: [], cachees: [] };
@@ -156,6 +208,13 @@ async function derniersParMode(root, id) {
     } catch {}
   }
   out.boutique = out.boutiques[0] ?? null;
+  const sup = await pubsSupprimees(root, id);
+  if (sup.size)
+    for (const r of tousReleves(out)) {
+      const reste = (r.pubs ?? []).filter((p) => !sup.has(String(p.cle)));
+      r.supprimees = (r.supprimees ?? 0) + (r.pubs ?? []).length - reste.length;
+      r.pubs = reste;
+    }
   const ret = await pubsRetirees(root, id);
   if (ret.size)
     for (const r of tousReleves(out)) {
@@ -642,6 +701,21 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
       if (!m.cachees.includes(domaine) && !m.boutiques.some((r) => r.domaine === domaine)) return json(res, 404, { error: "Boutique introuvable dans les relevés." });
       await enFile(id, () => changerBoutiqueRetiree(root, id, domaine, parts[3] === "retirer-boutique"));
       return json(res, 200, { ok: true });
+    }
+    if (parts[3] === "supprimer-boutique") {
+      const domaine = domaineDe(b.domaine);
+      const aussi = String(b.aussi ?? "");
+      if (!(await derniersParMode(root, id)).cachees.includes(domaine)) return json(res, 400, { error: "Retire d'abord cette boutique de la fiche." });
+      // Fiche et grille : le même relevé à l'autre endroit la ferait revenir.
+      const ids = [...new Set([id, aussi])].filter((x) => ID.test(x));
+      if (ids.some((x) => enCours.has(x))) return json(res, 409, { error: "Un relevé est en cours pour ce produit : réessaie quand il est fini." });
+      for (const x of ids) await enFile(x, () => supprimerBoutique(root, x, domaine));
+      return json(res, 200, { ok: true });
+    }
+    if (parts[3] === "supprimer") {
+      const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 100) : [];
+      if (!cles.length) return json(res, 400, { error: "Choisis au moins une pub." });
+      return json(res, 200, { ok: true, supprimees: await enFile(id, () => supprimerPubs(root, id, cles)) });
     }
     if (parts[3] === "retirer" || parts[3] === "remettre") {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 100) : [];
