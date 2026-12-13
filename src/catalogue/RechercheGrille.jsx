@@ -4,7 +4,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
 // par l'utilisateur. En dessous : le détail de la cellule choisie et ses
 // actions (lancer le produit, discuter avec un agent, écarter…).
-import { AvisClasses, ImporterFichier } from "./AvisClasses.jsx";
+import { AvisClasses, ImporterFichier, SitesAmazon } from "./AvisClasses.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
@@ -1163,7 +1163,22 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
             return { message: aClasser ? "Ajouté à la fiche. Le classement apparaît plus bas dans une à deux minutes." : "Ajouté à la fiche : les agents le liront." };
           }}
         />
-        <AvisClasses cid={c.id} sid={sid} version={`${tour}-${c.collages?.length ?? 0}`} lancer={classer} />
+        <SitesAmazon
+          pages={c.pagesSites}
+          onTirer={async () => {
+            const b = await action({ action: "sites" }, true);
+            if (!b || b.error) return { erreur: b?.error ?? "La recherche n'a pas abouti. Réessaie." };
+            const soucis = b.erreurs?.length ? ` Pas pu lire : ${b.erreurs.join(" ; ")}.` : "";
+            if (!b.pages.length) return { message: `Aucune page sur ce produit dans ces deux sites.${soucis}` };
+            const r = await classer({ cid: b.id ?? c.id, sid });
+            recharger();
+            setTour((n) => n + 1);
+            const lu = `${b.pages.length} page${b.pages.length > 1 ? "s lues" : " lue"}.`;
+            return { message: `${lu} ${r.erreur ? `Pas classé : ${r.erreur}` : "Le classement apparaît plus bas dans une à deux minutes."}${soucis}` };
+          }}
+          onRetirer={async (url) => (await action({ action: "retirerSite", url })) && recharger()}
+        />
+        <AvisClasses cid={c.id} sid={sid} version={`${tour}-${c.collages?.length ?? 0}-${c.pagesSites?.length ?? 0}`} lancer={classer} />
         <h3>Déjà collé ou importé</h3>
         {!c.collages?.length && !c.imagesAmazon?.length && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis Amazon d'un concurrent, les bons et les mauvais.</p>}
       </>

@@ -110,9 +110,59 @@ export function ImporterFichier({ onAjouter }) {
   );
 }
 
+// Pages de sites qui résument Amazon ou la demande : trouvées, lues puis classées en un clic.
+export function SitesAmazon({ pages = [], onTirer, onRetirer }) {
+  const [busy, setBusy] = useState(false);
+  const [etat, setEtat] = useState(null);
+  async function tirer() {
+    setBusy(true);
+    setEtat(null);
+    const r = await onTirer().catch(() => ({ erreur: "Le serveur n'a pas répondu. Réessaie." }));
+    setBusy(false);
+    setEtat(r.erreur ? { err: true, texte: r.erreur } : { texte: r.message });
+  }
+  return (
+    <div className="fp-import">
+      <div className="fp-import__haut">
+        <button type="button" className="fp-btn" disabled={busy} onClick={tirer}>
+          {busy ? "Recherche…" : pages.length ? "Relire les sites" : "Tirer les infos des sites"}
+        </button>
+        <span className="fp-doux">Trendosaur pour la demande, Trevor's Reviews pour les meilleures ventes Amazon et ce qu'en disent les acheteurs.</span>
+      </div>
+      {busy && (
+        <p role="status" className="fp-import__ok">
+          Claude cherche les pages qui parlent de ce produit. Compte moins d'une minute.
+        </p>
+      )}
+      {etat && (
+        <p role={etat.err ? "alert" : "status"} className={etat.err ? "fp-alerte" : "fp-import__ok"}>
+          {etat.texte}
+        </p>
+      )}
+      {pages.length > 0 && (
+        <ul className="fp-sites">
+          {pages.map((p) => (
+            <li key={p.url}>
+              <b>{p.site}</b>{" "}
+              <a href={p.url} target="_blank" rel="noopener noreferrer">
+                {p.titre}
+              </a>{" "}
+              <span className="fp-doux">lu le {new Date(p.le).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" })}</span>
+              <button type="button" className="fp-lien is-gris" onClick={() => onRetirer(p.url)}>
+                Retirer
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // [sous-rubrique, titre affiché]. Le reste va dans « Autres ».
 const GROUPES = {
   avis: ["Ce que disent les avis", [["Frustrations", "Ce qui les fâche"], ["Résultat recherché", "Ce qu'ils aiment"], ["Avis rapportés", "Comment ils s'en servent"], ["Objections", "Leurs doutes avant d'acheter"], ["Avatars", "Qui ils sont"], ["Limites et compatibilité", "Là où ça marche mal"], ["Verbatims clients", "Leurs phrases les plus fortes"], ["Angles proposés", "Idées d'angles"]]],
+  site: ["Ce que disent les sites", [["Demande et tendance", "La demande"], ["Concurrents directs", "Les meilleures ventes"], ["Prix observés", "Prix"], ["Frustrations", "Plaintes des acheteurs"], ["Résultat recherché", "Ce que les acheteurs aiment"], ["Avatars", "Qui achète"], ["Limites et compatibilité", "Limites et compatibilité"], ["Angles proposés", "Idées d'angles"]]],
   descriptif: ["Ce que dit la description", [["Caractéristiques", "Caractéristiques"], ["Fonctionnement", "Comment ça marche"], ["Limites et compatibilité", "Limites et compatibilité"], ["Positionnement", "Promesses du vendeur"], ["Offres observées", "Offre"], ["Prix observés", "Prix"], ["Affirmations à éviter", "Promesses à ne pas reprendre sans preuve"]]],
 };
 
@@ -141,7 +191,7 @@ export function AvisClasses({ cid, sid, version, lancer }) {
   const docs = d.documents.filter((x) => x.type === "collage");
   if (!docs.length) return null;
   const aClasser = docs.filter((x) => x.etat !== "traité");
-  const genre = (x) => (docs.find((y) => x.sources.some((s) => s.doc === y.cle))?.genre === "descriptif" ? "descriptif" : "avis");
+  const genre = (x) => (docs.find((y) => x.sources.some((s) => s.doc === y.cle))?.genre ?? "avis");
   const infos = d.infos.filter((x) => x.sources.some((s) => docs.some((y) => y.cle === s.doc)));
   async function classer() {
     setErr(null);
@@ -162,7 +212,7 @@ export function AvisClasses({ cid, sid, version, lancer }) {
               Classer {aClasser.length > 1 ? `les ${aClasser.length} contenus` : "ce contenu"}
               {" avec Claude"}
             </button>{" "}
-            <span className="fp-doux">Compris dans ton forfait. Claude range ce que disent {aClasser.length > 1 ? "ces contenus" : "les avis ou la description"} : frustrations, envies, doutes, caractéristiques.</span>
+            <span className="fp-doux">Compris dans ton forfait. Claude range ce que disent {aClasser.length > 1 ? "ces contenus" : "cette source"} : frustrations, envies, doutes, caractéristiques.</span>
           </p>
         )
       )}
@@ -171,7 +221,7 @@ export function AvisClasses({ cid, sid, version, lancer }) {
           {err || d.erreurCollages}
         </p>
       )}
-      {["avis", "descriptif"].map((g) => {
+      {["avis", "site", "descriptif"].map((g) => {
         const l = infos.filter((x) => genre(x) === g);
         if (!l.length) return null;
         const [titre, rubriques] = GROUPES[g];
@@ -180,7 +230,7 @@ export function AvisClasses({ cid, sid, version, lancer }) {
         return (
           <div key={g} className="fp-classes__bloc">
             <h3>{titre}</h3>
-            <p className="fp-doux">Classé par l'IA, avec les phrases exactes. {g === "avis" ? "À utiliser pour comprendre les clients, pas comme preuve pour ton produit." : "C'est le vendeur qui parle : à vérifier sur ton produit."}</p>
+            <p className="fp-doux">Classé par l'IA, avec les phrases exactes. {g === "avis" ? "À utiliser pour comprendre les clients, pas comme preuve pour ton produit." : g === "site" ? "Ces sites résument des avis et des estimations : utile pour te situer, pas comme preuve." : "C'est le vendeur qui parle : à vérifier sur ton produit."}</p>
             {volets.map(([t, y], i) => (
               <details key={t} className="fp-volet" open={i === 0}>
                 <summary>

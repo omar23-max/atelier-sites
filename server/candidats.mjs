@@ -344,7 +344,7 @@ export async function listerCandidats(root) {
   if (existsSync(dr)) for (const d of await readdir(dr)) nbRapports[d] = (await readdir(join(dr, d)).catch(() => [])).filter((x) => FICHIER_RAPPORT.test(x)).length;
   const tous = [...mes, ...agents].filter((c) => !etat.etats[c.id]?.supprime).map((c) => {
     const e = etat.etats[c.id] ?? {};
-    const out = { ...c, resume: c.resume ?? e.resume, concurrentsRetires: c.concurrentsRetires ?? e.concurrentsRetires, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])] };
+    const out = { ...c, resume: c.resume ?? e.resume, concurrentsRetires: c.concurrentsRetires ?? e.concurrentsRetires, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])], pagesSites: [...(c.pagesSites ?? []), ...(e.pagesSites ?? [])] };
     if (!out.image && e.image) out.image = e.image;
     // Pas d'image (tes produits) : la première image Amazon sert de vignette.
     if (!out.image && out.imagesAmazon.length) out.image = out.imagesAmazon[0].url;
@@ -414,7 +414,7 @@ ${String(texte).slice(0, 20000)}`,
     return cite.includes(sans) || (dom && cite.includes(dom)) ? court(sans, 400) : "";
   };
   const idees = (Array.isArray(r.produits) && !/supplier-scout/.test(slug) ? r.produits : []).map((x) => ({ nom: court(x.nom, 90), ...(TYPES_PRODUIT.includes(x.type) ? { type: x.type } : {}), notes: court(x.notes, 600), lien: lienCite(x.lien) })).filter((x) => x.nom && !existants.has(norm(x.nom))).slice(0, 6);
-  const copieP = id.startsWith("p-") ? (({ statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, ...reste }) => ({ ...reste, verdict: verdictTrouve ?? reste.verdict }))(c) : null;
+  const copieP = id.startsWith("p-") ? (({ statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, ...reste }) => ({ ...reste, verdict: verdictTrouve ?? reste.verdict }))(c) : null;
   await muter(root, (e) => {
     if (analyse) {
       const m = e.mes.find((x) => x.id === id);
@@ -571,6 +571,7 @@ export async function ficheCandidat(root, id) {
     c.ajouts?.length ? `Informations gardées dans la fiche (observations d'agents triées par l'utilisateur, PAS des faits confirmés : garde leur source et leurs réserves) :\n${c.ajouts.map((a) => `- [${a.rubrique}] ${a.texte} [${a.source}]${a.agent ? ` · ${a.agent}` : ""} · ${String(a.le ?? "").slice(0, 10)}`).join("\n")}` : "",
     // Avis et contenus collés par l'utilisateur (Amazon, Reddit) : les agents n'y ont pas accès eux-mêmes.
     c.collages?.length ? `AVIS ET CONTENUS COLLÉS PAR L'UTILISATEUR (copiés de ${[...new Set(c.collages.map((x) => x.source))].join(" et ")} : vrais mots de clients, à utiliser pour les douleurs, désirs et objections ; tague-les [${[...new Set(c.collages.map((x) => x.source))].join("] / [")}] ; ce sont des observations, pas des preuves pour le produit) :\n${texteCollages(c.collages, 12000)}` : "",
+    c.pagesSites?.length ? `PAGES DE SITES QUI RÉSUMENT AMAZON OU LA DEMANDE (résumés d'un tiers, pas des mots de clients ; tague-les [Web]) :\n${c.pagesSites.map((p) => `— ${p.site}, ${p.titre} (${p.url}) :\n${p.texte.slice(0, 6000)}`).join("\n")}` : "",
     c.imagesAmazon?.length ? `${c.imagesAmazon.length} image(s) copiée(s) d'Amazon par l'utilisateur ; il peut les joindre à un message pour que tu les voies.` : "",
     c.variantes?.length ? `Variantes déjà suggérées (inutile de les reproposer) : ${c.variantes.map((v) => v.nom).join(", ")}` : "",
     "Concentre ton analyse sur CE produit. Les chiffres ci-dessus sont des relevés partiels : ne les présente pas comme exacts.",
@@ -1388,7 +1389,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     if (!id.startsWith("p-")) return null;
     const c = (await listerCandidats(root)).find((x) => x.id === id);
     if (!c) return null;
-    const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, ...reste } = c;
+    const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, ...reste } = c;
     return { ...reste, verdict: verdictTrouve ?? reste.verdict };
   };
   const garder = (e, cp) => {
@@ -1423,6 +1424,35 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       garder(e, cp);
       e.etats[id] = { ...(e.etats[id] ?? {}), statut: b.statut === "écarté" ? "écarté" : null };
       for (const y of e.sauvegardes) if (y.source?.candidat === id) b.statut === "écarté" ? (y.ecarte = true) : delete y.ecarte;
+    });
+    return json(res, 200, { ok: true });
+  }
+  // Pages de sites qui résument Amazon (2026-12-12) : trouvées et lues au clic, remplacées si on recommence.
+  if (b.action === "sites") {
+    const c = (await listerCandidats(root)).find((y) => y.id === id);
+    if (!c) return json(res, 404, { error: "Produit introuvable." });
+    let r;
+    try {
+      r = await (await import("./sites-amazon.mjs")).chercherSites(c);
+    } catch (e) {
+      return json(res, 502, { error: court(e.message, 240) });
+    }
+    if (r.pages.length) {
+      const cp = await copie();
+      await muter(root, (e) => {
+        const m = e.mes.find((y) => y.id === id);
+        const urls = new Set(r.pages.map((p) => p.url));
+        const l = [...((m ? m.pagesSites : e.etats[id]?.pagesSites) ?? []).filter((p) => !urls.has(p.url)), ...r.pages];
+        if (m) m.pagesSites = l;
+        else e.etats[id] = { ...(e.etats[id] ?? {}), ...(cp ? { copie: cp } : {}), pagesSites: l };
+      });
+    }
+    return json(res, 200, { ok: true, pages: r.pages.map(({ texte, ...p }) => p), erreurs: r.erreurs });
+  }
+  if (b.action === "retirerSite") {
+    await muter(root, (e) => {
+      const o = e.mes.find((y) => y.id === id) ?? e.etats[id];
+      if (o?.pagesSites) o.pagesSites = o.pagesSites.filter((p) => p.url !== b.url);
     });
     return json(res, 200, { ok: true });
   }
