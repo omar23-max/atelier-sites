@@ -934,12 +934,15 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
 // « Lancer des agents » de la nouvelle fiche (2026-12-12) : un menu dans l'en-tête, et une bande
 // en bas de l'écran tant que le travail tourne, ou s'il s'est arrêté.
 const ETAT_AGENT = { "en attente": "en attente", "en cours": "en cours", fait: "terminé", erreur: "erreur", interrompu: "interrompu" };
+const bandesFermees = new Set(); // garde la fermeture quand on rouvre la fiche
 function LancerAgents({ ouvert, setOuvert, voirAvis, children, ...p }) {
   const { x, agentsChat, onDiscuter } = p;
   const { cand, etat, err, busy, enCours, coches, cocher, n, cout, lancer, nbFaits } = useLancement({ ...p, setOuvert });
-  const [vu, setVu] = useState(null); // lancement terminé dont l'avertissement a été fermé
+  const [, redessiner] = useState(0);
   const total = etat?.agents?.length ?? 0;
   const arret = Boolean(etat && !enCours && etat.agents.some((a) => a.statut !== "fait"));
+  // Fermer pendant le travail ne cache pas l'avertissement si un agent échoue ensuite.
+  const bande = `${cand}|${etat?.le}|${enCours ? "en cours" : "arret"}`;
   const suivi = total > 0 && (
     <ul className="fp-suivi">
       {etat.agents.map((a) => (
@@ -1010,15 +1013,19 @@ function LancerAgents({ ouvert, setOuvert, voirAvis, children, ...p }) {
           </div>
         )}
       </Menu>
-      {(enCours || (arret && vu !== etat.le)) && (
+      {(enCours || arret) && !bandesFermees.has(bande) && (
         <div className={`fp-bandeau${arret ? " is-arret" : ""}`} role="status">
           <b>{enCours ? `Agents en cours, ${nbFaits} sur ${total} terminé${nbFaits > 1 ? "s" : ""}.` : etat.statut === "interrompue" ? "Lancement interrompu par un redémarrage : relance les agents restants." : "Un agent n'a pas pu finir."}</b>
           {suivi}
-          {arret && (
-            <button type="button" className="fp-lien" onClick={() => setVu(etat.le)}>
-              Masquer
-            </button>
-          )}
+          <button
+            type="button"
+            className="fp-bandeau__x"
+            aria-label="Fermer ce panneau"
+            title={enCours ? "Fermer (les agents continuent, suivi en haut de la fiche)" : "Fermer"}
+            onClick={() => (bandesFermees.add(bande), redessiner((v) => v + 1))}
+          >
+            <Icone nom="fermer" />
+          </button>
         </div>
       )}
     </>

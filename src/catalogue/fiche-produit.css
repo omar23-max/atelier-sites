@@ -68,8 +68,10 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp-suivi .is-erreur span, .fp-suivi .is-interrompu span { color: var(--rouge); }
 .fp-suivi .is-fait span { color: var(--vert); }
 .fp-suivi .fp-lien { margin-left: 8px; }
-.fp-bandeau { position: fixed; z-index: 25; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100vw - 32px); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 10px 18px; background: #fff; border: 1px solid #cbd0d9; border-radius: 12px; box-shadow: 0 10px 28px rgba(29, 33, 41, .2); font-size: 14px; }
+.fp-bandeau { position: fixed; z-index: 25; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100vw - 32px); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 10px 52px 10px 18px; background: #fff; border: 1px solid #cbd0d9; border-radius: 12px; box-shadow: 0 10px 28px rgba(29, 33, 41, .2); font-size: 14px; }
 .fp .fp-bandeau .fp-suivi { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 0; }
+.fp .fp-bandeau__x { position: absolute; top: 4px; right: 6px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--doux); cursor: pointer; }
+.fp .fp-bandeau__x:hover { background: #f1f3f7; color: var(--encre); }
 .fp-bandeau.is-arret b:first-child { color: var(--rouge); }
 .fp-envoi { padding: 16px 24px; background: var(--fond); border-bottom: 1px solid var(--trait); }
 .fp-envoi .ps__envoi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
