@@ -1576,13 +1576,14 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             <Partie cle="collages" titre="Amazon et Reddit" intro={`Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit${projetLie ? ", et copié dans les Fondations de son projet" : ""}.`} {...P}>
               <ContenusColles
                 pleine
+                sid={grille ? null : x.id}
                 c={cand ?? { id: null }}
                 recharger={onChange}
-                action={async (corps) => {
+                action={async (corps, dire = false) => {
                   const id = cand?.id ?? (await assurerCandidat());
                   if (!id) return null;
                   const r = await post({ id, ...corps }).catch(() => null);
-                  return r && !r.error ? r : null;
+                  return r && !r.error ? { ...r, id } : dire ? r : null;
                 }}
               />
               <ParAgents sorte="places" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />

@@ -4,6 +4,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
 // par l'utilisateur. En dessous : le détail de la cellule choisie et ses
 // actions (lancer le produit, discuter avec un agent, écarter…).
+import { AvisClasses, ImporterFichier } from "./AvisClasses.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
@@ -1138,13 +1139,32 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
 // Contenus collés (Amazon, Reddit) et images Amazon d'un produit de la grille : bloc partagé
 // par la fiche de la grille et celle de « Produits à lancer » (2026-12-08).
 // pleine (2026-12-12) : dans sa propre partie de la fiche, la zone de collage est ouverte.
-export function ContenusColles({ c, action, recharger, pleine = false }) {
+export function ContenusColles({ c, action, recharger, pleine = false, sid = null }) {
+  const [tour, setTour] = useState(0);
+  // Classement par l'IA des seuls contenus collés ou importés de la fiche.
+  const classer = async (ids) => {
+    const r = await fetch("/api/candidats/infos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...ids, type: "collage" }) }).catch(() => null);
+    const b = await r?.json().catch(() => ({}));
+    return r?.ok ? {} : { erreur: b?.error ?? "Le classement n'a pas démarré." };
+  };
   const date = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
   return (
   <div className={pleine ? "fp-collages" : "rg__collages"}>
     {pleine ? (
       <>
-        <h3>Déjà collé</h3>
+        <ImporterFichier
+          onAjouter={async (x, aClasser) => {
+            const b = await action({ action: "coller", ...x }, true);
+            if (!b || b.error) return { erreur: b?.error ?? "Échec de l'enregistrement." };
+            const r = aClasser ? await classer({ cid: b.id ?? c.id, sid }) : {};
+            recharger();
+            setTour((n) => n + 1);
+            if (r.erreur) return { message: `Ajouté à la fiche, mais pas classé : ${r.erreur}` };
+            return { message: aClasser ? "Ajouté à la fiche. Le classement apparaît plus bas dans une à deux minutes." : "Ajouté à la fiche : les agents le liront." };
+          }}
+        />
+        <AvisClasses cid={c.id} sid={sid} version={`${tour}-${c.collages?.length ?? 0}`} lancer={classer} />
+        <h3>Déjà collé ou importé</h3>
         {!c.collages?.length && !c.imagesAmazon?.length && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis Amazon d'un concurrent, les bons et les mauvais.</p>}
       </>
     ) : (

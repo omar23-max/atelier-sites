@@ -1,0 +1,210 @@
+// « Amazon et Reddit » (2026-12-12) : importer un fichier d'avis ou de description, puis les voir
+// classés par l'IA. Même classement que « Informations classées » (server/infos-fiche.mjs),
+// limité ici aux contenus collés ou importés.
+import { useEffect, useRef, useState } from "react";
+import { lireFichier, texteFichier } from "./fichier-avis.js";
+import { Icone } from "./FicheParties.jsx";
+
+const jour = (d) => (d ? new Date(`${d}T12:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+export function ImporterFichier({ onAjouter }) {
+  const [f, setF] = useState(null); // { nom, lu }
+  const [source, setSource] = useState("Amazon");
+  const [produit, setProduit] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [etat, setEtat] = useState(null); // { texte, err }
+  const champ = useRef(null);
+  async function choisir(fichier) {
+    if (!fichier) return;
+    setEtat(null);
+    setF(null);
+    try {
+      const XLSX = await import("xlsx");
+      const book = /\.csv$/i.test(fichier.name) ? XLSX.read(await fichier.text(), { type: "string" }) : XLSX.read(await fichier.arrayBuffer(), { type: "array" });
+      const lus = book.SheetNames.map((n) => lireFichier(XLSX.utils.sheet_to_json(book.Sheets[n], { header: 1, raw: false, defval: "" })));
+      const lu = lus.find((x) => !x.erreur) ?? lus[0];
+      if (!lu || lu.erreur) return setEtat({ err: true, texte: lu?.erreur ?? "Fichier vide." });
+      setF({ nom: fichier.name, lu });
+    } catch {
+      setEtat({ err: true, texte: "Je n'arrive pas à lire ce fichier. Exporte-le en Excel (.xlsx) ou en CSV." });
+    }
+  }
+  async function ajouter(classer) {
+    setBusy(true);
+    const { texte } = texteFichier(f.lu, produit);
+    const r = await onAjouter({ source, type: f.lu.type, texte, fichier: true }, classer).catch(() => ({ erreur: "Le serveur n'a pas répondu." }));
+    setBusy(false);
+    if (r?.erreur) return setEtat({ err: true, texte: r.erreur });
+    setF(null);
+    setProduit("");
+    setEtat({ texte: r?.message ?? "Ajouté à la fiche." });
+  }
+  const lu = f?.lu;
+  const { gardes = null } = lu ? texteFichier(lu, produit) : {};
+  return (
+    <div className="fp-import">
+      <div className="fp-import__haut">
+        <button type="button" className="fp-btn" disabled={busy} onClick={() => champ.current?.click()}>
+          Importer un fichier
+        </button>
+        <span className="fp-doux">Avis ou description d'un produit : fichier Excel ou CSV, par exemple de Thunderbit.</span>
+        <input ref={champ} type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => (choisir(e.target.files?.[0]), (e.target.value = ""))} />
+      </div>
+      {lu && (
+        <div className="fp-import__apercu">
+          <p>
+            <b>{lu.type === "avis" ? `${lu.avis.length} avis trouvés` : "Description de produit trouvée"}</b> <span className="fp-doux">dans {f.nom}</span>
+          </p>
+          {lu.type === "avis" ? (
+            <>
+              {lu.notees > 0 && (
+                <ul className="fp-import__notes">
+                  {lu.notes.map(([n, c]) => (
+                    <li key={n}>
+                      <b>{c}</b> à {n} étoile{n > 1 ? "s" : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="fp-doux">
+                {[lu.du && `Du ${jour(lu.du)} au ${jour(lu.au)}`, lu.pays.join(", "), lu.doublons > 0 && `${lu.doublons} ligne(s) vide(s) ou en double retirée(s)`, gardes < lu.avis.length && `les ${gardes} avis les plus utiles seront gardés (les critiques d'abord)`].filter(Boolean).join(" ; ")}
+              </p>
+            </>
+          ) : (
+            <p className="fp-import__extrait">{lu.texte.slice(0, 400)}{lu.texte.length > 400 ? "…" : ""}</p>
+          )}
+          <div className="fp-import__champs">
+            <label>
+              <span>
+                De quel produit ? <span className="fp-doux">(nom ou lien, facultatif)</span>
+              </span>
+              <input type="text" value={produit} onChange={(e) => setProduit(e.target.value)} placeholder="ex. gant concurrent à 13,99 $" />
+            </label>
+            <label>
+              <span>Copié de</span>
+              <select value={source} onChange={(e) => setSource(e.target.value)}>
+                <option>Amazon</option>
+                <option>Reddit</option>
+              </select>
+            </label>
+          </div>
+          <div className="fp-import__btns">
+            <button type="button" className="fp-btn is-p" disabled={busy} onClick={() => ajouter(true)}>
+              {busy ? "Ajout…" : "Ajouter et classer avec Claude"}
+            </button>
+            <button type="button" className="fp-btn" disabled={busy} onClick={() => ajouter(false)}>
+              Ajouter sans classer
+            </button>
+            <button type="button" className="fp-lien is-gris" disabled={busy} onClick={() => setF(null)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+      {etat && (
+        <p role={etat.err ? "alert" : "status"} className={etat.err ? "fp-alerte" : "fp-import__ok"}>
+          {etat.texte}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// [sous-rubrique, titre affiché]. Le reste va dans « Autres ».
+const GROUPES = {
+  avis: ["Ce que disent les avis", [["Frustrations", "Ce qui les fâche"], ["Résultat recherché", "Ce qu'ils aiment"], ["Avis rapportés", "Comment ils s'en servent"], ["Objections", "Leurs doutes avant d'acheter"], ["Avatars", "Qui ils sont"], ["Limites et compatibilité", "Là où ça marche mal"], ["Verbatims clients", "Leurs phrases les plus fortes"], ["Angles proposés", "Idées d'angles"]]],
+  descriptif: ["Ce que dit la description", [["Caractéristiques", "Caractéristiques"], ["Fonctionnement", "Comment ça marche"], ["Limites et compatibilité", "Limites et compatibilité"], ["Positionnement", "Promesses du vendeur"], ["Offres observées", "Offre"], ["Prix observés", "Prix"], ["Affirmations à éviter", "Promesses à ne pas reprendre sans preuve"]]],
+};
+
+export function AvisClasses({ cid, sid, version, lancer }) {
+  const [d, setD] = useState(null);
+  const [tour, setTour] = useState(0);
+  const [err, setErr] = useState(null);
+  const q = new URLSearchParams(Object.entries({ cid, sid }).filter(([, v]) => v)).toString();
+  useEffect(() => {
+    if (!q) return;
+    let fini = false;
+    let t;
+    const lire = () =>
+      fetch(`/api/candidats/infos?${q}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((x) => {
+          if (fini || !x) return;
+          setD(x);
+          if (x.enCours) t = setTimeout(lire, 4000);
+        })
+        .catch(() => {});
+    lire();
+    return () => ((fini = true), clearTimeout(t));
+  }, [q, version, tour]);
+  if (!d) return null;
+  const docs = d.documents.filter((x) => x.type === "collage");
+  if (!docs.length) return null;
+  const aClasser = docs.filter((x) => x.etat !== "traité");
+  const genre = (x) => (docs.find((y) => x.sources.some((s) => s.doc === y.cle))?.genre === "descriptif" ? "descriptif" : "avis");
+  const infos = d.infos.filter((x) => x.sources.some((s) => docs.some((y) => y.cle === s.doc)));
+  async function classer() {
+    setErr(null);
+    const r = await lancer({ cid, sid });
+    if (r?.erreur) setErr(r.erreur);
+    setTour((n) => n + 1);
+  }
+  return (
+    <section className="fp-classes">
+      {d.enCours ? (
+        <p role="status" className="fp-classes__etat">
+          <b>Classement en cours…</b> <span className="fp-doux">Compte une à deux minutes. Tu peux continuer à travailler.</span>
+        </p>
+      ) : (
+        aClasser.length > 0 && (
+          <p className="fp-classes__etat">
+            <button type="button" className="fp-btn" onClick={classer}>
+              Classer {aClasser.length > 1 ? `les ${aClasser.length} contenus` : "ce contenu"}
+              {" avec Claude"}
+            </button>{" "}
+            <span className="fp-doux">Compris dans ton forfait. Claude range ce que disent {aClasser.length > 1 ? "ces contenus" : "les avis ou la description"} : frustrations, envies, doutes, caractéristiques.</span>
+          </p>
+        )
+      )}
+      {(err || d.erreurCollages) && (
+        <p role="alert" className="fp-alerte">
+          {err || d.erreurCollages}
+        </p>
+      )}
+      {["avis", "descriptif"].map((g) => {
+        const l = infos.filter((x) => genre(x) === g);
+        if (!l.length) return null;
+        const [titre, rubriques] = GROUPES[g];
+        const connus = new Set(rubriques.map(([k]) => k));
+        const volets = [...rubriques.map(([k, t]) => [t, l.filter((x) => x.sous === k)]), ["Autres", l.filter((x) => !connus.has(x.sous))]].filter(([, y]) => y.length);
+        return (
+          <div key={g} className="fp-classes__bloc">
+            <h3>{titre}</h3>
+            <p className="fp-doux">Classé par Claude, avec les phrases exactes. {g === "avis" ? "À utiliser pour comprendre les clients, pas comme preuve pour ton produit." : "C'est le vendeur qui parle : à vérifier sur ton produit."}</p>
+            {volets.map(([t, y], i) => (
+              <details key={t} className="fp-volet" open={i === 0}>
+                <summary>
+                  <Icone nom="droite" />
+                  {t} <span className="fp-doux">{y.length}</span>
+                </summary>
+                <ul className="fp-classes__liste">
+                  {[...y].sort((a, b) => (b.nbAvis ?? 0) - (a.nbAvis ?? 0)).map((x) => (
+                    <li key={x.id}>
+                      <p>
+                        {x.texte}
+                        {x.nbAvis > 0 && <span className="fp-classes__n">{x.nbAvis} avis sur {x.totalAvis}</span>}
+                      </p>
+                      {x.sources[0].extraits.map((e, j) => (
+                        <q key={j}>{e.replace(/^#\d+ /, "")}</q>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

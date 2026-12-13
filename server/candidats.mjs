@@ -1197,7 +1197,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     }
     const { empreinteResume } = await import("./maj-fiche.mjs");
     const empreinte = await empreinteResume(root, x, cG); // prise avant l'écriture : un ajout pendant la rédaction compte
-    const collages = (cG?.collages ?? []).map((y) => `[${y.type === "descriptif" ? `Contenu ${y.source}` : `Avis ${y.source}`}] ${String(y.texte ?? "").slice(0, 2500)}`).join("\n\n").slice(0, 9000);
+    const collages = (cG?.collages ?? []).map((y) => `[${y.type === "descriptif" ? `Contenu ${y.source}` : `Avis ${y.source}`}] ${String(y.texte ?? "").slice(0, 6000)}`).join("\n\n").slice(0, 12000);
     if (collages) sources.push("contenus Amazon/Reddit collés");
     if (x.recherche) sources.push("relevé de la recherche");
     // Étude des agents (rapports .md de la fiche et du produit de la grille) : passages sur les
@@ -1427,17 +1427,22 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return json(res, 200, { ok: true });
   }
   if (b.action === "coller") {
-    const x = { source: SOURCES_COLLAGE.includes(b.source) ? b.source : "Amazon", type: b.type === "descriptif" ? "descriptif" : "avis", texte: String(b.texte ?? "").replace(/\r/g, "").trim().slice(0, 15000), le: new Date().toISOString() };
+    const x = { source: SOURCES_COLLAGE.includes(b.source) ? b.source : "Amazon", type: b.type === "descriptif" ? "descriptif" : "avis", texte: String(b.texte ?? "").replace(/\r/g, "").trim().slice(0, b.fichier ? 40000 : 15000), le: new Date().toISOString() };
     if (!x.texte) return json(res, 400, { error: "Colle d'abord le texte des avis." });
     const cp = await copie();
+    let double = false;
     const lance = await muter(root, (e) => {
       const m = e.mes.find((y) => y.id === id);
+      // Même fichier importé deux fois (la première ligne, le nom du produit, peut changer).
+      const fond = (t) => String(t).replace(/^Produit (de ces avis|décrit) : .*\n/, "");
+      if (b.fichier && ((m ? m.collages : e.etats[id]?.collages) ?? []).some((y) => fond(y.texte) === fond(x.texte))) return (double = true), null;
       if (m) m.collages = [...(m.collages ?? []), x];
       else e.etats[id] = { ...(e.etats[id] ?? {}), ...(cp ? { copie: cp } : {}), collages: [...(e.etats[id]?.collages ?? []), x] };
       return m ? m.lance : e.etats[id].lance;
     });
+    if (double) return json(res, 409, { error: "Ce fichier est déjà dans la fiche." });
     // Produit déjà lancé : copié aussi dans les Fondations de son projet.
-    const champ = lance && /^[a-z0-9][a-z0-9-]{1,90}$/.test(lance) && existsSync(join(root, "projets", `${lance}.json`)) ? await collerDansProjet(lance, x) : null;
+    const champ = lance && /^[a-z0-9][a-z0-9-]{1,90}$/.test(lance) && existsSync(join(root, "projets", `${lance}.json`)) ? await collerDansProjet(lance, { ...x, texte: x.texte.slice(0, 15000) }) : null;
     return json(res, 200, { ok: true, projet: champ ? lance : null });
   }
   // Images copiées d'Amazon (2026-11-25), déjà téléversées dans /medias/recherche-… .
