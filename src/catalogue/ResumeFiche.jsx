@@ -114,14 +114,6 @@ export function ResumeFiche({ x, cid = null, infos = [], derniereAnalyse = null,
 const PLACES = /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|etsy\.com|walmart\.(com|ca)|aliexpress\.[a-z.]+|alibaba\.com|temu\.com|facebook\.com|instagram\.com|tiktok\.com|youtube\.com|reddit\.com|google\.[a-z.]+|myshopify\.com)$/;
 
 // Concurrents (2026-12-12) : une ligne par marque, avec toutes les remarques et leurs sources.
-// Ouvre le site dans un nouvel onglet à l'arrière : la fiche reste devant (comme Ctrl + clic).
-function ouvrirDerriere(e) {
-  if (!e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  e.preventDefault();
-  const mac = /mac/i.test(navigator.platform);
-  e.currentTarget.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, ctrlKey: !mac, metaKey: mac }));
-}
-
 export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", onNb, onListe, onChange }) {
   const [voirRetires, setVoirRetires] = useState(false);
   const [occupe, setOccupe] = useState(false);
@@ -245,7 +237,7 @@ export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", o
                 {c.avis.some((v) => v.source && v.source !== "WinningHunter") && <span className="fp-decouvert">découvert par les agents</span>}
                 {c.site && !c.sur && <span className="fp-petit fp-doux">boutique inconnue, cité sur</span>}
                 {c.site && (
-                  <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener" onClick={ouvrirDerriere} title="S'ouvre dans un nouvel onglet, à l'arrière">
+                  <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener" title="Nouvel onglet. Pour rester sur la fiche : clic avec la molette, ou Ctrl + clic.">
                     {c.site}
                   </a>
                 )}
