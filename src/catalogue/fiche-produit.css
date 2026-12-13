@@ -396,6 +396,10 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .sp-boutiques__choix { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .fp .sp-boutiques__choix button { display: flex; flex-direction: column; align-items: flex-start; border: 1px solid var(--trait); background: #fff; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; color: var(--encre); cursor: pointer; }
 .fp .sp-boutiques__choix button.is-on { border-color: var(--encre); background: var(--fond); font-weight: 600; }
+.fp .sp-puceb { position: relative; display: inline-flex; }
+.fp .sp-puceb > button:first-child { padding-right: 38px; }
+.fp .sp-boutiques__choix button.sp-puceb__x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; align-items: center; justify-content: center; font-size: 18px; line-height: 1; color: var(--doux); cursor: pointer; }
+.fp .sp-boutiques__choix button.sp-puceb__x:hover, .fp .sp-boutiques__choix button.sp-puceb__x:focus-visible { background: var(--trait); color: var(--encre); }
 .fp .sp-boutiques__choix small { font-size: 12.5px; font-weight: 400; color: var(--doux); }
 .fp .sp-marques + .sp-btn { align-self: flex-start; width: fit-content; margin: 4px 0; }
 

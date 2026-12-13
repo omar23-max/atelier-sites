@@ -194,9 +194,12 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
     const x = await fetch(`/api/candidats/pubs/${ou}/${action}-boutique`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domaine: d }) }).then((q) => q.json()).catch(() => ({ error: "Le changement n'a pas abouti." }));
     if (x.error) setMsg(`⚠ ${x.error}`);
     else {
-      setBoutique(action === "remettre" ? d : "");
-      setDomaine(action === "remettre" ? d : "");
-      setCoches([]);
+      // Retirer une autre boutique que celle affichée : on reste où on est.
+      if (action === "remettre" || d === entree?.releve.domaine) {
+        setBoutique(action === "remettre" ? d : "");
+        setDomaine(action === "remettre" ? d : "");
+        setCoches([]);
+      }
       setMsg(action === "remettre" ? null : `${d} retirée de la fiche.`);
       await charger();
       onReleve?.();
@@ -377,19 +380,26 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         <div className="sp-boutiques">
           {boutiques.length > 1 && (
             <div className="sp-boutiques__choix" role="group" aria-label="Boutiques relevées">
-              {boutiques.map(({ releve: b }) => (
-                <button key={b.domaine} type="button" aria-pressed={b.domaine === r?.domaine} className={b.domaine === r?.domaine ? "is-on" : ""} onClick={() => voirBoutique(b.domaine)}>
+              {boutiques.map(({ releve: b, id: ou }) => (
+                <span key={b.domaine} className="sp-puceb">
+                <button type="button" aria-pressed={b.domaine === r?.domaine} className={b.domaine === r?.domaine ? "is-on" : ""} onClick={() => voirBoutique(b.domaine)}>
                   {b.domaine}
                   <small>{b.pubs.length} pub{b.pubs.length > 1 ? "s" : ""} · {jourCourt(b.le)}</small>
                 </button>
+                <button type="button" className="sp-puceb__x" disabled={occupe} aria-label={`Retirer ${b.domaine} de la fiche`} title={`Retirer ${b.domaine} de la fiche (tu pourras la remettre)`} onClick={() => changerBoutique("retirer", b.domaine, ou)}>
+                  ×
+                </button>
+                </span>
               ))}
             </div>
           )}
           <p className="sp-muted">
             Pour ajouter une boutique, écris son adresse au-dessus : celles déjà relevées restent.{" "}
-            <button type="button" className="sp-lien" disabled={occupe} title="Son relevé reste gardé : tu pourras la remettre" onClick={() => changerBoutique("retirer", r.domaine, entree.id)}>
-              Retirer {r.domaine} de la fiche
-            </button>
+            {boutiques.length === 1 && (
+              <button type="button" className="sp-lien" disabled={occupe} title="Son relevé reste gardé : tu pourras la remettre" onClick={() => changerBoutique("retirer", r.domaine, entree.id)}>
+                Retirer {r.domaine} de la fiche
+              </button>
+            )}
           </p>
         </div>
       )}
