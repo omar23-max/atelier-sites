@@ -732,6 +732,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                 <div className="sp-media">
                   {video ? <video src={video} poster={image || undefined} controls preload="none" playsInline /> : <Apercu src={image} pub={p.pub} media={image} onOuvrir={() => setLecteur({ video: null, image })} />}
                   {p.rang != null && <span className="sp-rang">n° {p.rang}</span>}
+                  {l && <span className="sp-deja" title="Déjà rangée dans les fichiers du produit">✓ Déjà téléchargée</span>}
                 </div>
                 <figcaption>
                   <Provenance adresse={p.lien || r.domaine} page={p.page} />
@@ -739,7 +740,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                   <span className="sp-actions-pub">
                     {(l || valide(video) || valide(image)) && (
                       <button type="button" className="sp-dl" disabled={occupe} onClick={() => telechargerUne(p)} title="Enregistrer la pub sur ton ordinateur (elle est aussi rangée dans les fichiers du produit)">
-                        Télécharger
+                        {l ? "Enregistrer à nouveau" : "Télécharger"}
                       </button>
                     )}
                     <button type="button" className="sp-dl sp-retirer" disabled={occupe} onClick={() => changerPubs("retirer", [p.cle])} title="Enlever cette pub de la fiche (tu pourras la remettre)">
@@ -749,9 +750,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
                   </span>
                   {angleDe(p)}
                   {p.titre && <span className="sp-muted">{p.titre}</span>}
-                  {l ? (
-                    <span className="sp-ok">✓ téléchargée</span>
-                  ) : (
+                  {!l && (
                     <label className="sp-coche">
                       <input type="checkbox" checked={coches.includes(p.cle)} disabled={!coches.includes(p.cle) && coches.length >= 12} onChange={(e) => setCoches(e.target.checked ? [...coches, p.cle] : coches.filter((c) => c !== p.cle))} /> Choisir
                     </label>

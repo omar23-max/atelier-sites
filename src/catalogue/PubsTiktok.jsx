@@ -122,6 +122,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
     .sort((a, b) => (tri === "aimes" ? (b.aimes ?? 0) - (a.aimes ?? 0) : tri === "depense" ? (b.depense_estimee_usd ?? 0) - (a.depense_estimee_usd ?? 0) : String(b.derniere_vue).localeCompare(String(a.derniere_vue))));
   const montrees = toutes ? liste : liste.slice(0, 8);
   const selection = pubs.filter((p) => coches.includes(p.cle));
+  const aTelecharger = selection.filter((p) => !p.telechargee); // jamais deux fois la même
   const derniere = recherches[0];
   // Angles (2026-12-12) : la sélection si des pubs sont choisies, sinon la marque affichée. Jamais deux fois la même.
   const aAnalyser = (selection.length ? selection : liste).filter((p) => !p.angle).slice(0, 30);
@@ -243,7 +244,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
                 <option value="depense">dépense estimée</option>
               </select>
             </label>
-            <button type="button" className="sp-btn" disabled={occupe || !selection.length} onClick={() => telecharger(selection)} title="Ranger ces pubs dans les fichiers du produit, sans les enregistrer sur ton ordinateur">Télécharger la sélection ({selection.length})</button>
+            <button type="button" className="sp-btn" disabled={occupe || !aTelecharger.length} onClick={() => telecharger(aTelecharger)} title="Ranger ces pubs dans les fichiers du produit, sans les enregistrer sur ton ordinateur">Télécharger la sélection ({aTelecharger.length})</button>
             <button type="button" className="sp-dl sp-retirer" disabled={occupe || !selection.length} onClick={() => changer("retirer", selection)} title="Les enlever de la fiche (tu pourras les remettre)">Retirer la sélection ({selection.length})</button>
           </div>
           {boutonAngles}
@@ -252,6 +253,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
               <figure key={p.cle} className={`sp-pub${coches.includes(p.cle) ? " sp-pub--coche" : ""}`}>
                 <div className="sp-media">
                   <Media p={p} onOuvrir={() => setLecteur({ video: p.video, image: p.image })} />
+                  {p.telechargee && <span className="sp-deja" title="Déjà rangée dans les fichiers du produit">✓ Déjà téléchargée</span>}
                 </div>
                 <figcaption>
                   <Provenance adresse={/tiktok\.com/.test(p.page_de_vente || "") ? "" : p.page_de_vente} page={p.marque} nomPage="Compte" />
@@ -266,7 +268,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
                   {p.texte && <span className="sp-muted sp-tt__texte" title={p.texte}>{p.texte}</span>}
                   <span className="sp-actions-pub">
                     {p.telechargee ? (
-                      <a className="sp-dl" style={{ textDecoration: "none" }} href={`${p.telechargee}?telecharger`} download title="Enregistrer la pub sur ton ordinateur">Télécharger</a>
+                      <a className="sp-dl" style={{ textDecoration: "none" }} href={`${p.telechargee}?telecharger`} download title="Enregistrer la pub sur ton ordinateur">Enregistrer à nouveau</a>
                     ) : (
                       p.video && <button type="button" className="sp-dl" disabled={occupe} onClick={() => telecharger([p], true)} title="Enregistrer la pub sur ton ordinateur (elle est aussi rangée dans les fichiers du produit)">Télécharger</button>
                     )}
@@ -274,7 +276,6 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
                     {/^https?:/.test(p.page_de_vente) && <a className="sp-voirfb" href={p.page_de_vente} target="_blank" rel="noreferrer">Page de vente ↗</a>}
                     <a className="sp-voirfb" href={p.lien} target="_blank" rel="noreferrer" title="Il faut être connecté à ton compte WinningHunter">WinningHunter ↗</a>
                   </span>
-                  {p.telechargee && <span className="sp-ok">✓ téléchargée</span>}
                   <label className="sp-coche">
                     <input type="checkbox" checked={coches.includes(p.cle)} disabled={!coches.includes(p.cle) && coches.length >= 12} onChange={(e) => setCoches(e.target.checked ? [...coches, p.cle] : coches.filter((c) => c !== p.cle))} /> Choisir
                   </label>
