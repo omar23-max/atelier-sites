@@ -1,5 +1,6 @@
 // Bloc « Angles » de la fiche (2026-12-12) : le seul endroit des angles venus des pubs.
-// 1. angles mesurés des pubs Meta (StatsPubs les dessine ici, dans « fente ») ; 2. tout ce qui est TikTok :
+// 1. pubs Meta : angles mesurés (StatsPubs les dessine ici, dans « fente ») et pubs d'une marque
+// décortiquées par Claude ; 2. tout ce qui est TikTok :
 // l'angle de chaque pub (PubsTiktok, dans « fenteTiktok ») et les études de Claude sur TikTok ; 3. ce que
 // proposent les agents, en cinq volets ; 4. les autres recherches de Claude ; 5. « Décortiquer avec Claude ».
 import { useEffect, useMemo, useState } from "react";
@@ -182,10 +183,12 @@ export function ParAgents({ sorte, docs, analyses = RIEN, nom }) {
 export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTiktok, allerPubs, outils, pied, children }) {
   const entiers = docs.filter((d) => d.entier);
   const surTiktok = entiers.filter((d) => /tik\s?tok/i.test(titreDoc(d, nom)));
-  // Dans « Pubs TikTok », le titre dit d'abord que la partie vient de Claude.
-  const recherche = (d, tiktok = false) => (
+  // Pubs d'une marque décortiquées (server/decortiquer.mjs) : surtout Facebook et Instagram.
+  const surMeta = entiers.filter((d) => !surTiktok.includes(d) && /claude-pubs-/.test(d.fichier));
+  // Dans « Pubs Meta » et « Pubs TikTok », le titre dit d'abord que la partie vient de Claude.
+  const recherche = (d, range = false) => (
     <section key={d.fichier} className="fp-doc">
-      {tiktok ? (
+      {range ? (
         <>
           <h4>
             Étude complète, par Claude <span className="fp-doux fp-doc__date">{jour(d.le)}</span>
@@ -198,7 +201,7 @@ export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTikt
         </h3>
       )}
       <p className="fp-doc__info">
-        <span className="fp-doux">Recherche complète de Claude, mot pour mot.</span> {outils(d)}
+        <span className="fp-doux">Recherche complète de Claude, mot pour mot.{surMeta.includes(d) && /tik\s?tok/i.test(d.texte ?? "") ? " Elle parle aussi de TikTok." : ""}</span> {outils(d)}
       </p>
       <Rubriques texte={d.passages.join("\n\n")} />
       {pied(d)}
@@ -207,9 +210,10 @@ export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTikt
   return (
     <div className="psf-ang">
       {/* Variante : pas de relevé de pubs à elle, seulement les recherches. */}
+      {(setFente || surMeta.length > 0) && <h3>Pubs Meta <small className="fp-doux">Facebook et Instagram</small></h3>}
       {setFente && (
         <>
-          <h3>Mesurés dans les pubs : ceux qui durent</h3>
+          <h4>Angles qui durent, par Gemini</h4>
           <div className="fp-mesures" ref={setFente} />
           <p className="fp-doux fp-sans">
             Pas encore d'angles mesurés : il faut d'abord un relevé des pubs.{" "}
@@ -219,6 +223,7 @@ export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTikt
           </p>
         </>
       )}
+      {surMeta.map((d) => recherche(d, true))}
       {/* Cachée (CSS) tant qu'il n'y a ni pub TikTok gardée ni étude. */}
       <section className="fp-tiktok">
         <h3>Pubs TikTok</h3>
@@ -226,7 +231,7 @@ export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTikt
         {surTiktok.map((d) => recherche(d, true))}
       </section>
       <ParAgents sorte="angles" docs={docs} analyses={analyses} nom={nom} />
-      {entiers.filter((d) => !surTiktok.includes(d)).map((d) => recherche(d))}
+      {entiers.filter((d) => !surTiktok.includes(d) && !surMeta.includes(d)).map((d) => recherche(d))}
       {children}
     </div>
   );
