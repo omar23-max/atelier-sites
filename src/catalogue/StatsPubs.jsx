@@ -457,7 +457,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const sansAngle = [...vues].sort((x, y) => (x.rang ?? 999) - (y.rang ?? 999)).filter((p) => !angles[p.cle]).slice(0, 30);
   async function chercherAngles() {
     if (!sansAngle.length) return;
-    const cout = Math.max(0.01, sansAngle.length * 0.001).toFixed(2);
+    const cout = (sansAngle.length * 0.01).toFixed(2); // mesuré le 2026-12-12 : environ 1 400 jetons lus et 800 écrits par pub
     if (!window.confirm(`L'IA (Gemini Flash) va lire le texte et l'image de ${sansAngle.length} pub${sansAngle.length > 1 ? "s" : ""} pour proposer leur angle. Coût estimé : environ ${cout} $ (aucun crédit WinningHunter). Continuer ?`)) return;
     setOccupe(true);
     setMsgAngle(`Analyse de ${sansAngle.length} pub${sansAngle.length > 1 ? "s" : ""}…`);

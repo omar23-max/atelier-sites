@@ -480,6 +480,79 @@ async function lireAngles(root, id) {
   }
 }
 
+// Angles des pubs TikTok (2026-12-12) : même demande que pour les pubs Meta, mais l'IA regarde et écoute la
+// vidéo, car l'accroche y est souvent dite. Gardés à part (angles-tiktok.json) : ils n'ont pas de durée mesurée.
+const lireAnglesTiktok = (root, id) => readFile(join(dossier(root, id), "angles-tiktok.json"), "utf8").then(JSON.parse).catch(() => ({}));
+const VIDEO_MAX = 14 * 1024 * 1024; // une demande à Gemini ne peut pas dépasser 20 Mo une fois la vidéo encodée
+
+// Angles des pubs TikTok encore dans la fiche, par type, les plus fréquents d'abord.
+export async function anglesTiktok(root, id) {
+  const ret = await pubsRetirees(root, id);
+  const a = await lireAnglesTiktok(root, id);
+  const par = {};
+  for (const p of (await lireTiktok(root, id)).pubs) if (a[p.cle]?.type && !ret.has(p.cle)) (par[a[p.cle].type] ??= []).push({ ...a[p.cle], cle: p.cle, aimes: p.aimes ?? 0 });
+  return Object.entries(par).map(([type, l]) => [type, l.sort((x, y) => y.aimes - x.aimes)]).sort((x, y) => y[1].length - x[1].length);
+}
+
+async function trouverAnglesTiktok(root, id, cles) {
+  const { loadEnv } = await import("vite");
+  const key = loadEnv("development", root, "").GEMINI_API_KEY;
+  if (!key) throw Object.assign(new Error("Clé Gemini absente (GEMINI_API_KEY)."), { status: 400 });
+  const file = (await lireTiktok(root, id)).pubs.filter((p) => cles.includes(p.cle));
+  if (!file.length) throw Object.assign(new Error("Pubs TikTok introuvables."), { status: 404 });
+  const faits = {};
+  const erreurs = [];
+  const medias = await telecharges(root, id);
+  // Le fichier déjà téléchargé d'abord, sinon l'adresse gardée. Trop gros ou absent : rien.
+  const lire = async (p, re, url, max) => {
+    const f = medias.find((x) => x.startsWith(`wh-${p.cle}.`) && re.test(x));
+    if (f) return (await stat(join(dossierMedias(root, id), f))).size <= max ? readFile(join(dossierMedias(root, id), f)) : null;
+    if (!url) return null;
+    const r = await fetch(url, { signal: AbortSignal.timeout(40000) }).catch(() => null);
+    if (!r?.ok || Number(r.headers.get("content-length")) > max) return (await r?.body?.cancel().catch(() => {}), null);
+    const b = await r.arrayBuffer().then(Buffer.from).catch(() => null);
+    return b && b.length <= max ? b : null;
+  };
+  const travail = async () => {
+    for (let p = file.shift(); p; p = file.shift()) {
+      try {
+        const parts = [];
+        let vu = "texte";
+        const v = await lire(p, /\.(mp4|webm|mov)$/, p.video, VIDEO_MAX);
+        if (v) parts.push({ inline_data: { mime_type: "video/mp4", data: v.toString("base64") } }), (vu = "vidéo");
+        else {
+          const i = await lire(p, /\.(jpg|png|webp)$/, p.image, 6 * 1024 * 1024);
+          const type = i?.[0] === 0xff ? "image/jpeg" : i?.[0] === 0x89 ? "image/png" : i?.subarray(8, 12).toString() === "WEBP" ? "image/webp" : "";
+          if (type && i.length > 500) parts.push({ inline_data: { mime_type: type, data: i.toString("base64") } }), (vu = "image");
+        }
+        if (!parts.length && !p.texte) throw new Error("ni vidéo, ni image, ni texte");
+        parts.push({ text: `Tu analyses une publicité TikTok pour un e-commerçant. Marque : ${p.page || "inconnue"}.
+Texte : ${p.texte || "(aucun)"}
+${vu === "vidéo" ? "La vidéo est jointe : regarde-la et écoute-la." : vu === "image" ? "L'aperçu de la vidéo est joint (la vidéo n'a pas pu être lue)." : "Ni vidéo ni image disponible."}
+Dis quel est l'angle de cette pub : l'argument principal utilisé pour donner envie d'acheter. Ne t'appuie que sur ce que montrent ${vu === "vidéo" ? "la vidéo, le son" : "l'image"} et le texte, n'invente rien. Presque toutes les vidéos montrent le produit : ne réponds « Démonstration » que si aucun autre argument ne ressort.
+Réponds en JSON, en français :
+{"type": un de ${JSON.stringify(TYPES_ANGLE)}, "angle": "l'argument en une phrase courte (12 mots au plus)", "accroche": "la première phrase forte, recopiée telle quelle dans sa langue : dite ou écrite à l'écran dans les premières secondes, sinon tirée du texte, ou une chaîne vide", "ou": "dite", "écran" ou "texte" selon l'endroit d'où vient l'accroche}` });
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.2, mediaResolution: "MEDIA_RESOLUTION_LOW" } }),
+          signal: AbortSignal.timeout(75000),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error?.message?.slice(0, 160) || `Gemini a répondu ${r.status}`);
+        const o = JSON.parse((d.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("") ?? "").replace(/^```json\s*|```\s*$/g, ""));
+        if (!TYPES_ANGLE.includes(o.type) || !o.angle) throw new Error("réponse de l'IA incomplète");
+        faits[p.cle] = { type: o.type, angle: String(o.angle).slice(0, 140), accroche: String(o.accroche ?? "").slice(0, 200), ou: vu === "vidéo" && ["dite", "écran"].includes(o.ou) ? o.ou : "texte", vu, jetons: [d.usageMetadata?.promptTokenCount ?? 0, (d.usageMetadata?.totalTokenCount ?? 0) - (d.usageMetadata?.promptTokenCount ?? 0)], le: new Date().toISOString(), modele: "Gemini 3.5 Flash" };
+      } catch (e) {
+        erreurs.push({ cle: p.cle, erreur: String(e.message).slice(0, 160) });
+      }
+    }
+  };
+  await Promise.all([travail(), travail(), travail()]);
+  if (Object.keys(faits).length) await enFile(id, async () => ecrireJson(join(dossier(root, id), "angles-tiktok.json"), { ...(await lireAnglesTiktok(root, id)), ...faits }));
+  return { angles: faits, erreurs };
+}
+
 async function trouverAngles(root, id, cles) {
   const { loadEnv } = await import("vite");
   const key = loadEnv("development", root, "").GEMINI_API_KEY;
@@ -527,6 +600,7 @@ Réponds en JSON, en français :
           angle: String(o.angle ?? "").slice(0, 140),
           accroche: String(o.accroche ?? "").slice(0, 200),
           image: parts.length > 1,
+          jetons: [d.usageMetadata?.promptTokenCount ?? 0, (d.usageMetadata?.totalTokenCount ?? 0) - (d.usageMetadata?.promptTokenCount ?? 0)],
           le: new Date().toISOString(),
           modele: "Gemini 3.5 Flash",
         };
@@ -561,12 +635,13 @@ async function tiktokFiche(root, ids) {
     const t = await lireTiktok(root, id);
     const ici = await pubsRetirees(root, id);
     const fichiers = await telecharges(root, id);
+    const angles = await lireAnglesTiktok(root, id);
     recherches.push(...t.recherches);
     for (const p of t.pubs) {
       const local = (re) => fichiers.find((f) => f.startsWith(`wh-${p.cle}.`) && re.test(f));
       const url = (f) => (f ? `/api/candidats/pubs/${id}/media/${f}` : null);
       const v = local(/\.(mp4|webm|mov)$/);
-      const o = { ...p, etat: etatTiktok(p.derniere_vue), marque: p.page || domaineDe(p.page_de_vente).replace(/^([a-z]+\.)?tiktok\.com$/, "") || "marque non indiquée", ou: id, video: url(v) ?? p.video, image: url(local(/\.(jpg|png|webp|gif)$/)) ?? p.image, telechargee: v ? url(v) : null };
+      const o = { ...p, etat: etatTiktok(p.derniere_vue), marque: p.page || domaineDe(p.page_de_vente).replace(/^([a-z]+\.)?tiktok\.com$/, "") || "marque non indiquée", ou: id, video: url(v) ?? p.video, image: url(local(/\.(jpg|png|webp|gif)$/)) ?? p.image, telechargee: v ? url(v) : null, angle: angles[p.cle] ?? null };
       const cible = enleve.has(p.cle) ? retirees : pubs;
       const deja = cible.get(p.cle);
       if (!deja || (enleve.has(p.cle) ? ici.has(p.cle) : !deja.telechargee && o.telechargee)) cible.set(p.cle, o);
@@ -722,6 +797,12 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
       if (!cles.length) return json(res, 400, { error: "Choisis au moins une pub." });
       return json(res, 200, { ok: true, retirees: await enFile(id, () => changerRetirees(root, id, cles, parts[3] === "retirer")) });
     }
+    if (parts[3] === "angles-tiktok") {
+      // Six au plus par demande (l'IA regarde chaque vidéo) : la fiche envoie les lots l'un après l'autre.
+      const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^tt[0-9]{1,30}$/.test(c)).slice(0, 6) : [];
+      if (!cles.length) return json(res, 400, { error: "Aucune pub à analyser." });
+      return json(res, 200, await trouverAnglesTiktok(root, id, cles));
+    }
     if (parts[3] === "angles") {
       const cles = Array.isArray(b.cles) ? b.cles.map(String).filter((c) => /^[a-z0-9]{1,40}$/.test(c)).slice(0, 30) : [];
       if (!cles.length) return json(res, 400, { error: "Aucune pub à analyser." });
@@ -768,7 +849,12 @@ export async function pubsReleveesPourProjet(root, ids) {
 
 export async function anglesPubsTexte(root, ids) {
   const lignes = [];
+  const tiktok = []; // après les pubs Meta, qui ont une durée de diffusion mesurée
   for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
+    for (const [type, l] of await anglesTiktok(root, id)) {
+      tiktok.push(`[TikTok · ${type}] ${l.length} pub(s) :`);
+      for (const a of l.slice(0, 4)) tiktok.push(`  - ${a.angle}${a.accroche ? ` — accroche « ${a.accroche.slice(0, 140)} »` : ""}`);
+    }
     const angles = await lireAngles(root, id);
     for (const c of await pubsEcartees(root, id)) delete angles[c];
     if (!Object.keys(angles).length) continue;
@@ -787,5 +873,5 @@ export async function anglesPubsTexte(root, ids) {
       for (const a of l.slice(0, 5)) lignes.push(`  - ${a.angle ?? ""}${a.accroche ? ` — accroche « ${String(a.accroche).slice(0, 140)} »` : ""}${a.jours ? ` (${a.jours} j)` : ""}`);
     }
   }
-  return lignes.join("\n").slice(0, 8000);
+  return [...lignes, ...tiktok].join("\n").slice(0, 8000);
 }

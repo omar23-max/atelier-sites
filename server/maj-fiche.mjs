@@ -50,7 +50,7 @@ export async function majRoute(req, res, { root, json }) {
     if (cles.length) lots.push({ id, cles });
   }
   const nb = lots.reduce((n, l) => n + l.cles.length, 0);
-  if (nb) etapes.push({ cle: "angles", titre: "Angles des pubs", pourquoi: `${s1(nb, "pub")} sans angle`, cout: Math.max(0.01, Math.round(nb * 0.1) / 100), coche: true, lots });
+  if (nb) etapes.push({ cle: "angles", titre: "Angles des pubs", pourquoi: `${s1(nb, "pub")} sans angle`, cout: nb / 100, coche: true, lots });
 
   const r = x.resume;
   const textes = await comptesRendus(root, [sid, cid]);

@@ -139,7 +139,12 @@ async function infosFixes(root, c, s) {
     if (!existsSync(d)) continue;
     const fichiers = (await readdir(d)).filter((f) => /^releve-.*\.json$/.test(f)).sort();
     const pubs = new Map();
-    const { pubsEcartees, lireBoutiquesRetirees } = await import("./pubs-produit.mjs");
+    const { pubsEcartees, lireBoutiquesRetirees, anglesTiktok } = await import("./pubs-produit.mjs");
+    for (const [type, lst] of await anglesTiktok(root, id)) {
+      const acc = [...new Set(lst.map((a) => a.accroche).filter(Boolean))].slice(0, 3);
+      const t = `TikTok, ${type} : ${lst.length} pub${lst.length > 1 ? "s" : ""}${acc.length ? ` ; accroches : ${acc.map((x) => `« ${court(x, 90)} »`).join(", ")}` : ""}`;
+      info("Angles et brief créatif", "Angles observés (pubs)", t, { doc: `angles:${id}:tiktok`, titre: "Pubs TikTok (WinningHunter) + angles (interprétation Gemini)", le: lst[0].le, extrait: lst.map((a) => a.angle).slice(0, 2).join(" / ") }, { origine: "WinningHunter", nature: "estimation" });
+    }
     const cachees = await lireBoutiquesRetirees(root, id);
     for (const f of fichiers) {
       const r = JSON.parse(await readFile(join(d, f), "utf8").catch(() => "{}"));

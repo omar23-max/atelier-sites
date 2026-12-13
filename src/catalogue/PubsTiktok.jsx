@@ -2,12 +2,15 @@
 // « Décortiquer avec Claude » ou cherchées ici (server/pubs-tiktok.mjs). WinningHunter connaît peu de pubs
 // TikTok, souvent anciennes : la date où chacune a été vue pour la dernière fois est toujours affichée.
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Lecteur, Provenance, domaineDe, estDomaine, jour, nomCourt } from "./StatsPubs.jsx";
 import "./stats-pubs.css";
 
 const nb = (v) => (v == null ? null : v.toLocaleString("fr-CA"));
 const MODE = { analyse: "analyse des pubs de", sujet: "sujet demandé à Claude :", boutique: "boutique", "mot-cle": "recherche" };
 // « 2026-03-05 » est un jour, pas une heure : midi évite de tomber la veille au Québec.
+const OU = { dite: "dite dans la vidéo", "écran": "écrite à l'écran", texte: "tirée du texte" };
+const PRIX_ANGLE = 0.01; // $ par vidéo, mesuré le 2026-12-12 : environ 2 100 jetons lus et 700 écrits
 const leJour = (d) => (d ? jour(`${d}T12:00:00`) : "date inconnue");
 
 function Media({ p, onOuvrir }) {
@@ -26,7 +29,7 @@ function Media({ p, onOuvrir }) {
   return <span className="sp-muted sp-tt__vide">Aperçu non fourni par WinningHunter</span>;
 }
 
-export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = "", projet = null }) {
+export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = "", projet = null, fente = null }) {
   const [etat, setEtat] = useState(null);
   const [saisie, setSaisie] = useState(() => domaine || nomCourt(nom));
   const [msg, setMsg] = useState(null);
@@ -37,6 +40,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
   const [coches, setCoches] = useState([]);
   const [toutes, setToutes] = useState(false);
   const [voirRetirees, setVoirRetirees] = useState(false);
+  const [msgAngle, setMsgAngle] = useState(null);
   const q = aussi ? `?aussi=${aussi}` : "";
   const charger = () =>
     fetch(`/api/candidats/pubs/${id}/tiktok${q}`)
@@ -108,9 +112,82 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
   const montrees = toutes ? liste : liste.slice(0, 8);
   const selection = pubs.filter((p) => coches.includes(p.cle));
   const derniere = recherches[0];
+  // Angles (2026-12-12) : la sélection si des pubs sont choisies, sinon la marque affichée. Jamais deux fois la même.
+  const aAnalyser = (selection.length ? selection : liste).filter((p) => !p.angle).slice(0, 30);
+  async function chercherAngles() {
+    const n = aAnalyser.length;
+    if (!window.confirm(`L'IA (Gemini Flash) va regarder et écouter ${n} vidéo${n > 1 ? "s" : ""} TikTok pour proposer leur angle et leur accroche. Coût estimé : environ ${Math.max(0.01, n * PRIX_ANGLE).toLocaleString("fr-CA", { maximumFractionDigits: 2 })} $ (aucun crédit WinningHunter). Continuer ?`)) return;
+    setOccupe(true);
+    let faites = 0;
+    const ko = [];
+    try {
+      for (const [ou, cles] of parLieu(aAnalyser))
+        for (let i = 0; i < cles.length; i += 6) {
+          setMsgAngle(`Analyse en cours : ${faites + ko.length} sur ${n}… Garde cette page ouverte.`);
+          const r = await envoyer(ou, "angles-tiktok", { cles: cles.slice(i, i + 6) });
+          if (r.error) throw new Error(r.error);
+          faites += Object.keys(r.angles).length;
+          ko.push(...r.erreurs);
+        }
+      setMsgAngle(`✓ ${faites} angle${faites > 1 ? "s" : ""} trouvé${faites > 1 ? "s" : ""}.${ko.length ? ` ${ko.length} pub${ko.length > 1 ? "s" : ""} non analysée${ko.length > 1 ? "s" : ""} : ${ko[0].erreur}` : ""}`);
+    } catch (e) {
+      setMsgAngle(`⚠ Arrêté après ${faites} pub${faites > 1 ? "s" : ""} : ${e.message || "la demande n'a pas abouti"}`);
+    } finally {
+      await charger();
+      setOccupe(false);
+    }
+  }
+  const boutonAngles = (
+    <div className="sp-angles-action">
+      <button type="button" className="sp-btn sp-btn--doux" disabled={occupe || !aAnalyser.length} onClick={chercherAngles} title={selection.length ? "Seulement les pubs choisies" : choisie ? `Seulement les pubs de ${choisie}` : "Toutes les pubs TikTok gardées"}>
+        {aAnalyser.length ? `Trouver l'angle ${selection.length ? "de la sélection" : "des pubs TikTok"} (${aAnalyser.length})` : "Angles déjà trouvés"}
+      </button>
+      {msgAngle && <span className="sp-msg" role="status">{msgAngle}</span>}
+    </div>
+  );
+  const parType = [...liste.filter((p) => p.angle).reduce((m, p) => m.set(p.angle.type, [...(m.get(p.angle.type) ?? []), p]), new Map())]
+    .map(([type, l]) => ({ type, n: l.length, actives: l.filter((p) => p.etat === "en cours").length, mieux: [...l].sort((a, b) => Boolean(b.angle.accroche) - Boolean(a.angle.accroche) || (b.aimes ?? 0) - (a.aimes ?? 0))[0] }))
+    .sort((a, b) => b.n - a.n || (b.mieux.aimes ?? 0) - (a.mieux.aimes ?? 0));
+  const blocAngles = pubs.length > 0 && (
+    <div className="sp sp-angles-fiche sp-tt__angles">
+      <h4>Pubs TikTok{choisie ? ` de ${choisie}` : ""}</h4>
+      <p className="sp-muted">
+        {parType.length
+          ? "L'IA a regardé et écouté les vidéos ; l'angle est sa proposition. WinningHunter ne mesure pas de façon sûre la durée des pubs TikTok : le classement se fait par nombre de pubs."
+          : "Leurs angles ne sont pas encore cherchés. L'IA regarde et écoute chaque vidéo, puis propose son angle et recopie son accroche."}
+      </p>
+      {parType.length > 0 && (
+        <table className="fp-table fp-angles">
+          <thead>
+            <tr>
+              <th>Angle</th>
+              <th className="fp-n">Pubs</th>
+              <th className="fp-n">En cours</th>
+              <th>Accroche de la pub la plus aimée</th>
+            </tr>
+          </thead>
+          <tbody>
+            {parType.map((g) => (
+              <tr key={g.type}>
+                <td><b>{g.type}</b></td>
+                <td className="fp-n">{g.n}</td>
+                <td className="fp-n">{g.actives}</td>
+                <td>
+                  {g.mieux.angle.accroche ? <>« {g.mieux.angle.accroche} » </> : `${g.mieux.angle.angle} `}
+                  <span className="fp-petit fp-doux">{[g.mieux.marque, g.mieux.angle.accroche && OU[g.mieux.angle.ou], g.mieux.aimes != null && `${nb(g.mieux.aimes)} j'aime`].filter(Boolean).join(", ")}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {boutonAngles}
+    </div>
+  );
 
   return (
     <section className="sp">
+      {fente && blocAngles && createPortal(blocAngles, fente)}
       {lecteur && <Lecteur {...lecteur} onFermer={() => setLecteur(null)} />}
       <div className="sp-entete">
         <div>
@@ -158,6 +235,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
             <button type="button" className="sp-btn" disabled={occupe || !selection.length} onClick={() => telecharger(selection)}>Télécharger la sélection ({selection.length})</button>
             <button type="button" className="sp-dl sp-retirer" disabled={occupe || !selection.length} onClick={() => changer("retirer", selection)} title="Les enlever de la fiche (tu pourras les remettre)">Retirer la sélection ({selection.length})</button>
           </div>
+          {boutonAngles}
           <div className="sp-pubs">
             {montrees.map((p) => (
               <figure key={p.cle} className={`sp-pub${coches.includes(p.cle) ? " sp-pub--coche" : ""}`}>
@@ -168,6 +246,12 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
                   <Provenance adresse={/tiktok\.com/.test(p.page_de_vente || "") ? "" : p.page_de_vente} page={p.marque} nomPage="Compte" />
                   <span>{p.etat === "en cours" ? "En cours" : `Vue pour la dernière fois le ${leJour(p.derniere_vue)}`}</span>
                   <span>{[p.aimes != null && `${nb(p.aimes)} j'aime`, p.depense_estimee_usd != null && `environ ${nb(p.depense_estimee_usd)} $ US`].filter(Boolean).join(" · ")}</span>
+                  {p.angle && (
+                    <span className="sp-angle" title={p.angle.vu === "vidéo" ? "Proposé par l'IA après avoir regardé et écouté la vidéo" : "Proposé par l'IA sans la vidéo, qui n'a pas pu être lue"}>
+                      <i>{p.angle.type}</i> {p.angle.angle}
+                      {p.angle.accroche && <small> « {p.angle.accroche} » ({OU[p.angle.ou]})</small>}
+                    </span>
+                  )}
                   {p.texte && <span className="sp-muted sp-tt__texte" title={p.texte}>{p.texte}</span>}
                   <span className="sp-actions-pub">
                     {p.telechargee ? (

@@ -1639,7 +1639,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   onNb={compter("pubs")}
                 />
                 <h3 className="sp-chapitre">Pubs TikTok</h3>
-                <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} />
+                <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} fente={fente} />
               </Partie>
             )}
 
