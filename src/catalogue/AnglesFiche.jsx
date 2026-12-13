@@ -80,7 +80,7 @@ function Rubriques({ texte }) {
     ) : null;
     if (!m.titre) return corps && <div key={i}>{corps}</div>;
     return (
-      <details key={i} className="fp-volet" open={/accroche/i.test(m.titre)}>
+      <details key={i} className="fp-volet">
         <summary>
           <Icone nom="droite" />
           {m.titre}

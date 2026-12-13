@@ -231,8 +231,8 @@ export function AvisClasses({ cid, sid, version, lancer }) {
           <div key={g} className="fp-classes__bloc">
             <h3>{titre}</h3>
             <p className="fp-doux">Classé par l'IA, avec les phrases exactes. {g === "avis" ? "À utiliser pour comprendre les clients, pas comme preuve pour ton produit." : g === "site" ? "Ces sites résument des avis et des estimations : utile pour te situer, pas comme preuve." : "C'est le vendeur qui parle : à vérifier sur ton produit."}</p>
-            {volets.map(([t, y], i) => (
-              <details key={t} className="fp-volet" open={i === 0}>
+            {volets.map(([t, y]) => (
+              <details key={t} className="fp-volet">
                 <summary>
                   <Icone nom="droite" />
                   {t} <span className="fp-doux">{y.length}</span>

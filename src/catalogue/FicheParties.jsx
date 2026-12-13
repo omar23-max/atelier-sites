@@ -96,10 +96,10 @@ function Echelle({ notes }) {
 // Sous-titres d'un passage long : montrés sur le volet fermé, pour savoir ce qu'il contient.
 const sousTitres = (textes) => [...textes.join("\n").matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => m[1].replace(/[*_`]/g, "").replace(/^\W*\d+[.)]\s*/, "").trim());
 
-// Passages des comptes rendus, un volet par document ; le plus récent est ouvert s'il est court.
+// Passages des comptes rendus, un volet par document, tous repliés à l ouverture.
 function Passages({ liste, nomRapport }) {
-  return liste.map(({ d, textes, note }, i) => (
-    <details key={d.fichier} className="fp-volet" open={i === 0 && !note && textes.join("").length < 900}>
+  return liste.map(({ d, textes, note }) => (
+    <details key={d.fichier} className="fp-volet">
       <summary>
         <Icone nom="droite" />
         <span>
