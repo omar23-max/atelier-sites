@@ -114,21 +114,32 @@ export function ImporterFichier({ onAjouter }) {
 export function SitesAmazon({ pages = [], onTirer, onRetirer }) {
   const [busy, setBusy] = useState(false);
   const [etat, setEtat] = useState(null);
-  async function tirer() {
-    setBusy(true);
+  const [nom, setNom] = useState("");
+  async function tirer(produit) {
+    setBusy(produit ? "nom" : "sites");
     setEtat(null);
-    const r = await onTirer().catch(() => ({ erreur: "Le serveur n'a pas répondu. Réessaie." }));
+    const r = await onTirer(produit).catch(() => ({ erreur: "Le serveur n'a pas répondu. Réessaie." }));
     setBusy(false);
     setEtat(r.erreur ? { err: true, texte: r.erreur } : { texte: r.message });
   }
   return (
     <div className="fp-import">
       <div className="fp-import__haut">
-        <button type="button" className="fp-btn" disabled={busy} onClick={tirer}>
-          {busy ? "Recherche…" : pages.length ? "Relire les sites" : "Tirer les infos des sites"}
+        <button type="button" className="fp-btn" disabled={!!busy} onClick={() => tirer()}>
+          {busy === "sites" ? "Recherche…" : pages.length ? "Relire les sites" : "Tirer les infos des sites"}
         </button>
         <span className="fp-doux">Trendosaur pour la demande, Trevor's Reviews pour les meilleures ventes Amazon et ce qu'en disent les acheteurs.</span>
       </div>
+      <form className="fp-nomamz" onSubmit={(e) => (e.preventDefault(), nom.trim() && !busy && tirer(nom.trim()))}>
+        <label htmlFor="fp-nomamz">Rien trouvé ? Donne un produit vendu sur Amazon</label>
+        <div>
+          <input id="fp-nomamz" type="text" value={nom} maxLength={1500} onChange={(e) => setNom(e.target.value)} placeholder="Marque et modèle, ou lien Amazon" />
+          <button type="submit" className="fp-btn" disabled={!!busy || nom.trim().length < 3}>
+            {busy === "nom" ? "Recherche…" : "Chercher ce produit"}
+          </button>
+        </div>
+        <span className="fp-doux">Claude lit des tests et des comparatifs qui parlent de ce produit. Amazon lui-même refuse l'IA : pour ses avis, passe par « Importer un fichier ».</span>
+      </form>
       {busy && (
         <p role="status" className="fp-import__ok">
           Claude cherche les pages qui parlent de ce produit. Compte moins d'une minute.

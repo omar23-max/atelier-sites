@@ -70,7 +70,7 @@ async function documents(root, c, s) {
   }
   if (s?.recherche) ajouter({ cle: `recherche:${s.id}`, titre: "Détails de la recherche", le: s.le, type: "recherche", texte: s.recherche });
   for (const x of c?.collages ?? []) ajouter({ cle: `collage:${c.id}:${empreinte(x.texte ?? "")}`, titre: `${x.type === "descriptif" ? "Descriptif" : "Avis"} ${x.source} collé`, le: x.le, type: "collage", genre: x.type === "descriptif" ? "descriptif" : "avis", source: x.source, texte: x.texte });
-  for (const x of c?.pagesSites ?? []) ajouter({ cle: `site:${c.id}:${empreinte(x.texte ?? "")}`, titre: `${x.site} · ${x.titre}`, le: x.le, type: "collage", genre: "site", source: "autre site web", texte: x.texte });
+  for (const x of c?.pagesSites ?? []) ajouter({ cle: `site:${c.id}:${empreinte(x.texte ?? "")}`, titre: `${x.site} · ${x.titre}`, le: x.le, type: "collage", genre: "site", source: "autre site web", produit: x.produit, texte: x.texte });
   const notes = [s?.notes, c?.notes].filter((n) => String(n ?? "").trim().length >= 40).join("\n\n");
   if (notes) ajouter({ cle: `notes:${c?.id ?? s?.id}`, titre: "Tes notes", le: null, type: "notes", texte: notes });
   return out;
@@ -222,10 +222,11 @@ Rubriques et sous-rubriques (utilise exactement ces noms) :
 - Produit et mécanisme : Limites et compatibilité
 - Angles et brief créatif : Angles proposés (2 à 4 idées tirées des plaintes ou de la demande, sans promesse absolue que la page contredit ; nature "suggestion")
 Règles :
+- Classe la page même si elle parle d'un autre produit que celui de la fiche : l'utilisateur l'a choisie comme point de comparaison. Mets alors le nom de ce produit dans « entite ».
 - Recopie les chiffres tels quels, avec leur période et leur pays. Ne calcule rien. Une hausse sur trois mois n'est pas une hausse sur l'année : garde la période dans « texte ».
 - Le site résume des avis : écris « selon ${doc.titre.split(" · ")[0]}, des acheteurs… ». Ce ne sont ni des citations de clients ni des preuves pour le produit étudié.
 - « entite » : la marque ou le produit concerné, sinon "produit étudié".
-- Ignore la publicité, les liens d'affiliation, l'auteur et les conseils sans rapport avec le produit. Regroupe les répétitions. N'invente rien. 30 infos au plus.
+${doc.produit ? `- Cette page a été choisie pour un produit précis vendu sur Amazon : « ${doc.produit} ». Garde ce qu'elle dit de lui, et des autres seulement quand elle les compare à lui. Si c'est la marque qui parle, écris « selon la marque » et mets ses promesses dans « Concurrents directs ».\n` : ""}- Ignore la publicité, les liens d'affiliation, l'auteur et les conseils sans rapport avec le produit. Regroupe les répétitions. N'invente rien. 30 infos au plus.
 
 Document : ${doc.titre}
 ---

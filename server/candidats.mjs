@@ -1433,7 +1433,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     if (!c) return json(res, 404, { error: "Produit introuvable." });
     let r;
     try {
-      r = await (await import("./sites-amazon.mjs")).chercherSites(c);
+      const m = await import("./sites-amazon.mjs");
+      r = b.produit ? await m.chercherProduit(c, String(b.produit).slice(0, 2000)) : await m.chercherSites(c);
     } catch (e) {
       return json(res, 502, { error: court(e.message, 240) });
     }
