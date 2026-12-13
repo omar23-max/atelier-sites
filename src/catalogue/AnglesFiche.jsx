@@ -1,6 +1,7 @@
 // Bloc « Angles » de la fiche (2026-12-12) : le seul endroit des angles venus des pubs.
-// 1. angles mesurés (StatsPubs les dessine ici, dans « fente ») ; 2. ce que proposent les agents,
-// en cinq volets ; 3. recherches complètes de Claude, mot pour mot ; 4. « Décortiquer avec Claude ».
+// 1. angles mesurés des pubs Meta (StatsPubs les dessine ici, dans « fente ») ; 2. tout ce qui est TikTok :
+// l'angle de chaque pub (PubsTiktok, dans « fenteTiktok ») et les études de Claude sur TikTok ; 3. ce que
+// proposent les agents, en cinq volets ; 4. les autres recherches de Claude ; 5. « Décortiquer avec Claude ».
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { passagesAngles } from "./passages-angles.js";
@@ -178,8 +179,31 @@ export function ParAgents({ sorte, docs, analyses = RIEN, nom }) {
 }
 
 // outils(d) : liens du document (télécharger, retirer) ; pied(d) : sous le texte ; children : « Décortiquer avec Claude ».
-export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, allerPubs, outils, pied, children }) {
-  const recherches = docs.filter((d) => d.entier);
+export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTiktok, allerPubs, outils, pied, children }) {
+  const entiers = docs.filter((d) => d.entier);
+  const surTiktok = entiers.filter((d) => /tik\s?tok/i.test(titreDoc(d, nom)));
+  // Dans « Pubs TikTok », le titre dit d'abord que la partie vient de Claude.
+  const recherche = (d, tiktok = false) => (
+    <section key={d.fichier} className="fp-doc">
+      {tiktok ? (
+        <>
+          <h4>
+            Étude complète, par Claude <span className="fp-doux fp-doc__date">{jour(d.le)}</span>
+          </h4>
+          <p className="fp-doc__sujet">{titreDoc(d, nom)}</p>
+        </>
+      ) : (
+        <h3>
+          {parClaude(titreDoc(d, nom))} <span className="fp-doux fp-doc__date">{jour(d.le)}</span>
+        </h3>
+      )}
+      <p className="fp-doc__info">
+        <span className="fp-doux">Recherche complète de Claude, mot pour mot.</span> {outils(d)}
+      </p>
+      <Rubriques texte={d.passages.join("\n\n")} />
+      {pied(d)}
+    </section>
+  );
   return (
     <div className="psf-ang">
       {/* Variante : pas de relevé de pubs à elle, seulement les recherches. */}
@@ -195,19 +219,14 @@ export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, allerPubs, o
           </p>
         </>
       )}
+      {/* Cachée (CSS) tant qu'il n'y a ni pub TikTok gardée ni étude. */}
+      <section className="fp-tiktok">
+        <h3>Pubs TikTok</h3>
+        <div ref={setFenteTiktok} />
+        {surTiktok.map((d) => recherche(d, true))}
+      </section>
       <ParAgents sorte="angles" docs={docs} analyses={analyses} nom={nom} />
-      {recherches.map((d) => (
-        <section key={d.fichier} className="fp-doc">
-          <h3>
-            {parClaude(titreDoc(d, nom))} <span className="fp-doux fp-doc__date">{jour(d.le)}</span>
-          </h3>
-          <p className="fp-doc__info">
-            <span className="fp-doux">Recherche complète de Claude, mot pour mot.</span> {outils(d)}
-          </p>
-          <Rubriques texte={d.passages.join("\n\n")} />
-          {pied(d)}
-        </section>
-      ))}
+      {entiers.filter((d) => !surTiktok.includes(d)).map((d) => recherche(d))}
       {children}
     </div>
   );

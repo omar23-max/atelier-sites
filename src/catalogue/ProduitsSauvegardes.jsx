@@ -1196,6 +1196,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   // Valider avec un agent (2026-12-02) : le produit entre dans la grille (Mes produits),
   // relié à cette fiche, puis la discussion s'ouvre ; ses rapports restent joints ici.
   const [versionAvis, setVersionAvis] = useState(0); // analyse retirée ou remise
+  const [fenteTiktok, setFenteTiktok] = useState(null); // la même chose pour PubsTiktok
   const [fente, setFente] = useState(null); // endroit de la partie « Angles » où StatsPubs dessine les angles mesurés
   const [versionMaj, setVersionMaj] = useState(0); // une étape de « Mettre à jour » est finie
   const [versionFichiers, setVersionFichiers] = useState(0); // relit les fichiers joints quand un agent a fini
@@ -1639,7 +1640,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   onNb={compter("pubs")}
                 />
                 <h3 className="sp-chapitre">Pubs TikTok</h3>
-                <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} fente={fente} />
+                <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} fente={fenteTiktok} />
               </Partie>
             )}
 
@@ -1649,6 +1650,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   analyses={cand?.analyses}
                   nom={nomRapport}
                   setFente={estVariante ? null : setFente}
+                  setFenteTiktok={setFenteTiktok}
                   allerPubs={() => aller("pubs")}
                   outils={(d) => (
                     <>

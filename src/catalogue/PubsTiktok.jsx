@@ -150,7 +150,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
     .sort((a, b) => b.n - a.n || (b.mieux.aimes ?? 0) - (a.mieux.aimes ?? 0));
   const blocAngles = pubs.length > 0 && (
     <div className="sp sp-angles-fiche sp-tt__angles">
-      <h4>Pubs TikTok{choisie ? ` de ${choisie}` : ""}</h4>
+      <h4>Angle de chaque pub{choisie ? ` de ${choisie}` : ""}, par Gemini</h4>
       <p className="sp-muted">
         {parType.length
           ? "L'IA a regardé et écouté les vidéos ; l'angle est sa proposition. WinningHunter ne mesure pas de façon sûre la durée des pubs TikTok : le classement se fait par nombre de pubs."
