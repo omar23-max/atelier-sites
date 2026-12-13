@@ -4,6 +4,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
 // par l'utilisateur. En dessous : le détail de la cellule choisie et ses
 // actions (lancer le produit, discuter avec un agent, écarter…).
+import { Icone } from "./FicheParties.jsx";
 import { AvisClasses, ImporterFichier, SitesAmazon } from "./AvisClasses.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
@@ -1149,36 +1150,10 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
     return r?.ok ? {} : { erreur: b?.error ?? "Le classement n'a pas démarré." };
   };
   const date = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
-  return (
-  <div className={pleine ? "fp-collages" : "rg__collages"}>
-    {pleine ? (
-      <>
-        <SitesAmazon
-          pages={c.pagesSites}
-          onTirer={async (produit) => {
-            const b = await action({ action: "sites", ...(produit ? { produit } : {}) }, true);
-            if (!b || b.error) return { erreur: b?.error ?? "La recherche n'a pas abouti. Réessaie." };
-            const soucis = b.erreurs?.length ? ` Pas pu lire : ${[...new Set(b.erreurs)].join(" ; ")}.` : "";
-            if (!b.pages.length) return { vide: true, message: produit ? `Aucune page lisible sur « ${produit} ». Vérifie le nom et la marque, ou essaie un autre modèle.${soucis}` : `Aucune page sur ce produit dans ces deux sites. Essaie avec le nom d'un produit vendu sur Amazon, juste au-dessous.${soucis}` };
-            const r = await classer({ cid: b.id ?? c.id, sid });
-            recharger();
-            setTour((n) => n + 1);
-            const lu = `${b.pages.length} page${b.pages.length > 1 ? "s lues" : " lue"}.`;
-            return { message: `${lu} ${r.erreur ? `Pas classé : ${r.erreur}` : "Le classement apparaît plus bas dans une à deux minutes."}${soucis}` };
-          }}
-          onRetirer={async (url) => (await action({ action: "retirerSite", url })) && recharger()}
-        />
-        {avantAvis}
-        <AvisClasses cid={c.id} sid={sid} version={`${tour}-${c.collages?.length ?? 0}-${c.pagesSites?.length ?? 0}`} lancer={classer} />
-        <h3>Déjà collé ou importé</h3>
-        {!c.collages?.length && !c.imagesAmazon?.length && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis Amazon d'un concurrent, les bons et les mauvais.</p>}
-      </>
-    ) : (
-      <>
-    <b>Contenus collés (Amazon, Reddit)</b>{" "}
-    <span className="cat-muted">Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit{c.lance ? ", et copié dans les Fondations de son projet" : ""}.</span>
-      </>
-    )}
+  // Toute la liste se replie d'un clic (2026-12-13) ; repliée à l'ouverture, comme les autres volets.
+  const nbDeja = (c.collages?.length ?? 0) + (c.imagesAmazon?.length ?? 0);
+  const deja = (
+    <>
     {(c.collages ?? []).map((x, i) => (
       <details key={i} className="rg__collage">
         <summary>
@@ -1203,6 +1178,48 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
           </span>
         ))}
       </div>
+    )}
+    </>
+  );
+  return (
+  <div className={pleine ? "fp-collages" : "rg__collages"}>
+    {pleine ? (
+      <>
+        <SitesAmazon
+          pages={c.pagesSites}
+          onTirer={async (produit) => {
+            const b = await action({ action: "sites", ...(produit ? { produit } : {}) }, true);
+            if (!b || b.error) return { erreur: b?.error ?? "La recherche n'a pas abouti. Réessaie." };
+            const soucis = b.erreurs?.length ? ` Pas pu lire : ${[...new Set(b.erreurs)].join(" ; ")}.` : "";
+            if (!b.pages.length) return { vide: true, message: produit ? `Aucune page lisible sur « ${produit} ». Vérifie le nom et la marque, ou essaie un autre modèle.${soucis}` : `Aucune page sur ce produit dans ces deux sites. Essaie avec le nom d'un produit vendu sur Amazon, juste au-dessous.${soucis}` };
+            const r = await classer({ cid: b.id ?? c.id, sid });
+            recharger();
+            setTour((n) => n + 1);
+            const lu = `${b.pages.length} page${b.pages.length > 1 ? "s lues" : " lue"}.`;
+            return { message: `${lu} ${r.erreur ? `Pas classé : ${r.erreur}` : "Le classement apparaît plus bas dans une à deux minutes."}${soucis}` };
+          }}
+          onRetirer={async (url) => (await action({ action: "retirerSite", url })) && recharger()}
+        />
+        {avantAvis}
+        <AvisClasses cid={c.id} sid={sid} version={`${tour}-${c.collages?.length ?? 0}-${c.pagesSites?.length ?? 0}`} lancer={classer} />
+        {!nbDeja && <h3>Déjà collé ou importé</h3>}
+        {!nbDeja && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis Amazon d'un concurrent, les bons et les mauvais.</p>}
+      </>
+    ) : (
+      <>
+    <b>Contenus collés (Amazon, Reddit)</b>{" "}
+    <span className="cat-muted">Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit{c.lance ? ", et copié dans les Fondations de son projet" : ""}.</span>
+      </>
+    )}
+    {!pleine && deja}
+    {pleine && nbDeja > 0 && (
+      <details className="fp-deja">
+        <summary>
+          <Icone nom="droite" />
+          <h3>Déjà collé ou importé</h3> <span className="fp-doux">{nbDeja}</span>
+        </summary>
+        {deja}
+      </details>
     )}
     <CollerAvis
       compact={!pleine}

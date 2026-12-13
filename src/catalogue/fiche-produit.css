@@ -487,3 +487,12 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .fp-conc__amz { justify-self: start; display: inline-block; padding: 2px 9px; border-radius: 7px; background: #fdebc8; color: #6b3f00; font-size: 13.5px; font-weight: 600; text-decoration: none; }
 .fp .fp-conc__amz:hover { text-decoration: underline; }
 .fp-conc__filtre { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-size: 15px; cursor: pointer; }
+.fp-deja { margin-top: 18px; border-top: 1px solid #cfd4dc; border-bottom: 1px solid var(--trait); }
+.fp-deja > summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
+.fp-deja > summary::-webkit-details-marker { display: none; }
+.fp .fp-deja > summary h3 { margin: 0; }
+.fp-deja > summary:hover h3 { color: var(--accent-f); }
+.fp-deja > summary .fp-ic { transition: transform .18s cubic-bezier(.2, .8, .2, 1); }
+.fp-deja[open] > summary .fp-ic { transform: rotate(90deg); }
+.fp .fp-deja > .rg__collage, .fp .fp-deja > .rg__imgsamazon { margin-left: 28px; }
+.fp .fp-deja > .rg__collage:last-child { border-bottom: 0; }
