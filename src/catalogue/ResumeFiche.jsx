@@ -3,7 +3,7 @@
 // sources de la fiche (page produit, relevé, contenus collés), à valider. Les concurrents
 // relevés par WinningHunter (« Toutes les marques ») s'ajoutent sans IA.
 import { useEffect, useState } from "react";
-import { estRetire, regrouperConcurrents } from "./concurrents.js";
+import { concurrentsAmazon, estRetire, regrouperConcurrents, vuSurAmazon } from "./concurrents.js";
 
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 const domaine = (u) => {
@@ -132,12 +132,31 @@ export function ResumeFiche({ x, cid = null, infos = [], derniereAnalyse = null,
 const PLACES = /(^|\.)(amazon\.[a-z.]+|ebay\.[a-z.]+|etsy\.com|walmart\.(com|ca)|aliexpress\.[a-z.]+|alibaba\.com|temu\.com|facebook\.com|instagram\.com|tiktok\.com|youtube\.com|reddit\.com|google\.[a-z.]+|myshopify\.com)$/;
 
 // Concurrents (2026-12-12) : une ligne par marque, avec toutes les remarques et leurs sources.
-export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", onNb, onListe, onChange }) {
+export function ConcurrentsFiche({ x, cle, infosDe, cites = [], ids = [], version = "", onNb, onListe, onChange }) {
   const [voirRetires, setVoirRetires] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [info, setInfo] = useState(null); // { texte, err }
   const [marques, setMarques] = useState([]);
   const [relevees, setRelevees] = useState([]); // boutiques dont les pubs ont été relevées
+  const [amazon, setAmazon] = useState([]);
+  const [seulAmazon, setSeulAmazon] = useState(false);
+  // Marques vues sur Amazon, tirées des informations classées de la fiche, sans IA (2026-12-13).
+  const qInfos = new URLSearchParams(Object.entries(infosDe).filter(([, v]) => v)).toString();
+  useEffect(() => {
+    let fini = false;
+    let t;
+    const lire = () =>
+      fetch(`/api/candidats/infos?${qInfos}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (fini || !d) return;
+          setAmazon(concurrentsAmazon(d.infos, d.documents, x.nom));
+          if (d.enCours) t = setTimeout(lire, 6000);
+        })
+        .catch(() => {});
+    lire();
+    return () => ((fini = true), clearTimeout(t));
+  }, [qInfos, version]);
   const rs = x.resume;
   const soi = domaine(x.lien || x.boutique);
   // Marques relevées par WinningHunter (fiche ou produit de la grille), sans IA.
@@ -159,12 +178,14 @@ export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", o
   }, [ids.join("|"), version]);
 
   const classes = cites.map((v) => ({ nom: v.nom, site: domaine(v.lien || ""), lien: v.lien || "", note: v.notes || "", source: `classé · ${v.agent || "agent"}` }));
-  const concurrents = regrouperConcurrents([...classes, ...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? [])], soi);
+  const concurrents = regrouperConcurrents([...classes, ...marques.map((m) => ({ ...m, source: "WinningHunter" })), ...(rs?.concurrents ?? []), ...amazon], soi);
   const origine = (v) => (v.source === "WinningHunter" ? "pubs (WinningHunter)" : v.source?.startsWith("classé") ? v.source.slice(9) : v.source || "résumé");
   const pubsDe = (c) => Math.max(0, ...c.avis.filter((v) => v.source === "WinningHunter").map((v) => v.pubs ?? 0));
   const notesDe = (c) => c.avis.filter((v) => v.note).length;
   const retires = x.concurrentsRetires ?? [];
   const ranges = concurrents.filter((c) => !estRetire(retires, c)).sort((a, b) => notesDe(b) - notesDe(a) || pubsDe(b) - pubsDe(a));
+  const nbAmazon = ranges.filter(vuSurAmazon).length;
+  const affiches = seulAmazon && nbAmazon ? ranges.filter(vuSurAmazon) : ranges;
   useEffect(() => {
     onNb?.(ranges.length);
   }, [ranges.length]);
@@ -224,6 +245,11 @@ export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", o
     );
   return (
     <>
+    {nbAmazon > 0 && (
+      <label className="fp-conc__filtre">
+        <input type="checkbox" checked={seulAmazon} onChange={(e) => setSeulAmazon(e.target.checked)} /> Seulement les marques vues sur Amazon ({nbAmazon})
+      </label>
+    )}
     <table className="fp-table fp-conc">
       <thead>
         <tr>
@@ -234,7 +260,7 @@ export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", o
         </tr>
       </thead>
       <tbody>
-        {ranges.map((c, i) => {
+        {affiches.map((c, i) => {
           const avec = c.avis.filter((v) => v.note);
           return (
             <tr key={i}>
@@ -252,7 +278,12 @@ export function ConcurrentsFiche({ x, cle, cites = [], ids = [], version = "", o
                     Retirer
                   </button>
                 </span>
-                {c.avis.some((v) => v.source && v.source !== "WinningHunter") && <span className="fp-decouvert">découvert par les agents</span>}
+                {vuSurAmazon(c) && (
+                  <a className="fp-conc__amz" href={`https://www.amazon.com/s?k=${encodeURIComponent(c.nom)}`} target="_blank" rel="noreferrer noopener" title="Cherche cette marque sur Amazon, dans un nouvel onglet">
+                    Sur Amazon
+                  </a>
+                )}
+                {c.avis.some((v) => v.source && v.source !== "WinningHunter" && !v.amazon) && <span className="fp-decouvert">découvert par les agents</span>}
                 {c.site && !c.sur && <span className="fp-petit fp-doux">boutique inconnue, cité sur</span>}
                 {c.site && (
                   <a className="fp-petit" href={c.lien || `https://${c.site}`} target="_blank" rel="noreferrer noopener" title="Ouvre la boutique dans un nouvel onglet">

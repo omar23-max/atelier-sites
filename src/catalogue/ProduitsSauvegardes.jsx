@@ -1626,8 +1626,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               {variantes.length ? <AvisEtVariantes partie="cites" c={cand} onChange={onChange} /> : <p className="fp-doux">Aucun produit cité. Les variantes, les éléments d'offre et les concurrents nommés par les agents se rangent ici après leur analyse.</p>}
             </Partie>
 
-            <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, et celles trouvées dans les pubs. Les plus documentées d'abord." {...P}>
-              <ConcurrentsFiche x={x} cle={cid ? { cid } : { sid: x.id }} onChange={onChange} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}`} onNb={compter("concurrents")} onListe={setConcurrents} />
+            <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, celles trouvées dans les pubs et celles vues sur Amazon. Les plus documentées d'abord." {...P}>
+              <ConcurrentsFiche x={x} cle={cid ? { cid } : { sid: x.id }} infosDe={{ cid: cand?.id ?? cid ?? idsFiche[1], sid: grille ? null : x.id }} onChange={onChange} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}-${cand?.pagesSites?.length ?? 0}-${cand?.collages?.length ?? 0}`} onNb={compter("concurrents")} onListe={setConcurrents} />
               <ParAgents sorte="concurrence" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
             </Partie>
 

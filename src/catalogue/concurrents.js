@@ -60,3 +60,42 @@ export function estRetire(retires, c) {
   const site = String(c.site || "").toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0];
   return (retires ?? []).some((r) => (r.site && r.site === site) || (c.nom && (r.noms ?? []).some((n) => memeMarque(n, c.nom))));
 }
+
+// Marques vues sur Amazon (2026-12-13), tirées des informations déjà classées de la fiche, sans IA :
+// contenus copiés d'Amazon, pages qui résument Amazon, et rapports qui le disent en toutes lettres.
+const VAGUE = /amazon|aliexpress|temu|walmart|reddit|tiktok|shopify|trendosaur|trevor|étudié|non[ -]|avis|client|achet|concurren|génériq|generic|alternativ|clone|vendeur|marque|catégorie|marché|divers|plusieurs|autres|comparatif|testé|similaire|anonyme|inconnu|^(le|la|les|des|un|une|ce|ces|produits?|modèles?|versions?)\b/i;
+const PAS_SUR = /(pas|non|absente?s?|jamais|aucune?)\b[^.;]{0,40}\bamazon|hors[ -]d?'?amazon|(contrairement|rapport) (à|aux) [^.;]{0,30}amazon/i;
+export function marquesAmazon(infos = [], documents = [], produit = "") {
+  const docs = new Map(documents.map((d) => [d.cle, d]));
+  const communs = new Set(mots(produit));
+  const out = [];
+  for (const i of infos) {
+    if (!i.entite || PAS_SUR.test(i.texte ?? "")) continue;
+    const ds = (i.sources ?? []).map((s) => docs.get(s.doc)).filter(Boolean);
+    const copie = ds.find((d) => d.type === "collage" && / Amazon collé/.test(d.titre ?? ""));
+    const dit = /\bamazon\b/i.test(i.texte ?? "") && /Concurrents directs|Prix observés|Avis rapportés/.test(i.sous ?? "");
+    if (!copie && !dit) continue;
+    for (const nom of String(i.entite).replace(/\([^)]*\)/g, " ").split(/\s*[,/;]\s*|\s+(?:et|and|vs)\s+/).map((n) => n.replace(/[™®©]/g, "").trim())) {
+      const m = mots(nom);
+      if (m.join("").length < 3 || m.length > 12 || VAGUE.test(nom) || m.every((x) => communs.has(x))) continue;
+      // Note et nombre d avis d abord, puis les prix, puis le reste.
+      const chiffre = /\d/.test(i.texte) ? (/étoiles?|évaluations|\d\s*(avis|ratings)/i.test(i.texte) ? 3 : i.sous === "Prix observés" ? 2 : i.sous === "Concurrents directs" ? 1 : 0) : 0;
+      out.push({ nom, texte: i.texte, chiffre, source: copie ? "contenu copié d'Amazon" : ds[0]?.genre === "site" ? ds[0].titre.split(" · ")[0] : ds[0]?.titre ?? "rapport" });
+    }
+  }
+  // Deux modèles de la même marque (« rabbitgoo No-Pull », « rabbitgoo grande taille ») : le nom de la marque.
+  const tete = (n) => n.split(/\s+/)[0];
+  const cle = (n) => mots(tete(n)).join("");
+  return out.map((x) => {
+    const k = cle(x.nom);
+    return k.length >= 5 && !communs.has(k) && out.some((y) => y.nom !== x.nom && cle(y.nom) === k) ? { ...x, nom: tete(x.nom) } : x;
+  });
+}
+export const vuSurAmazon = (c) => c.avis.some((v) => v.amazon || (/\bamazon\b/i.test(v.note ?? "") && !PAS_SUR.test(v.note)));
+// Une remarque par marque et par source : celle qui donne des chiffres d'abord.
+export function concurrentsAmazon(infos, documents, produit) {
+  const out = [];
+  for (const m of marquesAmazon(infos, documents, produit).sort((a, b) => b.chiffre - a.chiffre))
+    if (!out.some((o) => memeMarque(o.nom, m.nom) && o.source === `Amazon · ${m.source}`)) out.push({ nom: m.nom, site: "", note: m.texte, source: `Amazon · ${m.source}`, amazon: true });
+  return out;
+}
