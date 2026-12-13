@@ -76,7 +76,16 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
       if (!r.recherche.trouvees) return `WinningHunter ne connaît aucune pub TikTok pour « ${saisie} ». ${boutique ? "Essaie le nom de la marque, ou des mots en anglais." : "Essaie des mots plus courts, en anglais."}`;
       return `${r.recherche.trouvees} pub${r.recherche.trouvees > 1 ? "s" : ""} trouvée${r.recherche.trouvees > 1 ? "s" : ""}, dont ${n || "aucune"} nouvelle${n > 1 ? "s" : ""}.${boutique ? "" : " Une recherche par mots ramène aussi du hors-sujet : retire ce qui ne te sert pas."}`;
     });
-  const telecharger = (pubs) =>
+  const surOrdinateur = (url) => {
+    const a = document.createElement("a");
+    a.href = `${url}?telecharger`;
+    a.download = "";
+    document.body.append(a);
+    a.click();
+    a.remove();
+  };
+  // Une seule pub (2026-12-12) : aussi enregistrée sur l'ordinateur, comme pour les pubs Meta.
+  const telecharger = (pubs, ordinateur = false) =>
     faire(`Téléchargement de ${pubs.length} pub${pubs.length > 1 ? "s" : ""}…`, async () => {
       let ok = 0;
       const ko = [];
@@ -84,11 +93,13 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
         const r = await envoyer(ou, "telecharger", { cles, projet });
         if (r.error) throw new Error(r.error);
         ok += r.items.filter((i) => i.ok).length;
+        const f = ordinateur && r.items[0]?.ok && (r.telecharges ?? []).find((x) => x.startsWith(`wh-${cles[0]}.`) && /\.(mp4|webm|mov)$/.test(x));
+        if (f) surOrdinateur(`/api/candidats/pubs/${ou}/media/${f}`);
         ko.push(...r.items.filter((i) => !i.ok));
       }
       setCoches([]);
       await charger();
-      return `${ok} pub${ok > 1 ? "s" : ""} rangée${ok > 1 ? "s" : ""} dans les fichiers du produit${projet ? ` et dans la médiathèque du projet « ${projet} »` : ""}.${ko.length ? ` ${ko.length} n'a pas pu être téléchargée (${ko[0].error}).` : ""}`;
+      return `${ok} pub${ok > 1 ? "s" : ""} ${ordinateur && ok ? "téléchargée et " : ""}rangée${ok > 1 ? "s" : ""} dans les fichiers du produit${projet ? ` et dans la médiathèque du projet « ${projet} »` : ""}.${ko.length ? ` ${ko.length} n'a pas pu être téléchargée (${ko[0].error}).` : ""}`;
     });
   const changer = (action, pubs) =>
     faire(null, async () => {
@@ -232,7 +243,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
                 <option value="depense">dépense estimée</option>
               </select>
             </label>
-            <button type="button" className="sp-btn" disabled={occupe || !selection.length} onClick={() => telecharger(selection)}>Télécharger la sélection ({selection.length})</button>
+            <button type="button" className="sp-btn" disabled={occupe || !selection.length} onClick={() => telecharger(selection)} title="Ranger ces pubs dans les fichiers du produit, sans les enregistrer sur ton ordinateur">Télécharger la sélection ({selection.length})</button>
             <button type="button" className="sp-dl sp-retirer" disabled={occupe || !selection.length} onClick={() => changer("retirer", selection)} title="Les enlever de la fiche (tu pourras les remettre)">Retirer la sélection ({selection.length})</button>
           </div>
           {boutonAngles}
@@ -255,9 +266,9 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
                   {p.texte && <span className="sp-muted sp-tt__texte" title={p.texte}>{p.texte}</span>}
                   <span className="sp-actions-pub">
                     {p.telechargee ? (
-                      <a className="sp-dl" style={{ textDecoration: "none" }} href={`${p.telechargee}?telecharger`} download>Enregistrer</a>
+                      <a className="sp-dl" style={{ textDecoration: "none" }} href={`${p.telechargee}?telecharger`} download title="Enregistrer la pub sur ton ordinateur">Télécharger</a>
                     ) : (
-                      p.video && <button type="button" className="sp-dl" disabled={occupe} onClick={() => telecharger([p])} title="La ranger dans les fichiers du produit">Télécharger</button>
+                      p.video && <button type="button" className="sp-dl" disabled={occupe} onClick={() => telecharger([p], true)} title="Enregistrer la pub sur ton ordinateur (elle est aussi rangée dans les fichiers du produit)">Télécharger</button>
                     )}
                     <button type="button" className="sp-dl sp-retirer" disabled={occupe} onClick={() => changer("retirer", [p])} title="Enlever cette pub de la fiche (tu pourras la remettre)">Retirer</button>
                     {/^https?:/.test(p.page_de_vente) && <a className="sp-voirfb" href={p.page_de_vente} target="_blank" rel="noreferrer">Page de vente ↗</a>}
