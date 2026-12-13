@@ -68,13 +68,14 @@ function apparier(avant, apres, cles) {
   }
   return { paires, retires: a.filter(Boolean), nouveaux: b.filter(Boolean) };
 }
-const sensResume = (r) => JSON.stringify([norm(r?.produit), norm(r?.usage), (r?.caracteristiques ?? []).map(norm), (r?.concurrents ?? []).map((c) => norm(`${c.nom}|${c.site}`))]);
+const sensResume = (r) => JSON.stringify([norm(r?.produit), norm(r?.usage), (r?.caracteristiques ?? []).map(norm), (r?.concurrents ?? []).map((c) => norm(`${c.nom}|${c.site}`)), ...(r?.avatars?.length ? [r.avatars.map((a) => norm(`${a.nom}|${a.detail}`))] : [])]);
 // Seulement ce qui diffère : le changement se voit tout de suite.
 const texteResume = (r, autre) => {
   const out = [];
   for (const k of ["produit", "usage"]) if (norm(r?.[k]) !== norm(autre?.[k])) out.push(r?.[k] || "(rien)");
+  const avatar = (a) => `${a.nom}${a.detail ? ` (${a.detail})` : ""}`;
   const concurrent = (c) => `${c.nom}${c.site ? ` (${c.site})` : ""}`;
-  for (const [nom, l, l2] of [["Caractéristiques", r?.caracteristiques ?? [], autre?.caracteristiques ?? []], ["Concurrents", (r?.concurrents ?? []).map(concurrent), (autre?.concurrents ?? []).map(concurrent)]]) {
+  for (const [nom, l, l2] of [["Caractéristiques", r?.caracteristiques ?? [], autre?.caracteristiques ?? []], ["Avatars", (r?.avatars ?? []).map(avatar), (autre?.avatars ?? []).map(avatar)], ["Concurrents", (r?.concurrents ?? []).map(concurrent), (autre?.concurrents ?? []).map(concurrent)]]) {
     const la = new Set(l2.map(norm));
     const seuls = l.filter((y) => !la.has(norm(y)));
     if (seuls.length) out.push(`${nom} : ${seuls.join(" · ")}`);

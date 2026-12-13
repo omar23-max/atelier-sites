@@ -676,7 +676,7 @@ function noteFiche(x, { d, cGrille, anglesPubs, infosFiche, pubsReleves, fichier
     x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}${x.teemdrop ? ` (${x.teemdrop})` : ""}` : "",
     x.notes ? `Tes notes : ${x.notes}` : "",
     x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
-    d?.resume ? `\nRésumé du produit repéré :\n${[d.resume.produit, d.resume.usage && `Usage : ${d.resume.usage}`, d.resume.caracteristiques.length && `Caractéristiques (du produit repéré, à confirmer pour le tien) :\n${d.resume.caracteristiques.map((y) => `- ${y}`).join("\n")}`, d.resume.concurrents.length && `Concurrents : ${d.resume.concurrents.map((y) => `${y.nom}${y.site ? ` (${y.site})` : ""}`).join(", ")}`].filter(Boolean).join("\n")}` : "",
+    d?.resume ? `\nRésumé du produit repéré :\n${[d.resume.produit, d.resume.usage && `Usage : ${d.resume.usage}`, d.resume.caracteristiques.length && `Caractéristiques (du produit repéré, à confirmer pour le tien) :\n${d.resume.caracteristiques.map((y) => `- ${y}`).join("\n")}`, d.resume.avatars?.length && `Avatars proposés (à valider) :\n${d.resume.avatars.map((y) => `- ${y.nom}${y.detail ? ` : ${y.detail}` : ""}`).join("\n")}`, d.resume.concurrents.length && `Concurrents : ${d.resume.concurrents.map((y) => `${y.nom}${y.site ? ` (${y.site})` : ""}`).join(", ")}`].filter(Boolean).join("\n")}` : "",
     x.recherche ? `\nDétails de la recherche :\n${x.recherche}` : "",
     d?.variantes?.length ? `\nProduits et offres cités par les agents :\n${d.variantes.map((a) => `- ${a.type ? `[${a.type}] ` : ""}${a.nom}${a.notes ? ` — ${a.notes}` : ""}${a.agent ? ` (${a.agent})` : ""}`).join("\n")}` : "",
     grilleAJour && !String(x.recherche ?? "").includes(grilleAJour) ? `\nFiche dans la grille (à jour) :\n${grilleAJour}` : "",
@@ -1203,33 +1203,49 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     // Étude des agents (rapports .md de la fiche et du produit de la grille) : passages sur les
     // concurrents et les prix, et les adresses citées (2026-12-11).
     let etude = "";
+    // Avatars (2026-12-12) : ce que les comptes rendus disent des clients types.
+    const CLIENTS = /avatars?\b|personas?\b|clients? (cible|id[ée]a|type)|target (customer|audience)|\blaser\b|public cible|douleurs?/i;
+    let clients = "";
+    const textes = []; // { nom, t } : d'où vient chaque extrait
     for (const id of [x.id, cid].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? ""))) {
       const dir = join(root, "agents", "rapports", id);
       if (!existsSync(dir)) continue;
       for (const f of (await readdir(dir)).filter((n) => n.endsWith(".md")).sort()) {
         const txt = await readFile(join(dir, f), "utf8").catch(() => "");
         const garde = [];
+        const gens = [];
         let dans = false;
+        let dansGens = false;
         for (const l of txt.split("\n")) {
+          if (/^#{1,4}\s/.test(l)) dansGens = CLIENTS.test(l);
+          if (dansGens || CLIENTS.test(l)) gens.push(l);
           if (/^#{1,4}\s/.test(l)) dans = /concurren|compet|alternativ|prix|march[ée]/i.test(l);
           if (dans || /concurren|compet|vs\.?\s|https?:\/\//i.test(l)) garde.push(l);
         }
+        const nomR = /-claude-/.test(f) ? "Claude" : f.replace(/^[0-9T-]+-/, "").replace(/^(shopfunnels|whitelabeler)-/, "").replace(/-v-\d+(?=\.md$)/, "").replace(/\.md$/, "").split("-").map((m) => (m === "ai" ? "AI" : m[0]?.toUpperCase() + m.slice(1))).join(" ");
+        textes.push({ nom: nomR, t: txt });
+        if (gens.length) clients += `\n[Rapport ${nomR}, ${f.slice(0, 10)}]\n${gens.join("\n").slice(0, 2500)}\n`;
         if (garde.length) etude += `\n[Rapport ${f.replace(/^[0-9T-]+-/, "").replace(/\.md$/, "")}]\n${garde.join("\n").slice(0, 7000)}\n`;
       }
     }
     etude = etude.slice(0, 20000);
-    if (etude) sources.push("étude des agents");
+    clients = clients.slice(-16000); // les comptes rendus les plus récents sont à la fin
+    textes.reverse(); // à extrait égal, le plus récent est cité
+    textes.push({ nom: "avis collés", t: collages }, { nom: "page du produit", t: page }, { nom: "relevé", t: String(x.recherche ?? "") });
+    if (etude || clients) sources.push("étude des agents");
     const corpus = [x.nom, x.lien, x.boutique, page, x.recherche, collages, x.teemdropInfo, etude].join("\n").toLowerCase();
     const consigne = [
       `Tu résumes un produit e-commerce pour une fiche de recherche, en français simple. Produit : « ${x.nom} »${x.boutique ? `, vendu par ${x.boutique}` : ""}${x.prix ? ` à ${x.prix}` : ""}.`,
       "Règle absolue : n'écris que ce que disent les SOURCES ci-dessous. N'invente aucun chiffre, aucune preuve, aucun avis, aucun concurrent. Si une information manque, laisse le champ vide.",
-      "Réponds uniquement en JSON : {\"produit\": \"ce que c'est, 1 à 2 phrases\", \"usage\": \"à quoi il sert et pour qui, 1 à 2 phrases\", \"caracteristiques\": [\"5 à 8 caractéristiques courtes (composition, dosage, format, quantité, goûts, etc.)\"], \"concurrents\": [{\"nom\": \"marque ou produit concurrent nommé dans les sources\", \"site\": \"domaine s'il apparaît dans les sources, sinon vide\", \"source\": \"Amazon, relevé ou page\"}]}",
+      "Réponds uniquement en JSON : {\"produit\": \"ce que c'est, 1 à 2 phrases\", \"usage\": \"à quoi il sert et pour qui, 1 à 2 phrases\", \"caracteristiques\": [\"5 à 8 caractéristiques courtes (composition, dosage, format, quantité, goûts, etc.)\"], \"concurrents\": [{\"nom\": \"marque ou produit concurrent nommé dans les sources\", \"site\": \"domaine s'il apparaît dans les sources, sinon vide\", \"source\": \"Amazon, relevé ou page\"}], \"avatars\": [{\"nom\": \"qui, en 3 à 10 mots, avec l'âge si une source le donne\", \"detail\": \"son problème et ce qu'il cherche, 1 à 2 phrases\", \"extrait\": \"5 à 15 mots copiés mot pour mot d'une source, qui décrivent ce client\"}]}",
+      "Les avatars : les clients types de CE produit décrits dans les sources (pas ceux d'un autre produit ou d'une variante déconseillée), 4 au plus, le principal d'abord. Chacun doit être une personne vraiment différente (autre situation ou autre raison d'acheter) : fusionne ceux qui se recoupent, 1 ou 2 avatars suffisent souvent. Donne l'âge, le sexe et la situation quand les sources les disent, et ce qui l'agace concrètement. L'extrait doit être recopié exactement, dans sa langue, d'un seul tenant, sinon l'avatar est rejeté. Aucun avatar dans les sources : liste vide.",
       "Les concurrents : toutes les marques concurrentes explicitement nommées dans les sources (étude des agents, contenus Amazon, relevé), pas le produit lui-même ni sa marque, 12 au plus, les plus importantes d'abord. Site : le domaine de la marque s'il apparaît dans les sources (par ex. dans une adresse citée). Source : « étude des agents », « Amazon » ou « relevé ».",
       page ? `\nSOURCE — PAGE DU PRODUIT :\n${page}` : "",
       x.recherche ? `\nSOURCE — RELEVÉ DE LA RECHERCHE :\n${String(x.recherche).slice(0, 5000)}` : "",
       x.teemdropInfo ? `\nSOURCE — FOURNISSEUR : ${x.teemdropInfo}` : "",
       collages ? `\nSOURCE — CONTENUS COLLÉS PAR L'UTILISATEUR :\n${collages}` : "",
       etude ? `\nSOURCE — ÉTUDE DES AGENTS (passages sur la concurrence et les prix) :\n${etude}` : "",
+      clients ? `\nSOURCE — ÉTUDE DES AGENTS (passages sur les clients) :\n${clients}` : "",
     ].filter(Boolean).join("\n");
     let r;
     try {
@@ -1245,6 +1261,16 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       .filter((c) => c.nom && corpus.includes(c.nom.toLowerCase().slice(0, 24)) && c.nom.toLowerCase() !== String(x.nom).toLowerCase())
       .map((c) => ({ ...c, site: c.site && corpus.includes(c.site) && c.site !== soi ? c.site : "" }))
       .slice(0, 12);
+    // Avatar gardé seulement si son extrait est vraiment dans une source ; l'agent cité vient de là.
+    const plat = (t) => String(t ?? "").toLowerCase().replace(/[’‘]/g, "'").replace(/[*_`|#>«»"“”]/g, " ").replace(/\s+/g, " ").trim();
+    const lus = textes.map((y) => ({ nom: y.nom, t: plat(y.t) }));
+    const avatars = (Array.isArray(r?.avatars) ? r.avatars : [])
+      .map((a) => {
+        const ex = plat(a?.extrait).replace(/[.…;:,]+$/, "");
+        return { nom: court(a?.nom, 120), detail: court(a?.detail, 400), source: ex.split(" ").length >= 3 ? (lus.find((y) => y.t.includes(ex))?.nom ?? "") : "" };
+      })
+      .filter((a) => a.nom && a.source)
+      .slice(0, 4);
     const resume = {
       le: new Date().toISOString(),
       modele: "ChatGPT",
@@ -1252,6 +1278,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       usage: court(r?.usage, 400),
       caracteristiques: (Array.isArray(r?.caracteristiques) ? r.caracteristiques : []).map((t) => court(t, 160)).filter(Boolean).slice(0, 8),
       concurrents,
+      avatars,
       sources,
       empreinte,
       valide: false,

@@ -390,6 +390,7 @@ function DossierComplet({ d }) {
             <b>Le produit repéré.</b> {r.produit} {r.usage}
           </p>
           {r.caracteristiques?.length > 0 && <p><b>Ses caractéristiques</b> <span className="cat-muted">(à confirmer pour ton produit)</span> : {r.caracteristiques.join(" · ")}</p>}
+          {r.avatars?.length > 0 && <p><b>Avatars</b> <span className="cat-muted">(proposés, à valider)</span> : {r.avatars.map((a) => `${a.nom}${a.detail ? ` (${a.detail})` : ""}`).join(" · ")}</p>}
           {r.concurrents?.length > 0 && <p><b>Concurrents</b> : {r.concurrents.map((c) => `${c.nom}${c.site ? ` (${c.site})` : ""}`).join(" · ")}</p>}
         </>
       )}

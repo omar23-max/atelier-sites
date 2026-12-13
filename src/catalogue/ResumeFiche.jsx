@@ -76,6 +76,24 @@ export function ResumeFiche({ x, cid = null, infos = [], derniereAnalyse = null,
               {rs.usage}
             </p>
           )}
+          {rs.avatars?.length > 0 ? (
+            <>
+              <b>Avatars (les clients types)</b>
+              <ul>
+                {rs.avatars.map((a, i) => (
+                  <li key={i}>
+                    <b>{a.nom}</b>
+                    {a.detail && ` : ${a.detail}`} <span className="fp-doux">(d'après : {a.source})</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p>
+              <b>Avatars : </b>
+              <span className="fp-doux">{rs.avatars ? "aucun client type décrit dans les sources." : "pas encore dans ce résumé. Clique sur « Refaire le résumé » pour les ajouter."}</span>
+            </p>
+          )}
           {rs.caracteristiques?.length > 0 && (
             <>
               <b>Caractéristiques</b>

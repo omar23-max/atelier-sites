@@ -104,7 +104,7 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   // Résumé de la fiche (2026-12-12) : décrit le produit REPÉRÉ, pas encore le tien.
   const r = x.resume ?? c?.resume ?? null;
   const resume = r && (r.produit || r.usage || r.caracteristiques?.length || r.concurrents?.length)
-    ? { produit: txt(r.produit, 600), usage: txt(r.usage, 600), caracteristiques: (r.caracteristiques ?? []).map((y) => txt(y, 200)).filter(Boolean), concurrents: (r.concurrents ?? []).filter((y) => y?.nom && !estRetire(retires, y)).map((y) => ({ nom: txt(y.nom, 120), site: txt(y.site, 200), source: txt(y.source, 60) })), sources: r.sources ?? [], le: r.le || null, valide: Boolean(r.valide) }
+    ? { produit: txt(r.produit, 600), usage: txt(r.usage, 600), caracteristiques: (r.caracteristiques ?? []).map((y) => txt(y, 200)).filter(Boolean), avatars: (r.avatars ?? []).filter((y) => y?.nom).map((y) => ({ nom: txt(y.nom, 160), detail: txt(y.detail, 500), source: txt(y.source, 60) })), concurrents: (r.concurrents ?? []).filter((y) => y?.nom && !estRetire(retires, y)).map((y) => ({ nom: txt(y.nom, 120), site: txt(y.site, 200), source: txt(y.source, 60) })), sources: r.sources ?? [], le: r.le || null, valide: Boolean(r.valide) }
     : null;
   return {
     version: 2,

@@ -58,9 +58,10 @@ export async function majRoute(req, res, { root, json }) {
   const apres = (d) => r?.le && String(d ?? "") > String(r.le);
   // Résumé d'avant ce bouton : pas d'empreinte, on compare les dates.
   const change = r && (r.perime || (r.empreinte ? r.empreinte !== (await empreinteResume(root, x, c)) : [...(c?.analyses ?? []), ...coll].some((y) => apres(y.le)) || textes.some((f) => jourHeure(f) > jourHeure(r.le))));
-  if (!r || change) {
-    const taille = 12000 + Math.min(5000, (x.recherche ?? "").length) + Math.min(9000, coll.reduce((n, y) => n + Math.min(2500, (y.texte ?? "").length), 0)) + Math.min(20000, textes.length * 5000);
-    etapes.push({ cle: "resume", titre: "Résumé du produit", pourquoi: r ? "la fiche a changé depuis ; tu le reliras et le valideras" : "pas encore rédigé ; tu le reliras et le valideras", cout: cout(taille, 1200), coche: true });
+  const sansAvatars = r && !r.avatars; // résumé d'avant les avatars (2026-12-12)
+  if (!r || change || sansAvatars) {
+    const taille = 12000 + Math.min(5000, (x.recherche ?? "").length) + Math.min(9000, coll.reduce((n, y) => n + Math.min(2500, (y.texte ?? "").length), 0)) + Math.min(20000, textes.length * 5000) + Math.min(16000, textes.length * 2000);
+    etapes.push({ cle: "resume", titre: "Résumé du produit", pourquoi: r && !change ? "les avatars n'y sont pas encore ; tu le reliras et le valideras" : r ? "la fiche a changé depuis ; tu le reliras et le valideras" : "pas encore rédigé ; tu le reliras et le valideras", cout: cout(taille, 1200), coche: true });
   }
 
   const { infosRoute } = await import("./infos-fiche.mjs");
