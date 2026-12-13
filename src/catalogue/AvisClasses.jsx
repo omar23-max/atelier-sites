@@ -47,7 +47,7 @@ export function ImporterFichier({ onAjouter }) {
         <button type="button" className="fp-btn" disabled={busy} onClick={() => champ.current?.click()}>
           Importer un fichier
         </button>
-        <span className="fp-doux">Avis ou description d'un produit : fichier Excel ou CSV, par exemple de Thunderbit.</span>
+        <span className="fp-doux">Avis ou description, en Excel ou CSV (ex. Thunderbit).</span>
         <input ref={champ} type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => (choisir(e.target.files?.[0]), (e.target.value = ""))} />
       </div>
       {lu && (

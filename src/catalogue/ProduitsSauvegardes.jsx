@@ -1576,6 +1576,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             <Partie cle="collages" titre="Amazon et Reddit" intro={`Les agents n'ont pas accès à ces sites : ce que tu colles ici est lu par tous les agents qui étudient ce produit${projetLie ? ", et copié dans les Fondations de son projet" : ""}.`} {...P}>
               <ContenusColles
                 pleine
+                avantAvis={<ParAgents sorte="places" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />}
                 sid={grille ? null : x.id}
                 c={cand ?? { id: null }}
                 recharger={onChange}
@@ -1586,7 +1587,6 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   return r && !r.error ? { ...r, id } : dire ? r : null;
                 }}
               />
-              <ParAgents sorte="places" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
             </Partie>
 
             <Partie cle="avis" titre="Avis des agents" intro="Une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>

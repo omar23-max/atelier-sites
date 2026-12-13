@@ -930,7 +930,7 @@ export async function televerser(dossier, file) {
   if (!res.ok) throw new Error(b.error ?? "Image refusée.");
   return b.url;
 }
-export function CollerAvis({ onColler, onImages = null, compact = false, onFermer = null }) {
+export function CollerAvis({ onColler, onImages = null, compact = false, onFermer = null, importer = null }) {
   const [ouvert, setOuvert] = useState(!compact);
   const [onglet, setOnglet] = useState("avis-Amazon");
   const [texte, setTexte] = useState("");
@@ -982,6 +982,7 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
             </button>
           ))}
         </span>
+        {importer}
       </div>
       {type === "images" ? (
         <div className="rg-coller__images" tabIndex={0} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), ajouterFichiers(e.dataTransfer?.files))}>
@@ -1139,7 +1140,7 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
 // Contenus collés (Amazon, Reddit) et images Amazon d'un produit de la grille : bloc partagé
 // par la fiche de la grille et celle de « Produits à lancer » (2026-12-08).
 // pleine (2026-12-12) : dans sa propre partie de la fiche, la zone de collage est ouverte.
-export function ContenusColles({ c, action, recharger, pleine = false, sid = null }) {
+export function ContenusColles({ c, action, recharger, pleine = false, sid = null, avantAvis = null }) {
   const [tour, setTour] = useState(0);
   // Classement par l'IA des seuls contenus collés ou importés de la fiche.
   const classer = async (ids) => {
@@ -1152,17 +1153,6 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
   <div className={pleine ? "fp-collages" : "rg__collages"}>
     {pleine ? (
       <>
-        <ImporterFichier
-          onAjouter={async (x, aClasser) => {
-            const b = await action({ action: "coller", ...x }, true);
-            if (!b || b.error) return { erreur: b?.error ?? "Échec de l'enregistrement." };
-            const r = aClasser ? await classer({ cid: b.id ?? c.id, sid }) : {};
-            recharger();
-            setTour((n) => n + 1);
-            if (r.erreur) return { message: `Ajouté à la fiche, mais pas classé : ${r.erreur}` };
-            return { message: aClasser ? "Ajouté à la fiche. Le classement apparaît plus bas dans une à deux minutes." : "Ajouté à la fiche : les agents le liront." };
-          }}
-        />
         <SitesAmazon
           pages={c.pagesSites}
           onTirer={async () => {
@@ -1178,6 +1168,7 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
           }}
           onRetirer={async (url) => (await action({ action: "retirerSite", url })) && recharger()}
         />
+        {avantAvis}
         <AvisClasses cid={c.id} sid={sid} version={`${tour}-${c.collages?.length ?? 0}-${c.pagesSites?.length ?? 0}`} lancer={classer} />
         <h3>Déjà collé ou importé</h3>
         {!c.collages?.length && !c.imagesAmazon?.length && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis Amazon d'un concurrent, les bons et les mauvais.</p>}
@@ -1215,6 +1206,21 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
     )}
     <CollerAvis
       compact={!pleine}
+      importer={
+        pleine && (
+          <ImporterFichier
+            onAjouter={async (x, aClasser) => {
+              const b = await action({ action: "coller", ...x }, true);
+              if (!b || b.error) return { erreur: b?.error ?? "Échec de l'enregistrement." };
+              const r = aClasser ? await classer({ cid: b.id ?? c.id, sid }) : {};
+              recharger();
+              setTour((n) => n + 1);
+              if (r.erreur) return { message: `Ajouté à la fiche, mais pas classé : ${r.erreur}` };
+              return { message: aClasser ? "Ajouté à la fiche. Le classement apparaît plus bas dans une à deux minutes." : "Ajouté à la fiche : les agents le liront." };
+            }}
+          />
+        )
+      }
       onImages={async (fichiers) => {
         const urls = [];
         for (const f of fichiers) urls.push(await televerser(`recherche-${c.id ?? "produit"}`.slice(0, 80), f));

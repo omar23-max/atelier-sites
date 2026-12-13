@@ -101,8 +101,7 @@ const SORTES = {
     vide: "Rien pour le moment : lance des agents sur ce produit, leurs angles viendront ici.",
   },
   places: {
-    titre: "Trouvailles sur Amazon et Reddit",
-    marque: true,
+    titre: "Ce que disent les agents de leurs trouvailles sur Amazon et Reddit",
     volets: VOLETS_PLACES,
     lire: passagesPlaces,
     note: "Recopié mot pour mot de leurs comptes rendus. Les agents passent par la recherche web, pas par Amazon et Reddit eux-mêmes : vérifie un chiffre ou une citation avant de t'en servir.",

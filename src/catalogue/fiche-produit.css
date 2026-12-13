@@ -335,6 +335,12 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .fp-classes__liste p { margin: 0; }
 .fp-classes__n { margin-left: 10px; color: var(--doux); font-size: 14px; white-space: nowrap; }
 .fp-classes__liste q { display: block; margin-top: 3px; color: var(--doux); font-size: 14.5px; }
+/* « Importer un fichier » à droite des onglets ; son aperçu et ses messages prennent toute la largeur. */
+.fp .rg-coller__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.rg-coller__bar > .fp-import { display: contents; }
+.rg-coller__bar .fp-import__haut { margin-left: auto; }
+.rg-coller__bar .fp-import__apercu { flex: 1 1 100%; margin-top: 0; background: #fff; }
+.fp .rg-coller__bar .fp-import > p { flex: 1 1 100%; margin: 0; }
 .fp .fp-collages > .rg-coller { order: 0; background: var(--fond); border-radius: 12px; padding: 18px 20px; gap: 12px; }
 .fp .rg-coller__src { border: 0; background: #e4e7ed; border-radius: 9px; padding: 3px; flex-wrap: wrap; }
 .fp .rg-coller__src button { background: none; border-radius: 7px; padding: 6px 13px; font-size: 14px; }
