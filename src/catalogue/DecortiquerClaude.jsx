@@ -9,6 +9,7 @@ export function DecortiquerClaude({ id, domaine = "", concurrents: tous = [], on
   const [sujet, setSujet] = useState("");
   const [t, setT] = useState(null);
   const [err, setErr] = useState(null);
+  const [demande, setDemande] = useState(null); // « pubs » ou « sujet » : le dernier bouton cliqué
   const [tour, setTour] = useState(0);
   const suivi = useRef(false);
   const fini = useRef(onFini);
@@ -38,6 +39,7 @@ export function DecortiquerClaude({ id, domaine = "", concurrents: tous = [], on
   }, [enCours]);
   async function lancer(corps) {
     setErr(null);
+    setDemande(corps.type);
     const r = await fetch(`/api/candidats/decortiquer/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
       .then((x) => x.json())
       .catch(() => ({ error: "Le serveur ne répond pas." }));
@@ -46,6 +48,29 @@ export function DecortiquerClaude({ id, domaine = "", concurrents: tous = [], on
     setT(r.travail);
   }
   const min = enCours ? Math.floor((Date.now() - Date.parse(t.debut)) / 60000) : 0;
+  // L'avancement s'affiche sous le bouton cliqué (2026-12-12), pas en bas du bloc.
+  const ici = t?.type ?? demande ?? "pubs";
+  const suiviDe = (type) => (
+    <div role="status" aria-live="polite">
+      {ici === type && (
+        <>
+          {enCours && (
+            <div className="psf-dec__etat est-cours">
+              <span className="psf-dec__roue" aria-hidden="true" />
+              <p>
+                <b>Claude travaille : {t.etape.charAt(0).toLowerCase() + t.etape.slice(1)}…</b>
+                <br />
+                <span className="psf-avis__date">{[t.quoi, min > 0 ? `depuis ${min} min` : "vient de commencer", "compte de 5 à 15 minutes, tu peux fermer la fiche"].filter(Boolean).join(" · ")}</span>
+              </p>
+            </div>
+          )}
+          {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}
+        </>
+      )}
+      {(err ? (demande ?? ici) === type : ici === type && t?.fin && t.erreur) && <p className="psf-dec__etat est-err">{err || t.erreur}</p>}
+    </div>
+  );
+  const travaille = (type) => enCours && ici === type;
   return (
     <div className="psf-dec">
       <h3>Décortiquer avec Claude</h3>
@@ -79,21 +104,18 @@ export function DecortiquerClaude({ id, domaine = "", concurrents: tous = [], on
         )}
         <div className="psf-dec__rang">
           <input id={`dec-d-${id}`} type="text" value={dom} onChange={(e) => setDom(e.target.value)} placeholder={concurrents.length ? "ou écris une autre adresse, ex. snoozeband.com" : "adresse de la boutique, ex. snoozeband.com"} disabled={enCours} />
-          <button type="submit" className="psf-dec__go" disabled={enCours || !dom.trim()}>Décortiquer les pubs avec Claude</button>
+          <button type="submit" className="psf-dec__go" disabled={enCours || !dom.trim()}>{travaille("pubs") ? "Claude travaille…" : "Décortiquer les pubs avec Claude"}</button>
         </div>
+        {suiviDe("pubs")}
       </form>
       <form className="psf-dec__l" onSubmit={(e) => (e.preventDefault(), lancer({ type: "sujet", sujet }))}>
         <label htmlFor={`dec-s-${id}`}>Un sujet de ton choix</label>
         <p className="psf-avis__date">Claude lit la fiche, cherche dans WinningHunter, creuse ce qu'il a trouvé, complète avec le web, puis écrit un compte rendu.</p>
         <textarea id={`dec-s-${id}`} rows={3} maxLength={1500} value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Ex. : compare les offres et les garanties des 3 plus gros concurrents" disabled={enCours} />
-        <button type="submit" className="psf-dec__go" disabled={enCours || sujet.trim().length < 10}>Décortiquer ce sujet</button>
+        <button type="submit" className="psf-dec__go" disabled={enCours || sujet.trim().length < 10}>{travaille("sujet") ? "Claude travaille…" : "Décortiquer ce sujet"}</button>
+        {suiviDe("sujet")}
       </form>
       <p className="psf-avis__date">Recherche approfondie : environ 55 crédits WinningHunter pour les pubs, environ 30 pour un sujet, et une partie de ton forfait Claude. Compte de 5 à 15 minutes ; tu peux fermer la fiche pendant ce temps.</p>
-      <div role="status" aria-live="polite">
-        {enCours && <p className="psf-dec__etat">{t.etape}… {min > 0 ? `(${min} min)` : ""}<br /><span className="psf-avis__date">{t.quoi}</span></p>}
-        {t?.fin && t.fichier && <p className="psf-dec__etat est-ok">Compte rendu ajouté à la fiche{t.credits !== null ? ` (${t.credits} crédit${t.credits > 1 ? "s" : ""} WinningHunter)` : ""}.</p>}
-        {(err || (t?.fin && t.erreur)) && <p className="psf-dec__etat est-err">{err || t.erreur}</p>}
-      </div>
     </div>
   );
 }
