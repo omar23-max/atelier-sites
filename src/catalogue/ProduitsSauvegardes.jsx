@@ -19,6 +19,7 @@ import { DecortiquerClaude } from "./DecortiquerClaude.jsx";
 const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
 import { ImagesSite } from "./ImagesSite.jsx";
 import { provenance, RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
+import { PanneauLot, SuiviLot } from "./ValidationLot.jsx";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { InfosFiche } from "./InfosFiche.jsx";
@@ -80,6 +81,7 @@ const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`)
 export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGrille = null, dossier = "lancer" }) {
   const wl = dossier === "whitelabeler";
   const validations = useValidations();
+  const [lot, setLot] = useState(false); // panneau « Faire valider » des produits cochés
   const [liste, setListe] = useState(null);
   // ?fiche=<id> (lien « Ouvrir la fiche produit » du projet, lot 5) : la fiche s'ouvre directement.
   const [ouvert, setOuvert] = useState(() => (typeof location !== "undefined" ? new URLSearchParams(location.search).get("fiche") : null)); // id du produit dont la fiche est ouverte
@@ -216,6 +218,9 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
               <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={() => ecarterCoches(true)} title="Les produits cochés vont dans « Produits écartés » (pas supprimés)">
                 Écarter
               </button>
+              <button type="button" className="cat-btn" disabled={occupe} aria-expanded={lot} onClick={() => setLot(!lot)}>
+                Faire valider par les agents
+              </button>
               {!wl && (liste ?? []).some((y) => coches.has(y.id) && peutRevenir(y)) && (
                 <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={remettreCoches} title="Les produits cochés retournent dans « Produits en attente de validation »">
                   Renvoyer en attente
@@ -234,6 +239,10 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           {msg && <span className="cat-muted">{msg}</span>}
         </div>
       )}
+      {lot && coches.size > 0 && (
+        <PanneauLot produits={actifs.filter((x) => coches.has(x.id)).map((x) => ({ nom: x.nom, x }))} agentsChat={agentsChat} validations={validations} onLance={charger} onFermer={() => (setLot(false), setCoches(new Set()))} />
+      )}
+      <SuiviLot validations={validations} onAvance={charger} />
       {!liste && <p className="cat-muted">Chargement…</p>}
       {liste && !liste.length && <p className="cat-muted ps__vide">{wl ? "Aucun produit Whitelabeler à valider pour l'instant." : "Aucun produit pour l'instant. Clique ☆ sur un produit en attente ou sur une ligne des résultats d'un agent."}</p>}
       {vus.length > 1 && <AideOrdre o={ordre} />}
@@ -827,16 +836,18 @@ export function useValidations() {
 }
 export function ReperValidation({ v }) {
   if (!v) return null;
+  if (v.enFile) return <small className="rep-val is-cours" title="Deux produits passent à la fois, celui-ci attend">Attend son tour</small>;
   if (v.statut === "en cours") return <small className="rep-val is-cours" title="Validation par les agents en cours (tourne sur le serveur)">🔄 Validation {v.faits}/{v.total}</small>;
+  if (v.statut === "interrompue" && v.arretee) return <small className="rep-val is-stop" title="Tu as arrêté la validation avant la fin">Validation arrêtée ({v.faits}/{v.total})</small>;
   if (v.statut === "interrompue") return <small className="rep-val is-stop" title="Le serveur a redémarré pendant la validation : relance-la pour les agents restants">⏹ Validation interrompue ({v.faits}/{v.total})</small>;
   return <small className={`rep-val ${v.erreurs ? "is-stop" : "is-ok"}`} title={`Validation terminée${v.fin ? ` le ${new Date(v.fin).toLocaleString("fr-CA")}` : ""}`}>{v.erreurs ? "⚠" : "✅"} Validé ({v.faits} agent{v.faits > 1 ? "s" : ""})</small>;
 }
 
 // Validation par plusieurs agents (2026-12-03) : cases à cocher, coût estimé, file
 // d'attente sur le serveur (un agent après l'autre), avancement affiché ici.
-const COUT_AGENT = [1, 1.6]; // $ par réponse d'agent (WinningHunter + web), mesuré le 2026-11-25
+export const COUT_AGENT = [0.9, 1.8]; // $ US par réponse d'agent (OpenAI), mesuré sur 17 réponses le 2026-12-14
 const PAR_DEFAUT = ["whitelabeler-product-validator-v-1", "whitelabeler-niche-analyser-v-1"];
-const nomCourt = (t) => t.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "").replace(/\s+V\.?\d+$/, "");
+export const nomCourt = (t) => t.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "").replace(/\s+V\.?\d+$/, "");
 function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null, setOuvert }) {
   const [choix, setChoix] = useState(() => {
     try {
@@ -883,7 +894,7 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
   const coches = libre ? new Set() : choix;
   const n = coches.size;
   const euros = (v) => v.toLocaleString("fr-CA", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
-  const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $`;
+  const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $ US`;
   async function lancer() {
     setErr(null);
     if (!n) return setErr("Coche au moins un agent.");
@@ -945,7 +956,7 @@ function LancerAgents({ ouvert, setOuvert, voirAvis, children, ...p }) {
         <div className="fp-lance">
           {enCours ? (
             <p>
-              <b>Les agents travaillent.</b> Tu peux fermer la fiche, ils continuent.
+              <b>{etat?.enFile ? "Ce produit attend son tour : deux produits passent à la fois." : "Les agents travaillent."}</b> Tu peux fermer la fiche, ils continuent.
             </p>
           ) : (
             <>
@@ -988,7 +999,7 @@ function LancerAgents({ ouvert, setOuvert, voirAvis, children, ...p }) {
       </Menu>
       {(enCours || arret) && !bandesFermees.has(bande) && (
         <div className={`fp-bandeau${arret ? " is-arret" : ""}`} role="status">
-          <b>{enCours ? `Agents en cours, ${nbFaits} sur ${total} terminé${nbFaits > 1 ? "s" : ""}.` : etat.statut === "interrompue" ? "Lancement interrompu par un redémarrage : relance les agents restants." : "Un agent n'a pas pu finir."}</b>
+          <b>{enCours ? etat.enFile ? "Attend son tour (deux produits à la fois)." : `Agents en cours, ${nbFaits} sur ${total} terminé${nbFaits > 1 ? "s" : ""}.` : etat.arretee ? "Tu as arrêté la validation avant la fin." : etat.statut === "interrompue" ? "Lancement interrompu par un redémarrage : relance les agents restants." : "Un agent n'a pas pu finir."}</b>
           {suivi}
           <button
             type="button"
@@ -1027,7 +1038,7 @@ export function ValidationAgents({ x, agentsChat, assurerCandidat, onDiscuter, o
                   </span>
                 </label>
               ))}
-              <p className="psf-multi__note">Chaque agent coûte environ 1 à 1,60 $ (WinningHunter + web). Ils passent l'un après l'autre, 1 à 2 minutes chacun.</p>
+              <p className="psf-multi__note">Chaque agent coûte environ 0,90 à 1,80 $ US. Ils passent l'un après l'autre, 1 à 2 minutes chacun.</p>
             </div>
           )}
         </div>

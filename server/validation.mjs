@@ -5,12 +5,44 @@
 // (rapport en fichier joint, avis dans la fiche). La file tourne sur le serveur :
 // on peut fermer la fiche.
 //   GET  /api/agents/validation/<candidat> → état (agents : en attente | en cours | fait | erreur)
-//   POST /api/agents/validation { candidat, marche, agents: [{ slug, titre, message }] }
+//   POST /api/agents/validation { candidat, marche, garder, agents: [{ slug, titre, message }] }
+//   POST /api/agents/validation { arreter: true } → vide la file, finit les réponses commencées
 // État gardé dans agents/validations/<candidat>.json.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const actives = new Set();
+// Plusieurs produits (2026-12-14) : deux à la fois au plus, les autres attendent leur tour (limite de
+// débit d'OpenAI). Une validation lancée depuis une fiche passe par la même file.
+const EN_MEME_TEMPS = 2;
+const file = []; // { cand, e, avant, faire }
+let auTravail = 0;
+const A_TA_DEMANDE = "Arrêté à ta demande.";
+const stop = new Map(); // produit en cours → raison : les agents restants ne sont pas lancés
+function avancer() {
+  while (auTravail < EN_MEME_TEMPS && file.length) {
+    const t = file.shift();
+    auTravail++;
+    t.faire().finally(() => (auTravail--, avancer()));
+  }
+}
+// Arrête tout : les produits qui attendaient retrouvent leur état d'avant ; ceux en cours finissent
+// la réponse commencée. Si l'arrêt vient d'un problème (crédits), la raison est écrite.
+async function toutArreter(root, raison = null) {
+  const attente = file.splice(0);
+  for (const c of actives) if (!attente.some((t) => t.cand === c)) stop.set(c, raison ?? A_TA_DEMANDE);
+  for (const t of attente) {
+    if (!raison && t.avant) await ecrire(root, t.cand, t.avant);
+    else if (!raison) await rm(fichier(root, t.cand), { force: true });
+    else {
+      for (const a of t.e.agents) if (a.statut === "en attente") Object.assign(a, { statut: "erreur", erreur: raison });
+      await ecrire(root, t.cand, { ...t.e, enFile: undefined, statut: "terminée", fin: new Date().toISOString() });
+    }
+    actives.delete(t.cand);
+  }
+  return attente.length;
+}
+const SANS_CREDIT = /credits|quota|billing/i;
 const ID = /^[pm]-[a-z0-9-]{1,90}$/;
 const dossier = (root) => join(root, "agents", "validations");
 const fichier = (root, c) => join(dossier(root), `${c}.json`);
@@ -59,8 +91,9 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
       const c = f.replace(/\.json$/, "");
       const e = await lire(root, c);
       if (!e?.agents?.length) continue;
+      const enFile = e.statut === "en cours" && actives.has(c) && Boolean(e.enFile);
       const statut = e.statut === "en cours" && !actives.has(c) ? "interrompue" : e.statut;
-      out.push({ candidat: c, statut, le: e.le, fin: e.fin ?? null, total: e.agents.length, faits: e.agents.filter((a) => a.statut === "fait").length, erreurs: e.agents.filter((a) => a.statut === "erreur" || a.statut === "interrompu").length, nom: noms[c] ?? c, dossier: dossiers[c] ?? "__grille" });
+      out.push({ candidat: c, statut, enFile, arretee: Boolean(e.arretee), agentsFaits: e.agents.filter((a) => a.statut === "fait").map((a) => a.slug), le: e.le, fin: e.fin ?? null, total: e.agents.length, faits: e.agents.filter((a) => a.statut === "fait").length, erreurs: e.agents.filter((a) => a.statut === "erreur" || a.statut === "interrompu").length, nom: noms[c] ?? c, dossier: dossiers[c] ?? "__grille" });
     }
     return json(res, 200, out);
   }
@@ -77,6 +110,7 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};
+  if (b.arreter === true) return json(res, 200, { ok: true, retires: await toutArreter(root) });
   const cand = String(b.candidat ?? "");
   if (!ID.test(cand)) return json(res, 400, { error: "Produit invalide." });
   if (actives.has(cand)) return json(res, 409, { error: "Une validation est déjà en cours pour ce produit." });
@@ -85,12 +119,29 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
     .slice(0, 6)
     .map((a) => ({ slug: a.slug, titre: String(a.titre ?? a.slug).slice(0, 90), message: String(a.message ?? "").slice(0, 4000), statut: "en attente" }));
   if (!agents.length) return json(res, 400, { error: "Coche au moins un agent." });
-  const e = { candidat: cand, statut: "en cours", marche: String(b.marche || "CA+US").slice(0, 20), le: new Date().toISOString(), agents };
-  await ecrire(root, cand, e);
-  actives.add(cand);
-  (async () => {
+  actives.add(cand); // réservé tout de suite : un double clic ne lance pas deux fois
+  const avant = await lire(root, cand);
+  // Lot : les agents qui avaient déjà répondu restent comptés (« Validé, 4 agents »).
+  if (b.garder === true) agents.unshift(...(avant?.agents ?? []).filter((a) => a.statut === "fait" && !agents.some((n) => n.slug === a.slug)));
+  const e = { candidat: cand, statut: "en cours", enFile: true, marche: String(b.marche || "CA+US").slice(0, 20), le: new Date().toISOString(), agents };
+  try {
+    await ecrire(root, cand, e);
+  } catch (err) {
+    actives.delete(cand);
+    throw err;
+  }
+  const faire = async () => {
     try {
+      delete e.enFile;
       for (const a of e.agents) {
+        if (a.statut !== "en attente") continue;
+        if (stop.has(cand)) {
+          a.erreur = stop.get(cand);
+          const voulu = a.erreur === A_TA_DEMANDE;
+          a.statut = voulu ? "interrompu" : "erreur";
+          if (voulu) e.arretee = true;
+          continue;
+        }
         a.statut = "en cours";
         a.debut = new Date().toISOString();
         await ecrire(root, cand, e);
@@ -106,22 +157,32 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
             const j = await r.json().catch(() => ({}));
             throw new Error(j.error || `Erreur ${r.status}`);
           }
-          const fin = await attendre(base, cand);
+          let fin = await attendre(base, cand);
+          if (fin.statut === "erreur" && /\(429\)/.test(fin.erreur ?? "") && !SANS_CREDIT.test(fin.erreur)) {
+            // Trop de demandes à la minute : une pause, puis un dernier essai.
+            await new Promise((x) => setTimeout(x, 60000));
+            if ((await envoyer()).ok) fin = await attendre(base, cand);
+          }
           if (fin.statut === "erreur") throw new Error(fin.erreur || "Erreur de l'agent.");
           a.statut = "fait";
         } catch (err) {
           a.statut = "erreur";
           a.erreur = String(err?.message ?? err).slice(0, 240);
+          // Plus de crédits : inutile d'essayer les produits suivants.
+          if (/OpenAI/.test(a.erreur) && SANS_CREDIT.test(a.erreur)) await toutArreter(root, "Pas lancé : plus de crédits OpenAI.");
         }
         a.fin = new Date().toISOString();
         await ecrire(root, cand, e);
       }
-      e.statut = "terminée";
+      e.statut = e.arretee ? "interrompue" : "terminée";
     } finally {
-      actives.delete(cand);
       e.fin = new Date().toISOString();
       await ecrire(root, cand, e).catch(() => {});
+      actives.delete(cand);
+      stop.delete(cand);
     }
-  })();
+  };
+  file.push({ cand, e, avant, faire });
+  avancer();
   return json(res, 200, e);
 }

@@ -5,6 +5,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 // par l'utilisateur. En dessous : le détail de la cellule choisie et ses
 // actions (lancer le produit, discuter avec un agent, écarter…).
 import { Icone } from "./FicheParties.jsx";
+import { PanneauLot, SuiviLot } from "./ValidationLot.jsx";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { AvisClasses, ImporterFichier, SitesAmazon } from "./AvisClasses.jsx";
 import { useEffect, useMemo, useState } from "react";
@@ -73,6 +74,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
   const vueEcartes = dossier === "ecartes";
   const [data, setData] = useState(null);
   const validations = useValidations();
+  const [lot, setLot] = useState(false); // panneau « Faire valider » des produits cochés
   // Produits à lancer (2026-12-03) : un produit rangé dans « Produits à lancer » quitte la grille
   // (il n est pas supprimé : sa discussion et ses rapports restent liés à sa fiche du dossier).
   const aLancer = new Set((data?.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
@@ -308,12 +310,27 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
         </p>
       )}
 
+      {!vueEcartes && <SuiviLot validations={validations} onAvance={charger} />}
+      {lot && coches.size > 0 && !vueEcartes && (
+        <PanneauLot
+          produits={grille.filter((c) => coches.has(c.id)).map((c) => ({ nom: c.nom, cid: c.sauve ? c.cid : c.id, c, x: c.sauve }))}
+          agentsChat={agentsChat}
+          validations={validations}
+          onLance={charger}
+          onFermer={() => (setLot(false), setCoches(new Set()))}
+        />
+      )}
       {coches.size > 0 && (
         <div className="rg__lot" role="toolbar" aria-label="Résultats cochés">
           <b>{coches.size} coché(s)</b>
           {!vueEcartes && (
             <button type="button" className="cat-btn" disabled={occupe} onClick={() => enLot("lancer")}>
               → Produits à lancer
+            </button>
+          )}
+          {!vueEcartes && (
+            <button type="button" className="cat-btn" disabled={occupe} aria-expanded={lot} onClick={() => setLot(!lot)}>
+              Faire valider par les agents
             </button>
           )}
           {vueEcartes ? (
