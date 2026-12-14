@@ -3,7 +3,7 @@
 // WinningHunter daté (server/pubs-produit.mjs) ou des chiffres déjà gardés dans
 // la fiche (Whitelabeler) : rien n'est calculé au-delà de ce qu'ils contiennent,
 // une donnée absente s'affiche « non relevée ».
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import "./stats-pubs.css";
 
@@ -87,9 +87,11 @@ const vuesDe = (r) => {
   return `${r.trouvees} pub${r.trouvees > 1 ? "s" : ""} vue${r.trouvees > 1 ? "s" : ""} dans les 14 jours d'avant${act && act < toutes.length ? `, dont ${act} encore active${act > 1 ? "s" : ""}` : ""}${ret ? `, ${ret} retirée${ret > 1 ? "s" : ""} par toi` : ""}${r.supprimees ? `, ${r.supprimees} supprimée${r.supprimees > 1 ? "s" : ""}` : ""}`;
 };
 
-export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null, onTops = null, onNb = null }) {
+export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [], projet = null, onReleve = null, fente = null, onTops = null, onNb = null, concurrents = [] }) {
   const [etat, setEtat] = useState(null);
   const [domaine, setDomaine] = useState("");
+  const [tousConc, setTousConc] = useState(false);
+  const champ = useRef(null);
   const [msg, setMsg] = useState(null);
   const [msgTel, setMsgTel] = useState(null);
   const [occupe, setOccupe] = useState(false);
@@ -342,6 +344,36 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   const venteWL = mesure(mesures, "Ventes estimées (30 j)");
   const dateWL = mesure(mesures, "Repéré par Whitelabeler");
 
+  // Concurrents de la fiche à chercher en un clic (2026-12-14) : sa boutique si son adresse est sûre,
+  // sinon son nom. Le clic remplit le champ, rien n'est dépensé. D'abord ceux cités par les agents, le
+  // résumé ou Amazon : une marque vue seulement dans les pubs n'est pas toujours un vrai concurrent.
+  const dejaLa = new Set([domaineDe(lien), ...boutiques.map((b) => b.releve.domaine), ...cachees.map((b) => b.domaine ?? b.releve?.domaine)].filter(Boolean));
+  const aProposer = concurrents
+    .filter((c) => c.nom && !/\b(amazon|walmart|temu|aliexpress|etsy|ebay)\b/i.test(c.nom) && !(c.site && dejaLa.has(c.site)))
+    .sort((a, b) => Number(b.cite) - Number(a.cite));
+  const montresConc = tousConc ? aProposer : aProposer.slice(0, 8);
+  const propositions = aProposer.length > 0 && (
+    <div className="sp-conc" role="group" aria-label="Concurrents à chercher">
+      <p className="sp-muted">Ou choisis un concurrent de la fiche :</p>
+      <div className="sp-conc__l">
+        {montresConc.map((c) => {
+          const valeur = c.site || c.nom;
+          return (
+            <button key={c.nom + c.site} type="button" aria-pressed={domaine === valeur} className={domaine === valeur ? "is-on" : ""} disabled={occupe} title={c.site ? "Remplit le champ avec l'adresse de sa boutique" : "Boutique inconnue : remplit le champ avec son nom"} onClick={() => (setDomaine(valeur), champ.current?.focus())}>
+              {c.nom}
+              <small>{c.site || "par son nom"}</small>
+            </button>
+          );
+        })}
+        {aProposer.length > 8 && (
+          <button type="button" className="sp-lien" onClick={() => setTousConc(!tousConc)}>
+            {tousConc ? "Voir moins" : `Voir les ${aProposer.length}`}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   const entete = (
     <div className="sp-entete">
       <div>
@@ -372,12 +404,13 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         })}
       </div>
       <div className="sp-releve sp-releve--barre">
-        <input value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder={vue === "boutique" ? "adresse de la boutique (ex. mindlyplay.com)" : "nom du produit, en anglais (ex. neck pillow)"} aria-label={vue === "boutique" ? "Adresse de la boutique" : "Nom du produit"} />
+        <input ref={champ} value={domaine} onChange={(e) => setDomaine(e.target.value)} placeholder={vue === "boutique" ? "adresse de la boutique (ex. mindlyplay.com)" : "nom du produit, en anglais (ex. neck pillow)"} aria-label={vue === "boutique" ? "Adresse de la boutique" : "Nom du produit"} />
         <button type="button" className="sp-btn" disabled={occupe || domaine.trim().length < 3 || !etat.cle} onClick={() => relever()}>
           {estDomaine(domaine) ? (r?.domaine === domaineDe(domaine) ? "Mettre à jour (1 à 2 crédits)" : "Relever la boutique (1 à 2 crédits)") : r?.motCle === domaine.trim() ? "Refaire la recherche (1 crédit)" : "Chercher les pubs de ce produit (1 crédit)"}
         </button>
       </div>
       </div>
+      {propositions}
       {vue === "boutique" && boutiques.length > 0 && (
         <div className="sp-boutiques">
           {boutiques.length > 1 && (

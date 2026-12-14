@@ -1629,6 +1629,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   onReleve={grille ? onChange : null}
                   fente={fente}
                   onTops={setTops}
+                  concurrents={concurrents}
                   onNb={compter("pubs")}
                 />
                 <h3 className="sp-chapitre">Pubs TikTok</h3>

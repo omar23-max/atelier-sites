@@ -193,6 +193,17 @@ async function supprimerBoutique(root, id, domaine) {
   await oublierAngles(root, id, [...dedans].filter((c) => !ailleurs.has(c)));
   await changerBoutiqueRetiree(root, id, domaine, false);
 }
+// La même pub peut revenir deux fois dans une recherche (une ligne par groupe de pays, 2026-12-14) :
+// une seule carte, avec sa durée la plus longue et tous ses pays. Le relevé gardé ne change pas.
+function sansDoublons(pubs) {
+  const vues = new Map();
+  for (const p of pubs ?? []) {
+    const v = vues.get(String(p.cle));
+    if (!v) vues.set(String(p.cle), { ...p });
+    else Object.assign(v, { jours: v.jours == null && p.jours == null ? null : Math.max(v.jours ?? 0, p.jours ?? 0), active: Boolean(v.active || p.active), pays: [...new Set([...(v.pays ?? []), ...(p.pays ?? [])])] });
+  }
+  return [...vues.values()];
+}
 async function derniersParMode(root, id) {
   const d = dossier(root, id);
   const out = { boutique: null, "mot-cle": null, boutiques: [], cachees: [] };
@@ -202,6 +213,7 @@ async function derniersParMode(root, id) {
     try {
       const r = JSON.parse(await readFile(join(d, f), "utf8"));
       if (!r.trouvees) continue;
+      r.pubs = sansDoublons(r.pubs);
       if (r.mode === "mot-cle") out["mot-cle"] ??= r;
       else if (cachees.has(r.domaine)) out.cachees.includes(r.domaine) || out.cachees.push(r.domaine);
       else if (!out.boutiques.some((x) => x.domaine === r.domaine)) out.boutiques.push(r);

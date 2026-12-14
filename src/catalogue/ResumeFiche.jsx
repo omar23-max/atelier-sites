@@ -191,10 +191,11 @@ export function ConcurrentsFiche({ x, cle, infosDe, cites = [], ids = [], versio
   }, [ranges.length]);
   // Les mêmes concurrents, pour le menu de « Décortiquer avec Claude » (2026-12-12) : ceux dont
   // l'adresse est connue et qui ont leur propre boutique, puis les boutiques relevées non citées.
+  const cite = (c) => c.avis.some((v) => v.source !== "WinningHunter"); // nommé par un agent, le résumé ou Amazon
   const menu = [];
-  for (const c of [...ranges.filter((c) => c.sur).map((c) => ({ nom: c.nom || "", site: domaine(c.site || ""), pubs: pubsDe(c) })), ...relevees.filter((site) => !estRetire(retires, { site })).map((site) => ({ nom: "", site, pubs: 0 }))])
+  for (const c of [...ranges.filter((c) => c.sur).map((c) => ({ nom: c.nom || "", site: domaine(c.site || ""), pubs: pubsDe(c), cite: cite(c) })), ...relevees.filter((site) => !estRetire(retires, { site })).map((site) => ({ nom: "", site, pubs: 0 }))])
     if (c.site && c.site !== soi && !PLACES.test(c.site) && !menu.some((m) => m.site === c.site)) menu.push(c);
-  for (const c of ranges) if (!c.sur && c.nom) menu.push({ nom: c.nom, site: "", pubs: 0 }); // adresse à écrire à la main
+  for (const c of ranges) if (!c.sur && c.nom) menu.push({ nom: c.nom, site: "", pubs: 0, cite: cite(c) }); // adresse à écrire à la main
   const cleMenu = JSON.stringify(menu);
   useEffect(() => {
     onListe?.(menu);
