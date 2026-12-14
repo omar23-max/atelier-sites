@@ -1015,7 +1015,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const titres = await titresAgents(root);
     const candidats = await listerCandidats(root);
     const { resumesPubs } = await import("./pubs-produit.mjs");
-    return json(res, 200, { supprimes: Object.entries((await lireEtat(root)).etats).filter(([, e]) => e?.supprime).map(([id]) => id), ordres: await lireOrdres(root), pubs: await resumesPubs(root).catch(() => ({})), candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
+    return json(res, 200, { definitifs: Object.entries((await lireEtat(root)).etats).filter(([, e]) => e?.definitif).map(([id]) => id), supprimes: Object.entries((await lireEtat(root)).etats).filter(([, e]) => e?.supprime).map(([id]) => id), ordres: await lireOrdres(root), pubs: await resumesPubs(root).catch(() => ({})), candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};
@@ -1144,6 +1144,9 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       const x = e.sauvegardes.find((y) => y.id === b.sid);
       const cid = b.partout ? x?.source?.candidat || "" : "";
       e.sauvegardes = e.sauvegardes.filter((y) => y.id !== b.sid && (!b.candidat || y.source?.candidat !== b.candidat) && (!cid || y.source?.candidat !== cid));
+      // Ligne d'un résultat d'agent (2026-12-14) : supprimée ici, elle ne revient pas dans la liste de l'agent
+      // (même repère que FichesAgent.jsx).
+      if (b.partout && x?.source?.type === "agent") e.etats[`p-ligne-${norm(`${x.nom} ${x.boutique ?? ""}`)}`] = { supprime: true, le: new Date().toISOString() };
       if (/^m-/.test(cid)) (e.mes = e.mes.filter((m) => m.id !== cid)), delete e.etats[cid];
       else if (/^p-/.test(cid)) e.etats[cid] = { supprime: true, le: new Date().toISOString() };
     });
@@ -1390,7 +1393,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (b.action === "supprimer") {
     await muter(root, (e) => {
       if (id.startsWith("m-")) e.mes = e.mes.filter((m) => m.id !== id), delete e.etats[id];
-      else e.etats[id] = { supprime: true, le: new Date().toISOString() };
+      // definitif (2026-12-14) : ne se montre plus, même dans la liste des produits supprimés.
+      else e.etats[id] = { supprime: true, ...(b.definitif === true ? { definitif: true } : {}), le: new Date().toISOString() };
       e.sauvegardes = e.sauvegardes.filter((y) => y.source?.candidat !== id);
     });
     return json(res, 200, { ok: true });

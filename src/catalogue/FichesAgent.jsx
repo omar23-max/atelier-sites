@@ -80,6 +80,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
   const cands = new Map((data?.candidats ?? []).map((c) => [c.id, c]));
   const sauves = data?.sauvegardes ?? [];
   const supprimes = new Set(data?.supprimes ?? []);
+  const definitifs = new Set(data?.definitifs ?? []); // supprimés pour de bon : plus jamais affichés
   // Où est ce produit ? Sa fiche (sauvegarde) d'abord, sinon sa case trouvée par l'agent.
   function place(e) {
     const c = e.p ? cands.get(`p-${cleNom(e.p.sujet)}`) : null;
@@ -87,7 +88,10 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
       (c && (sauves.find((x) => x.source?.candidat === c.id && !x.dossier) ?? sauves.find((x) => x.source?.candidat === c.id))) ||
       sauves.find((x) => (cleNom(x.nom) === cleNom(e.nom) || (e.accroche && cleNom(x.nom) === cleNom(e.accroche))) && (x.boutique || "") === (e.boutique || ""));
     const ou = !c && !s ? (supprimes.has(repere(e)) ? "Supprimé par toi" : null) : s ? (s.ecarte ? "Écarté" : s.projet ? "Passé en projet" : s.dossier ? "En attente" : "À lancer") : ecarte(c) ? "Écarté" : c.lance ? "Passé en projet" : "En attente";
-    return { c, s, ou };
+    // Trié = tu as décidé (envoyé en attente, à lancer, écarté, en projet, supprimé) : il quitte la liste de l'agent.
+    // Une piste que l'agent a déposée lui-même en attente reste ici tant que tu n'as rien choisi.
+    const trie = Boolean(s) || ou === "Supprimé par toi" || c?.statut === "écarté" || Boolean(c?.lance);
+    return { c, s, ou, trie };
   }
   const produit = (e) => ({ nom: e.nom, image: e.image, boutique: e.boutique, lien: e.lien, verdict: e.verdict, mesures: e.mesures, notes: e.accroche ? `Texte de la pub : ${e.accroche}` : "" });
   async function ouvrir(e) {
@@ -106,9 +110,10 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
   }
   // « Envoyer vers Produits en attente » : crée la fiche sans l'ouvrir.
   async function attente(e) {
+    const { c } = place(e);
     setOccupe(true);
-    const r = await poster({ action: "sauver", produit: { ...produit(e), dossier: "whitelabeler" }, source: { type: "agent", agent: qui } });
-    setMsg(r.echec ? `⚠ Pas envoyé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est dans « Produits en attente de validation ».`);
+    const r = await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom, image: c.image || e.image } : {}), dossier: "whitelabeler" }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
+    setMsg(r.echec ? `⚠ Pas envoyé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits en attente de validation ».`);
     await charger();
     setOccupe(false);
   }
@@ -122,13 +127,25 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
     await charger();
     setOccupe(false);
   }
+  async function effacer(liste) {
+    if (!window.confirm(`Supprimer définitivement ${liste.length > 1 ? `ces ${liste.length} produits` : `« ${liste[0].nom} »`} ?\n\nTu ne pourras plus ${liste.length > 1 ? "les" : "le"} reprendre ici, même si un agent ${liste.length > 1 ? "les" : "le"} retrouve.`)) return;
+    setOccupe(true);
+    let rate = null;
+    for (const e of liste) {
+      const r = await poster({ action: "supprimer", id: repere(e), definitif: true });
+      if (r.echec) rate = r;
+    }
+    setMsg(rate ? `⚠ Pas tout supprimé : ${rate.error ?? "réessaie"}` : liste.length > 1 ? `${liste.length} produits supprimés définitivement.` : `« ${liste[0].nom} » est supprimé définitivement.`);
+    await charger();
+    setOccupe(false);
+  }
   async function garder(e) {
     const { c, s } = place(e);
     setOccupe(true);
     const r = s
       ? await poster({ action: "modifierSauve", sid: s.id, dossier: "lancer" })
       : await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom, image: c.image || e.image, verdict: c.verdict } : {}) }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
-    setMsg(r.echec ? `⚠ Pas rangé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est dans « Produits à lancer ».`);
+    setMsg(r.echec ? `⚠ Pas rangé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits à lancer ».`);
     await charger();
     setOccupe(false);
   }
@@ -137,8 +154,9 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
   const cid = ouvert?.cid ?? s?.source?.candidat;
   const c = cid ? cands.get(cid) : null;
   const fermer = () => setOuvert(null);
-  const places = entrees.map((e) => ({ e, ...(data ? place(e) : {}) }));
-  const caches = places.filter((x) => x.ou === "Supprimé par toi" && !visee(x.e));
+  const places = entrees.map((e) => ({ e, ...(data ? place(e) : {}) })).filter((x) => x.s || !definitifs.has(repere(x.e)));
+  const effacables = places.filter((x) => x.ou === "Supprimé par toi").map((x) => x.e);
+  const caches = places.filter((x) => x.trie && !visee(x.e));
   const montres = voirSuppr ? [...places.filter((x) => !caches.includes(x)), ...caches] : places.filter((x) => !caches.includes(x));
   // Boutons dans une carte elle-même cliquable : le clic ne doit pas ouvrir la fiche.
   const bouton = (faire) => {
@@ -149,13 +167,13 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
     <div className="fa">
       {msg && <p className={msg.startsWith("⚠") ? "cat-error" : "cat-muted"} role="status">{msg}</p>}
       <div className="rg__grid">
-        {montres.map(({ e, s: fiche, ou }) => {
+        {montres.map(({ e, s: fiche, ou, trie }) => {
           const suppr = ou === "Supprimé par toi";
           const aLancer = ou === "À lancer";
-          const etoile = data && (ou == null || ou === "En attente" || aLancer);
+          const etoile = data && (!trie || ou === "En attente" || aLancer);
           const agir = (ev) => (ev.preventDefault(), ev.stopPropagation(), !aLancer && !occupe && garder(e));
           return (
-            <button key={e.cle} type="button" disabled={!data || occupe} className={`rg__cell${visee(e) ? " is-on" : ""}${suppr ? " is-suppr" : ""}`} onClick={() => ouvrir(e)}>
+            <button key={e.cle} type="button" disabled={!data || occupe} className={`rg__cell${visee(e) ? " is-on" : ""}${trie ? " is-suppr" : ""}`} onClick={() => ouvrir(e)}>
               {etoile && (
                 <span role="button" tabIndex={0} className={`rg__sauve${aLancer ? " is-on" : ""}`} aria-disabled={aLancer} aria-label={aLancer ? `« ${e.nom} » est dans Produits à lancer` : `Ranger « ${e.nom} » dans Produits à lancer`} title={aLancer ? "Dans « Produits à lancer »" : "Ranger dans « Produits à lancer »"} onClick={agir} onKeyDown={(ev) => (ev.key === " " || ev.key === "Enter") && agir(ev)}>
                   {aLancer ? "★" : "☆"}
@@ -163,7 +181,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
               )}
               <span className="rg__img">{e.image || fiche?.image ? <img src={String(e.image || fiche.image).replace(/^http:\/\//, "https://")} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(ev) => (ev.currentTarget.style.display = "none")} /> : "📦"}</span>
               <b>{e.nom}</b>
-              {data && <small className={`rg__qui${ou && !suppr && ou !== "Écarté" ? " is-whitelabeler" : ""}`}>{ou ?? "Pas encore de fiche"}</small>}
+              {data && <small className={`rg__qui${trie && !suppr && ou !== "Écarté" ? " is-whitelabeler" : ""}`}>{trie ? ou : "À trier"}</small>}
               <span className="rg__ligne">
                 <Verdict v={e.verdict} />
               </span>
@@ -180,9 +198,14 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
               {e.accroche && <small className="fa__pub" title={e.accroche}>« {e.accroche} »</small>}
               {data && (
                 <span className="fa__actions">
-                  {(ou == null || suppr) && (
+                  {(!trie || suppr) && (
                     <span className="ps-act" aria-label={`Envoyer « ${e.nom} » vers Produits en attente de validation`} {...bouton(() => attente(e))}>
                       Envoyer vers {"«\u00a0Produits en attente\u00a0»"}
+                    </span>
+                  )}
+                  {suppr && (
+                    <span className="ps-act ps-act--suppr" aria-label={`Supprimer définitivement « ${e.nom} »`} {...bouton(() => effacer([e]))}>
+                      Supprimer définitivement
                     </span>
                   )}
                   {!suppr && ou !== "Passé en projet" && (
@@ -196,11 +219,19 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
           );
         })}
       </div>
-      {data && !montres.length && <p className="cat-muted">Tu as supprimé tous les produits de ce résultat.</p>}
+      {data && !montres.length && <p className="cat-muted">Tu as trié tous les produits de ce résultat.</p>}
       {caches.length > 0 && (
-        <button type="button" className="ps-act fa__voir" onClick={() => setVoirSuppr(!voirSuppr)}>
-          {voirSuppr ? "Cacher les produits supprimés" : caches.length > 1 ? `Voir les ${caches.length} produits supprimés` : "Voir le produit supprimé"}
-        </button>
+        <div className="fa__bas">
+          <button type="button" className="ps-act" onClick={() => setVoirSuppr(!voirSuppr)}>
+            {voirSuppr ? "Cacher les produits déjà triés" : caches.length > 1 ? `Voir les ${caches.length} produits déjà triés` : "Voir le produit déjà trié"}
+            {effacables.length > 0 && !voirSuppr && ` (${effacables.length} supprimé${effacables.length > 1 ? "s" : ""})`}
+          </button>
+          {voirSuppr && effacables.length > 1 && (
+            <button type="button" className="ps-act ps-act--suppr" disabled={occupe} onClick={() => effacer(effacables)}>
+              Supprimer définitivement les {effacables.length} produits supprimés
+            </button>
+          )}
+        </div>
       )}
       {s ? (
         <Fiche key={s.id} x={s} cand={c ?? undefined} wl={s.dossier === "whitelabeler"} onFermer={fermer} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={fermer} />
