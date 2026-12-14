@@ -12,6 +12,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { memeProduit } from "../src/catalogue/doublon.js";
 
 // ---- Miniatures des cellules sans image (2026-11-26) ----
 // Cache : agents/omar-winninghunter/_miniatures.json { adresse: "/medias/…" | "" }.
@@ -256,6 +257,30 @@ async function titresAgents(root) {
     }
   }
   return t;
+}
+
+// Un produit, un seul endroit (2026-12-14) : le même produit (lien ou nom) déjà rangé quelque part ?
+// Ordre : écarté par toi, passé en projet, à lancer, en attente. Rien n'est jamais fusionné ni supprimé.
+const ecarteC = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict === "écarté");
+async function chercherDeja(root, p, sauf = "") {
+  const sauves = (await lireEtat(root)).sauvegardes;
+  const rang = (x) => (x.projet ? 0 : x.dossier ? 2 : 1);
+  const x = [...sauves].sort((a, b) => rang(a) - rang(b)).find((y) => !(sauf && y.source?.candidat === sauf) && memeProduit(p, y));
+  if (x) {
+    const [ou, page] = x.ecarte ? ["Produits écartés", "__ecartes"] : x.projet ? ["Produits passés en projet", "__sauves"] : x.dossier ? ["Produits en attente de validation", "__grille"] : ["Produits à lancer", "__sauves"];
+    return { deja: true, id: x.id, nom: x.nom, ou, url: `/recherche.html?agent=${page}&fiche=${encodeURIComponent(x.id)}` };
+  }
+  const pris = new Set(sauves.map((y) => y.source?.candidat).filter(Boolean));
+  const c = (await listerCandidats(root)).find((y) => y.id !== sauf && !pris.has(y.id) && memeProduit(p, y));
+  if (!c) return null;
+  const [ou, page] = c.statut === "écarté" ? ["Produits écartés", "__ecartes"] : c.lance ? ["Produits passés en projet", "__grille"] : ecarteC(c) ? ["Produits écartés", "__ecartes"] : ["Produits en attente de validation", "__grille"];
+  return { deja: true, id: c.id, nom: c.nom, ou, url: `/recherche.html?agent=${page}&produit=${encodeURIComponent(c.id)}`, aTrier: !c.lance && c.statut !== "écarté" };
+}
+// Une piste d'agent jamais travaillée, dont le produit a déjà sa fiche ailleurs, ne se montre pas une 2e fois.
+function sansRepetes(candidats, sauvegardes) {
+  const lies = new Set(sauvegardes.map((x) => x.source?.candidat).filter(Boolean));
+  const fiches = [...sauvegardes, ...candidats.filter((c) => !c.id.startsWith("p-"))];
+  return candidats.filter((c) => !c.id.startsWith("p-") || lies.has(c.id) || c.statut || c.lance || c.nbRapports || c.analyses?.length || c.ajouts?.length || !fiches.some((f) => memeProduit(c, f)));
 }
 
 export async function listerCandidats(root) {
@@ -1013,7 +1038,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (req.method === "GET") {
     const { agentsEnCours } = await import("./recherche.mjs");
     const titres = await titresAgents(root);
-    const candidats = await listerCandidats(root);
+    const candidats = sansRepetes(await listerCandidats(root), (await lireEtat(root)).sauvegardes);
     const { resumesPubs } = await import("./pubs-produit.mjs");
     return json(res, 200, { definitifs: Object.entries((await lireEtat(root)).etats).filter(([, e]) => e?.definitif).map(([id]) => id), supprimes: Object.entries((await lireEtat(root)).etats).filter(([, e]) => e?.supprime).map(([id]) => id), ordres: await lireOrdres(root), pubs: await resumesPubs(root).catch(() => ({})), candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
   }
@@ -1053,6 +1078,10 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     if (p.prometteur) item.prometteur = true;
     if (p.teemdrop) item.teemdrop = court(p.teemdrop, 400);
     if (p.teemdropInfo) item.teemdropInfo = court(p.teemdropInfo, 300);
+    const meme = await chercherDeja(root, item, item.source.candidat);
+    // Sa case est déjà dans « En attente », pas encore triée : la fiche s'y relie, au lieu d'un doublon.
+    if (meme?.aTrier && !item.source.candidat) item.source = { ...item.source, type: "grille", candidat: meme.id };
+    else if (meme && !(meme.aTrier && item.source.candidat)) return json(res, 200, { ok: true, ...meme });
     const retiresGrille = item.source.candidat ? (await listerCandidats(root)).find((y) => y.id === item.source.candidat)?.concurrentsRetires : null;
     if (retiresGrille?.length) item.concurrentsRetires = retiresGrille;
     const r = await muter(root, (e) => {
@@ -1339,17 +1368,28 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (b.action === "ajouter") {
     const f = champs(b);
     if (!f.nom) return json(res, 400, { error: "Donne au moins un nom au produit." });
+    // pourFiche : case créée par l'atelier pour une fiche qui existe déjà (discussion avec un agent).
+    const deja = b.pourFiche ? null : await chercherDeja(root, f);
+    if (deja) return json(res, 200, { ok: true, ...deja });
     const nid = `m-${Date.now().toString(36)}`;
     const image = await imageTeleversee(root, nid, b.imageData);
     await muter(root, (e) => e.mes.unshift({ id: nid, ...f, ...(image ? { image } : {}), le: new Date().toISOString(), ajouts: [] }));
     return json(res, 200, { ok: true, id: nid });
   }
   if (b.action === "ajouterProduits") {
-    const items = (Array.isArray(b.items) ? b.items : []).map((x) => ({ nom: court(x.nom, 90), notes: court(x.notes, 600) })).filter((x) => x.nom).slice(0, 15);
-    if (!items.length) return json(res, 400, { error: "Aucun produit coché." });
+    const choisis = (Array.isArray(b.items) ? b.items : []).map((x) => ({ nom: court(x.nom, 90), notes: court(x.notes, 600) })).filter((x) => x.nom).slice(0, 15);
+    if (!choisis.length) return json(res, 400, { error: "Aucun produit coché." });
+    const items = [];
+    const dejaLa = [];
+    for (const x of choisis) {
+      const d = await chercherDeja(root, x);
+      if (d) dejaLa.push({ nom: d.nom, ou: d.ou });
+      else if (!items.some((y) => memeProduit(x, y))) items.push(x);
+    }
+    if (!items.length) return json(res, 200, { ok: true, n: 0, dejaLa });
     const le = new Date().toISOString();
     await muter(root, (e) => e.mes.unshift(...items.map((x, i) => ({ id: `m-${Date.now().toString(36)}${i}`, ...x, agent: court(b.agent, 90) || "chat", agentTitre: court(b.agent, 90), le, ajouts: [] }))));
-    return json(res, 200, { ok: true, n: items.length });
+    return json(res, 200, { ok: true, n: items.length, dejaLa });
   }
   if (b.action === "extraire") {
     // Avis ChatGPT : possible sans produit (chat du menu de gauche, mode « produits »).
@@ -1574,6 +1614,12 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
   }
   if (b.action === "variante") {
     const n = Number(b.index);
+    if (b.faire === "produit") {
+      const e = await lireEtat(root);
+      const v = (e.mes.find((x) => x.id === id) ?? e.etats[id])?.variantes?.[n];
+      const deja = v ? await chercherDeja(root, v) : null;
+      if (deja) return json(res, 200, { ok: true, ...deja });
+    }
     let cree = null;
     const ok = await muter(root, (e) => {
       const m = e.mes.find((x) => x.id === id);

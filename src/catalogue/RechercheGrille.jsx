@@ -5,6 +5,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 // par l'utilisateur. En dessous : le détail de la cellule choisie et ses
 // actions (lancer le produit, discuter avec un agent, écarter…).
 import { Icone } from "./FicheParties.jsx";
+import { accordEcarter, signalerDeja } from "./doublon.js";
 import { PanneauLot, SuiviLot } from "./ValidationLot.jsx";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { AvisClasses, ImporterFichier, SitesAmazon } from "./AvisClasses.jsx";
@@ -112,7 +113,8 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
             produit: { nom: c.nom, image: c.image, lien: c.lien, verdict: c.verdict, mesures: c.mesures, notes: c.notes },
             source: { type: "grille", candidat: c.id, agent: c.agentTitre || c.agent || (c.sources ?? []).map((s) => s.titre).filter((x, i, t) => t.indexOf(x) === i).join(" + ") },
           };
-    await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (body.action === "sauver") signalerDeja(await r.json().catch(() => null));
     await charger();
   }
   const [err, setErr] = useState(null);
@@ -524,6 +526,7 @@ function VarianteDetail({ v, onParent, onFait }) {
     const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "variante", faire: quoi, id: v.parent.id, index: v.index, nom: v.nom, parentNom: v.parent.nom }) }).catch(() => null);
     const b = await r?.json().catch(() => ({}));
     if (!r?.ok) return setMsg(`⚠ ${b?.error ?? "Échec"}`);
+    if (signalerDeja(b)) return;
     onFait(b.id ?? null);
   }
   return (
@@ -614,6 +617,7 @@ function FormProduit({ c = null, onFini }) {
     const b = await r?.json().catch(() => ({}));
     setBusy(false);
     if (!r?.ok) return setErr(b?.error ?? "Échec de l'enregistrement.");
+    if (signalerDeja(b)) return setErr(`Ce produit existe déjà dans « ${b.ou} » : rien n'a été ajouté.`);
     onFini(c ? c.id : b.id);
   }
   return (
@@ -725,7 +729,7 @@ export function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvri
   const menu = [
     !moi && c.sources[0] && { nom: "Voir le résultat complet de l'agent", faire: () => onOuvrir(c.sources[0].agent, { fichier: c.sources[0].fichier, pid: c.sources[0].pid, nom: c.nom }) },
     moi && { nom: "Modifier", aide: "Nom, lien, prix, image, notes", faire: () => setEdit(true) },
-    { nom: c.statut === "écarté" ? "Remettre en attente" : "Écarter", aide: c.statut === "écarté" ? "Il n'est plus écarté" : "Rangé dans « Produits écartés », pas supprimé", faire: async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger() },
+    { nom: c.statut === "écarté" ? "Remettre en attente" : "Écarter", aide: c.statut === "écarté" ? "Il n'est plus écarté" : "Rangé dans « Produits écartés », pas supprimé", faire: async () => (c.statut === "écarté" || accordEcarter(c.nom, c.lance)) && (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger() },
     moi
       ? { nom: "Supprimer", danger: true, faire: async () => window.confirm(suppr("")) && (await action({ action: "retirer" })) && onRetire() }
       : { nom: "Supprimer", danger: true, faire: async () => window.confirm(suppr(" et ne reviendra pas, même si un agent le retrouve")) && (await action({ action: "supprimer" })) && onRetire() },
@@ -1135,6 +1139,7 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
     const choisis = items.filter((_, i) => coches.includes(i));
     if (mode === "sauves") {
       let n = 0;
+      const deja = [];
       for (const x of choisis) {
         const r = await fetch("/api/candidats", {
           method: "POST",
@@ -1145,11 +1150,13 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
               : { action: "sauver", produit: { nom: x.nom, notes: x.notes }, source: { type: "agent", agent } },
           ),
         }).catch(() => null);
-        if (r?.ok) n++;
+        const b = await r?.json().catch(() => null);
+        if (r?.ok && !b?.ou) n++;
+        else if (b?.ou) deja.push(`« ${b.nom} » (${b.ou})`);
       }
       setBusy(false);
       setItems(null);
-      return setEtat(`✓ ${n} produit(s) envoyé(s) vers 📁 Produits à lancer.`);
+      return setEtat(`✓ ${n} produit(s) envoyé(s) vers 📁 Produits à lancer.${deja.length ? ` Déjà présents : ${deja.join(", ")}.` : ""}`);
     }
     const corps = mode === "produits" ? { action: "ajouterProduits", items: choisis, agent } : { action: "ajouts", id: candidat.id, items: choisis, agent };
     const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) }).catch(() => null);
@@ -1158,7 +1165,7 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
     if (!r?.ok) return setEtat(`⚠ ${b?.error ?? "Échec"}`);
     setItems(null);
     onFait?.();
-    setEtat(mode === "produits" ? `✓ ${b.n} produit(s) ajouté(s) dans « Produits en attente ».` : b.projet ? `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} » et au projet ${b.projet} (notes de recherche + ${b.brouillons ?? 0} proposition(s) à accepter dans Fondations).` : `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} ».`);
+    setEtat(mode === "produits" ? `✓ ${b.n} produit(s) ajouté(s) dans « Produits en attente ».${b.dejaLa?.length ? ` Déjà présents : ${b.dejaLa.map((d) => `« ${d.nom} » (${d.ou})`).join(", ")}.` : ""}` : b.projet ? `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} » et au projet ${b.projet} (notes de recherche + ${b.brouillons ?? 0} proposition(s) à accepter dans Fondations).` : `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} ».`);
   }
   return (
     <div className="rg-ranger">

@@ -4,6 +4,7 @@
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
 import { MajFiche } from "./MajFiche.jsx";
 import { estRetire } from "./concurrents.js";
+import { accordEcarter, signalerDeja } from "./doublon.js";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Markdown } from "../mirror-pub-ui.jsx";
@@ -294,7 +295,7 @@ const renvoyer = (x) => post({ action: "modifierSauve", sid: x.id, dossier: "whi
 export async function candidatPour(x) {
   if (/^[pm]-/.test(x.source?.candidat ?? "")) return x.source.candidat;
   const chiffres = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
-  const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", chiffres ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${chiffres}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
+  const r = await post({ action: "ajouter", pourFiche: x.id, nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", chiffres ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${chiffres}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
   if (r.error || !r.id) throw new Error(r.error ?? "Ajout impossible");
   await post({ action: "modifierSauve", sid: x.id, candidat: r.id });
   return r.id;
@@ -457,6 +458,7 @@ function AvisEtVariantes({ partie, c, onNb = null, sid = null, resume = false, r
     setErr(null);
     const r = await post({ action: "variante", faire, id: c.id, index: i, nom: v.nom, parentNom: c.nom });
     if (r.error) return setErr(r.error);
+    if (signalerDeja(r)) return;
     onChange();
   }
   const telecharges = montrees.filter((l) => l.r).map(({ r }) => `/api/candidats/rapport/${r.candidat ?? c.id}/${encodeURIComponent(r.fichier)}?telecharger`);
@@ -1208,7 +1210,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     if (!id) {
       // Les chiffres relevés partent avec le produit : l'agent les lit dans sa fiche.
       const releves = (x.mesures ?? []).map(([k, v]) => `${k} : ${v}`).join(" · ");
-      const r = await post({ action: "ajouter", nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", releves ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${releves}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
+      const r = await post({ action: "ajouter", pourFiche: x.id, nom: x.nom, lien: x.lien || x.boutique || "", prix: x.prix || "", notes: [x.notes, x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}` : "", releves ? `Chiffres relevés (${x.source?.agent || "recherche"}) : ${releves}` : ""].filter(Boolean).join(" · ").slice(0, 1500) });
       if (r.error || !r.id) return setMsg(r.error ?? "Le produit n'a pas pu être ajouté à la grille."), null;
       id = r.id;
       await post({ action: "modifierSauve", sid: x.id, candidat: id });
@@ -1313,6 +1315,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           nom: x.ecarte ? libelleRemettre(x) : "Écarter",
           aide: x.ecarte ? "Il n'est plus écarté" : "Rangé dans « Produits écartés », pas supprimé",
           faire: async () => {
+            if (!x.ecarte && !accordEcarter(x.nom, x.projet)) return;
             if (!(await enregistrer({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte }))) return;
             onFermer();
             onChange();
@@ -1848,6 +1851,7 @@ function FormAjout({ onFini }) {
     if (!f.nom.trim()) return setErr("Donne au moins un nom au produit.");
     const r = await post({ action: "sauver", produit: { nom: f.nom, lien: f.lien, image: f.image, prix: f.prix, notes: f.notes }, source: { type: f.source } });
     if (r.error) return setErr(r.error);
+    if (signalerDeja(r)) return setErr(`Ce produit existe déjà dans « ${r.ou} » : rien n'a été ajouté.`);
     onFini();
   }
   return (
@@ -1904,11 +1908,12 @@ export function SauverLigne({ r, l, slug }) {
     const mesures = (r.colonnes ?? [])
       .filter((c) => ["num", "barre", "chip"].includes(c.type) && l[c.cle] != null && l[c.cle] !== "" && l[c.cle] !== "—")
       .map((c) => [c.label, `${typeof l[c.cle] === "number" ? Math.round(l[c.cle]).toLocaleString("fr-FR") : l[c.cle]}${c.suffixe ?? ""}`]);
-    await post({
+    const r2 = await post({
       action: "sauver",
       produit: { nom: l[col("nom")?.cle] ?? l.texte ?? "", image: Array.isArray(imgs) ? imgs[0] : imgs, boutique: col("lien") ? l[col("lien").cle] : "", verdict: col("verdict") ? l[col("verdict").cle] : "", mesures },
       source: { type: "agent", agent: r.titre ?? slug },
     });
+    if (signalerDeja(r2) && r2.ou !== "Produits à lancer") return setEtat(null);
     setEtat("ok");
   }
   return (

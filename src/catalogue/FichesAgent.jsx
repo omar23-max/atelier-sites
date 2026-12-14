@@ -2,6 +2,7 @@
 // attente », et la même fiche au clic. Une piste retenue par l'agent a déjà sa fiche ; une simple ligne de
 // résultat n'en a pas : on la crée au clic, après accord, dans « Produits en attente ».
 import { useEffect, useState } from "react";
+import { memeProduit } from "./doublon.js";
 import { Fiche } from "./ProduitsSauvegardes.jsx";
 import { FicheGrille, Verdict, ecarte } from "./RechercheGrille.jsx";
 
@@ -83,14 +84,15 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
   const definitifs = new Set(data?.definitifs ?? []); // supprimés pour de bon : plus jamais affichés
   // Où est ce produit ? Sa fiche (sauvegarde) d'abord, sinon sa case trouvée par l'agent.
   function place(e) {
-    const c = e.p ? cands.get(`p-${cleNom(e.p.sujet)}`) : null;
+    const pareil = (y) => memeProduit(e, y) || (e.accroche && memeProduit({ nom: e.accroche }, y));
+    const c = (e.p ? cands.get(`p-${cleNom(e.p.sujet)}`) : null) ?? [...cands.values()].find((y) => y.id.startsWith("m-") && pareil(y)) ?? null;
     const s =
       (c && (sauves.find((x) => x.source?.candidat === c.id && !x.dossier) ?? sauves.find((x) => x.source?.candidat === c.id))) ||
-      sauves.find((x) => (cleNom(x.nom) === cleNom(e.nom) || (e.accroche && cleNom(x.nom) === cleNom(e.accroche))) && (x.boutique || "") === (e.boutique || ""));
+      sauves.find(pareil);
     const ou = !c && !s ? (supprimes.has(repere(e)) ? "Supprimé par toi" : null) : s ? (s.ecarte ? "Écarté" : s.projet ? "Passé en projet" : s.dossier ? "En attente" : "À lancer") : ecarte(c) ? "Écarté" : c.lance ? "Passé en projet" : "En attente";
     // Trié = tu as décidé (envoyé en attente, à lancer, écarté, en projet, supprimé) : il quitte la liste de l'agent.
     // Une piste que l'agent a déposée lui-même en attente reste ici tant que tu n'as rien choisi.
-    const trie = Boolean(s) || ou === "Supprimé par toi" || c?.statut === "écarté" || Boolean(c?.lance);
+    const trie = Boolean(s) || Boolean(c?.id.startsWith("m-")) || ou === "Supprimé par toi" || c?.statut === "écarté" || Boolean(c?.lance);
     return { c, s, ou, trie };
   }
   const produit = (e) => ({ nom: e.nom, image: e.image, boutique: e.boutique, lien: e.lien, verdict: e.verdict, mesures: e.mesures, notes: e.accroche ? `Texte de la pub : ${e.accroche}` : "" });
@@ -113,7 +115,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
     const { c } = place(e);
     setOccupe(true);
     const r = await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom, image: c.image || e.image } : {}), dossier: "whitelabeler" }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
-    setMsg(r.echec ? `⚠ Pas envoyé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits en attente de validation ».`);
+    setMsg(r.deja && r.ou ? `« ${r.nom} » était déjà dans « ${r.ou} » : aucune deuxième fiche.` : r.echec ? `⚠ Pas envoyé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits en attente de validation ».`);
     await charger();
     setOccupe(false);
   }
@@ -145,7 +147,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
     const r = s
       ? await poster({ action: "modifierSauve", sid: s.id, dossier: "lancer" })
       : await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom, image: c.image || e.image, verdict: c.verdict } : {}) }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
-    setMsg(r.echec ? `⚠ Pas rangé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits à lancer ».`);
+    setMsg(r.deja && r.ou ? `« ${r.nom} » était déjà dans « ${r.ou} » : aucune deuxième fiche.` : r.echec ? `⚠ Pas rangé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits à lancer ».`);
     await charger();
     setOccupe(false);
   }
