@@ -18,10 +18,12 @@ import { DecortiquerClaude } from "./DecortiquerClaude.jsx";
 // Mesures reprises dans le Résumé (2026-12-11).
 const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
 import { ImagesSite } from "./ImagesSite.jsx";
-import { RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
+import { provenance, RangerReponse, ContenusColles } from "./RechercheGrille.jsx";
+import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { InfosFiche } from "./InfosFiche.jsx";
 
+const PROVENANCES = { moi: "Proposés par toi", whitelabeler: "Proposés par Whitelabeler", agents: "Trouvés par les agents" };
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 // Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
@@ -67,12 +69,11 @@ export function LiensVariante({ v }) {
 
 // Classement (2026-12-08) : date où Whitelabeler a repéré le produit (« Repéré par Whitelabeler »),
 // sinon date où la fiche a été rangée ici.
-const dateProduit = (x) => {
+export const dateProduit = (x) => {
   const m = (x.mesures ?? []).find(([k]) => /^Repéré par/i.test(k));
   const t = m ? Date.parse(m[1]) : NaN;
   return Number.isFinite(t) ? t : Date.parse(x.le ?? "") || 0;
 };
-const TRIS = { note: "Plus prometteurs", recents: "Plus récents", anciens: "Plus anciens" };
 const date = (d) => (d ? new Date(d).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" }) : "");
 const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`);
 
@@ -91,7 +92,6 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     if (u.href !== location.href) history.replaceState(history.state, "", u.href);
   }, [ouvert]);
   const [filtre, setFiltre] = useState("tous");
-  const [vueEcartes, setVueEcartes] = useState(false); // « Écartés » du dossier
   const [ajout, setAjout] = useState(false);
   const [erreur, setErreur] = useState(null);
   // Cases à cocher (2026-12-01) : actions en lot sur les produits cochés.
@@ -105,7 +105,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     return n;
   });
   async function retirerCoches() {
-    if (!window.confirm(`Supprimer les ${coches.size} produit(s) coché(s) ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
+    if (!window.confirm(`Supprimer les ${coches.size} produit(s) coché(s) ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés). Les projets et les rapports ne sont pas touchés.`)) return;
     setOccupe(true);
     for (const sid of coches) await post({ action: "retirerSauve", sid, partout: true });
     setCoches(new Set());
@@ -125,7 +125,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     setOccupe(true);
     for (const sid of coches) {
       const x = (liste ?? []).find((y) => y.id === sid);
-      if (x && peutRevenirGrille(x)) await remettreGrille(x);
+      if (x && peutRevenir(x)) await renvoyer(x);
     }
     setCoches(new Set());
     setOccupe(false);
@@ -140,24 +140,13 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
     setMsg(null);
     await charger();
   }
-  async function versGrille() {
-    setOccupe(true);
-    const items = (liste ?? []).filter((x) => coches.has(x.id) && x.source?.type !== "grille").map((x) => ({ nom: x.nom, notes: [x.notes, x.lien || x.boutique].filter(Boolean).join(" · ") }));
-    const deja = coches.size - items.length;
-    const r = items.length ? await post({ action: "ajouterProduits", items, agent: "Produits à lancer" }) : { n: 0 };
-    setOccupe(false);
-    setMsg(r.error ? `⚠ ${r.error}` : `✓ ${r.n ?? 0} produit(s) ajouté(s) à la grille (Mes produits)${deja ? ` · ${deja} déjà dans la grille` : ""}.`);
-  }
-  const cleTri = `atl-ps-tri-${wl ? "wl" : "lancer"}`;
-  const [tri, setTriEtat] = useState(() => {
-    const v = localStorage.getItem(cleTri);
-    return v in TRIS && (wl || v !== "note") ? v : wl ? "note" : "recents";
-  });
-  const setTri = (v) => (localStorage.setItem(cleTri, v), setTriEtat(v));
+  const [ordres, setOrdres] = useState(null);
+  const ordre = useOrdre("lancer", ["recent", "ancien", "moi", "whitelabeler", "agents", "nom", "perso"], "recent", ordres);
   const [cands, setCands] = useState(() => new Map());
   async function charger() {
     try {
       const d = await fetch("/api/candidats").then((r) => r.json());
+      setOrdres(d.ordres ?? {});
       setCands(new Map((d.candidats ?? []).map((c) => [c.id, c])));
       // Un produit, un seul endroit (2026-12-03) : s il a aussi une fiche dans Produits à lancer,
       // sa fiche « à valider » ne s affiche plus (priorité à Produits à lancer).
@@ -172,11 +161,20 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   useEffect(() => {
     charger();
   }, []);
-  const actifs = (liste ?? []).filter((x) => Boolean(x.ecarte) === vueEcartes);
-  const nbEcartes = (liste ?? []).filter((x) => x.ecarte).length;
-  const nb = (f) => actifs.filter((x) => f === "tous" || x.source?.type === f).length;
-  const triBrut = actifs.filter((x) => filtre === "tous" || x.source?.type === filtre);
-  const vus = tri === "note" ? triBrut : [...triBrut].sort((a, b) => (tri === "recents" ? dateProduit(b) - dateProduit(a) : dateProduit(a) - dateProduit(b)) || (b.score ?? 0) - (a.score ?? 0));
+  // Un produit, un seul dossier (2026-12-14) : écarté ou passé en projet, il a le sien. Sa fiche
+  // s'ouvre toujours ici par son adresse (?fiche=).
+  const actifs = (liste ?? []).filter((x) => !x.ecarte && !x.projet);
+  const enProjet = (liste ?? []).filter((x) => x.projet && !x.ecarte).length;
+  const nb = (f) => actifs.filter((x) => f === "tous" || provenance({ sauve: x })[0] === f).length;
+  const triBrut = actifs.filter((x) => filtre === "tous" || provenance({ sauve: x })[0] === filtre);
+  const trier = (l, choix) => {
+    const recent = (a, b) => dateProduit(b) - dateProduit(a) || (b.score ?? 0) - (a.score ?? 0);
+    const par = { ancien: (a, b) => dateProduit(a) - dateProduit(b), nom: (a, b) => a.nom.localeCompare(b.nom, "fr") }[choix] ?? ((a, b) => Number(provenance({ sauve: b })[0] === choix) - Number(provenance({ sauve: a })[0] === choix));
+    const r = [...l].sort((a, b) => par(a, b) || recent(a, b));
+    return choix === "perso" ? ranger(r, ordre.ids) : r;
+  };
+  const vus = trier(triBrut, ordre.premier);
+  const toutVu = () => trier(actifs, ordre.premier);
   return (
     <section className="ps">
       <header className="ps__head">
@@ -185,7 +183,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           <p className="cat-muted">
             {wl
               ? "Les produits gagnants repérés par Whitelabeler (hors cosmétiques, soins et compléments), classés du plus prometteur au moins prometteur. Fais-les valider par un agent (💬 dans la fiche), puis supprime-les ou passe-les dans « Produits à lancer »."
-              : "Les produits que tu gardes de côté : depuis la grille (☆ sur une carte), les résultats des agents (☆ sur une ligne), ou trouvés avec Claude ou WinningHunter. Une copie est gardée ici, même si le produit quitte la grille."}
+              : "Les produits que tu gardes de côté : depuis « Produits en attente » (☆ sur une carte), les résultats des agents (☆ sur une ligne), ou trouvés avec Claude ou WinningHunter. Une copie est gardée ici, même si l'agent ne le retrouve plus."}
           </p>
         </div>
         {!wl && (
@@ -196,31 +194,16 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
       </header>
       {ajout && <FormAjout onFini={async () => (setAjout(false), await charger())} />}
       {erreur && <p className="cat-error">{erreur}</p>}
-      <div className="ps__filtres" role="group" aria-label="Source">
-        {["tous", ...Object.keys(SOURCES)].map((f) =>
+      <div className="ps__filtres" role="group" aria-label="Provenance">
+        {["tous", ...Object.keys(PROVENANCES)].map((f) =>
           f === "tous" || nb(f) ? (
-            <button key={f} type="button" className={filtre === f && !vueEcartes ? "is-on" : ""} onClick={() => (setFiltre(f), setVueEcartes(false), setCoches(new Set()))}>
-              {f === "tous" ? "Tous" : SOURCES[f]} <small>{vueEcartes ? (liste ?? []).filter((x) => !x.ecarte && (f === "tous" || x.source?.type === f)).length : nb(f)}</small>
+            <button key={f} type="button" className={filtre === f ? "is-on" : ""} onClick={() => (setFiltre(f), setCoches(new Set()))}>
+              {f === "tous" ? "Tous" : PROVENANCES[f]} <small>{nb(f)}</small>
             </button>
           ) : null,
         )}
-        {(nbEcartes > 0 || vueEcartes) && (
-          <button type="button" className={vueEcartes ? "is-on" : ""} onClick={() => (setVueEcartes(!vueEcartes), setFiltre("tous"), setCoches(new Set()))}>
-            Écartés <small>{nbEcartes}</small>
-          </button>
-        )}
-        <label className="ps__tri">
-          Classer :
-          <select value={tri} onChange={(e) => setTri(e.target.value)}>
-            {Object.entries(TRIS)
-              .filter(([k]) => wl || k !== "note")
-              .map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-          </select>
-        </label>
+        {enProjet > 0 && <span className="cat-muted">{enProjet} autre{enProjet > 1 ? "s" : ""} dans « Produits passés en projet »</span>}
+        <ChoixPremier o={ordre} />
       </div>
       {vus.length > 0 && (
         <div className={`ps__lot${coches.size ? " is-actif" : ""}`}>
@@ -230,12 +213,12 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           {coches.size > 0 && (
             <>
               <b>{coches.size} coché(s)</b>
-              <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={() => ecarterCoches(!vueEcartes)} title={vueEcartes ? "Les produits cochés reviennent dans le dossier" : "Les produits cochés vont dans « Écartés » (pas supprimés)"}>
-                {vueEcartes ? "Remettre" : "Écarter"}
+              <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={() => ecarterCoches(true)} title="Les produits cochés vont dans « Produits écartés » (pas supprimés)">
+                Écarter
               </button>
-              {(!wl || vueEcartes) && (liste ?? []).some((y) => coches.has(y.id) && peutRevenirGrille(y)) && (
-                <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={remettreCoches} title="Les produits cochés retournent dans leur dossier d origine : la grille, ou « Whitelabeler à valider » pour ceux venus de Whitelabeler">
-                  ↩ Remettre dans leur dossier d origine
+              {!wl && (liste ?? []).some((y) => coches.has(y.id) && peutRevenir(y)) && (
+                <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={remettreCoches} title="Les produits cochés retournent dans « Produits en attente de validation »">
+                  Renvoyer en attente
                 </button>
               )}
               {wl && (
@@ -252,18 +235,14 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
         </div>
       )}
       {!liste && <p className="cat-muted">Chargement…</p>}
-      {liste && !liste.length && <p className="cat-muted ps__vide">{wl ? "Aucun produit Whitelabeler à valider pour l'instant." : "Aucun produit pour l'instant. Clique ☆ sur un produit de la grille ou sur une ligne des résultats d'un agent."}</p>}
-      {(wl && tri === "note" ? [["⭐ Les plus prometteurs", vus.filter((x) => x.prometteur)], ["Les autres produits", vus.filter((x) => !x.prometteur)]] : [[null, vus]]).map(([titre, l]) =>
-        l.length ? (
-          <div key={titre ?? "tous"}>
-            {titre && <h3 className={`ps__bandeau${titre.startsWith("⭐") ? " is-top" : ""}`}>{titre} <small>{l.length}</small></h3>}
-            <div className="ps__grille">
-              {l.map((x) => (
-                <Carte key={x.id} x={x} wl={wl} validation={validations[x.source?.candidat]} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} />
-              ))}
-            </div>
-          </div>
-        ) : null,
+      {liste && !liste.length && <p className="cat-muted ps__vide">{wl ? "Aucun produit Whitelabeler à valider pour l'instant." : "Aucun produit pour l'instant. Clique ☆ sur un produit en attente ou sur une ligne des résultats d'un agent."}</p>}
+      {vus.length > 1 && <AideOrdre o={ordre} />}
+      {vus.length > 0 && (
+        <div className="ps__grille">
+          {vus.map((x) => (
+            <Carte key={x.id} x={x} wl={wl} validation={validations[x.source?.candidat]} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} onPremier={() => ordre.placer(toutVu(), x.id)} glisser={ordre.glisser(toutVu(), x.id)} />
+          ))}
+        </div>
       )}
       {ouvert && liste?.find((x) => x.id === ouvert) && (
         <Fiche x={liste.find((x) => x.id === ouvert)} cand={cands.get(liste.find((x) => x.id === ouvert)?.source?.candidat)} wl={wl} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
@@ -288,24 +267,18 @@ export function messageAgent(slug, x) {
   return m[slug] ?? `Analyse ce produit pour moi : ${p}.${marche}${teem} Dis-moi s'il vaut la peine d'être lancé.`;
 }
 
-// « Remettre dans la grille » (2026-12-03) : un produit de Produits à lancer qui a une case
-// dans la grille y revient. Venu de Whitelabeler : il retourne dans « Whitelabeler à valider »
-// (sa fiche complète est gardée) ; venu de la grille : sa copie du dossier est retirée.
-const venuDeWhitelabeler = (x) => /whitelabeler/i.test(x.source?.agent ?? "") || typeof x.score === "number" || Boolean(x.teemdropInfo);
-// Aussi pour un produit écarté (des deux dossiers) : il n est plus écarté, dans la grille comme dans son dossier.
+export const venuDeWhitelabeler = (x) => /whitelabeler/i.test(x.source?.agent ?? "") || typeof x.score === "number" || Boolean(x.teemdropInfo);
 const aSaCase = (x) => /^[pm]-/.test(x.source?.candidat ?? "");
-// Retour au dossier d origine : la grille (avec sa case existante, ou une nouvelle case si le
-// produit n en avait pas : « Renvoyer vers la grille »), ou « Whitelabeler à valider ».
-const peutRevenirGrille = (x) => (!x.dossier || x.ecarte) && (aSaCase(x) || (!x.dossier && !venuDeWhitelabeler(x)));
-// Un seul libellé pour un retour dans la grille (case existante ou nouvelle) : « Renvoyer vers la grille ».
-const libelleRetour = (x) => (venuDeWhitelabeler(x) && !x.dossier ? "↩ Remettre dans Whitelabeler à valider" : x.dossier ? "↩ Remettre" : "↩ Renvoyer vers la grille");
-async function remettreGrille(x) {
-  if (x.ecarte) await post({ action: "modifierSauve", sid: x.id, ecarte: false });
-  if (x.dossier) return null; // Whitelabeler à valider : il y reste
-  if (venuDeWhitelabeler(x)) return post({ action: "modifierSauve", sid: x.id, dossier: "whitelabeler" });
-  if (!aSaCase(x)) return post({ action: "renvoyerGrille", sid: x.id });
-  return post({ action: "retirerSauve", sid: x.id });
-}
+// Renvoyer vers « Produits en attente » (2026-12-14) : la fiche entière change de dossier, rien n'est
+// recopié ni perdu. « whitelabeler » est le nom du dossier « en attente » dans les données. Le
+// libellé dit d'où vient le produit, comme l'étiquette de sa carte.
+const peutRevenir = (x) => !x.dossier && !x.ecarte && !x.projet;
+const ORIGINES = { moi: "Mes propositions", whitelabeler: "Whitelabeler", agents: "Trouvés par les agents" };
+const enAttente = (x) => `En attente · ${ORIGINES[provenance({ sauve: x })[0]]}`;
+const libelleRetour = (x) => `Renvoyer vers « ${enAttente(x)} »`;
+// Produit écarté : il retourne dans le dossier d'où il a été écarté.
+const libelleRemettre = (x) => `Remettre dans « ${x.projet ? "Produits passés en projet" : x.dossier ? enAttente(x) : "Produits à lancer"} »`;
+const renvoyer = (x) => post({ action: "modifierSauve", sid: x.id, dossier: "whitelabeler" });
 
 // Produit d'un dossier choisi dans une discussion (2026-12-03) : il lui faut une case (cachée)
 // dans la grille pour que l'agent reçoive sa fiche ; créée et reliée au besoin.
@@ -640,8 +613,8 @@ function AvisEtVariantes({ partie, c, onNb = null, sid = null, resume = false, r
                         </select>
                       </label>
                       <span className="psf-variante__btns">
-                        <button type="button" className="psf-lien" onClick={() => variante("produit", i, v)} title="Le produit devient un produit de la grille (Mes produits), pour le creuser à son tour">
-                          En faire un produit de la grille
+                        <button type="button" className="psf-lien" onClick={() => variante("produit", i, v)} title="Le produit devient un produit à part, dans « Produits en attente », pour le creuser à son tour">
+                          En faire un produit à part
                         </button>
                         <button type="button" className="psf-lien psf-lien--gris" onClick={() => variante("retirer", i, v)} title="Retirer ce produit de la fiche">
                           Retirer
@@ -1248,7 +1221,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     onChange();
   }
   async function supprimer() {
-    if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
+    if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés). Les projets et les rapports ne sont pas touchés.`)) return;
     if (!(await enregistrer({ action: "retirerSauve", sid: x.id, partout: true }))) return;
     onFermer();
     onChange();
@@ -1326,21 +1299,21 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     ? grille.menu
     : [
         {
-          nom: x.ecarte ? "Remettre dans le dossier" : "Écarter",
-          aide: x.ecarte ? "Il n'est plus écarté" : "Rangé dans « Écartés », pas supprimé",
+          nom: x.ecarte ? libelleRemettre(x) : "Écarter",
+          aide: x.ecarte ? "Il n'est plus écarté" : "Rangé dans « Produits écartés », pas supprimé",
           faire: async () => {
             if (!(await enregistrer({ action: "modifierSauve", sid: x.id, ecarte: !x.ecarte }))) return;
             onFermer();
             onChange();
           },
         },
-        ...((!wl || x.ecarte) && peutRevenirGrille(x)
+        ...(peutRevenir(x)
           ? [
               {
-                nom: libelleRetour(x).replace("↩ ", ""),
-                aide: venuDeWhitelabeler(x) ? "Il retourne dans « Whitelabeler à valider », sa fiche est gardée" : "Il quitte ce dossier avec ses infos et ses fichiers",
+                nom: libelleRetour(x),
+                aide: "Sa fiche, ses infos et ses fichiers sont gardés",
                 faire: async () => {
-                  if (!(await enregistrer(() => remettreGrille(x)))) return;
+                  if (!(await enregistrer(() => renvoyer(x)))) return;
                   onFermer();
                   onChange();
                 },
@@ -1759,17 +1732,18 @@ const nomRapport = (r) =>
     .replace(/ decortiquees$/, " décortiquées") // le nom du fichier n'a pas d'accents
     .replace(/^\w/, (c) => c.toUpperCase());
 
-function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, onOuvrir }) {
+function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, onOuvrir, onPremier = null, glisser = null }) {
   const [notes, setNotes] = useState(x.notes ?? "");
   const [chiffres, setChiffres] = useState(false);
   const lien = lienWeb(x.lien || x.boutique);
   return (
-    <article className={`ps__carte${coche ? " is-coche" : ""}`}>
+    <article className={`ps__carte${coche ? " is-coche" : ""}`} {...glisser}>
+      {onPremier && <MettreEnPremier nom={x.nom} faire={onPremier} />}
       <label className="ps__coche" title="Cocher pour une action en lot">
         <input type="checkbox" checked={coche} onChange={onCocher} aria-label={`Cocher « ${x.nom} »`} />
       </label>
       <div className="ps__img" onClick={onOuvrir} role="button" tabIndex={0} title="Ouvrir la fiche" onKeyDown={(e) => e.key === "Enter" && onOuvrir()}>
-        {x.image ? <img src={x.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : "📦"}
+        {x.image ? <img src={x.image} alt="" draggable={false} loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : "📦"}
         {x.teemdrop && <span className="ps__teem" title={x.teemdropInfo ? `Disponible sur Teemdrop : ${x.teemdropInfo}` : "Disponible sur Teemdrop"}>Teemdrop</span>}
         {typeof x.score === "number" && <span className={`ps__score${x.prometteur ? " is-top" : ""}`} title="Score « prometteur » sur 10">{x.score}</span>}
       </div>
@@ -1785,8 +1759,7 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
         )}
         {x.verdict && <p className="ps__verdict">Verdict : <b>{x.verdict}</b></p>}
         <p className="ps__meta">
-          <span className={`ps__src is-${x.source?.type ?? "autre"}`}>{SOURCES[x.source?.type] ?? "Autre"}</span>
-          {x.source?.agent ? <span className="cat-muted"> {x.source.agent}</span> : null}
+          <span className={`rg__qui is-${provenance({ sauve: x })[0]}`}>{provenance({ sauve: x })[1]}</span>
           <span className="cat-muted" title={(x.mesures ?? []).some(([k]) => /^Repéré par/i.test(k)) ? "Date où Whitelabeler a repéré le produit" : "Date où la fiche a été rangée ici"}> · {date(dateProduit(x))}</span>
         </p>
         {x.prix && <p className="ps__meta">Prix : {x.prix}</p>}
@@ -1812,7 +1785,7 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
           type="button"
           className="cat-linkbtn ps__retirer"
           onClick={async () => {
-            if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`)) return;
+            if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés). Les projets et les rapports ne sont pas touchés.`)) return;
             await post({ action: "retirerSauve", sid: x.id, partout: true });
             onChange();
           }}
@@ -1824,17 +1797,17 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
             <EnvoyerProjet x={x} onFait={onChange} compact />
           </div>
         )}
-        {(!wl || x.ecarte) && peutRevenirGrille(x) && (
+        {peutRevenir(x) && (
           <button
             type="button"
             className="cat-linkbtn ps__lancer"
             onClick={async () => {
-              await remettreGrille(x);
+              await renvoyer(x);
               onChange();
             }}
-            title={venuDeWhitelabeler(x) ? "Retourne dans son dossier d origine : « Whitelabeler à valider »" : aSaCase(x) ? "Retourne dans son dossier d origine : la grille" : "Déplacé dans la grille (Mes produits) avec ses infos et ses fichiers"}
+            title="Retourne dans « Produits en attente de validation » avec ses infos et ses fichiers"
           >
-            {libelleRetour(x)}
+            ↩ {libelleRetour(x)}
           </button>
         )}
         {wl && (

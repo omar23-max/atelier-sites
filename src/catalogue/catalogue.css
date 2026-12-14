@@ -6568,3 +6568,29 @@ html .cat .cat-mt__source h5 { margin: 16px 0 10px; font-size: 15px !important; 
 
 /* Menu des concurrents dans « Décortiquer avec Claude » (2026-12-12) */
 .psf-dec select { flex: 1 1 260px; min-width: 0; max-width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #d5d9e2; border-radius: 10px; background: #fff; color: #0f172a; }
+
+/* Provenance sur les cartes des dossiers de produits (2026-12-14) */
+.cat :is(.rg__cell small, .ps__meta span).rg__qui { align-self: flex-start; padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 12.5px; background: #ecebe4; color: #44483e; }
+.cat :is(.rg__cell small, .ps__meta span).rg__qui.is-moi { background: #f6e8df; color: #8f3f28; }
+.cat :is(.rg__cell small, .ps__meta span).rg__qui.is-whitelabeler { background: #e2eee6; color: #1f5a38; }
+.rg__ligne { flex-wrap: wrap; }
+.cat .rg__cell small.rg__note { font-weight: 600; color: #292c25; }
+/* Ordre d'apparition (2026-12-14) */
+.ordre__choix { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; color: #44483e; white-space: nowrap; }
+.ordre__choix select { font: inherit; padding: 7px 10px; border: 1px solid #d5d6cb; border-radius: 8px; background: #fff; color: #292c25; }
+.ordre__aide { margin: 0 0 12px; font-size: 14px; }
+.ordre__haut { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 7px; background: rgba(255, 255, 255, .92); color: #5b5f55; cursor: pointer; }
+.ordre__haut:hover { color: #a94c31; }
+.ordre__haut:focus-visible { outline: 2px solid #a94c31; outline-offset: 1px; }
+.rg__cell > .ordre__haut { position: absolute; top: 6px; right: 42px; z-index: 2; }
+.rg__cell > .ordre__haut:not(:has(+ .rg__sauve)) { right: 8px; }
+.ps__carte > .ordre__haut { position: absolute; top: 8px; left: 42px; z-index: 2; }
+.rpi__liste { margin-top: 14px; }
+:is(.rg__cell, .ps__carte, .rpi__liste li)[draggable="true"] { cursor: grab; }
+[data-tire] { opacity: .45; }
+.cat :is(.rg__cell, .ps__carte)[data-vise="avant"] { box-shadow: -5px 0 0 0 #a94c31; }
+.cat :is(.rg__cell, .ps__carte)[data-vise="apres"] { box-shadow: 5px 0 0 0 #a94c31; }
+.rpi__liste li[data-vise="avant"] { box-shadow: 0 -3px 0 0 #a94c31; }
+.rpi__liste li[data-vise="apres"] { box-shadow: 0 3px 0 0 #a94c31; }
+html.atl-skin .cat--agents .rg__bar .rg__filtres { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; }
+.cat .ps__meta span.rg__qui { display: inline-block; }

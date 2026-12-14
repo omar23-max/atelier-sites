@@ -52,7 +52,7 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
       const e = JSON.parse(await readFile(join(root, "agents", "omar-winninghunter", "_candidats.json"), "utf8"));
       for (const m of e.mes ?? []) noms[m.id] = m.nom;
       for (const [k, v] of Object.entries(e.etats ?? {})) if (v?.copie?.nom) noms[k] = v.copie.nom;
-      for (const s of e.sauvegardes ?? []) if (s.source?.candidat) (noms[s.source.candidat] ??= s.nom), (dossiers[s.source.candidat] = s.dossier === "whitelabeler" ? "__wl" : "__sauves");
+      for (const s of e.sauvegardes ?? []) if (s.source?.candidat) (noms[s.source.candidat] ??= s.nom), (dossiers[s.source.candidat] = s.ecarte ? "__ecartes" : s.dossier === "whitelabeler" ? "__grille" : "__sauves");
     } catch {}
     const out = [];
     for (const f of (await readdir(dossier(root)).catch(() => [])).filter((x) => /^[pm]-[a-z0-9-]{1,90}\.json$/.test(x))) {

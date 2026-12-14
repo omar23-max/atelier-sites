@@ -717,7 +717,7 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
   const [description, setDescription] = useState("");
   const [start, setStart] = useState("site");
   // « À partir d'une fiche produit » (2026-12-10) : même envoi que « Envoyer vers un projet ».
-  // Dossier d'abord (2026-12-10) : grille, Produits à lancer, Whitelabeler à valider.
+  // Dossier d'abord (2026-12-10) : produits en attente, Produits à lancer.
   const [fiches, setFiches] = useState(null);
   const [dossier, setDossier] = useState("");
   const [fiche, setFiche] = useState("");
@@ -733,14 +733,14 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
         const lancer = libres.filter((x) => x.dossier !== "whitelabeler");
         const dejaLancer = new Set(lancer.map((x) => x.source?.candidat).filter(Boolean));
         const enProjet = new Set(sv.filter((x) => x.projet).map((x) => x.source?.candidat).filter(Boolean));
+        const avecFiche = new Set(sv.map((x) => x.source?.candidat).filter(Boolean));
         const fiche = (x, ref) => ({ ...x, key: ref ? `g:${x.id}` : x.id, ref });
         setFiches({
-          grille: (d.candidats ?? []).filter((x) => !x.lance && !enProjet.has(x.id)).map((x) => fiche(x, x)),
+          grille: [...(d.candidats ?? []).filter((x) => !x.lance && !enProjet.has(x.id) && !avecFiche.has(x.id)).map((x) => fiche(x, x)), ...libres.filter((x) => x.dossier === "whitelabeler" && !dejaLancer.has(x.source?.candidat)).map((x) => fiche(x))],
           lancer: lancer.map((x) => fiche(x)),
-          whitelabeler: libres.filter((x) => x.dossier === "whitelabeler" && !dejaLancer.has(x.source?.candidat)).map((x) => fiche(x)),
         });
       })
-      .catch(() => setFiches({ grille: [], lancer: [], whitelabeler: [] }));
+      .catch(() => setFiches({ grille: [], lancer: [] }));
   }, [start, fiches]);
   const [site, setSite] = useState({ on: true, mode: "url", url: "", template: "", images: [] });
   const chooseStart = (s) => {
@@ -945,9 +945,8 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
           <div className="atl-fiches">
             <div className="atl-fiches__dossiers" role="radiogroup" aria-label="Dossier">
               {[
-                ["grille", "Grille des produits"],
+                ["grille", "Produits en attente"],
                 ["lancer", "Produits à lancer"],
-                ["whitelabeler", "Whitelabeler à valider"],
               ].map(([k, l]) => (
                 <button
                   type="button"

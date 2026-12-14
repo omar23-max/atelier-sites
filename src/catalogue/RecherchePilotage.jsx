@@ -3,6 +3,7 @@
 // Vue d'ensemble, Décisions à relire, Passés en projet. Rien n'est retiré : les dossiers
 // et les agents d'avant restent dans le menu.
 import { useEffect, useState } from "react";
+import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 
 const date = (s) => (s ? new Date(s).toLocaleDateString("fr-CA", { day: "numeric", month: "short" }) : "");
@@ -19,16 +20,20 @@ function useTableau() {
       if (off) return;
       const sauves = cand?.sauvegardes ?? [];
       const ailleurs = new Set(sauves.map((x) => x.source?.candidat).filter(Boolean));
+      const lancerIds = new Set(sauves.filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
       // Une source illisible : signalée, jamais affichée comme « 0 ».
       const manque = [!cand && "produits", !relire && "décisions à relire", !Array.isArray(valid) && "validations"].filter(Boolean);
       setT({
         manque,
+        ordres: cand?.ordres ?? {},
         // Comme la grille : les écartés à part.
-        grille: (cand?.candidats ?? []).filter((c) => !ailleurs.has(c.id) && !ecarte(c)).length,
-        ecartes: (cand?.candidats ?? []).filter((c) => !ailleurs.has(c.id) && ecarte(c)).length,
-        aValider: sauves.filter((x) => x.dossier === "whitelabeler" && !x.ecarte).length,
+        attente: (cand?.candidats ?? []).filter((c) => !ailleurs.has(c.id) && !ecarte(c) && !c.lance).length + sauves.filter((x) => x.dossier === "whitelabeler" && !x.ecarte && !x.projet && !lancerIds.has(x.source?.candidat)).length,
+        ecartes: (cand?.candidats ?? []).filter((c) => !ailleurs.has(c.id) && ecarte(c)).length + sauves.filter((x) => x.ecarte).length,
         aLancer: sauves.filter((x) => x.dossier !== "whitelabeler" && !x.ecarte && !x.projet).length,
-        projets: sauves.filter((x) => x.projet),
+        projets: [
+          ...sauves.filter((x) => x.projet && !x.ecarte),
+          ...(cand?.candidats ?? []).filter((c) => c.lance && !ailleurs.has(c.id) && !ecarte(c)).map((c) => ({ id: c.id, nom: c.nom, image: c.image, projet: c.lance, case: true })),
+        ],
         relire: relire?.relire ?? [],
         extraites: relire?.extraites ?? 0,
         validations: Array.isArray(valid) ? valid : [],
@@ -66,10 +71,10 @@ export function MenuRecherche({ cur, agents, onPick }) {
       </div>
       <div className="rpm-groupe">
         <p className="rpm-groupe__titre">EXPLORER</p>
-        <B id="__grille" titre="La grille des résultats des agents et de tes produits">Grille</B>
-        <B id="__wl" titre="Produits trouvés par Whitelabeler, à trier : garder, écarter, passer à lancer">Whitelabeler à valider</B>
+        <B id="__grille" titre="Tes propositions, les trouvailles des agents et les produits Whitelabeler, à trier">Produits en attente de validation</B>
         <B id="__sauves" titre="Les produits gardés pour un lancement (avec leur fiche complète)">Produits à lancer</B>
-        <B id="__projets" titre="Produits déjà envoyés dans un projet">Passés en projet</B>
+        <B id="__ecartes" titre="Produits mis de côté, pas supprimés : tu peux les remettre">Produits écartés</B>
+        <B id="__projets" titre="Produits déjà envoyés dans un projet">Produits passés en projet</B>
       </div>
       <div className="rpm-groupe">
         <p className="rpm-groupe__titre">ANALYSER AVEC AGENTS IA</p>
@@ -95,10 +100,10 @@ export function VueEnsembleRecherche({ onPick }) {
   if (!t) return <p className="cat-muted" style={{ padding: 20 }}>Chargement…</p>;
   const enCours = t.validations.filter((v) => v.statut !== "terminée");
   const tuiles = [
-    ["__grille", t.grille, "Grille", `dans la grille${t.ecartes ? ` (+ ${t.ecartes} écartés)` : ""}`],
-    ["__wl", t.aValider, "Whitelabeler à valider", "à trier : garder ou écarter"],
+    ["__grille", t.attente, "Produits en attente de validation", "à trier : garder ou écarter"],
     ["__sauves", t.aLancer, "Produits à lancer", "gardés, pas encore en projet"],
-    ["__projets", t.projets.length, "Passés en projet", "déjà envoyés dans un projet"],
+    ["__ecartes", t.ecartes, "Produits écartés", "mis de côté, pas supprimés"],
+    ["__projets", t.projets.length, "Produits passés en projet", "déjà envoyés dans un projet"],
   ];
   return (
     <div className="rpi">
@@ -183,7 +188,7 @@ export function DecisionsRelire() {
     <div className="rpi">
       <header>
         <h2>Décisions à relire</h2>
-        <p className="cat-muted">Les fiches dont la synthèse proposée par l'IA attend ta décision (accepter ou écarter chaque ligne). Les produits Whitelabeler à trier sont dans « Whitelabeler à valider ».</p>
+        <p className="cat-muted">Les fiches dont la synthèse proposée par l'IA attend ta décision (accepter ou écarter chaque ligne). Les produits à trier sont dans « Produits en attente de validation ».</p>
       </header>
       {!t.relire.length ? (
         <p className="cat-muted">Rien à relire pour l'instant.</p>
@@ -212,21 +217,31 @@ export function DecisionsRelire() {
 
 export function PassesEnProjet() {
   const t = useTableau();
+  const ordre = useOrdre("projets", ["recent", "ancien", "nom", "perso"], "recent", t?.ordres);
+  const trier = (l, choix) => {
+    const le = (x) => Date.parse(x.envoi?.le ?? x.le ?? "") || 0;
+    const r = [...l].sort(choix === "nom" ? (a, b) => a.nom.localeCompare(b.nom, "fr") : choix === "ancien" ? (a, b) => le(a) - le(b) : (a, b) => le(b) - le(a));
+    return choix === "perso" ? ranger(r, ordre.ids) : r;
+  };
   if (!t) return <p className="cat-muted" style={{ padding: 20 }}>Chargement…</p>;
   if (t.manque.includes("produits")) return <p className="psf-msg" style={{ padding: 20 }}>⚠ Impossible de lire les produits : recharge la page.</p>;
   return (
     <div className="rpi">
       <header>
-        <h2>Passés en projet</h2>
-        <p className="cat-muted">Produits déjà envoyés dans un projet. Ils restent aussi dans « Produits à lancer » avec le lien vers leur projet (pas de second envoi possible) ; la fiche peut encore renvoyer de nouvelles infos au projet (« 4 · Passer au projet »).</p>
+        <h2>Produits passés en projet</h2>
+        <p className="cat-muted">Produits déjà envoyés dans un projet. Leur fiche reste ouverte : elle peut encore envoyer de nouvelles infos au projet (« 4 · Passer au projet »).</p>
       </header>
       {!t.projets.length ? (
         <p className="cat-muted">Aucun produit envoyé dans un projet pour l'instant.</p>
       ) : (
+        <>
+        <ChoixPremier o={ordre} />
+        {t.projets.length > 1 && <AideOrdre o={ordre} />}
         <ul className="rpi__liste">
-          {t.projets.map((x) => (
-            <li key={x.id}>
-              {x.image ? <img src={x.image} alt="" /> : null}
+          {trier(t.projets, ordre.premier).map((x) => (
+            <li key={x.id} {...ordre.glisser(trier(t.projets, ordre.premier), x.id)}>
+              <MettreEnPremier nom={x.nom} faire={() => ordre.placer(trier(t.projets, ordre.premier), x.id)} />
+              {x.image ? <img src={x.image} alt="" draggable={false} /> : null}
               <span>
                 <b>{x.nom}</b>
                 <br />
@@ -234,7 +249,7 @@ export function PassesEnProjet() {
                   projet « {x.projet} »{x.envoi?.le ? ` · envoyé le ${date(x.envoi.le)}` : ""}
                 </small>
               </span>
-              <a className="psf-lien" href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(x.id)}`}>
+              <a className="psf-lien" href={x.case ? `/recherche.html?agent=__grille&produit=${encodeURIComponent(x.id)}` : `/recherche.html?agent=__sauves&fiche=${encodeURIComponent(x.id)}`}>
                 Fiche
               </a>
               <a className="psf-btn" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`}>
@@ -243,6 +258,7 @@ export function PassesEnProjet() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   );

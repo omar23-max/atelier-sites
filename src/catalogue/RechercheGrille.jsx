@@ -1,10 +1,11 @@
-import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensVariante, Fiche } from "./ProduitsSauvegardes.jsx";
+import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensVariante, Fiche, dateProduit, venuDeWhitelabeler } from "./ProduitsSauvegardes.jsx";
 // Grille des résultats de la Recherche produits (2026-11-25).
 // En haut : les agents (un clic ouvre leurs réglages ou leur chat). Au centre :
 // une cellule par piste trouvée (tous agents confondus) et par produit proposé
 // par l'utilisateur. En dessous : le détail de la cellule choisie et ses
 // actions (lancer le produit, discuter avec un agent, écarter…).
 import { Icone } from "./FicheParties.jsx";
+import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { AvisClasses, ImporterFichier, SitesAmazon } from "./AvisClasses.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
@@ -23,12 +24,29 @@ const LACUNES = {
 };
 const FILTRES = [
   ["tous", "Tous"],
-  ["moi", "Mes produits"],
+  ["moi", "Proposés par toi"],
+  ["whitelabeler", "Proposés par Whitelabeler"],
+  ["agents", "Trouvés par les agents"],
   ["variantes", "Variantes à analyser"],
   ["feu vert", "Feu vert"],
   ["à surveiller", "À surveiller"],
-  ["écartés", "Écartés"],
 ];
+// « Produits écartés » : les provenances seulement, plus les produits sortis de « Produits à lancer ».
+const FILTRES_ECARTES = [["tous", "Tous"], ["moi", "Proposés par toi"], ["whitelabeler", "Proposés par Whitelabeler"], ["agents", "Trouvés par les agents"]];
+// Qui a proposé ce produit (2026-12-14) : écrit sur chaque carte, et filtre.
+export function provenance(c) {
+  const x = c.sauve;
+  if (x) {
+    if (venuDeWhitelabeler(x)) return ["whitelabeler", "Proposé par Whitelabeler"];
+    if (!x.source?.agent) return ["moi", "Proposé par toi"];
+    if (x.source?.type === "grille" && !/^p-/.test(x.source?.candidat ?? "")) return ["moi", "Proposé par toi"];
+    const qui = String(x.source?.agent || "un agent").replace(/Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/gi, "");
+    return ["agents", `Trouvé par ${qui}`];
+  }
+  if (c.id.startsWith("m-")) return ["moi", c.agent ? `Retenu du chat · ${c.agentTitre || c.agent}` : "Proposé par toi"];
+  const qui = [...new Set((c.sources ?? []).map((s) => s.titre.replace(/^Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/i, "")))].join(" + ");
+  return ["agents", `Trouvé par ${qui || "un agent"}`];
+}
 // À quoi sert chaque agent (2026-11-25), en petits caractères sous sa carte.
 const UTILITE = {
   "omar-winninghunter-radar-tendances": "Les produits qui montent, avant qu'ils deviennent populaires",
@@ -49,7 +67,10 @@ const date = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric
 // Rangé dans « Écartés » : par toi, ou par l agent qui l a trouvée. Un avis « écarté » d un agent en conversation laisse la cellule visible (badge rouge).
 const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict === "écarté");
 
-export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }) {
+// Deux dossiers avec le même écran (2026-12-14) : « Produits en attente de validation » (la grille et
+// les produits Whitelabeler réunis) et « Produits écartés » (dossier="ecartes", tous dossiers confondus).
+export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, dossier = "attente" }) {
+  const vueEcartes = dossier === "ecartes";
   const [data, setData] = useState(null);
   const validations = useValidations();
   // Produits à lancer (2026-12-03) : un produit rangé dans « Produits à lancer » quitte la grille
@@ -61,8 +82,22 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   // (Produits à lancer en priorité, sinon son dossier d origine, ex. Whitelabeler à valider)
   // n apparaît plus dans la grille.
   const ailleurs = new Set((data?.sauvegardes ?? []).map((x) => x.source?.candidat).filter(Boolean));
-  const grille = (data?.candidats ?? []).filter((c) => !ailleurs.has(c.id));
+  const parId = new Map((data?.candidats ?? []).map((c) => [c.id, c]));
+  // Fiches des dossiers montrées ici : même carte qu'un produit de la grille (id « w:<fiche> »).
+  const fiches = (data?.sauvegardes ?? [])
+    .filter((x) => (vueEcartes ? x.ecarte : x.dossier === "whitelabeler" && !x.ecarte && !x.projet && !aLancer.has(x.source?.candidat)))
+    .map((x) => {
+      const c = parId.get(x.source?.candidat);
+      return { ...(c ?? { sources: [], ajouts: [] }), id: `w:${x.id}`, cid: c?.id ?? null, nom: x.nom, image: x.image || c?.image, mesures: x.mesures ?? [], prix: x.prix || c?.prix, verdict: c?.verdict ?? "à analyser", lance: x.projet ?? null, le: new Date(dateProduit(x)).toISOString(), sauve: x };
+    });
+  // Un produit déjà envoyé dans un projet est dans « Produits passés en projet ».
+  const grille = [...(data?.candidats ?? []).filter((c) => !ailleurs.has(c.id) && ecarte(c) === vueEcartes && (vueEcartes || !c.lance)), ...fiches];
   async function basculerSauve(c) {
+    if (c.sauve) {
+      await poster({ action: "modifierSauve", sid: c.sauve.id, dossier: "lancer" });
+      setInfo(`✓ « ${c.nom} » est rangé dans 📁 Produits à lancer.`);
+      return charger();
+    }
     // Étoile = « ranger dans Produits à lancer » : s il a déjà une fiche dans un autre dossier
     // (Whitelabeler à valider), elle y est déplacée ; sinon une fiche est créée.
     const autre = (data?.sauvegardes ?? []).find((x) => x.source?.candidat === c.id);
@@ -80,7 +115,8 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   }
   const [err, setErr] = useState(null);
   const [filtre, setFiltre] = useState("tous");
-  const [tri, setTri] = useState("verdict");
+  const ordre = useOrdre(dossier, ["moi", "whitelabeler", "agents", "verdict", "note", "recent", "ancien", "nom", "perso"], "moi", data?.ordres);
+  const premier = ordre.premier;
   // Lot 6 (2026-12-09) : fraîcheur et lacunes, en plus du filtre par verdict.
   const [fraicheur, setFraicheur] = useState("tous");
   const [lacune, setLacune] = useState("aucune");
@@ -96,6 +132,8 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
   const [sel, setSel] = useState(() => {
     const lien = new URLSearchParams(location.search).get("produit"); // lien « Décisions à relire » (lot 6)
     if (lien) return lien;
+    const fiche = new URLSearchParams(location.search).get("fiche"); // ancien lien vers « Whitelabeler à valider »
+    if (fiche) return `w:${fiche}`;
     const rechargement = performance.getEntriesByType?.("navigation")?.[0]?.type === "reload";
     if (!rechargement) sessionStorage.removeItem("atl-grille-sel");
     return rechargement ? sessionStorage.getItem("atl-grille-sel") : null;
@@ -107,7 +145,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
     const nom = (data?.candidats ?? []).find((c) => c.id === sel)?.nom ?? "Le produit";
     setSel(null);
     sessionStorage.removeItem("atl-grille-sel");
-    setInfo(`✓ « ${nom} » est rangé dans 📁 Produits à lancer : il quitte la grille. Tu le retrouves dans ce dossier (menu de gauche).`);
+    setInfo(`✓ « ${nom} » est rangé dans 📁 Produits à lancer : tu le retrouves dans ce dossier (menu de gauche).`);
   }, [data, sel]);
   // Cases à cocher sur les cartes (2026-11-27) : écarter ou supprimer plusieurs résultats.
   const [coches, setCoches] = useState(() => new Set());
@@ -118,19 +156,24 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
     else n.add(id);
     return n;
   });
-  async function enLot(quoi) {
-    const ids = [...coches];
-    if (!ids.length) return;
-    if (quoi === "supprimer" && !window.confirm(`Supprimer définitivement ${ids.length} résultat(s) de la grille ? Ils ne reviendront pas, même si un agent les retrouve.`)) return;
+  const poster = (corps) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  async function enLot(quoi, choix = [...coches]) {
+    const ids = choix.filter((id) => !id.startsWith("w:"));
+    const sids = choix.filter((id) => id.startsWith("w:")).map((id) => id.slice(2));
+    if (!choix.length) return;
+    if (quoi === "supprimer" && !window.confirm(`Supprimer définitivement ${choix.length} produit(s) ? Ils seront supprimés de tous les dossiers et ne reviendront pas, même si un agent les retrouve. Les projets et les rapports ne sont pas touchés.`)) return;
     setOccupe(true);
     try {
-      if (quoi === "supprimer") {
+      for (const sid of sids) await poster(quoi === "supprimer" ? { action: "retirerSauve", sid, partout: true } : quoi === "lancer" ? { action: "modifierSauve", sid, dossier: "lancer" } : { action: "modifierSauve", sid, ecarte: quoi === "ecarter" });
+      if (quoi === "lancer") {
+        for (const id of ids) if (!sauves.has(id) && parId.has(id)) await basculerSauve(parId.get(id));
+      } else if (quoi === "supprimer" && ids.length) {
         await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "supprimerPlusieurs", ids }) });
       } else {
         for (const id of ids) await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action: "statut", statut: quoi === "ecarter" ? "écarté" : null }) });
       }
       setCoches(new Set());
-      if (ids.includes(sel)) setSel(null);
+      if (choix.includes(sel)) setSel(null);
       charger();
     } finally {
       setOccupe(false);
@@ -168,22 +211,36 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
         .sort((a, b) => String(b.le ?? "").localeCompare(String(a.le ?? ""))),
     [data],
   );
+  // Le dossier est déjà choisi dans « grille » : ici, seulement la provenance ou le verdict.
+  const passe = (c, f) => garde(c) && (f === "tous" || (["moi", "whitelabeler", "agents"].includes(f) ? provenance(c)[0] === f : c.verdict === f));
+  const trier = (l, choix = premier) => {
+    const note = (c) => -(c.sauve?.score ?? -1);
+    const verdict = (c) => ORDRE[c.verdict] ?? 9;
+    const d = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    const age = (c) => Date.parse(c.le ?? "") || 0;
+    const qui = { moi: 0, agents: 1, whitelabeler: 2 };
+    const groupe = (c) => (provenance(c)[0] === choix ? -1 : qui[provenance(c)[0]]);
+    const defaut = (a, b) => groupe(a) - groupe(b) || verdict(a) - verdict(b) || note(a) - note(b);
+    const par = { verdict: (a, b) => verdict(a) - verdict(b), note: (a, b) => note(a) - note(b), recent: (a, b) => age(b) - age(a), ancien: (a, b) => age(a) - age(b), nom: (a, b) => d(a.nom.toLowerCase(), b.nom.toLowerCase()) }[choix] ?? (() => 0);
+    const r = [...l].sort((a, b) => par(a, b) || defaut(a, b));
+    return choix === "perso" ? ranger(r, ordre.ids) : r;
+  };
+  const toutVu = () => trier(grille);
   const liste = useMemo(() => {
     if (filtre === "variantes") return variantes;
-    const l = grille.filter((c) => garde(c) && (filtre === "écartés" ? ecarte(c) : !ecarte(c) && (filtre === "tous" || (filtre === "moi" ? c.id.startsWith("m-") : c.verdict === filtre))));
-    const cle = { verdict: (c) => ORDRE[c.verdict] ?? 9, recent: (c) => -new Date(c.le ?? 0), nom: (c) => c.nom.toLowerCase() }[tri];
-    return l.sort((a, b) => (a.id.startsWith("m-") === b.id.startsWith("m-") ? 0 : a.id.startsWith("m-") ? -1 : 1) || (cle(a) < cle(b) ? -1 : cle(a) > cle(b) ? 1 : 0));
-  }, [data, filtre, tri, variantes, fraicheur, lacune]);
-  const cur = sel === "new" ? null : String(sel ?? "").startsWith("v:") ? variantes.find((v) => v.id === sel) : (data?.candidats ?? []).find((c) => c.id === sel);
-  const nb = (f) => f === "variantes" ? variantes.length : grille.filter((c) => garde(c) && (f === "écartés" ? ecarte(c) : !ecarte(c) && (f === "tous" || (f === "moi" ? c.id.startsWith("m-") : c.verdict === f)))).length;
+    const l = grille.filter((c) => passe(c, filtre));
+    return trier(l);
+  }, [data, filtre, premier, ordre.ids, variantes, fraicheur, lacune]);
+  const cur = sel === "new" ? null : String(sel ?? "").startsWith("v:") ? variantes.find((v) => v.id === sel) : String(sel ?? "").startsWith("w:") ? fiches.find((c) => c.id === sel) : (data?.candidats ?? []).find((c) => c.id === sel);
+  const nb = (f) => f === "variantes" ? variantes.length : grille.filter((c) => passe(c, f)).length;
 
   return (
     <div className="rg">
       <header className="rg__head">
-        <h2>Recherche produits</h2>
-        <p className="cat-muted">Les agents du haut cherchent des produits et remplissent la grille. Les boutons d'une cellule creusent ce produit. Tes propres produits ont leur case.</p>
+        <h2>{vueEcartes ? "Produits écartés" : "Produits en attente de validation"}</h2>
+        <p className="cat-muted">{vueEcartes ? "Les produits que tu as mis de côté ou qu'un agent a écartés. Rien n'est supprimé : coche un produit pour le remettre dans son dossier." : "Tes propositions, les trouvailles des agents et les produits Whitelabeler, au même endroit. Ouvre un produit pour le faire valider, puis clique ☆ pour le passer dans « Produits à lancer », ou écarte-le."}</p>
       </header>
-      <div className="rg__agents">
+      {!vueEcartes && <div className="rg__agents">
         {agentsOmar.map((a) => (
           <button key={a.slug} type="button" className="rg__agent" onClick={() => onOuvrir(a.slug)} title={`${a.titre} : ${a.accroche ?? ""}`}>
             <b>{a.titre.replace(/^Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/i, "") || a.titre}</b>
@@ -198,21 +255,16 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
             {UTILITE[a.slug] && <small className="rg__utilite">{UTILITE[a.slug]}</small>}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="rg__bar">
         <div className="rg__bar-tete">
         <b>Résultats</b>
-        {ailleurs.size > 0 && <span className="rg__alancer" title="Retirés de la grille : chacun est dans son dossier (Produits à lancer en priorité, sinon Whitelabeler à valider)">📁 {aLancer.size} dans Produits à lancer{ailleurs.size > aLancer.size ? ` · ${ailleurs.size - aLancer.size} dans Whitelabeler à valider` : ""}</span>}
-        <select className="rg__tri" value={tri} onChange={(e) => setTri(e.target.value)} aria-label="Trier">
-          <option value="verdict">Trier : verdict</option>
-          <option value="recent">Trier : plus récent</option>
-          <option value="nom">Trier : nom</option>
-        </select>
+        {filtre !== "variantes" && <ChoixPremier o={ordre} />}
         </div>
         <div className="rg__bar-filtres">
         <span className="rg__filtres" role="group" aria-label="Filtrer">
-          {FILTRES.map(([k, l]) => (
+          {(vueEcartes ? FILTRES_ECARTES : FILTRES).map(([k, l]) => (
             <button key={k} type="button" className={filtre === k ? "is-on" : ""} onClick={() => setFiltre(k)}>
               {l} <small>{data ? nb(k) : ""}</small>
             </button>
@@ -233,23 +285,19 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
             </select>
           </span>
         )}
-        {filtre === "écartés" && nb("écartés") > 0 && (
+        {vueEcartes && liste.length > 0 && (
           <button
             type="button"
             className="cat-link rg__suppr-txt"
-            onClick={async () => {
-              const ids = grille.filter(ecarte).map((c) => c.id);
-              if (!window.confirm(`Supprimer définitivement les ${ids.length} résultat(s) écarté(s) de la grille ?`)) return;
-              await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "supprimerPlusieurs", ids }) }).catch(() => null);
-              setSel(null);
-              charger();
-            }}
+            disabled={occupe}
+            onClick={() => enLot("supprimer", liste.map((c) => c.id))}
           >
-            Supprimer les {nb("écartés")} écartés
+            Supprimer les {liste.length} affichés
           </button>
         )}
         </div>
       </div>
+      {filtre !== "variantes" && liste.length > 1 && <AideOrdre o={ordre} />}
       {err && <p className="cat-flash is-error">⚠ {err}</p>}
       {info && (
         <p className="cat-flash rg__info" role="status">
@@ -263,9 +311,14 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
       {coches.size > 0 && (
         <div className="rg__lot" role="toolbar" aria-label="Résultats cochés">
           <b>{coches.size} coché(s)</b>
-          {filtre === "écartés" ? (
+          {!vueEcartes && (
+            <button type="button" className="cat-btn" disabled={occupe} onClick={() => enLot("lancer")}>
+              → Produits à lancer
+            </button>
+          )}
+          {vueEcartes ? (
             <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={() => enLot("remettre")}>
-              Remettre dans la grille
+              Remettre dans leur dossier
             </button>
           ) : (
             <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={() => enLot("ecarter")}>
@@ -281,12 +334,12 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
         </div>
       )}
       <div className="rg__grid">
-        <button type="button" className={`rg__cell rg__cell--add${sel === "new" ? " is-on" : ""}`} onClick={() => setSel("new")}>
+        {!vueEcartes && <button type="button" className={`rg__cell rg__cell--add${sel === "new" ? " is-on" : ""}`} onClick={() => setSel("new")}>
           <span className="rg__plus">+</span>
           <b>Proposer mon produit</b>
           <small>un nom suffit</small>
-        </button>
-        {enCours.map((e) => (
+        </button>}
+        {!vueEcartes && enCours.map((e) => (
           <div key={e.agent} className="rg__cell rg__cell--run" role="status">
             <span className="rg__img">⏳</span>
             <b>{e.titre}</b>
@@ -294,7 +347,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
           </div>
         ))}
         {liste.map((c) => (
-          <button key={c.id} type="button" className={`rg__cell${c.id === sel ? " is-on" : ""}${coches.has(c.id) ? " is-coche" : ""}`} onClick={() => setSel(c.id)}>
+          <button key={c.id} type="button" {...(!c.variante ? ordre.glisser(toutVu(), c.id) : {})} className={`rg__cell${c.id === sel ? " is-on" : ""}${coches.has(c.id) ? " is-coche" : ""}`} onClick={() => setSel(c.id)}>
             {!c.variante && (
               <span
                 role="checkbox"
@@ -308,7 +361,8 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
                 {coches.has(c.id) ? "✓" : ""}
               </span>
             )}
-            <span
+            {!c.variante && <MettreEnPremier nom={c.nom} faire={() => ordre.placer(toutVu(), c.id)} />}
+            {!c.variante && !vueEcartes && <span
               role="button"
               tabIndex={0}
               className={`rg__sauve${sauves.has(c.id) ? " is-on" : ""}`}
@@ -318,20 +372,24 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
               onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), e.stopPropagation(), basculerSauve(c))}
             >
               {sauves.has(c.id) ? "★" : "☆"}
-            </span>
-            <span className="rg__img">{c.image ? <img src={c.image} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : c.variante ? "💡" : c.id.startsWith("m-") ? "★" : "📦"}</span>
+            </span>}
+            <span className="rg__img">{c.image ? <img src={c.image} alt="" draggable={false} loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : c.variante ? "💡" : c.id.startsWith("m-") ? "★" : "📦"}</span>
             <b>{c.nom}</b>
+            {!c.variante && <small className={`rg__qui is-${provenance(c)[0]}`}>{provenance(c)[1]}</small>}
+            {vueEcartes && c.sauve && !c.sauve.dossier && <small className="cat-muted">écarté de « Produits à lancer »</small>}
             <span className="rg__ligne">
               <Verdict v={c.verdict} />
+              {typeof c.sauve?.score === "number" && <small className="rg__note" title="Note « prometteur » sur 10, Whitelabeler">{String(c.sauve.score).replace(".", ",")} / 10</small>}
+              {c.sauve?.teemdrop && <small className="rg__teem" title={c.sauve.teemdropInfo ? `Disponible sur Teemdrop : ${c.sauve.teemdropInfo}` : "Disponible sur Teemdrop"}>Teemdrop</small>}
               {c.lance && <small className="rg__lance">projet</small>}
               {c.desaccord && <small className="rg__desaccord" title="Les agents n'ont pas rendu le même verdict">désaccord</small>}
             </span>
             {c.dernierAvis && <small className="rg__avis">dernier avis : {c.dernierAvis.agent} · {date(c.dernierAvis.le)}</small>}
-            <ReperValidation v={validations[c.id]} />
-            {data?.pubs?.[c.id] && <small className="rg__pubs" title="Statistiques des pubs relevées dans la fiche (WinningHunter)">📊 {data.pubs[c.id].mode === "mot-cle" ? `${data.pubs[c.id].trouvees} pubs trouvées` : data.pubs[c.id].actives != null ? `${data.pubs[c.id].actives} pubs actives` : `${data.pubs[c.id].trouvees} pubs relevées`} · {date(data.pubs[c.id].le)}</small>}
-            <small>{c.variante ? `idée de ${c.agent} · à partir de « ${c.parent.nom} »` : c.id.startsWith("m-") ? (c.parent ? `idée de ${c.agentTitre || c.agent} · à partir de « ${c.parent.nom} »` : c.agent ? `retenu du chat · ${c.agentTitre || c.agent}` : "proposé par toi") : c.mesures.slice(0, 2).map(([k, v]) => `${k} ${v}`).join(" · ") || "pas de mesure relevée"}</small>
+            <ReperValidation v={validations[c.cid ?? c.id]} />
+            {data?.pubs?.[c.cid ?? c.id] && <small className="rg__pubs" title="Statistiques des pubs relevées dans la fiche (WinningHunter)">📊 {data.pubs[c.id].mode === "mot-cle" ? `${data.pubs[c.id].trouvees} pubs trouvées` : data.pubs[c.id].actives != null ? `${data.pubs[c.id].actives} pubs actives` : `${data.pubs[c.id].trouvees} pubs relevées`} · {date(data.pubs[c.id].le)}</small>}
+            <small>{c.variante ? `idée de ${c.agent} · à partir de « ${c.parent.nom} »` : c.id.startsWith("m-") ? (c.parent ? `à partir de « ${c.parent.nom} »` : c.prix ? `Prix ${c.prix}` : "") : [c.sauve?.prix && `Prix ${c.sauve.prix}`, ...c.mesures.filter(([k]) => !/^Repéré par|^Prix/i.test(k)).slice(0, 2).map(([k, v]) => `${k} ${v}`)].filter(Boolean).join(" · ") || "pas de mesure relevée"}</small>
             <small className="cat-muted">
-              {c.sources.length ? c.sources.map((s) => s.titre).filter((x, i, t) => t.indexOf(x) === i).join(" + ") : ""} {date(c.le)}
+              {date(c.le)}
               {c.ajouts?.length ? ` · ${c.ajouts.length} info(s) retenue(s)` : ""}
               {c.variantes?.length ? ` · ${c.variantes.length} variante(s)` : ""}
               {c.collages?.length ? ` · ${c.collages.length} collage(s)` : ""}
@@ -364,6 +422,8 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter }
           }}
         />
         </PleinePage>
+      ) : cur?.sauve ? (
+        <Fiche key={cur.id} x={cur.sauve} cand={parId.get(cur.cid)} wl={cur.sauve.dossier === "whitelabeler"} onFermer={() => setSel(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={() => setSel(null)} />
       ) : cur ? (
         <FicheGrille key={cur.id} c={cur} origine={(data?.sauvegardes ?? []).find((x) => x.source?.candidat === cur.id && x.source?.type !== "grille") ?? null} agentsChat={agentsChat} onDiscuter={onDiscuter} onOuvrir={onOuvrir} recharger={charger} onFermer={() => setSel(null)} onRetire={() => (setSel(null), charger())} />
       ) : (
@@ -464,8 +524,8 @@ function VarianteDetail({ v, onParent, onFait }) {
       {v.notes && <p className="rg__texte">{v.notes}</p>}
       <LiensVariante v={v} />
       <div className="rg__actions">
-        <button type="button" className="cat-btn" onClick={() => faire("produit")} title="La variante devient un produit de la grille (Mes produits) : tu peux la discuter avec un agent, la lancer…">
-          En faire un produit de la grille
+        <button type="button" className="cat-btn" onClick={() => faire("produit")} title="La variante devient un produit à part, dans « Produits en attente » : tu peux la discuter avec un agent, la lancer…">
+          En faire un produit à part
         </button>
         <button type="button" className="cat-link" onClick={onParent}>
           Voir le produit d'origine
@@ -571,7 +631,7 @@ function FormProduit({ c = null, onFini }) {
       {err && <p className="cat-flash is-error" role="alert">⚠ {err}</p>}
       <div className="rg__actions">
         <button type="button" className="cat-btn" disabled={busy} onClick={ok}>
-          {c ? "Enregistrer" : "Ajouter à la grille"}
+          {c ? "Enregistrer" : "Ajouter aux produits en attente"}
         </button>
         <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onFini(c?.id ?? null)}>
           Annuler
@@ -608,12 +668,12 @@ function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, rech
     origine && moi && !c.agent ? (
       <>
         Venu de {origine.source?.agent || "Whitelabeler"}
-        {origine.dossier === "whitelabeler" ? " · dossier Produits Whitelabeler à valider" : " · dossier Produits à lancer"} · source{" "}
+        {origine.dossier === "whitelabeler" ? " · dossier Produits en attente" : " · dossier Produits à lancer"} · source{" "}
         {/whitelabeler/i.test(origine.source?.agent ?? "") || origine.dossier === "whitelabeler" ? "[Whitelabeler]" : "[" + (origine.source?.type === "claude" ? "Claude" : origine.source?.type === "winninghunter" ? "WH" : "fiche") + "]"}
       </>
     ) : (
       <>
-        {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : "Proposé par toi") : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"} · grille des résultats
+        {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : "Proposé par toi") : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"} · en attente de validation
       </>
     );
   const texte = [c.produitConcret, c.pourquoi, c.angle, c.risques?.length, c.prochaineEtape, c.notes, c.parent, c.ancien].some(Boolean);
@@ -637,7 +697,7 @@ function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, rech
       {!moi && <p className="cat-muted">Chiffres relevés par WinningHunter à la date du résultat, sur un échantillon ; verdict et textes = interprétation de l'IA, à vérifier.</p>}
     </>
   );
-  const suppr = (fin) => `Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider)${fin}. Les projets et les rapports ne sont pas touchés.`;
+  const suppr = (fin) => `Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés)${fin}. Les projets et les rapports ne sont pas touchés.`;
   const principal = c.lance ? (
     <a className="fp-btn is-p" href={`/catalogue.html#projet-${encodeURIComponent(c.lance)}`} title={`Lancé dans le projet « ${c.lance} »`}>
       Ouvrir le projet
@@ -648,7 +708,7 @@ function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, rech
   const menu = [
     !moi && c.sources[0] && { nom: "Voir le résultat complet de l'agent", faire: () => onOuvrir(c.sources[0].agent, { fichier: c.sources[0].fichier, pid: c.sources[0].pid, nom: c.nom }) },
     moi && { nom: "Modifier", aide: "Nom, lien, prix, image, notes", faire: () => setEdit(true) },
-    !moi && { nom: c.statut === "écarté" ? "Remettre dans la grille" : "Écarter", faire: async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger() },
+    { nom: c.statut === "écarté" ? "Remettre en attente" : "Écarter", aide: c.statut === "écarté" ? "Il n'est plus écarté" : "Rangé dans « Produits écartés », pas supprimé", faire: async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger() },
     moi
       ? { nom: "Supprimer", danger: true, faire: async () => window.confirm(suppr("")) && (await action({ action: "retirer" })) && onRetire() }
       : { nom: "Supprimer", danger: true, faire: async () => window.confirm(suppr(" et ne reviendra pas, même si un agent le retrouve")) && (await action({ action: "supprimer" })) && onRetire() },
@@ -696,7 +756,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
             {origine && moi && !c.agent ? (
               <>
                 Venu de {origine.source?.agent || "Whitelabeler"}
-                {origine.dossier === "whitelabeler" ? " · dossier Produits Whitelabeler à valider" : " · dossier Produits à lancer"} · source{" "}
+                {origine.dossier === "whitelabeler" ? " · dossier Produits en attente" : " · dossier Produits à lancer"} · source{" "}
                 {/whitelabeler/i.test(origine.source?.agent ?? "") || origine.dossier === "whitelabeler" ? "[Whitelabeler]" : "[" + (origine.source?.type === "claude" ? "Claude" : origine.source?.type === "winninghunter" ? "WH" : "fiche") + "]"}
               </>
             ) : (
@@ -789,8 +849,8 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
               {v.notes && <small>{v.notes}</small>}
               <LiensVariante v={v} />
               <span className="rg__varbtns">
-                <button type="button" className="cat-link" title="La variante devient un produit de la grille (filtre Mes produits), pour la creuser à son tour" onClick={async () => (await action({ action: "variante", faire: "produit", index: i, nom: v.nom, parentNom: c.nom })) && recharger()}>
-                  En faire un produit de la grille
+                <button type="button" className="cat-link" title="La variante devient un produit de la grille (filtre « Proposés par toi »), pour la creuser à son tour" onClick={async () => (await action({ action: "variante", faire: "produit", index: i, nom: v.nom, parentNom: c.nom })) && recharger()}>
+                  En faire un produit à part
                 </button>
                 <button type="button" className="rg__suppr" aria-label="Retirer cette variante" title="Retirer cette variante" onClick={async () => (await action({ action: "variante", faire: "retirer", index: i, nom: v.nom })) && recharger()}>
                   ✕
@@ -859,12 +919,12 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
           </button>
         )}
         {moi ? (
-          <button type="button" className="cat-link" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider). Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "retirer" })) && onRetire()}>
+          <button type="button" className="cat-link" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés). Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "retirer" })) && onRetire()}>
             Retirer
           </button>
         ) : (
           <>
-          <button type="button" className="cat-link rg__suppr-txt" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (grille, Produits à lancer, Whitelabeler à valider) et ne reviendra pas, même si un agent le retrouve. Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "supprimer" })) && onRetire()}>
+          <button type="button" className="cat-link rg__suppr-txt" onClick={async () => window.confirm(`Supprimer « ${c.nom} » ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés) et ne reviendra pas, même si un agent le retrouve. Les projets et les rapports ne sont pas touchés.`) && (await action({ action: "supprimer" })) && onRetire()}>
             Supprimer
           </button>{" "}
           <button type="button" className="cat-link" onClick={async () => (await action({ action: "statut", statut: c.statut === "écarté" ? null : "écarté" })) && recharger()}>
@@ -1081,14 +1141,14 @@ export function RangerReponse({ texte, agent, candidat, auto = false, onFait = n
     if (!r?.ok) return setEtat(`⚠ ${b?.error ?? "Échec"}`);
     setItems(null);
     onFait?.();
-    setEtat(mode === "produits" ? `✓ ${b.n} produit(s) ajouté(s) à la grille (Mes produits).` : b.projet ? `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} » et au projet ${b.projet} (notes de recherche + ${b.brouillons ?? 0} proposition(s) à accepter dans Fondations).` : `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} ».`);
+    setEtat(mode === "produits" ? `✓ ${b.n} produit(s) ajouté(s) dans « Produits en attente ».` : b.projet ? `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} » et au projet ${b.projet} (notes de recherche + ${b.brouillons ?? 0} proposition(s) à accepter dans Fondations).` : `✓ ${b.n} info(s) ajoutée(s) à la cellule de « ${candidat.nom} ».`);
   }
   return (
     <div className="rg-ranger">
       {!items && (
         <span className="rg-ranger__btns">
           <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("produits")} title="Les produits proposés dans cette réponse deviennent des cellules (≈ 1 centime ChatGPT)">
-            Ajouter à la grille
+            Ajouter aux produits en attente
           </button>
           <button type="button" className="cat-link" disabled={busy} onClick={() => extraire("sauves")} title="Les produits de cette réponse (et le produit discuté) vont dans « Produits à lancer » ; aperçu à cocher (≈ 1 centime ChatGPT). Tu peux aussi écrire « envoie vers produits sauvegardés ».">
             Produits à lancer

@@ -41,7 +41,7 @@ export function AgentsArmy({ espace = null }) {
       .then((d) => setTaches(d.taches ?? []))
       .catch(() => setTaches([]));
   }, []);
-  const [cur, setCur] = useState(() => new URLSearchParams(location.search).get("agent") || null);
+  const [cur, setCur] = useState(() => new URLSearchParams(location.search).get("agent")?.replace(/^__wl$/, "__grille") || null); // « Whitelabeler à valider » réuni à la grille (2026-12-14)
   useEffect(() => {
     fetch("/api/agents")
       .then((r) => r.json())
@@ -104,7 +104,7 @@ export function AgentsArmy({ espace = null }) {
       vueVoulue.current = st.chat ? "chat" : null;
       setCur((c) => {
         if (c === st.cur) setVue(st.chat ? "chat" : "presentation");
-        return st.cur;
+        return st.cur === "__wl" ? "__grille" : st.cur;
       });
     };
     window.addEventListener("popstate", retour);
@@ -204,17 +204,12 @@ export function AgentsArmy({ espace = null }) {
           ) : [
             espace && !q.trim() && (
               <button key="__grille" type="button" className={cur === "__grille" ? "is-on cat-army__grille" : "cat-army__grille"} onClick={() => choisir("__grille")}>
-                📁 Résultats en grille
+                📁 Produits en attente de validation
               </button>
             ),
             espace && !q.trim() && (
               <button key="__sauves" type="button" className={cur === "__sauves" ? "is-on cat-army__grille cat-army__sauves" : "cat-army__grille cat-army__sauves"} onClick={() => choisir("__sauves")}>
                 📁 Produits à lancer
-              </button>
-            ),
-            espace && !q.trim() && (
-              <button key="__wl" type="button" className={cur === "__wl" ? "is-on cat-army__grille cat-army__sauves cat-army__wl" : "cat-army__grille cat-army__sauves cat-army__wl"} onClick={() => choisir("__wl")}>
-                📁 Produits Whitelabeler à valider
               </button>
             ),
             ...list.map((a) => (
@@ -232,12 +227,12 @@ export function AgentsArmy({ espace = null }) {
           <DecisionsRelire />
         ) : cur === "__projets" ? (
           <PassesEnProjet />
-        ) : cur === "__wl" ? (
-          <ProduitsSauvegardes key="wl" dossier="whitelabeler" onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
+        ) : cur === "__ecartes" && data ? (
+          <RechercheGrille key="ecartes" dossier="ecartes" agentsOmar={[]} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : cur === "__sauves" ? (
           <ProduitsSauvegardes onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__grille" && data ? (
-          <RechercheGrille agentsOmar={data.agents.filter((a) => a.omar)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
+          <RechercheGrille key="attente" agentsOmar={data.agents.filter((a) => a.omar)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : agent?.omar ? (
           <OmarAgent key={`${agent.slug}|${cibleOmar?.fichier ?? ""}|${cibleOmar?.pid ?? cibleOmar?.nom ?? ""}`} a={agent.omar} cible={cibleOmar} />
         ) : agent ? (
@@ -522,7 +517,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
             )}
           </span>
           <button type="button" className="cat-link" onClick={onGrille}>
-            ← Retour à la grille
+            ← Retour aux produits
           </button>
         </div>
       )}
@@ -540,14 +535,14 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
                 </optgroup>
               )}
               {produits?.wl.length > 0 && (
-                <optgroup label="📁 Produits Whitelabeler à valider">
+                <optgroup label="📁 En attente · avec une fiche (Whitelabeler, recherches)">
                   {produits.wl.map((x) => (
                     <option key={x.id} value={`s:${x.id}`}>{x.nom}{typeof x.score === "number" ? ` · ${x.score}/10` : ""}</option>
                   ))}
                 </optgroup>
               )}
               {produits?.grille.length > 0 && (
-                <optgroup label="📁 Résultats en grille">
+                <optgroup label="📁 En attente · proposés par toi et les agents">
                   {produits.grille.map((c) => (
                     <option key={c.id} value={`c:${c.id}`}>{c.nom}</option>
                   ))}

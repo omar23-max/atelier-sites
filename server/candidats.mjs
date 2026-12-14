@@ -211,6 +211,10 @@ export const etatGrille = (root) => lireEtat(root);
 // Écritures en série (un seul processus Node) + écriture atomique + copie
 // de la version précédente (_candidats.json.bak).
 let file = Promise.resolve();
+// Ordre choisi à la main dans chaque dossier de produits (2026-12-14) : fichier à part.
+const fichierOrdres = (root) => join(root, "agents", "omar-winninghunter", "_ordres.json");
+const lireOrdres = (root) => readFile(fichierOrdres(root), "utf8").then(JSON.parse).catch(() => ({}));
+let fileOrdres = Promise.resolve();
 async function muter(root, fn) {
   const { writeAtomic } = await import("./commun.mjs");
   const run = file.then(async () => {
@@ -1011,7 +1015,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const titres = await titresAgents(root);
     const candidats = await listerCandidats(root);
     const { resumesPubs } = await import("./pubs-produit.mjs");
-    return json(res, 200, { pubs: await resumesPubs(root).catch(() => ({})), candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
+    return json(res, 200, { ordres: await lireOrdres(root), pubs: await resumesPubs(root).catch(() => ({})), candidats, sauvegardes: await avecImages(root, (await lireEtat(root)).sauvegardes, candidats), enCours: agentsEnCours().map(([agent, etape]) => ({ agent, titre: titres[agent] ?? agent, etape })), rubriques: RUBRIQUES });
   }
   if (req.method !== "POST") return json(res, 405, { error: "Méthode refusée." });
   const b = (await readBody(req).catch(() => ({}))) || {};
@@ -1294,6 +1298,15 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     });
     if (!range) return json(res, 409, { error: "Le résumé a été effacé ou refait pendant la rédaction : rien n'a été remplacé." });
     return json(res, 200, { ok: true, resume });
+  }
+  if (b.action === "ordonner") {
+    if (!["attente", "lancer", "ecartes", "projets"].includes(b.dossier)) return json(res, 400, { error: "Dossier inconnu." });
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(String).filter((x) => /^(w:)?[a-z0-9][a-z0-9-]{1,95}$/.test(x)))].slice(0, 1000);
+    const { writeAtomic } = await import("./commun.mjs");
+    const ecrire = fileOrdres.then(async () => writeAtomic(fichierOrdres(root), JSON.stringify({ ...(await lireOrdres(root)), [b.dossier]: ids }, null, 1) + "\n"));
+    fileOrdres = ecrire.catch(() => {});
+    await ecrire;
+    return json(res, 200, { ok: true });
   }
   if (b.action === "modifierSauve") {
     await muter(root, (e) => {

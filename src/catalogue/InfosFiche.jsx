@@ -144,7 +144,7 @@ function Passage({ data, sid, parId, setProjetP, charger, onAllerFiche, onSource
     return (
       <section className="psf-carte">
         <h3>Passage au projet</h3>
-        <p className="cat-muted">Ce produit est encore dans la grille : « Lancer ce produit » le met dans « Produits à lancer », d'où il passe à un projet.</p>
+        <p className="cat-muted">Ce produit est encore en attente de validation : « Lancer ce produit » le met dans « Produits à lancer », d'où il passe à un projet.</p>
       </section>
     );
   const VUE = data.vue?.[0] ?? "Vue d'ensemble";
