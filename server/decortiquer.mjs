@@ -303,6 +303,7 @@ async function ranger(root, id, nom, texte) {
   const fichier = `${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}-claude-${nom}.md`;
   await writeFile(join(dir, `${fichier}.tmp`), texte, "utf8");
   await rename(join(dir, `${fichier}.tmp`), join(dir, fichier));
+  import("./resume-agents.mjs").then((m) => m.programmerResume(root, id)).catch(() => {});
   return fichier;
 }
 

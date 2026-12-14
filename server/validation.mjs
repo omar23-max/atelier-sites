@@ -12,6 +12,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const actives = new Set();
+export const validationActive = (c) => actives.has(c); // le résumé de Claude attend la fin
 // Plusieurs produits (2026-12-14) : deux à la fois au plus, les autres attendent leur tour (limite de
 // débit d'OpenAI). Une validation lancée depuis une fiche passe par la même file.
 const EN_MEME_TEMPS = 2;

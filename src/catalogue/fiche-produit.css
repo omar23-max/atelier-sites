@@ -496,3 +496,15 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp-deja[open] > summary .fp-ic { transform: rotate(90deg); }
 .fp .fp-deja > .rg__collage, .fp .fp-deja > .rg__imgsamazon { margin-left: 28px; }
 .fp .fp-deja > .rg__collage:last-child { border-bottom: 0; }
+/* Résumé de Claude, en tête de « Avis des agents » (2026-12-14) */
+.fp .ra { margin: 0 0 28px; padding: 22px 24px; background: var(--fond); border-radius: 12px; }
+.fp .ra__tete { display: flex; align-items: flex-start; gap: 12px; }
+.fp .ra__tete > div { flex: 1; }
+.fp .ra__tete h3 { margin: 0; }
+.fp .ra__tete p { margin: 2px 0 0; }
+.fp .ra__etat { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--orange-c); color: #5c3904; font-size: 14.5px; }
+.fp .ra__avis { margin: 16px 0 0; font-size: 17px; line-height: 1.6; }
+.fp .ra__blocs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; margin: 22px 0 18px; }
+.fp .ra__blocs .is-large { grid-column: 1 / -1; }
+.fp .ra__blocs h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.fp .ra__blocs ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 15px; line-height: 1.5; }

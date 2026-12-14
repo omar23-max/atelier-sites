@@ -11,6 +11,7 @@ import { Markdown } from "../mirror-pub-ui.jsx";
 import { StatsPubs } from "./StatsPubs.jsx";
 import { PubsTiktok } from "./PubsTiktok.jsx";
 import { ResumeFiche, ConcurrentsFiche } from "./ResumeFiche.jsx";
+import { ResumeAgents } from "./ResumeAgents.jsx";
 import { Decision, Documents, Icone, Menu, MenuParties, Partie, toutTelecharger } from "./FicheParties.jsx";
 import { pretPourProjet } from "../engine/remplissage-auto.js";
 import "./fiche-produit.css";
@@ -466,6 +467,7 @@ function AvisEtVariantes({ partie, c, onNb = null, sid = null, resume = false, r
     <div className="fp-bloc">
       {partie === "avis" && (
         <>
+          <ResumeAgents id={c.id} signal={`${rapports.length}-${version}`} />
           {c.desaccord && (
             <p className="fp-alerte">
               <b>Les agents ne sont pas d'accord.</b> {c.desaccord.map((d) => `${d.titre} (${date(d.le)}) : ${d.verdict}`).join(" · ")}. Le verdict affiché est le plus récent.
@@ -1576,7 +1578,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               />
             </Partie>
 
-            <Partie cle="avis" titre="Avis des agents" intro="Une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>
+            <Partie cle="avis" titre="Avis des agents" intro="Le résumé de Claude, puis une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>
               <AvisEtVariantes
                 key={`avis-${versionFichiers}`}
                 partie="avis"

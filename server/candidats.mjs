@@ -527,6 +527,8 @@ export async function enregistrerRapport(root, c, { texte, slug, marche, sources
     "",
   ].join("\n");
   await wf(join(dir, fichier), corps, "utf8");
+  // Le résumé de Claude (« Avis des agents ») se refait avec ce nouveau compte rendu.
+  import("./resume-agents.mjs").then((m) => m.programmerResume(root, c.id)).catch(() => {});
   // Produit déjà lancé : le rapport rejoint aussi les Fondations de son projet.
   if (c.lance && existsSync(join(root, "projets", `${c.lance}.json`))) await lierRapportsProjet(c.lance, c.id, [{ fichier, agent, le }]);
   return fichier;
@@ -1036,6 +1038,10 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return res.end(await readFile(f, "utf8"));
   }
   // Aperçu d'un produit trouvé par un agent, avant de créer sa fiche (2026-12-14).
+  if (req.method === "GET" && parts[1] === "synthese" && /^[pms]-[a-z0-9-]{1,90}$/.test(parts[2] ?? "")) {
+    const { etatResume } = await import("./resume-agents.mjs");
+    return json(res, 200, await etatResume(root, parts[2]));
+  }
   if (req.method === "GET" && parts[1] === "poids") {
     const { poidsImage } = await import("./apercu-produit.mjs");
     return json(res, 200, { octets: await poidsImage(court(new URL(req.url, "http://x").searchParams.get("image"), 600)).catch(() => 0) });
@@ -1214,6 +1220,11 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   }
   // Résumé de la fiche (2026-12-11) : ChatGPT propose, l'utilisateur valide. Sources : page produit,
   // relevé, chiffres, contenus Amazon/Reddit collés ; concurrents seulement s'ils y sont nommés.
+  if (b.action === "synthese") {
+    const { refaireResume } = await import("./resume-agents.mjs");
+    const r = await refaireResume(root, id);
+    return json(res, r.error ? 400 : 200, r);
+  }
   if (b.action === "resumer" || b.action === "resumeValider" || b.action === "resumeEffacer") {
     // Produit de la grille (cid) : résumé gardé avec le produit (mes : sur la ligne ; agents : dans etats).
     const gCid = !b.sid && /^[pm]-[a-z0-9-]{1,90}$/.test(String(b.cid ?? "")) ? String(b.cid) : null;
