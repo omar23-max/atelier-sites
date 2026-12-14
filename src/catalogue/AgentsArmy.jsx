@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { RechercheGrille, RangerReponse, CollerAvis, televerser } from "./RechercheGrille.jsx";
 import { ProduitsSauvegardes, SauverLigne, candidatPour, messageAgent } from "./ProduitsSauvegardes.jsx";
+import { FichesAgent, entreesAgent } from "./FichesAgent.jsx";
 import { MenuRecherche, VueEnsembleRecherche, DecisionsRelire, PassesEnProjet } from "./RecherchePilotage.jsx";
 
 // Les pages Whitelabeler (cadre isolé) restaient blanches jusqu'au premier
@@ -234,7 +235,7 @@ export function AgentsArmy({ espace = null }) {
         ) : cur === "__grille" && data ? (
           <RechercheGrille key="attente" agentsOmar={data.agents.filter((a) => a.omar)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : agent?.omar ? (
-          <OmarAgent key={`${agent.slug}|${cibleOmar?.fichier ?? ""}|${cibleOmar?.pid ?? cibleOmar?.nom ?? ""}`} a={agent.omar} cible={cibleOmar} />
+          <OmarAgent key={`${agent.slug}|${cibleOmar?.fichier ?? ""}|${cibleOmar?.pid ?? cibleOmar?.nom ?? ""}`} a={agent.omar} cible={cibleOmar} agentsChat={data.agents.filter((x) => !x.omar && x.consigne)} onDiscuter={discuter} onOuvrir={choisir} />
         ) : agent ? (
           <>
             <header className="cat-army__bar">
@@ -901,7 +902,7 @@ function CoutAgent({ c }) {
   );
 }
 
-function OmarAgent({ a, cible = null }) {
+function OmarAgent({ a, cible = null, ...fiches }) {
   const zoneResultat = useRef(null);
   const pret = a.statut !== "à construire";
   const pg = a.page ?? {};
@@ -1078,7 +1079,7 @@ function OmarAgent({ a, cible = null }) {
           </section>
         )}
         <div ref={zoneResultat} />
-        {vu && (vu.lignes ? <AgentResultat r={vu} consigne={a.consigneMd} slug={a.slug} fichier={fichierVu} vise={cible} /> : <RadarResultat r={vu} consigne={a.consigneMd} slug={a.slug} fichier={fichierVu} vise={cible} />)}
+        {vu && (vu.lignes ? <AgentResultat r={vu} consigne={a.consigneMd} slug={a.slug} fichier={fichierVu} vise={cible} fiches={{ ...fiches, slug: a.slug, titre: a.titre }} /> : <RadarResultat r={vu} consigne={a.consigneMd} slug={a.slug} fichier={fichierVu} vise={cible} fiches={{ ...fiches, slug: a.slug, titre: a.titre }} />)}
 
         {pg.comment?.length > 0 && (
           <section className="om-wrap">
@@ -1119,15 +1120,16 @@ function useDescendreVers(vise, onglet) {
     return () => clearTimeout(t);
   }, [onglet]);
 }
-function RadarResultat({ r, consigne, slug, fichier, vise = null }) {
-  const [onglet, setOnglet] = useState(vise ? "detail" : "tableau");
+function RadarResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
+  const [onglet, setOnglet] = useState(vise ? "detail" : "fiches");
+  const entrees = useMemo(() => entreesAgent(r), [r]);
   useDescendreVers(vise, onglet);
   const c = r.chiffres ?? {};
   const pistes = r.pistes ?? [];
   const maxV = Math.max(1, ...pistes.map((p) => p.volume ?? 0));
   const maxC = Math.max(1, ...pistes.map((p) => p.croissance ?? 0));
   const cat = (RADAR_CATEGORIES.find(([v]) => v === r.reglages?.categorie) ?? [, r.reglages?.categorie])[1];
-  const ONGLETS = [["tableau", "Pistes", "#d4a017"], ["detail", "En détail", "#12233f"], ["autres", "Autres produits", "#12233f"], ["regles", "Règles du guide", "#1f8a4c"]];
+  const ONGLETS = [["fiches", "Fiches", "#a94c31"], ["tableau", "Tableau", "#d4a017"], ["detail", "En détail", "#12233f"], ["autres", "Autres produits", "#12233f"], ["regles", "Règles du guide", "#1f8a4c"]];
   return (
     <section className="om-wrap">
       <div className="om-board">
@@ -1137,6 +1139,23 @@ function RadarResultat({ r, consigne, slug, fichier, vise = null }) {
             {c.lues} tendances lues · {c.passent} passent le guide · {c.produits} vrais produits · {c.verifiees} vérifiées en {r.reglages?.pays} · période {r.reglages?.periode} mois
           </p>
         </div>
+        <nav className="om-onglets">
+          {ONGLETS.map(([k, l, col]) => (
+            <button key={k} type="button" className={onglet === k ? "is-on" : ""} aria-pressed={onglet === k} onClick={() => setOnglet(k)}>
+              <i style={{ background: col }} />
+              {l}
+            </button>
+          ))}
+        </nav>
+        {onglet === "fiches" && (
+          <div className="om-board__corps">
+            {entrees.cartes.length ? <FichesAgent key={r.le} entrees={entrees.cartes} vise={vise} {...fiches} /> : <p>Rien à afficher pour ces réglages.</p>}
+            {r.resume && <p className="om-board__note">{r.resume}</p>}
+            <p className="om-board__note om-portee">
+              <b>D'où viennent les chiffres :</b> relevés WinningHunter du {new Date(r.le).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}, sur un échantillon · verdict = avis de l'IA, à vérifier.
+            </p>
+          </div>
+        )}
         {onglet === "tableau" && (
           <>
             <table className="om-table">
@@ -1207,17 +1226,8 @@ function RadarResultat({ r, consigne, slug, fichier, vise = null }) {
         )}
         {onglet === "autres" && (
           <div className="om-board__corps">
-            {r.autresProduits?.length ? (
-              <table className="om-table">
-                <thead>
-                  <tr><th>Produit</th><th>Recherches / mois</th><th>Croissance</th><th>Courbe</th></tr>
-                </thead>
-                <tbody>
-                  {r.autresProduits.map((t) => (
-                    <tr key={t.sujet}><td className="om-table__nom">{t.sujet}</td><td className="om-num">{fmt(t.volume)}</td><td className="om-num">+{fmt(t.croissance)} %</td><td><span className="om-chip">{COURBE_LIBELLE[t.courbe] ?? t.courbe}</span></td></tr>
-                  ))}
-                </tbody>
-              </table>
+            {entrees.autres.length ? (
+              <FichesAgent key={`autres-${r.le}`} entrees={entrees.autres} {...fiches} />
             ) : (
               <p>Aucun autre produit ne passait les filtres.</p>
             )}
@@ -1229,22 +1239,15 @@ function RadarResultat({ r, consigne, slug, fichier, vise = null }) {
             <Markdown text={String(consigne ?? "").replace(/^# .*\n/, "")} />
           </div>
         )}
-        <nav className="om-onglets">
-          {ONGLETS.map(([k, l, col]) => (
-            <button key={k} type="button" className={onglet === k ? "is-on" : ""} onClick={() => setOnglet(k)}>
-              <i style={{ background: col }} />
-              {l}
-            </button>
-          ))}
-        </nav>
       </div>
     </section>
   );
 }
 
 // Résultat commun des agents 2 à 5 : tableau bleu nuit + onglets (2026-11-23)
-function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
-  const [onglet, setOnglet] = useState(vise ? "detail" : "tableau");
+function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
+  const [onglet, setOnglet] = useState(vise ? "detail" : "fiches");
+  const entrees = useMemo(() => entreesAgent(r), [r]);
   useDescendreVers(vise, onglet);
   const lignes = r.lignes ?? [];
   const maxi = Object.fromEntries((r.colonnes ?? []).filter((c) => c.type === "barre").map((c) => [c.cle, Math.max(1, ...lignes.map((l) => Number(l[c.cle]) || 0))]));
@@ -1277,7 +1280,7 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
     if (c.type === "lien") return v ? <a className="om-lien" href={`https://${v}`} target="_blank" rel="noreferrer">{v}</a> : "—";
     return v ?? "—";
   };
-  const ONGLETS = [["tableau", "Résultats", "#d4a017"], ["detail", "Pistes en détail", "#12233f"], ...(r.autres?.length ? [["autres", "Autres", "#12233f"]] : []), ["regles", "Règles du guide", "#1f8a4c"]];
+  const ONGLETS = [["fiches", "Fiches", "#a94c31"], ["tableau", "Tableau", "#d4a017"], ["detail", "Pistes en détail", "#12233f"], ...(r.autres?.length ? [["autres", "Autres", "#12233f"]] : []), ["regles", "Règles du guide", "#1f8a4c"]];
   return (
     <section className="om-wrap">
       <div className="om-board">
@@ -1285,6 +1288,23 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
           <h3>{r.titre} | {new Date(r.le).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}</h3>
           <p>{r.sousTitre}</p>
         </div>
+        <nav className="om-onglets">
+          {ONGLETS.map(([k, l, col]) => (
+            <button key={k} type="button" className={onglet === k ? "is-on" : ""} aria-pressed={onglet === k} onClick={() => setOnglet(k)}>
+              <i style={{ background: col }} />
+              {l}
+            </button>
+          ))}
+        </nav>
+        {onglet === "fiches" && (
+          <div className="om-board__corps">
+            {entrees.cartes.length ? <FichesAgent key={r.le} entrees={entrees.cartes} vise={vise} {...fiches} /> : <p>Rien à afficher pour ces réglages.</p>}
+            {r.resume && <p className="om-board__note">{r.resume}</p>}
+            <p className="om-board__note om-portee">
+              <b>D'où viennent les chiffres :</b> relevés WinningHunter du {new Date(r.le).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}, sur un échantillon · verdict = avis de l'IA, à vérifier.
+            </p>
+          </div>
+        )}
         {onglet === "tableau" && (
           <>
             {lignes.length ? (
@@ -1361,14 +1381,6 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null }) {
             <Markdown text={String(consigne ?? "").replace(/^# .*\n/, "")} />
           </div>
         )}
-        <nav className="om-onglets">
-          {ONGLETS.map(([k, l, col]) => (
-            <button key={k} type="button" className={onglet === k ? "is-on" : ""} onClick={() => setOnglet(k)}>
-              <i style={{ background: col }} />
-              {l}
-            </button>
-          ))}
-        </nav>
       </div>
     </section>
   );

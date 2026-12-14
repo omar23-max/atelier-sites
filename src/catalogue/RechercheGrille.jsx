@@ -66,7 +66,7 @@ const ORDRE_CHAT = ["whitelabeler-niche-analyser-v-1", "whitelabeler-product-val
 const rang = (slug) => (ORDRE_CHAT.indexOf(slug) + 1 || 99);
 const date = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
 // Rangé dans « Écartés » : par toi, ou par l agent qui l a trouvée. Un avis « écarté » d un agent en conversation laisse la cellule visible (badge rouge).
-const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict === "écarté");
+export const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict === "écarté");
 
 // Deux dossiers avec le même écran (2026-12-14) : « Produits en attente de validation » (la grille et
 // les produits Whitelabeler réunis) et « Produits écartés » (dossier="ecartes", tous dossiers confondus).
@@ -558,7 +558,7 @@ function VarianteDetail({ v, onParent, onFait }) {
 
 // Nombre d agents différents qui ont analysé ce produit (2026-12-03).
 const nbAgentsAnalyse = (c) => new Set((c.analyses ?? []).map((a) => a.agent).filter(Boolean)).size;
-function Verdict({ v }) {
+export function Verdict({ v }) {
   return <span className={`rg__v rg__v--${{ "feu vert": "ok", "à surveiller": "warn", "écarté": "off", "à analyser": "new" }[v] ?? "warn"}`}>{v}</span>;
 }
 
@@ -660,7 +660,7 @@ function FormProduit({ c = null, onFini }) {
 
 // Fiche unique (2026-12-08, lot 2) : un produit de la grille s'ouvre dans la même
 // fiche que les dossiers ; ses textes et ses boutons propres y sont ajoutés.
-function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger, onFermer, onRetire }) {
+export function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger, onFermer, onRetire }) {
   const moi = c.id.startsWith("m-");
   const [edit, setEdit] = useState(false);
   const [msg, setMsg] = useState(null);

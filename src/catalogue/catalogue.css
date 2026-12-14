@@ -6609,3 +6609,36 @@ html.atl-skin .cat--agents .rg__bar .rg__filtres { flex: 1 1 100%; flex-wrap: wr
 .vlot-suivi { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 0 0 14px; padding: 12px 16px; border: 1px solid #ead9b0; border-radius: 12px; background: #fdf8ea; color: #292c25; font-size: 14px; line-height: 1.5; }
 .vlot-suivi > div > * { display: block; }
 .vlot-suivi button { flex: none; }
+/* Résultats des agents en cartes standard (2026-12-14) */
+.fa .rg__grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.fa .rg__cell:disabled { cursor: progress; }
+.fa .rg__img { height: 120px; }
+.fa .rg__sauve[aria-disabled="true"] { cursor: default; }
+.fa__mesures { display: grid; gap: 2px; margin-top: 2px; }
+.fa__mesures small { display: flex; justify-content: space-between; gap: 10px; }
+.fa__mesures b { font-weight: 600; color: #292c25; text-align: right; }
+.fa__pub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; }
+.fa .rg__cell.is-suppr .rg__img img { opacity: .45; filter: grayscale(1); }
+html.atl-skin .cat--agents .cat-army__main .om-board__head h3 { color: #fff; }
+/* Bas des cartes « Produits à lancer » (2026-12-14) */
+.cat :is(.ps__carte, .ps__pied) { grid-template-columns: minmax(0, 1fr); }
+.cat .ps__pied :is(.ps__envoi select, .ps__envoi input:not([type="checkbox"])) { width: 100%; min-width: 0; box-sizing: border-box; }
+.cat .ps__pied { display: grid; gap: 8px; justify-items: stretch; margin-top: auto; padding-top: 12px; border-top: 1px solid #ecebe4; }
+.cat .ps__envoyer-l.is-carte { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+.cat .ps__envoyer-l.is-carte .ps__pret { font-size: 12.5px; line-height: 1.4; }
+.cat .ps-act { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 14px; border: 1px solid #d9d6cf; border-radius: 9px; background: #fff; color: #292c25; font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.25; text-decoration: none; cursor: pointer; }
+.cat .ps-act:hover { background: #f4f3ee; border-color: #bdb9ae; }
+.cat .ps-act:focus-visible { outline: 2px solid #a94c31; outline-offset: 2px; }
+.cat .ps-act.is-p { width: 100%; background: #a94c31; border-color: #a94c31; color: #fff; }
+.cat .ps-act.is-p:hover { background: #8f3f28; border-color: #8f3f28; }
+.cat .ps__pied-bas { display: grid; gap: 4px; }
+.cat .ps-act--retour { flex-direction: column; gap: 1px; }
+.cat .ps-act--retour small { font-weight: 400; font-size: 12px; color: #62665b; }
+.cat .ps-act--suppr { border-color: transparent; background: none; color: #62665b; font-weight: 500; }
+.cat .ps-act--suppr:hover { background: #fbeae6; border-color: #f0cfc6; color: #9a2f16; }
+.cat .fa .rg__cell { display: flex; flex-direction: column; }
+.cat .fa .rg__cell .rg__img { flex: none; }
+.cat .fa .fa__actions { display: grid; gap: 4px; width: 100%; margin-top: auto; padding-top: 8px; }
+.cat .fa .fa__actions .ps-act { box-sizing: border-box; padding: 7px 8px; font-size: 12.5px; text-align: center; min-height: 34px; margin-left: 0; }
+.cat .fa .fa__voir { margin-top: 14px; }
+.cat .fa .fa__pub { margin-bottom: 8px; }

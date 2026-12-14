@@ -759,13 +759,13 @@ function EnvoyerProjet({ x, onFait, compact = false, direct = false, onFermer = 
     );
   if (!ouvert)
     return (
-      <span className="ps__envoyer-l">
-        <button type="button" className={compact ? "cat-linkbtn ps__envoyer" : "cat-btn"} onClick={() => setOuvert(true)} title="Crée le projet (ou choisis-en un) et y envoie toute la fiche, déjà préparée par l'IA si tu le veux">
+      <span className={`ps__envoyer-l${compact ? " is-carte" : ""}`}>
+        <button type="button" className={compact ? "ps-act is-p" : "cat-btn"} onClick={() => setOuvert(true)} title="Crée le projet (ou choisis-en un) et y envoie toute la fiche, déjà préparée par l'IA si tu le veux">
           Envoyer vers un projet
         </button>
         {pret && (
           <small className={`ps__pret ${pret.pret ? "is-ok" : "is-manque"}`} title={pret.points.map((p) => `${p.ok ? "✓" : "✗"} ${p.texte}`).join(" · ")}>
-            {pret.pret ? "✓ Prêt pour un projet" : `${pret.manque} point(s) manquent`}
+            {pret.pret ? "✓ Prêt pour un projet" : compact ? `À compléter : ${pret.points.filter((p) => !p.ok).map((p) => p.texte.replace(/\s*\(.*\)\s*$/, "").replace(/^./, (l) => l.toLowerCase())).join(", ")}` : `${pret.manque} point(s) manquent`}
           </small>
         )}
       </span>
@@ -1791,49 +1791,48 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
           </div>
         )}
         <textarea className="ps__notes" rows={2} value={notes} placeholder="Tes notes (idée, fournisseur, prix visé…)" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (x.notes ?? "") && post({ action: "modifierSauve", sid: x.id, notes })} />
-        {/* Actions alignées en bas de chaque carte (2026-12-12) */}
+        {/* Actions en bas de chaque carte : une principale, puis deux discrètes (2026-12-14) */}
         <div className="ps__pied">
-        <button
-          type="button"
-          className="cat-linkbtn ps__retirer"
-          onClick={async () => {
-            if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés). Les projets et les rapports ne sont pas touchés.`)) return;
-            await post({ action: "retirerSauve", sid: x.id, partout: true });
-            onChange();
-          }}
-        >
-          Supprimer
-        </button>
-        {!wl && (
-          <div className="ps__envoi-carte">
-            <EnvoyerProjet x={x} onFait={onChange} compact />
+          {!wl && <EnvoyerProjet x={x} onFait={onChange} compact />}
+          {wl && (
+            <button
+              type="button"
+              className="ps-act is-p"
+              onClick={async () => {
+                await post({ action: "modifierSauve", sid: x.id, dossier: "lancer" });
+                onChange();
+              }}
+            >
+              Ranger dans « Produits à lancer »
+            </button>
+          )}
+          <div className="ps__pied-bas">
+            {peutRevenir(x) && (
+              <button
+                type="button"
+                className="ps-act ps-act--retour"
+                onClick={async () => {
+                  await renvoyer(x);
+                  onChange();
+                }}
+                title={`${libelleRetour(x)} : la fiche y retourne avec ses infos et ses fichiers`}
+              >
+                <span>Renvoyer en attente</span>
+                <small>{ORIGINES[provenance({ sauve: x })[0]]}</small>
+              </button>
+            )}
+            <button
+              type="button"
+              className="ps-act ps-act--suppr"
+              onClick={async () => {
+                if (!window.confirm(`Supprimer « ${x.nom} » ? Il sera supprimé de tous les dossiers (en attente, à lancer, écartés). Les projets et les rapports ne sont pas touchés.`)) return;
+                await post({ action: "retirerSauve", sid: x.id, partout: true });
+                onChange();
+              }}
+            >
+              Supprimer
+            </button>
           </div>
-        )}
-        {peutRevenir(x) && (
-          <button
-            type="button"
-            className="cat-linkbtn ps__lancer"
-            onClick={async () => {
-              await renvoyer(x);
-              onChange();
-            }}
-            title="Retourne dans « Produits en attente de validation » avec ses infos et ses fichiers"
-          >
-            ↩ {libelleRetour(x)}
-          </button>
-        )}
-        {wl && (
-          <button
-            type="button"
-            className="cat-linkbtn ps__lancer"
-            onClick={async () => {
-              await post({ action: "modifierSauve", sid: x.id, dossier: "lancer" });
-              onChange();
-            }}
-          >
-            → Produits à lancer
-          </button>
-        )}
         </div>
       </div>
     </article>
