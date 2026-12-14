@@ -1035,6 +1035,16 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     res.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", ...(new URL(req.url, "http://x").searchParams.has("telecharger") ? { "Content-Disposition": `attachment; filename="${parts[3]}"` } : {}) });
     return res.end(await readFile(f, "utf8"));
   }
+  // Aperçu d'un produit trouvé par un agent, avant de créer sa fiche (2026-12-14).
+  if (req.method === "GET" && parts[1] === "poids") {
+    const { poidsImage } = await import("./apercu-produit.mjs");
+    return json(res, 200, { octets: await poidsImage(court(new URL(req.url, "http://x").searchParams.get("image"), 600)).catch(() => 0) });
+  }
+  if (req.method === "GET" && parts[1] === "apercu") {
+    const q = new URL(req.url, "http://x").searchParams;
+    const { apercuProduit } = await import("./apercu-produit.mjs");
+    return json(res, 200, await apercuProduit({ lien: court(q.get("lien"), 600), boutique: court(q.get("boutique"), 160), nom: court(q.get("nom"), 140) }));
+  }
   if (req.method === "GET") {
     const { agentsEnCours } = await import("./recherche.mjs");
     const titres = await titresAgents(root);
@@ -1078,6 +1088,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     if (p.prometteur) item.prometteur = true;
     if (p.teemdrop) item.teemdrop = court(p.teemdrop, 400);
     if (p.teemdropInfo) item.teemdropInfo = court(p.teemdropInfo, 300);
+    const televersee = await imageTeleversee(root, item.id, p.imageData); // couverture ajoutée dans l'aperçu
+    if (televersee) item.image = televersee;
     const meme = await chercherDeja(root, item, item.source.candidat);
     // Sa case est déjà dans « En attente », pas encore triée : la fiche s'y relie, au lieu d'un doublon.
     if (meme?.aTrier && !item.source.candidat) item.source = { ...item.source, type: "grille", candidat: meme.id };

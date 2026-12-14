@@ -1,8 +1,10 @@
 // Résultats d'un agent de recherche en cartes standard (2026-12-14) : les mêmes cartes que « Produits en
 // attente », et la même fiche au clic. Une piste retenue par l'agent a déjà sa fiche ; une simple ligne de
-// résultat n'en a pas : on la crée au clic, après accord, dans « Produits en attente ».
-import { useEffect, useState } from "react";
+// résultat n'en a pas : le clic montre un aperçu du produit, et c'est toi qui l'envoies en attente ou à lancer.
+import { useEffect, useRef, useState } from "react";
 import { memeProduit } from "./doublon.js";
+import { ApercuProduit } from "./ApercuProduit.jsx";
+import { Couverture } from "./Couverture.jsx";
 import { Fiche } from "./ProduitsSauvegardes.jsx";
 import { FicheGrille, Verdict, ecarte } from "./RechercheGrille.jsx";
 
@@ -36,6 +38,9 @@ export function entreesAgent(r) {
       p,
       nom,
       accroche: accroche && accroche !== nom ? accroche : "",
+      texte: l.texte && l.texte !== nom ? String(l.texte) : "",
+      marque: l.marque ?? "",
+      images: l.images?.length ? l.images : p?.images ?? [],
       image: l.images?.[0] ?? p?.images?.[0] ?? "",
       boutique: l.boutique ?? "",
       lien: l.lien ?? "",
@@ -50,8 +55,8 @@ export function entreesAgent(r) {
       ["Courbe", p.courbe === "exponentielle" ? "accélère" : p.courbe],
       ["Annonceurs vus", p.concurrents?.nombre],
     ].filter(([, v]) => v != null && v !== "");
-  const seules = pistes.filter((p) => !prises.has(p)).map((p) => ({ cle: `p-${p.id ?? p.sujet}`, p, nom: p.sujet, accroche: "", image: p.images?.[0] ?? "", boutique: /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(p.id ?? "")) ? String(p.id) : "", lien: "", verdict: p.verdict ?? "à surveiller", mesures: chiffres(p) }));
-  const autres = (r.autresProduits ?? []).map((t) => ({ cle: `a-${t.sujet}`, p: null, nom: t.sujet, accroche: "", image: "", boutique: "", lien: "", verdict: "à analyser", mesures: chiffres(t) }));
+  const seules = pistes.filter((p) => !prises.has(p)).map((p) => ({ cle: `p-${p.id ?? p.sujet}`, p, nom: p.sujet, accroche: "", texte: "", marque: "", images: p.images ?? [], image: p.images?.[0] ?? "", boutique: /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(p.id ?? "")) ? String(p.id) : "", lien: "", verdict: p.verdict ?? "à surveiller", mesures: chiffres(p) }));
+  const autres = (r.autresProduits ?? []).map((t) => ({ cle: `a-${t.sujet}`, p: null, nom: t.sujet, accroche: "", texte: "", marque: "", images: [], image: "", boutique: "", lien: "", verdict: "à analyser", mesures: chiffres(t) }));
   return { cartes: [...lignes, ...seules], autres };
 }
 
@@ -69,6 +74,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
   const [msg, setMsg] = useState("");
   const [occupe, setOccupe] = useState(false);
   const [voirSuppr, setVoirSuppr] = useState(false);
+  const [apercu, setApercu] = useState(null); // produit sans fiche, montré avant de décider
   const charger = () =>
     fetch("/api/candidats")
       .then((r) => r.json())
@@ -95,42 +101,38 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
     const trie = Boolean(s) || Boolean(c?.id.startsWith("m-")) || ou === "Supprimé par toi" || c?.statut === "écarté" || Boolean(c?.lance);
     return { c, s, ou, trie };
   }
+  const trouvees = useRef({}); // couvertures trouvées sur la page de la boutique : elles partent avec le produit
+  // Image de la fiche : celle choisie dans l'aperçu, sinon celle de la carte.
+  const avecImage = (e, c, choix) => (choix?.startsWith("data:") ? { image: "", imageData: choix } : { image: choix || trouvees.current[e.cle] || c?.image || e.image });
   const produit = (e) => ({ nom: e.nom, image: e.image, boutique: e.boutique, lien: e.lien, verdict: e.verdict, mesures: e.mesures, notes: e.accroche ? `Texte de la pub : ${e.accroche}` : "" });
-  async function ouvrir(e) {
+  function ouvrir(e) {
     const { c, s } = place(e);
     setMsg("");
     if (s || c) return setOuvert({ cid: c?.id ?? null, sid: s?.id ?? null });
-    if (!window.confirm(`${place(e).ou ? `Tu as supprimé « ${e.nom} ».` : `« ${e.nom} » n'a pas encore de fiche.`}\n\n${place(e).ou ? "Lui refaire une fiche" : "La créer"} dans « Produits en attente » ? C'est gratuit.`)) return;
-    setOccupe(true);
-    const r = await poster({ action: "sauver", produit: { ...produit(e), dossier: "whitelabeler" }, source: { type: "agent", agent: qui } });
-    if (r.echec || !r.id) setMsg(`⚠ Fiche pas créée : ${r.error ?? "réessaie"}`);
-    else {
-      await charger();
-      setOuvert({ cid: null, sid: r.id });
-    }
-    setOccupe(false);
+    setApercu(e); // pas encore de fiche : on montre d'abord ce que c'est
   }
   // « Envoyer vers Produits en attente » : crée la fiche sans l'ouvrir.
-  async function attente(e) {
+  async function attente(e, choix) {
     const { c } = place(e);
     setOccupe(true);
-    const r = await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom, image: c.image || e.image } : {}), dossier: "whitelabeler" }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
+    const r = await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom } : {}), ...avecImage(e, c, choix), dossier: "whitelabeler" }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
     setMsg(r.deja && r.ou ? `« ${r.nom} » était déjà dans « ${r.ou} » : aucune deuxième fiche.` : r.echec ? `⚠ Pas envoyé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits en attente de validation ».`);
     await charger();
     setOccupe(false);
   }
   async function supprimer(e) {
     const { s } = place(e);
-    if (!window.confirm(`Supprimer « ${e.nom} » ?\n\n${s ? "Sa fiche sera supprimée de tous les dossiers" : "Il ne sera plus proposé"}. Les projets et les rapports ne sont pas touchés.`)) return;
+    if (!window.confirm(`Supprimer « ${e.nom} » ?\n\n${s ? "Sa fiche sera supprimée de tous les dossiers" : "Il ne sera plus proposé"}. Les projets et les rapports ne sont pas touchés.`)) return false;
     setOccupe(true);
     const un = s ? await poster({ action: "retirerSauve", sid: s.id, partout: true }) : {};
     const deux = un.echec ? un : await poster({ action: "supprimer", id: repere(e) });
     setMsg(deux.echec ? `⚠ Pas supprimé : ${deux.error ?? "réessaie"}` : `« ${e.nom} » est supprimé.`);
     await charger();
     setOccupe(false);
+    return true;
   }
   async function effacer(liste) {
-    if (!window.confirm(`Supprimer définitivement ${liste.length > 1 ? `ces ${liste.length} produits` : `« ${liste[0].nom} »`} ?\n\nTu ne pourras plus ${liste.length > 1 ? "les" : "le"} reprendre ici, même si un agent ${liste.length > 1 ? "les" : "le"} retrouve.`)) return;
+    if (!window.confirm(`Supprimer définitivement ${liste.length > 1 ? `ces ${liste.length} produits` : `« ${liste[0].nom} »`} ?\n\nTu ne pourras plus ${liste.length > 1 ? "les" : "le"} reprendre ici, même si un agent ${liste.length > 1 ? "les" : "le"} retrouve.`)) return false;
     setOccupe(true);
     let rate = null;
     for (const e of liste) {
@@ -140,13 +142,14 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
     setMsg(rate ? `⚠ Pas tout supprimé : ${rate.error ?? "réessaie"}` : liste.length > 1 ? `${liste.length} produits supprimés définitivement.` : `« ${liste[0].nom} » est supprimé définitivement.`);
     await charger();
     setOccupe(false);
+    return true;
   }
-  async function garder(e) {
+  async function garder(e, choix) {
     const { c, s } = place(e);
     setOccupe(true);
     const r = s
       ? await poster({ action: "modifierSauve", sid: s.id, dossier: "lancer" })
-      : await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom, image: c.image || e.image, verdict: c.verdict } : {}) }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
+      : await poster({ action: "sauver", produit: { ...produit(e), ...(c ? { nom: c.nom, verdict: c.verdict } : {}), ...avecImage(e, c, choix) }, source: c ? { type: "grille", candidat: c.id, agent: qui } : { type: "agent", agent: qui } });
     setMsg(r.deja && r.ou ? `« ${r.nom} » était déjà dans « ${r.ou} » : aucune deuxième fiche.` : r.echec ? `⚠ Pas rangé : ${r.error ?? "réessaie"}` : `« ${e.nom} » est passé dans « Produits à lancer ».`);
     await charger();
     setOccupe(false);
@@ -169,7 +172,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
     <div className="fa">
       {msg && <p className={msg.startsWith("⚠") ? "cat-error" : "cat-muted"} role="status">{msg}</p>}
       <div className="rg__grid">
-        {montres.map(({ e, s: fiche, ou, trie }) => {
+        {montres.map(({ e, c: kase, s: fiche, ou, trie }) => {
           const suppr = ou === "Supprimé par toi";
           const aLancer = ou === "À lancer";
           const etoile = data && (!trie || ou === "En attente" || aLancer);
@@ -181,7 +184,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
                   {aLancer ? "★" : "☆"}
                 </span>
               )}
-              <span className="rg__img">{e.image || fiche?.image ? <img src={String(e.image || fiche.image).replace(/^http:\/\//, "https://")} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(ev) => (ev.currentTarget.style.display = "none")} /> : "📦"}</span>
+              <span className="rg__img"><Couverture e={e} src={fiche?.image || kase?.image || e.image} onTrouvee={(u) => (trouvees.current[e.cle] = u)} /></span>
               <b>{e.nom}</b>
               {data && <small className={`rg__qui${trie && !suppr && ou !== "Écarté" ? " is-whitelabeler" : ""}`}>{trie ? ou : "À trier"}</small>}
               <span className="rg__ligne">
@@ -234,6 +237,18 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
             </button>
           )}
         </div>
+      )}
+      {apercu && (
+        <ApercuProduit
+          key={apercu.cle}
+          e={trouvees.current[apercu.cle] ? { ...apercu, images: [trouvees.current[apercu.cle], ...apercu.images] } : apercu}
+          supprime={place(apercu).ou === "Supprimé par toi"}
+          occupe={occupe}
+          onFermer={() => setApercu(null)}
+          onAttente={async (u) => (await attente(apercu, u), setApercu(null))}
+          onLancer={async (u) => (await garder(apercu, u), setApercu(null))}
+          onSupprimer={async () => (place(apercu).ou === "Supprimé par toi" ? await effacer([apercu]) : await supprimer(apercu)) && setApercu(null)}
+        />
       )}
       {s ? (
         <Fiche key={s.id} x={s} cand={c ?? undefined} wl={s.dossier === "whitelabeler"} onFermer={fermer} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={fermer} />

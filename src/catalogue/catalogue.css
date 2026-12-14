@@ -6642,3 +6642,42 @@ html.atl-skin .cat--agents .cat-army__main .om-board__head h3 { color: #fff; }
 .cat .fa .fa__actions .ps-act { box-sizing: border-box; padding: 7px 8px; font-size: 12.5px; text-align: center; min-height: 34px; margin-left: 0; }
 .cat .fa .fa__bas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .cat .fa .fa__pub { margin-bottom: 8px; }
+/* Aperçu d'un produit trouvé par un agent, avant de créer sa fiche (2026-12-14) */
+.ap { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 28px; background: rgba(28, 30, 25, .5); }
+.ap__boite { display: flex; flex-direction: column; width: min(1040px, 100%); max-height: 100%; background: #fff; border-radius: 14px; overflow: hidden; outline: none; color: #292c25; }
+.ap__tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 24px 16px; border-bottom: 1px solid #ecebe4; }
+html.atl-skin .cat--agents .cat-army__main .ap__tete h2, .ap__tete h2 { margin: 0 0 8px; font: 400 24px/1.3 Georgia, "Times New Roman", serif; color: #292c25; }
+.ap__tete p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 14px; color: #555a4e; }
+.ap__tete p b { color: #292c25; font-size: 16px; }
+.ap__corps { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; padding: 20px 24px 28px; }
+.ap__photo { display: grid; place-items: center; height: 340px; border-radius: 10px; background: #f4f3ee; overflow: hidden; color: #62665b; font-size: 14px; }
+.ap__photo img { width: 100%; height: 100%; object-fit: contain; }
+.ap__mini { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ap__mini button { width: 52px; height: 52px; padding: 0; border: 1px solid #d9d6cf; border-radius: 8px; background: #f4f3ee; overflow: hidden; cursor: pointer; }
+.ap__mini button.is-on { border-color: #a94c31; box-shadow: 0 0 0 1px #a94c31; }
+.ap__mini button:focus-visible { outline: 2px solid #a94c31; outline-offset: 2px; }
+.ap__mini img { width: 100%; height: 100%; object-fit: cover; }
+.ap__liens { display: grid; gap: 8px; margin: 16px 0 0; font-size: 14px; }
+.ap__liens a { color: #a94c31; }
+html.atl-skin .cat--agents .cat-army__main .ap__texte h3, .ap__texte h3 { margin: 22px 0 6px; font: 600 15px/1.4 inherit; font-family: inherit; color: #292c25; }
+html.atl-skin .cat--agents .cat-army__main .ap__texte > h3:first-child { margin-top: 0; }
+.ap__texte p { margin: 0 0 6px; font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.ap__long { white-space: pre-line; }
+.ap__page { font-weight: 600; }
+.ap__produits { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin: 8px 0 0; padding: 0; }
+.ap__produits a { display: grid; gap: 4px; color: #292c25; text-decoration: none; font-size: 13.5px; line-height: 1.35; }
+.ap__produits a:hover span { text-decoration: underline; }
+.ap__produits img { width: 100%; height: 110px; object-fit: contain; border-radius: 8px; background: #f4f3ee; }
+.ap__produits small { color: #555a4e; font-size: 13px; }
+.ap__chiffres { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 20px; margin: 6px 0 0; }
+.ap__chiffres dt { font-size: 13px; color: #62665b; }
+.ap__chiffres dd { margin: 0; font-size: 15px; font-weight: 600; }
+.ap__pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid #ecebe4; }
+.cat .ap__pied .ps-act.is-p { width: auto; }
+.cat .ap__pied .ps-act--suppr { margin-right: auto; }
+.cat .ps-act:disabled { opacity: .55; cursor: progress; }
+.fa__sansimage { padding: 0 12px; font-size: 13.5px; line-height: 1.4; text-align: center; color: #62665b; }
+.ap__couv { display: grid; justify-items: start; gap: 8px; margin: 10px 0 0; font-size: 13.5px; line-height: 1.45; color: #555a4e; }
+.ap__couv label { position: relative; cursor: pointer; }
+.ap__couv input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.ap__couv label:focus-within { outline: 2px solid #a94c31; outline-offset: 2px; }
