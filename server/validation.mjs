@@ -81,9 +81,13 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
     const { readdir } = await import("node:fs/promises");
     let noms = {};
     let dossiers = {};
+    const avis = {}; // dernier avis de Product Validator, pour le repère « Pré-tri » (2026-12-14)
     try {
       const e = JSON.parse(await readFile(join(root, "agents", "omar-winninghunter", "_candidats.json"), "utf8"));
       for (const m of e.mes ?? []) noms[m.id] = m.nom;
+      const pv = (l) => [...(l ?? [])].reverse().find((a) => /product-validator/.test(a.slug ?? ""));
+      for (const m of e.mes ?? []) if (pv(m.analyses)) avis[m.id] = pv(m.analyses);
+      for (const [k, v] of Object.entries(e.etats ?? {})) if (pv(v?.analyses)) avis[k] = pv(v.analyses);
       for (const [k, v] of Object.entries(e.etats ?? {})) if (v?.copie?.nom) noms[k] = v.copie.nom;
       for (const s of e.sauvegardes ?? []) if (s.source?.candidat) (noms[s.source.candidat] ??= s.nom), (dossiers[s.source.candidat] = s.ecarte ? "__ecartes" : s.dossier === "whitelabeler" ? "__grille" : "__sauves");
     } catch {}
@@ -94,7 +98,8 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
       if (!e?.agents?.length) continue;
       const enFile = e.statut === "en cours" && actives.has(c) && Boolean(e.enFile);
       const statut = e.statut === "en cours" && !actives.has(c) ? "interrompue" : e.statut;
-      out.push({ candidat: c, statut, enFile, arretee: Boolean(e.arretee), agentsFaits: e.agents.filter((a) => a.statut === "fait").map((a) => a.slug), le: e.le, fin: e.fin ?? null, total: e.agents.length, faits: e.agents.filter((a) => a.statut === "fait").length, erreurs: e.agents.filter((a) => a.statut === "erreur" || a.statut === "interrompu").length, nom: noms[c] ?? c, dossier: dossiers[c] ?? "__grille" });
+      const claude = await readFile(join(root, "agents", "rapports", c, "resume-claude.json"), "utf8").then((t) => JSON.parse(t).verdict ?? null).catch(() => null);
+      out.push({ candidat: c, pv: avis[c] ? { verdict: avis[c].verdict ?? null, score: avis[c].score ?? null } : null, claude, statut, enFile, arretee: Boolean(e.arretee), agentsFaits: e.agents.filter((a) => a.statut === "fait").map((a) => a.slug), le: e.le, fin: e.fin ?? null, total: e.agents.length, faits: e.agents.filter((a) => a.statut === "fait").length, erreurs: e.agents.filter((a) => a.statut === "erreur" || a.statut === "interrompu").length, nom: noms[c] ?? c, dossier: dossiers[c] ?? "__grille" });
     }
     return json(res, 200, out);
   }

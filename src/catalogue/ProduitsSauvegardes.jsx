@@ -844,6 +844,18 @@ export function ReperValidation({ v }) {
   if (v.statut === "en cours") return <small className="rep-val is-cours" title="Validation par les agents en cours (tourne sur le serveur)">🔄 Validation {v.faits}/{v.total}</small>;
   if (v.statut === "interrompue" && v.arretee) return <small className="rep-val is-stop" title="Tu as arrêté la validation avant la fin">Validation arrêtée ({v.faits}/{v.total})</small>;
   if (v.statut === "interrompue") return <small className="rep-val is-stop" title="Le serveur a redémarré pendant la validation : relance-la pour les agents restants">⏹ Validation interrompue ({v.faits}/{v.total})</small>;
+  // Pré-tri (2026-12-14) : une seule passe de Product Validator, pas une validation complète.
+  const seulPV = v.faits === 1 && !v.erreurs && (v.agentsFaits ?? []).length === 1 && /product-validator/.test(v.agentsFaits[0]);
+  if (seulPV) {
+    const note = v.pv?.score != null ? ` · ${String(v.pv.score).replace(".", ",")}/10` : "";
+    const quand = v.fin ? new Date(v.fin).toLocaleDateString("fr-CA", { day: "numeric", month: "short" }) : "";
+    const bulle = `Une seule passe de Product Validator${quand ? ` (${quand})` : ""}${v.pv?.verdict ? ` : ${v.pv.verdict}` : ""}.${v.claude ? ` Résumé de Claude : ${v.claude}.` : ""} Ce n'est pas une validation complète.`;
+    return (
+      <small className="rep-val is-pretri" title={bulle}>
+        🔎 Pré-tri, 1 passe{note}
+      </small>
+    );
+  }
   return <small className={`rep-val ${v.erreurs ? "is-stop" : "is-ok"}`} title={`Validation terminée${v.fin ? ` le ${new Date(v.fin).toLocaleString("fr-CA")}` : ""}`}>{v.erreurs ? "⚠" : "✅"} Validé ({v.faits} agent{v.faits > 1 ? "s" : ""})</small>;
 }
 
