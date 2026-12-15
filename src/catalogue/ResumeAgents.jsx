@@ -2,6 +2,14 @@
 // nouveau compte rendu (server/resume-agents.mjs). C'est une proposition : le verdict de la fiche ne change pas.
 import { useEffect, useState } from "react";
 
+const QUESTIONS = [
+  ["copie", "Une copie se vend à moins de 2 fois ton coût"],
+  ["marge", "Il te reste moins de 15 $ par vente après la pub"],
+  ["marque", "Une marque domine, ou la vente repose sur des promesses santé"],
+  ["declin", "Le modèle copié baisse de plus de 40 %"],
+  ["saison", "Le pic de ventes est passé"],
+  ["cout", "Le coût d'achat est inconnu"],
+];
 const TAG = { "feu vert": "is-vert", "à surveiller": "is-orange", "écarté": "is-rouge" };
 const BLOCS = [
   ["accord", "Ce que les agents disent tous"],
@@ -67,6 +75,19 @@ export function ResumeAgents({ id, signal }) {
       {r && (
         <>
           <p className="ra__avis">{r.avis}</p>
+          {r.grille && (
+            <div className="ra__grille">
+              <h4>Grille d'élimination{r.verdictClaude && r.verdictClaude !== r.verdict ? ` (verdict durci : Claude disait « ${r.verdictClaude} »)` : ""}</h4>
+              <ul>
+                {QUESTIONS.map(([k, q]) => (
+                  <li key={k} className={`is-${r.grille[k]?.r ?? "inconnu"}`}>
+                    <b>{r.grille[k]?.r === "oui" ? "Oui" : r.grille[k]?.r === "non" ? "Non" : "?"}</b> {q}
+                    {r.grille[k]?.preuve && <span className="fp-doux"> : {r.grille[k].preuve}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="ra__blocs">
             {BLOCS.filter(([k]) => r[k]?.length).map(([k, titre]) => (
               <div key={k} className={k === "pistes" ? "is-large" : ""}>

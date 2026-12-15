@@ -98,8 +98,10 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
       if (!e?.agents?.length) continue;
       const enFile = e.statut === "en cours" && actives.has(c) && Boolean(e.enFile);
       const statut = e.statut === "en cours" && !actives.has(c) ? "interrompue" : e.statut;
-      const claude = await readFile(join(root, "agents", "rapports", c, "resume-claude.json"), "utf8").then((t) => JSON.parse(t).verdict ?? null).catch(() => null);
-      out.push({ candidat: c, pv: avis[c] ? { verdict: avis[c].verdict ?? null, score: avis[c].score ?? null } : null, claude, statut, enFile, arretee: Boolean(e.arretee), agentsFaits: e.agents.filter((a) => a.statut === "fait").map((a) => a.slug), le: e.le, fin: e.fin ?? null, total: e.agents.length, faits: e.agents.filter((a) => a.statut === "fait").length, erreurs: e.agents.filter((a) => a.statut === "erreur" || a.statut === "interrompu").length, nom: noms[c] ?? c, dossier: dossiers[c] ?? "__grille" });
+      const rc = await readFile(join(root, "agents", "rapports", c, "resume-claude.json"), "utf8").then(JSON.parse).catch(() => null);
+      const claude = rc?.verdict ?? null;
+      const raisons = Array.isArray(rc?.raisons) ? rc.raisons : [];
+      out.push({ candidat: c, raisons, pv: avis[c] ? { verdict: avis[c].verdict ?? null, score: avis[c].score ?? null } : null, claude, statut, enFile, arretee: Boolean(e.arretee), agentsFaits: e.agents.filter((a) => a.statut === "fait").map((a) => a.slug), le: e.le, fin: e.fin ?? null, total: e.agents.length, faits: e.agents.filter((a) => a.statut === "fait").length, erreurs: e.agents.filter((a) => a.statut === "erreur" || a.statut === "interrompu").length, nom: noms[c] ?? c, dossier: dossiers[c] ?? "__grille" });
     }
     return json(res, 200, out);
   }

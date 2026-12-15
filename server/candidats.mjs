@@ -417,7 +417,7 @@ export async function suivreAnalyse(root, id, texte, slug, marche, extra = {}) {
     env,
     `Voici la réponse d'un agent d'analyse sur le produit « ${c.nom} ». Réponds en JSON :
 {"verdict": "feu vert" | "à surveiller" | "écarté" | null, "score": nombre sur 10 ou null, "resume": "une phrase : l'avis de l'agent et sa raison principale", "produits": [{"nom": "nom court", "type": "variante" | "offre" | "concurrent" | "substitut", "notes": "une phrase : pourquoi l'agent le suggère", "lien": "adresse https://… du produit ou du site qui le vend, CITÉE dans la réponse, sinon \"\""}]}
-- verdict : "feu vert" = l'agent conseille d'y aller (GO, même avec conditions) ; "à surveiller" = attendre, tester prudemment, avis mitigé ; "écarté" = ne pas y aller (NO GO) ; null si la réponse ne donne pas d'avis (simple question, demande de précision).
+- verdict : "feu vert" = l'agent conseille d'y aller SANS réserve importante ; "à surveiller" = GO sous conditions, « test contrôlé », « test prudent », « lancer seulement si… », attendre, avis mitigé ; "écarté" = ne pas y aller (NO GO) ; null si la réponse ne donne pas d'avis (simple question, demande de précision).
 - produits : les AUTRES produits, déclinaisons ou variantes que l'agent suggère comme produits à part (pack, version pour un autre public, alternative), pas « ${c.nom} » lui-même ni ses simples options de couleur/taille. Au plus 6. [] s'il n'y en a pas.
 ${CONSIGNE_TYPES}
 N'invente rien.

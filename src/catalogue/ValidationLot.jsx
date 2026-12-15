@@ -57,7 +57,7 @@ export function PanneauLot({ produits, agentsChat, validations, onLance, onFerme
       try {
         cid ??= await candidatPour(p.x);
       } catch {}
-      const r = cid ? await envoyer({ candidat: cid, marche: "CA+US", garder: true, agents: p.agents.map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, p.x ?? p.c) })) }) : { error: "produit introuvable" };
+      const r = cid ? await envoyer({ candidat: cid, marche: "CA+US", garder: true, agents: p.agents.map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, { ...(p.x ?? p.c), cout: p.x?.cout || p.c?.cout || "" }) })) }) : { error: "produit introuvable" };
       if (r.error) rates.push(`${p.nom} : ${r.error}`);
     }
     setAvance(null);

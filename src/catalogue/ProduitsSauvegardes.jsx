@@ -266,7 +266,9 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
 // et l'envoie lui-même ; la fiche du produit est déjà jointe à la conversation.
 export function messageAgent(slug, x) {
   const p = [x.nom, x.lien ? `(${x.lien})` : x.boutique ? `(${x.boutique})` : "", x.prix ? `vendu ${x.prix}` : ""].filter(Boolean).join(" ");
-  const teem = x.teemdropInfo ? ` Fournisseur déjà repéré sur Teemdrop : ${x.teemdropInfo}.` : "";
+  const teem0 = x.teemdropInfo ? ` Fournisseur déjà repéré sur Teemdrop : ${x.teemdropInfo}.` : "";
+  // Coût d'achat saisi dans la fiche (2026-12-15) : l'agent calcule la marge avec, au lieu de l'estimer.
+  const teem = teem0 + (x.cout ? ` Mon coût d'achat : ${x.cout} (à utiliser pour la marge).` : "");
   const marche = " Marché visé : Canada et États-Unis.";
   const m = {
     "whitelabeler-product-validator-v-1": `Valide ce produit : ${p}.${marche}${teem} Fais la validation complète (demande, pubs, recette publicitaire, boutique, concurrence, compatibilité Meta), donne le score sur 10 et le verdict, avec les conditions pour le lancer ou les signaux d'alerte.`,
@@ -838,8 +840,14 @@ export function useValidations() {
   }, []);
   return m;
 }
+export const RAISONS = { copie: "copie moins chère", marge: "marge trop mince", marque: "marque ou promesse santé", declin: "modèle en déclin", saison: "hors saison", cout: "coût inconnu" };
 export function ReperValidation({ v }) {
   if (!v) return null;
+  const elim = v.raisons?.length ? <small className={`rep-val ${v.claude === "écarté" ? "is-elim" : "is-stop"}`} title={`Grille d'élimination de Claude : ${v.raisons.map((k) => RAISONS[k] ?? k).join(", ")}. Détail dans « Avis des agents ».`}>{v.claude === "écarté" ? "⛔" : "⚠"} {RAISONS[v.raisons[0]] ?? v.raisons[0]}{v.raisons.length > 1 ? ` +${v.raisons.length - 1}` : ""}</small> : null;
+  const r = ReperValidationBase({ v });
+  return elim ? <>{r}{elim}</> : r;
+}
+function ReperValidationBase({ v }) {
   if (v.enFile) return <small className="rep-val is-cours" title="Deux produits passent à la fois, celui-ci attend">Attend son tour</small>;
   if (v.statut === "en cours") return <small className="rep-val is-cours" title="Validation par les agents en cours (tourne sur le serveur)">🔄 Validation {v.faits}/{v.total}</small>;
   if (v.statut === "interrompue" && v.arretee) return <small className="rep-val is-stop" title="Tu as arrêté la validation avant la fin">Validation arrêtée ({v.faits}/{v.total})</small>;

@@ -77,6 +77,15 @@ Fais-en la synthèse critique. Ne recopie pas chaque compte rendu : compare-les.
 - Une piste « différente » est-elle en fait le même produit avec un autre angle ?
 - Le prix laisse-t-il de la place pour la pub, d'après les coûts cités ?
 
+Grille d'élimination (2026-12-15) : réponds à ces 6 questions par "oui", "non" ou "inconnu", chacune avec sa preuve tirée des fichiers (en nommant l'agent). Le coût d'achat saisi par l'entrepreneur dans produit.json (champ « cout ») passe AVANT les coûts cités par les agents.
+- copie : une copie ou le même produit se vend-il à moins de 2 fois son coût d'achat (Amazon, Walmart, TikTok Shop, AliExpress…) ?
+- marge : une fois la pub payée (coût par vente visé ou cité par un agent), lui reste-t-il moins de 15 $ par vente ?
+- marque : une marque domine-t-elle déjà ce produit, ou la vente repose-t-elle sur des promesses de santé qu'il ne pourra pas faire ?
+- declin : le trafic ou les pubs du modèle copié baissent-ils de plus de 40 % ?
+- saison : le pic de ventes est-il passé pour plus de 2 mois ?
+- cout : le coût d'achat est-il inconnu (ni dans produit.json ni chez un agent) ?
+Un "oui" à copie, marge, marque ou declin impose le verdict "écarté". Un "oui" à saison ou cout impose au mieux "à surveiller".
+
 Règles :
 - Aucun chiffre, avis, concurrent ou fait qui n'est pas dans les fichiers. Garde les réserves (« estimé », « à vérifier »). Pas de promesse médicale.
 - Nomme les agents simplement (« Product Validator », « Supplier Scout »…).
@@ -90,9 +99,11 @@ Réponds seulement par ce JSON :
  "reserves": ["au plus 5 contradictions, oublis ou preuves minces, en nommant l'agent"],
  "pistes": [{"nom": "piste proposée par un agent", "agent": "qui la propose", "avis": "ce que tu en penses, en une phrase"}],
  "conditions": ["au plus 5 conditions concrètes s'il veut quand même le tester : prix, offre, public, message"],
- "verifier": ["au plus 4 choses à vérifier avant de dépenser"]}
+ "verifier": ["au plus 4 choses à vérifier avant de dépenser"],
+ "grille": {"copie": {"r": "oui" | "non" | "inconnu", "preuve": "une phrase"}, "marge": {…}, "marque": {…}, "declin": {…}, "saison": {…}, "cout": {…}}}
 "pistes" : au plus 5, la meilleure en premier.`;
 
+export const GRILLE = ["copie", "marge", "marque", "declin", "saison", "cout"];
 const court = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const liste = (v, max) => (Array.isArray(v) ? v.map((x) => court(x, 600)).filter(Boolean).slice(0, max) : []);
 // Grands nombres absents des comptes rendus : signalés à l'écran.
@@ -152,6 +163,20 @@ async function faire(root, cle) {
       fichiers: tous.map((x) => x.fichier),
       duree_s: Math.round((out.duration_ms ?? 0) / 1000),
     };
+    // Grille d'élimination : appliquée par le code, pas seulement demandée (2026-12-15).
+    const g = {};
+    for (const k of GRILLE) {
+      const x = r.grille?.[k];
+      const rep = ["oui", "non", "inconnu"].includes(x?.r) ? x.r : "inconnu";
+      g[k] = { r: rep, preuve: court(x?.preuve, 300) };
+    }
+    resume.grille = g;
+    resume.verdictClaude = resume.verdict;
+    const elimine = ["copie", "marge", "marque", "declin"].filter((k) => g[k].r === "oui");
+    const freine = ["saison", "cout"].filter((k) => g[k].r === "oui");
+    if (elimine.length) resume.verdict = "écarté";
+    else if (freine.length && resume.verdict === "feu vert") resume.verdict = "à surveiller";
+    resume.raisons = [...elimine, ...freine];
     if (!resume.avis) throw new Error("Claude n'a pas rendu de résumé lisible.");
     const inc = inconnus(JSON.stringify([resume.avis, resume.accord, resume.reserves, resume.pistes, resume.conditions, resume.verifier]), donnees);
     if (inc.length) resume.inconnus = inc;
