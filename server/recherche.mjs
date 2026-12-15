@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 const MODEL = "gpt-5.5";
 export const MCP = "https://app.winninghunter.com/mcp";
-export const OUTILS_PERMIS = new Set(["search_exploding_topics", "get_exploding_topic_detail", "find_winning_products", "search_facebook_ads", "get_store_details", "search_tiktok_ads", "get_tiktok_ad", "get_tiktok_trending_products", "search_tiktok_products", "find_similar_shops", "find_similar_stores_by_image", "search_shopify_stores", "get_store_top_ads", "daily_radar", "check_credits"]);
+export const OUTILS_PERMIS = new Set(["search_exploding_topics", "get_exploding_topic_detail", "find_winning_products", "search_facebook_ads", "get_store_details", "search_tiktok_ads", "get_tiktok_ad", "get_tiktok_trending_products", "search_tiktok_products", "search_tiktok_videos", "find_similar_shops", "find_similar_stores_by_image", "search_shopify_stores", "get_store_top_ads", "daily_radar", "check_credits"]);
 const enCours = new Map();
 // Grille des résultats (2026-11-25) : agents en train de chercher.
 export const agentsEnCours = () => [...enCours.entries()];
@@ -837,7 +837,7 @@ But : repérer les produits qui DÉMARRENT, avant qu'ils soient partout.
 - Le coût fournisseur est inconnu à ce stade : ne calcule pas de marge, sers-toi de coutMax.
 - N'invente aucun chiffre : seulement ceux de pistes.json ; si une donnée manque, dis-le.
 Réponds en français, UNIQUEMENT avec ce JSON :
-{"resume":"2 phrases","verdicts":{"<id>":"feu vert|à surveiller|écarté"},"pistes":[{"id":"<id>","sujet":"nom court du produit","verdict":"feu vert|à surveiller","pourquoi":"2 phrases avec les chiffres","produitConcret":"le produit précis","angle":"l'angle de vente","risques":["…"],"prochaineEtape":"…","motsAlibaba":"3 à 5 mots anglais pour trouver ce produit sur Alibaba","mots1688":"le nom du produit en chinois simplifié, pour 1688"}]}
+{"resume":"2 phrases","verdicts":{"<id>":"feu vert|à surveiller|écarté"},"pistes":[{"id":"<id>","sujet":"nom court du produit","verdict":"feu vert|à surveiller","pourquoi":"2 phrases avec les chiffres","produitConcret":"le produit précis","angle":"l'angle de vente","risques":["…"],"prochaineEtape":"…","motsAlibaba":"3 à 5 mots anglais pour trouver ce produit sur Alibaba","mots1688":"le nom du produit en chinois simplifié, pour 1688","motsTiktok":"2 mots anglais très courants qui désignent ce type de produit, comme sofa cover ou jump starter, pour chercher les vidéos TikTok"}]}
 « pistes » : les 3 à 5 meilleures, jamais un produit écarté.`;
     const d = await dossierDeTravail({ "pistes.json": donnees });
     try {
@@ -856,6 +856,44 @@ Réponds en français, UNIQUEMENT avec ce JSON :
     }
   }
   const f = fusionner(lignes, s);
+  // Vidéos TikTok Shop des pistes (chiffres WinningHunter sur 30 jours), avec les mots génériques choisis par Claude.
+  for (const [i, p] of (f.pistes ?? []).entries()) {
+    const l = lignes.find((x) => String(x.id) === String(p.id));
+    const mots = court(p.motsAlibaba, 80) || l?.motsCles;
+    if (!l || !mots) continue;
+    etape(`Vidéos TikTok ${i + 1}/${f.pistes.length} : ${mots}…`);
+    try {
+      // Mots complets d'abord, puis les deux derniers (« sofa cover ») : la recherche vidéo est très littérale.
+      const essais = [court(p.motsTiktok, 40), mots, mots.split(/\s+/).slice(-2).join(" ")].filter((m, k, a) => m && a.indexOf(m) === k);
+      let V = [];
+      let motsLus = mots;
+      for (const m of essais) {
+        const r = await essai("search_tiktok_videos", { keyword: m, sort_by: "views_30_days", sort_order: "desc", size: 10 });
+        V = r.data ?? [];
+        motsLus = m;
+        if (V.length) break;
+      }
+      const n = (v, k) => Number(v[k]) || 0;
+      const somme = (k) => V.reduce((s, v) => s + n(v, k), 0);
+      const top = V[0];
+      l.tiktok = {
+        mots: motsLus,
+        videos: V.length,
+        vues: somme("views_30_days"),
+        likes: somme("likes_30_days"),
+        commentaires: somme("comments_30_days"),
+        enregistrements: somme("saves_30_days"),
+        partages: somme("shares_30_days"),
+        ventes: Math.round(somme("attributed_sales_30_days")),
+        enHausse: V.filter((v) => n(v, "views_growth_rate_90d") > 0).length,
+        meilleure: top ? { lien: encodeURI(String(top.video_url ?? "")), vues: n(top, "views_30_days"), date: top.publish_date ?? "", produit: court(top.product?.product_title, 90), prix: top.product?.unit_price ?? null } : null,
+      };
+      l.vuesTiktok = l.tiktok.vues || 0;
+      l.enregistrementsTiktok = l.tiktok.enregistrements || 0;
+    } catch (e) {
+      l.tiktok = { mots, erreur: court(e.message, 120) };
+    }
+  }
   // Liens fournisseurs : mots choisis par Claude pour les pistes, mots de la ligne sinon.
   for (const l of lignes) {
     const p = (f.pistes ?? []).find((x) => String(x.id) === String(l.id));
@@ -880,6 +918,8 @@ Réponds en français, UNIQUEMENT avec ce JSON :
       { cle: "vendus", label: "Vendus TikTok (30 j)", type: "num" },
       { cle: "annonceursCA", label: "Annonceurs Canada", type: "num" },
       { cle: "annonceursFR", label: "Annonceurs en français", type: "num" },
+      { cle: "vuesTiktok", label: "Vues vidéos TikTok (30 j)", type: "num" },
+      { cle: "enregistrementsTiktok", label: "Enregistrements TikTok (30 j)", type: "num" },
       { cle: "prix", label: "Prix", type: "chip" },
       { cle: "coutMax", label: "Coût max à l'unité", type: "num", suffixe: " $" },
       { cle: "fournisseurs", label: "Fournisseurs", type: "liens" },
@@ -893,6 +933,7 @@ Réponds en français, UNIQUEMENT avec ce JSON :
       "Coût max à l'unité = prix × 0,97 − 30 $ de pub − 10 $ à garder. Négatif : il faut un lot ou un prix plus haut.",
       "Alibaba et 1688 refusent le serveur : les liens s'ouvrent dans ton navigateur (1688 sans connexion, en fermant la fenêtre de connexion), ou demande à Claude de les lire dans ton Chrome.",
       "L'onglet « Autres » revérifie les pistes des lancements d'il y a 12 à 35 jours.",
+      "Vidéos TikTok : les 10 vidéos TikTok Shop les plus vues sur 30 jours avec les mots de la piste (WinningHunter). Seules les vidéos liées à TikTok Shop sont couvertes ; 0 ne veut pas dire que personne n'en parle. Le texte des commentaires se lit dans ton Chrome : demande-le à Claude.",
     ],
   };
 }

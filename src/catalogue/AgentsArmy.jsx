@@ -1375,6 +1375,22 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
                 {p.angle && <p><b>Angle :</b> {p.angle}</p>}
                 {p.risques?.length > 0 && <p><b>Risques :</b> {p.risques.join(" · ")}</p>}
                 {p.prochaineEtape && <p><b>Ensuite :</b> {p.prochaineEtape}</p>}
+                {l?.tiktok && (
+                  <p>
+                    <b>Vidéos TikTok (30 j) :</b>{" "}
+                    {l.tiktok.erreur
+                      ? `pas lues (${l.tiktok.erreur})`
+                      : l.tiktok.videos
+                        ? `${l.tiktok.videos} vidéos avec « ${l.tiktok.mots} » · ${fmt(l.tiktok.vues)} vues · ${fmt(l.tiktok.likes)} likes · ${fmt(l.tiktok.commentaires)} commentaires · ${fmt(l.tiktok.enregistrements)} enregistrements · ${fmt(l.tiktok.ventes)} ventes · ${l.tiktok.enHausse} avec des vues en hausse sur 90 jours`
+                        : `aucune vidéo TikTok Shop avec « ${l.tiktok.mots} »`}
+                    {l.tiktok.meilleure?.lien && (
+                      <>
+                        {" · "}
+                        <a className="om-lien" href={l.tiktok.meilleure.lien} target="_blank" rel="noreferrer">la plus vue</a> ({fmt(l.tiktok.meilleure.vues)} vues{l.tiktok.meilleure.prix ? `, ${l.tiktok.meilleure.prix} $` : ""})
+                      </>
+                    )}
+                  </p>
+                )}
                 {l?.fournisseurs?.length > 0 && (
                   <p>
                     <b>Fournisseurs :</b> {l.fournisseurs.map(([t, u], i) => <span key={t}>{i > 0 && " · "}<a className="om-lien" href={u} target="_blank" rel="noreferrer">{t}</a></span>)} <small className="cat-muted">(s'ouvre dans ton navigateur : ces sites refusent le serveur)</small>
