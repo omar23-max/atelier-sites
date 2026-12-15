@@ -1514,7 +1514,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     let r;
     try {
       const m = await import("./sites-amazon.mjs");
-      r = b.produit ? await m.chercherProduit(c, String(b.produit).slice(0, 2000)) : await m.chercherSites(c);
+      r = b.produit ? await m.chercherProduit(c, String(b.produit).slice(0, 2000)) : await m.chercherSites(c, root);
     } catch (e) {
       return json(res, 502, { error: court(e.message, 240) });
     }

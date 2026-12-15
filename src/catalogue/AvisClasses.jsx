@@ -128,7 +128,7 @@ export function SitesAmazon({ pages = [], onTirer, onRetirer }) {
         <button type="button" className="fp-btn" disabled={!!busy} onClick={() => tirer()}>
           {busy === "sites" ? "Recherche…" : pages.length ? "Relire les sites" : "Tirer les infos des sites"}
         </button>
-        <span className="fp-doux">Trendosaur pour la demande, Trevor's Reviews pour les meilleures ventes Amazon et ce qu'en disent les acheteurs.</span>
+        <span className="fp-doux">Trendosaur et les tendances WinningHunter pour la demande, Trevor's Reviews pour les meilleures ventes Amazon et ce qu'en disent les acheteurs.</span>
       </div>
       <form className="fp-nomamz" onSubmit={(e) => (e.preventDefault(), nom.trim() && !busy && tirer(nom.trim()))}>
         <label htmlFor="fp-nomamz">Rien trouvé ? Donne un produit vendu sur Amazon</label>

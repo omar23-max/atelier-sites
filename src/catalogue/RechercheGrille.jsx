@@ -1275,7 +1275,7 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
             const b = await action({ action: "sites", ...(produit ? { produit } : {}) }, true);
             if (!b || b.error) return { erreur: b?.error ?? "La recherche n'a pas abouti. Réessaie." };
             const soucis = b.erreurs?.length ? ` Pas pu lire : ${[...new Set(b.erreurs)].join(" ; ")}.` : "";
-            if (!b.pages.length) return { vide: true, message: produit ? `Aucune page lisible sur « ${produit} ». Vérifie le nom et la marque, ou essaie un autre modèle.${soucis}` : `Aucune page sur ce produit dans ces deux sites. Essaie avec le nom d'un produit vendu sur Amazon, juste au-dessous.${soucis}` };
+            if (!b.pages.length) return { vide: true, message: produit ? `Aucune page lisible sur « ${produit} ». Vérifie le nom et la marque, ou essaie un autre modèle.${soucis}` : `Aucune page sur ce produit dans ces sites. Essaie avec le nom d'un produit vendu sur Amazon, juste au-dessous.${soucis}` };
             const r = await classer({ cid: b.id ?? c.id, sid });
             recharger();
             setTour((n) => n + 1);
