@@ -1282,8 +1282,85 @@ function RadarResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
 }
 
 // Résultat commun des agents 2 à 5 : tableau bleu nuit + onglets (2026-11-23)
+// « Voir sur d'autres marchés » (2026-12-15) : pour un produit trouvé, compte
+// annonceurs et pubs Meta en 6 mois dans les marchés cochés, avec des mots
+// dans la langue de chaque marché.
+const MARCHES_AILLEURS = [["US", "États-Unis"], ["CA", "Canada"], ["CAEN", "Canada anglais"], ["CAFR", "Canada français"], ["GB", "Royaume-Uni"], ["AU", "Australie"], ["DE", "Allemagne"], ["FR", "France"], ["IT", "Italie"], ["ES", "Espagne"], ["NL", "Pays-Bas"], ["EU", "Europe (toute)"]];
+function ResultatAilleurs({ a }) {
+  if (!a?.marches?.length) return null;
+  return (
+    <p className="om-ailleurs__res">
+      <b>Le produit ailleurs (6 derniers mois) :</b>{" "}
+      {a.marches.map((m) => (m.n == null ? `${m.nom} ?` : `${m.nom} ${m.n} annonceur${m.n > 1 ? "s" : ""}${m.pubs != null ? ` (${fmt(m.pubs)} pub${m.pubs > 1 ? "s" : ""})` : ""}`)).join(" · ")}
+      {a.le && <small className="cat-muted"> · relevé du {new Date(a.le).toLocaleDateString("fr-CA", { day: "numeric", month: "long" })}</small>}
+      <br />
+      <small className="cat-muted">Mots cherchés : {a.marches.map((m) => m.mots).filter(Boolean).filter((x, i, t) => t.indexOf(x) === i).join(" / ")}</small>
+    </p>
+  );
+}
+function VoirAilleurs({ slug, fichier, l }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [choix, setChoix] = useState(["US", "CAFR", "DE", "FR", "EU"]);
+  const [job, setJob] = useState(null);
+  const [err, setErr] = useState("");
+  const minuteur = useRef(null);
+  const appel = (corps) =>
+    fetch(`/api/recherche/${slug}/ailleurs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fichier, id: l.id, ...corps }) }).then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || `Erreur ${r.status}`);
+      return d;
+    });
+  const suivre = () => {
+    clearTimeout(minuteur.current);
+    minuteur.current = setTimeout(() => appel({}).then((d) => (setJob(d), d.statut === "en cours" && suivre())).catch((e) => setErr(e.message)), 4000);
+  };
+  useEffect(() => {
+    if (fichier) appel({}).then((d) => (d.statut !== "vide" && setJob(d), d.statut === "en cours" && suivre())).catch(() => {});
+    return () => clearTimeout(minuteur.current);
+  }, [slug, fichier, l.id]);
+  const lancer = () => {
+    setErr("");
+    appel({ lancer: true, comparer: choix.join(",") }).then((d) => (setJob(d), setOuvert(false), suivre())).catch((e) => setErr(e.message));
+  };
+  const resultat = job?.statut === "fini" ? job : l.ailleurs ?? (l.marches?.length ? { marches: l.marches } : null);
+  const tourne = job?.statut === "en cours";
+  if (!fichier) return null;
+  return (
+    <div className="om-ailleurs">
+      <ResultatAilleurs a={resultat} />
+      {tourne ? (
+        <p className="om-ailleurs__etat">Comparaison en cours : {job.etape} (1 à 3 minutes, tu peux continuer ailleurs)</p>
+      ) : ouvert ? (
+        <div className="om-multi om-ailleurs__choix">
+          <span className="om-label">Voir si « {l.mots?.produit || l.nom} » est déjà vendu en</span>
+          <span className="om-multi__liste">
+            {MARCHES_AILLEURS.map(([v, t]) => {
+              const on = choix.includes(v);
+              return (
+                <label key={v} className={`om-multi__c${on ? " is-on" : ""}`}>
+                  <input type="checkbox" checked={on} onChange={() => setChoix(on ? choix.filter((x) => x !== v) : [...choix, v])} />
+                  {t}
+                </label>
+              );
+            })}
+          </span>
+          <span className="om-ailleurs__actions">
+            <button type="button" className="om-go om-go--petit" disabled={!choix.length} onClick={lancer} title="Recherches WinningHunter (crédits) et mots traduits par Claude (forfait)">Comparer</button>
+            <button type="button" className="cat-link" onClick={() => setOuvert(false)}>Annuler</button>
+          </span>
+        </div>
+      ) : (
+        <button type="button" className="om-ailleurs__btn" onClick={() => setOuvert(true)}>🌍 Voir sur d'autres marchés</button>
+      )}
+      {job?.statut === "erreur" && <p className="cat-err">Comparaison échouée : {job.erreur}</p>}
+      {err && <p className="cat-err">{err}</p>}
+    </div>
+  );
+}
+
 function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
   const [onglet, setOnglet] = useState(vise ? "detail" : "fiches");
+  const [ailleursId, setAilleursId] = useState(null);
   const entrees = useMemo(() => entreesAgent(r), [r]);
   useDescendreVers(vise, onglet);
   const lignes = r.lignes ?? [];
@@ -1310,6 +1387,9 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
         <span className="om-nomligne">
           <SauverLigne r={r} l={l} slug={slug} />
           <span className="om-nom2">{v ?? "—"}</span>
+          {fichier && (
+            <button type="button" className={`om-ailleurs__mini${ailleursId === l.id ? " is-on" : ""}`} title="Voir sur d'autres marchés" aria-label="Voir sur d'autres marchés" onClick={() => setAilleursId(ailleursId === l.id ? null : l.id)}>🌍</button>
+          )}
         </span>
       );
     if (c.type === "num") return <span className="om-num">{v == null ? "—" : `${fmt(v)}${c.suffixe ?? ""}`}</span>;
@@ -1367,6 +1447,15 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
             ) : (
               <p className="om-board__note">Rien à afficher pour ces réglages.</p>
             )}
+            {ailleursId != null && lignes.some((x) => x.id === ailleursId) && (
+              <div className="om-ailleurs__panneau">
+                <p className="om-ailleurs__titre">
+                  <b>{lignes.find((x) => x.id === ailleursId).nom}</b>
+                  <button type="button" className="cat-link" onClick={() => setAilleursId(null)}>Fermer</button>
+                </p>
+                <VoirAilleurs key={ailleursId} slug={slug} fichier={fichier} l={lignes.find((x) => x.id === ailleursId)} />
+              </div>
+            )}
             {lignes.length > 0 && masquees.length > 0 && <p className="om-board__note om-masquees">Colonnes sans aucune donnée dans cette recherche, masquées : {masquees.map((c) => c.label).join(", ")}.</p>}
             <p className="om-board__note">{r.resume}</p>
             {(r.notes ?? []).map((n) => <p key={n} className="om-board__note">{n}</p>)}
@@ -1397,12 +1486,7 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
                 {p.angle && <p><b>Angle :</b> {p.angle}</p>}
                 {p.risques?.length > 0 && <p><b>Risques :</b> {p.risques.join(" · ")}</p>}
                 {p.prochaineEtape && <p><b>Ensuite :</b> {p.prochaineEtape}</p>}
-                {l?.marches?.length > 0 && (
-                  <p>
-                    <b>Le produit ailleurs (6 derniers mois) :</b> {l.marches.map((m) => (m.n == null ? `${m.nom} ?` : `${m.nom} ${m.n} annonceurs${m.pubs != null ? ` (${m.pubs} pubs)` : ""}`)).join(" · ")}
-                    {l.mots?.produit && <small className="cat-muted"> (mots : {l.marches.map((m) => m.mots).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(" / ")})</small>}
-                  </p>
-                )}
+                {l && <VoirAilleurs slug={slug} fichier={fichier} l={l} />}
                 {p.marchesLibres && <p><b>Marchés encore libres :</b> {p.marchesLibres}</p>}
                 {l?.tiktok && (
                   <p>

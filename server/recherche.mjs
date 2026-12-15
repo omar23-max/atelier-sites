@@ -686,6 +686,71 @@ const coutMaxUnite = (prix, dev) => {
   return Math.round((p * 0.97 - 40) * 100) / 100;
 };
 
+// ---- « Voir sur d'autres marchés » pour un produit trouvé (2026-12-15) ----
+// Sur demande, pour une ligne d'un résultat : Claude donne des mots génériques
+// dans chaque langue, puis WinningHunter compte annonceurs et pubs Meta en
+// 6 mois dans chaque marché choisi. Le résultat est rangé dans la ligne.
+const ailleursJobs = new Map(); // "<slug>/<fichier>/<id>" → { statut, etape, erreur, marches, mots }
+async function comparerAilleurs(env, l, comparer, etape) {
+  const appeler = await sessionMcp(env.WINNINGHUNTER_API_KEY);
+  const essai = async (nom, args) => {
+    for (let i = 0; ; i++) {
+      try {
+        return await appeler(nom, args);
+      } catch (e) {
+        if (i >= 3 || !/Too many simultaneous|50[234]/.test(e.message)) throw e;
+        await new Promise((ok) => setTimeout(ok, 20000 * (i + 1)));
+      }
+    }
+  };
+  let mots = l.mots && typeof l.mots === "object" ? l.mots : null;
+  const langues = [...new Set(comparer.flatMap((c) => MARCHES[c].langues))];
+  if (!mots || langues.some((lg) => !mots[lg])) {
+    etape("Mots du produit dans chaque langue (Claude)…");
+    const { lancer, enFile, dossierDeTravail, jsonDe } = await import("./claude-ecriture.mjs");
+    const d = await dossierDeTravail({ "produit.json": { nom: l.nom, texte: l.texte, adresse: l.lien, boutique: l.boutique, prix: l.prix } });
+    try {
+      let out;
+      for (let i = 0; ; i++)
+        try {
+          out = await enFile(() => lancer(d, `Lis produit.json. Donne les termes qu'un acheteur ou un annonceur utiliserait pour CE TYPE de produit, jamais un nom de marque ou de boutique : par langue, les 2 termes les plus courants (1 à 3 mots chacun), séparés par une virgule, le plus courant d'abord.
+Réponds UNIQUEMENT avec ce JSON : {"produit":"nom court en français","en":"…","fr":"…","de":"…","es":"…","it":"…","nl":"…","zh":"nom en chinois simplifié pour 1688","tiktok":"2 mots anglais très courants"}`, { delai: 4 * 60_000 }));
+          break;
+        } catch (e) {
+          if (i >= 9 || !/écrit déjà pour d'autres/.test(e.message)) throw e;
+          await new Promise((ok) => setTimeout(ok, 60_000));
+        }
+      const m = jsonDe(out.result);
+      mots = Object.fromEntries(Object.entries(m && typeof m === "object" ? m : {}).map(([k, v]) => [k, court(v, 60)]).filter(([, v]) => v));
+    } finally {
+      await rm(d, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+  const marches = [];
+  for (const [i, code] of comparer.entries()) {
+    const M = MARCHES[code];
+    etape(`${M.nom} (${i + 1}/${comparer.length})…`);
+    const vus = new Set();
+    const motsLus = [];
+    let ok = false;
+    let pubs = 0;
+    for (const lg of M.langues)
+      for (const k of termes(mots?.[lg] || (lg === "en" ? l.motsCles : ""))) {
+        motsLus.push(k);
+        try {
+          const r = await essai("search_facebook_ads", { keyword: k, countries: M.pays, languages: lg, page_type: "products", ad_created_from: jour(180), ad_created_to: jour(0), sort_by: "mostrecent", sort_order: "desc" });
+          for (const a of r.data ?? []) vus.add(a.shopify_shopifydomain || domaine(a.urlStore || a.link) || a.pageName);
+          pubs += Number(r.total) || 0;
+          ok = true;
+        } catch {}
+      }
+    vus.delete(undefined);
+    vus.delete("");
+    marches.push({ code, nom: M.nom, n: ok ? vus.size : null, pubs: ok ? pubs : null, mots: [...new Set(motsLus)].join(", ") });
+  }
+  return { mots, marches, le: new Date().toISOString() };
+}
+
 async function demarrent(env, opts, etape, ctx) {
   const J = ["7", "14", "21"].includes(String(opts.jours)) ? Number(opts.jours) : 14;
   const niche = /^[A-Z]{2}$/.test(opts.niche ?? "") ? opts.niche : "";
@@ -1052,6 +1117,44 @@ export async function rechercheRoute(req, res, parts, { root, readBody, json }) 
   await mkdir(dir, { recursive: true });
   const etatFile = join(dir, "_etat.json");
   const lireEtat = async () => (existsSync(etatFile) ? JSON.parse(await readFile(etatFile, "utf8")) : { statut: "vide" });
+
+  // POST /api/recherche/<slug>/ailleurs { fichier, id, comparer?, lancer? }
+  // « Voir sur d'autres marchés » pour une ligne : lance (lancer: true) ou lit l'état.
+  if (req.method === "POST" && parts[2] === "ailleurs") {
+    const b = (await readBody(req).catch(() => ({}))) || {};
+    if (!/^[0-9TZ-]+\.json$/.test(String(b.fichier ?? "")) || !existsSync(join(dir, b.fichier))) return json(res, 404, { error: "Résultat introuvable." });
+    const cle = `${slug}/${b.fichier}/${b.id}`;
+    if (!b.lancer) return json(res, 200, ailleursJobs.get(cle) ?? { statut: "vide" });
+    if (ailleursJobs.get(cle)?.statut === "en cours") return json(res, 409, { error: "Comparaison déjà en cours pour ce produit." });
+    const r0 = JSON.parse(await readFile(join(dir, b.fichier), "utf8"));
+    const l0 = (r0.lignes ?? []).find((x) => String(x.id) === String(b.id));
+    if (!l0) return json(res, 404, { error: "Produit introuvable dans ce résultat." });
+    const comparer = choixListe(b.comparer, Object.keys(MARCHES), ["US", "CAFR", "DE", "FR", "EU"]);
+    const { loadEnv } = await import("vite");
+    const env = loadEnv("development", root, "");
+    if (!env.WINNINGHUNTER_API_KEY) return json(res, 400, { error: "WinningHunter n'est pas connecté (WINNINGHUNTER_API_KEY)." });
+    const job = { statut: "en cours", etape: "Démarrage…", comparer };
+    ailleursJobs.set(cle, job);
+    comparerAilleurs(env, l0, comparer, (e) => (job.etape = e))
+      .then(async (out) => {
+        // Rangé dans la ligne du résultat (relu juste avant, pour ne rien écraser).
+        const { writeAtomic } = await import("./commun.mjs");
+        const r = JSON.parse(await readFile(join(dir, b.fichier), "utf8"));
+        const l = (r.lignes ?? []).find((x) => String(x.id) === String(b.id));
+        if (l) {
+          // Les marchés déjà comparés restent ; un marché refait est remplacé.
+          const avant = (l.ailleurs?.marches ?? l.marches ?? []).filter((m) => !out.marches.some((x) => x.code === m.code));
+          out.marches = [...out.marches, ...avant];
+          l.mots = { ...(l.mots ?? {}), ...out.mots };
+          l.ailleurs = out;
+          await writeAtomic(join(dir, b.fichier), JSON.stringify(r, null, 2));
+        }
+        Object.assign(job, { statut: "fini", etape: "", ...out });
+        setTimeout(() => ailleursJobs.get(cle) === job && ailleursJobs.delete(cle), 3600_000);
+      })
+      .catch((e) => Object.assign(job, { statut: "erreur", erreur: court(e.message, 200) }));
+    return json(res, 200, job);
+  }
 
   // POST /api/recherche/<slug>/adopter { fichier, id, projet | nouveau }
   // Audit F11 (2026-11-25) : une piste entre dans un projet (existant ou créé)
