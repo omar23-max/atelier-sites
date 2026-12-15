@@ -158,12 +158,12 @@ export async function agentsRoute(req, res, parts, { root, readBody, json }) {
     const od = join(root, "agents", "omar-winninghunter");
     const esp = existsSync(join(od, "espace.json")) ? JSON.parse(await readFile(join(od, "espace.json"), "utf8")) : { omar: [], whitelabeler: [] };
     const omar = [];
-    for (const s of esp.omar ?? []) {
+    for (const s of [...(esp.omar ?? []), ...(esp.omarAutres ?? [])]) {
       const f = join(od, s, "agent.json");
       if (!existsSync(f)) continue;
       const a = JSON.parse(await readFile(f, "utf8"));
       const c = join(od, s, "consigne.md");
-      omar.push({ ...a, consigneMd: existsSync(c) ? await readFile(c, "utf8") : "" });
+      omar.push({ ...a, autres: (esp.omarAutres ?? []).includes(s), consigneMd: existsSync(c) ? await readFile(c, "utf8") : "" });
     }
     return json(res, 200, { titre: esp.titre ?? "Recherche produits", omar, whitelabeler: esp.whitelabeler ?? [] });
   }

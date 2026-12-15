@@ -51,6 +51,7 @@ export function provenance(c) {
 }
 // À quoi sert chaque agent (2026-11-25), en petits caractères sous sa carte.
 const UTILITE = {
+  "omar-winninghunter-produits-qui-demarrent": "Les produits qui démarrent : pubs de moins de 2 semaines déjà copiées, TikTok Shop, Canada et français vérifiés",
   "omar-winninghunter-radar-tendances": "Les produits qui montent, avant qu'ils deviennent populaires",
   "omar-winninghunter-chasseur-facebook": "Les pubs Facebook récentes qui dépensent déjà",
   "omar-winninghunter-chasseur-tiktok": "Les pubs TikTok qui marchent",

@@ -233,7 +233,7 @@ export function AgentsArmy({ espace = null }) {
         ) : cur === "__sauves" ? (
           <ProduitsSauvegardes onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__grille" && data ? (
-          <RechercheGrille key="attente" agentsOmar={data.agents.filter((a) => a.omar)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
+          <RechercheGrille key="attente" agentsOmar={data.agents.filter((a) => a.omar && !a.omar.autres)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : agent?.omar ? (
           <OmarAgent key={`${agent.slug}|${cibleOmar?.fichier ?? ""}|${cibleOmar?.pid ?? cibleOmar?.nom ?? ""}`} a={agent.omar} cible={cibleOmar} agentsChat={data.agents.filter((x) => !x.omar && x.consigne)} onDiscuter={discuter} onOuvrir={choisir} />
         ) : agent ? (
@@ -760,8 +760,9 @@ function ParTache({ taches, agents, cur, onPick }) {
   };
   // Agents Omar-Whunter (2026-11-30) : pas rangés dans les tâches, ils
   // n'apparaissaient pas dans « Par tâche ». Groupe à part, en tête.
-  const omar = agents.filter((a) => a.omar);
-  const groupeOmar = omar.length ? (
+  const omar = agents.filter((a) => a.omar && !a.omar.autres);
+  const omarAutres = agents.filter((a) => a.omar?.autres);
+  const groupeOmar = omar.length || omarAutres.length ? (
     <div key="omar" className="cat-army__tache">
       <p className="cat-army__tacheTitre">
         TROUVER UN PRODUIT GAGNANT<small> · Recherche produits (Omar-Whunter)</small>
@@ -772,6 +773,16 @@ function ParTache({ taches, agents, cur, onPick }) {
           {a.titre}
         </button>
       ))}
+      {omarAutres.length > 0 && (
+        <details>
+          <summary>Autres ({omarAutres.length})</summary>
+          {omarAutres.map((a) => (
+            <button key={a.slug} type="button" className={a.slug === cur ? "is-on" : ""} onClick={() => onPick(a.slug)} title={a.accroche}>
+              {a.titre}
+            </button>
+          ))}
+        </details>
+      )}
     </div>
   ) : null;
   return [groupeOmar, ...taches.map((t) => (
@@ -859,6 +870,10 @@ function Adopter({ projet, texte, agent }) {
 const RADAR_CATEGORIES = [["default", "Toutes"], ["beauty", "Beauté"], ["skincare", "Soins de la peau"], ["fashion", "Mode"], ["fitness", "Sport"], ["health", "Santé"], ["home", "Maison"], ["pets", "Animaux"], ["baby", "Bébé"], ["technology", "Tech"], ["food", "Alimentation"]];
 const PAYS_OPT = [["ALL", "Tous (les 7 pays)"], ["US", "États-Unis"], ["CA", "Canada"], ["AU", "Australie"], ["GB", "Royaume-Uni"], ["FR", "France"], ["DE", "Allemagne"], ["IT", "Italie"]];
 const REGLAGES = {
+  "omar-winninghunter-produits-qui-demarrent": [
+    { cle: "jours", label: "Pubs lancées depuis", options: [["14", "14 jours"], ["7", "7 jours"], ["21", "21 jours"]], defaut: "14" },
+    { cle: "niche", label: "Niche", options: [["", "Toutes"], ["BY", "Beauté"], ["SK", "Soins"], ["CG", "Mode"], ["HT", "Santé"], ["HE", "Maison"], ["PS", "Animaux"], ["GG", "Gadgets"], ["FT", "Sport"], ["KS", "Enfants"], ["JY", "Bijoux"]], defaut: "" },
+  ],
   "omar-winninghunter-radar-tendances": [
     { cle: "categorie", label: "Catégorie", options: RADAR_CATEGORIES, defaut: "default" },
     { cle: "periode", label: "Période", options: [["12", "12 mois"], ["6", "6 mois"]], defaut: "12" },
@@ -1278,6 +1293,7 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
     if (c.type === "num") return <span className="om-num">{v == null ? "—" : `${fmt(v)}${c.suffixe ?? ""}`}</span>;
     if (c.type === "chip") return v && v !== "—" ? <span className="om-chip">{v}</span> : "—";
     if (c.type === "lien") return v ? <a className="om-lien" href={`https://${v}`} target="_blank" rel="noreferrer">{v}</a> : "—";
+    if (c.type === "liens") return v?.length ? v.map(([t, u], i) => <span key={t}>{i > 0 && " · "}<a className="om-lien" href={u} target="_blank" rel="noreferrer">{t}</a></span>) : "—";
     return v ?? "—";
   };
   const ONGLETS = [["fiches", "Fiches", "#a94c31"], ["tableau", "Tableau", "#d4a017"], ["detail", "Pistes en détail", "#12233f"], ...(r.autres?.length ? [["autres", "Autres", "#12233f"]] : []), ["regles", "Règles du guide", "#1f8a4c"]];
@@ -1359,6 +1375,11 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
                 {p.angle && <p><b>Angle :</b> {p.angle}</p>}
                 {p.risques?.length > 0 && <p><b>Risques :</b> {p.risques.join(" · ")}</p>}
                 {p.prochaineEtape && <p><b>Ensuite :</b> {p.prochaineEtape}</p>}
+                {l?.fournisseurs?.length > 0 && (
+                  <p>
+                    <b>Fournisseurs :</b> {l.fournisseurs.map(([t, u], i) => <span key={t}>{i > 0 && " · "}<a className="om-lien" href={u} target="_blank" rel="noreferrer">{t}</a></span>)} <small className="cat-muted">(s'ouvre dans ton navigateur : ces sites refusent le serveur)</small>
+                  </p>
+                )}
                 <EnvoyerPiste slug={slug} fichier={fichier} id={p.id ?? p.sujet} />
               </article>
               );
