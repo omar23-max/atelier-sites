@@ -872,7 +872,7 @@ const PAYS_OPT = [["ALL", "Tous (les 7 pays)"], ["US", "États-Unis"], ["CA", "C
 const REGLAGES = {
   "omar-winninghunter-produits-qui-demarrent": [
     { cle: "pays", label: "Pays des pubs (un ou plusieurs)", options: [["US", "États-Unis"], ["CA", "Canada"], ["GB", "Royaume-Uni"], ["AU", "Australie"], ["DE", "Allemagne"], ["FR", "France"], ["IT", "Italie"], ["ES", "Espagne"], ["NL", "Pays-Bas"], ["BE", "Belgique"]], multi: true, defaut: "US,CA", large: true },
-    { cle: "langues", label: "Langues des pubs", options: [["en", "anglais"], ["fr", "français"], ["de", "allemand"], ["es", "espagnol"], ["it", "italien"], ["nl", "néerlandais"]], multi: true, defaut: "en,fr", large: true },
+    { cle: "langues", label: "Langues des pubs", options: [["en", "Anglais"], ["fr", "Français"], ["de", "Allemand"], ["es", "Espagnol"], ["it", "Italien"], ["nl", "Néerlandais"]], multi: true, defaut: "en,fr", large: true },
     { cle: "comparer", label: "Voir si le produit est déjà vendu en", options: [["CA", "Canada (anglais et français)"], ["CAEN", "Canada anglais"], ["CAFR", "Canada français"], ["US", "États-Unis"], ["GB", "Royaume-Uni"], ["AU", "Australie"], ["DE", "Allemagne"], ["FR", "France"], ["IT", "Italie"], ["ES", "Espagne"], ["NL", "Pays-Bas"], ["EU", "Europe (toute)"]], multi: true, defaut: "CA,DE,EU", large: true },
     { cle: "jours", label: "Pubs lancées depuis", options: [["14", "14 jours"], ["7", "7 jours"], ["21", "21 jours"]], defaut: "14" },
     { cle: "niche", label: "Niche", options: [["", "Toutes"], ["EL", "Tech et gadgets"], ["HG", "Maison et cuisine"], ["PT", "Animaux"], ["HW", "Santé et sport"], ["SP", "Sport et plein air"], ["BB", "Bébé et enfants"], ["CG", "Mode"], ["JW", "Bijoux et accessoires"], ["BT", "Beauté"]], defaut: "" },

@@ -6684,9 +6684,17 @@ html.atl-skin .cat--agents .cat-army__main .ap__texte > h3:first-child { margin-
 .ap__couv input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .ap__couv label:focus-within { outline: 2px solid #a94c31; outline-offset: 2px; }
 
-/* Réglages à choix multiples : pays, langues, marchés comparés (2026-12-15) */
-.om-multi { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; }
-.om-multi__liste { display: flex; flex-wrap: wrap; gap: 6px; }
-.om-multi__c { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #d6d9e0; border-radius: 4px; background: #fff; font-size: 13.5px; color: #2b2f36; cursor: pointer; }
+/* Réglages à choix multiples : pays, langues, marchés comparés (2026-12-15) — pastilles */
+.om-multi { display: flex; flex-direction: column; gap: 8px; flex: 1 1 100%; }
+.om-multi__liste { display: flex; flex-wrap: wrap; gap: 8px; }
+.om-multi__c { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border: 1px solid #d6d9e0; border-radius: 999px; background: #fff; font-size: 13.5px; font-weight: 500; color: #3a3f48; cursor: pointer; user-select: none; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+.om-multi__c::before { content: ""; width: 14px; height: 14px; border: 1.5px solid #b7bcc6; border-radius: 50%; box-sizing: border-box; flex: none; transition: border-color .15s ease, background-color .15s ease; }
+.om-multi__c:hover { border-color: #12233f; color: #12233f; }
+.om-multi__c:hover::before { border-color: #12233f; }
 .om-multi__c.is-on { border-color: #12233f; background: #12233f; color: #fff; }
-.om-multi__c input { margin: 0; accent-color: #d4a017; }
+.om-multi__c.is-on::before { border-color: #d4a017; background: #d4a017 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='%2312233f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 10px no-repeat; }
+.om-multi__c input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.om-multi__c:has(input:focus-visible) { outline: 2px solid #d4a017; outline-offset: 2px; }
+.om-regl label.om-multi__c { flex-direction: row; }
+.om-regl .om-multi .om-label { margin-bottom: 0; }
+.om-regl__hist select { max-width: 380px; text-overflow: ellipsis; }
