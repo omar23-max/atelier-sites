@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 
 const QUESTIONS = [
-  ["copie", "Une copie se vend à moins de 2 fois ton coût"],
-  ["marge", "Il te reste moins de 15 $ par vente après la pub"],
-  ["marque", "Une marque domine, ou la vente repose sur des promesses santé"],
+  ["copie", "Au moins 2 annonces du même produit à moins de 2 fois ton coût"],
+  ["marge", "Il te reste moins de 10 $ par commande (lot) après la pub"],
+  ["marque", "Une marque domine, ou la vente repose sur des promesses santé (pour info, n'écarte pas)"],
   ["declin", "Le modèle copié baisse de plus de 40 %"],
   ["saison", "Le pic de ventes est passé"],
   ["cout", "Le coût d'achat est inconnu"],

@@ -78,13 +78,13 @@ Fais-en la synthèse critique. Ne recopie pas chaque compte rendu : compare-les.
 - Le prix laisse-t-il de la place pour la pub, d'après les coûts cités ?
 
 Grille d'élimination (2026-12-15) : réponds à ces 6 questions par "oui", "non" ou "inconnu", chacune avec sa preuve tirée des fichiers (en nommant l'agent). Le coût d'achat saisi par l'entrepreneur dans produit.json (champ « cout ») passe AVANT les coûts cités par les agents.
-- copie : une copie ou le même produit se vend-il à moins de 2 fois son coût d'achat (Amazon, Walmart, TikTok Shop, AliExpress…) ?
-- marge : une fois la pub payée (coût par vente visé ou cité par un agent), lui reste-t-il moins de 15 $ par vente ?
-- marque : une marque domine-t-elle déjà ce produit, ou la vente repose-t-elle sur des promesses de santé qu'il ne pourra pas faire ?
+- copie : au moins 2 annonces du MÊME produit (pas un produit voisin) se vendent-elles à moins de 2 fois son coût d'achat (Amazon, Walmart, TikTok Shop, AliExpress…) ? Une seule annonce ou un produit seulement semblable = "non".
+- marge : calcule sur une commande de PLUSIEURS articles (l'offre en lot conseillée par un agent, sinon un lot de 2), avec le coût par vente le plus BAS cité par un agent (sinon 30 % du prix de la commande). Lui reste-t-il moins de 10 $ par commande ? Montre le calcul.
+- marque : une marque domine-t-elle déjà ce produit, ou la vente repose-t-elle sur des promesses de santé ? (information seulement : d'autres angles restent possibles)
 - declin : le trafic ou les pubs du modèle copié baissent-ils de plus de 40 % ?
 - saison : le pic de ventes est-il passé pour plus de 2 mois ?
 - cout : le coût d'achat est-il inconnu (ni dans produit.json ni chez un agent) ?
-Un "oui" à copie, marge, marque ou declin impose le verdict "écarté". Un "oui" à saison ou cout impose au mieux "à surveiller".
+Un "oui" à copie, marge ou declin impose le verdict "écarté". "marque" n'écarte jamais un produit : c'est une information. Un "oui" à saison ou cout impose au mieux "à surveiller".
 
 Règles :
 - Aucun chiffre, avis, concurrent ou fait qui n'est pas dans les fichiers. Garde les réserves (« estimé », « à vérifier »). Pas de promesse médicale.
@@ -172,7 +172,7 @@ async function faire(root, cle) {
     }
     resume.grille = g;
     resume.verdictClaude = resume.verdict;
-    const elimine = ["copie", "marge", "marque", "declin"].filter((k) => g[k].r === "oui");
+    const elimine = ["copie", "marge", "declin"].filter((k) => g[k].r === "oui");
     const freine = ["saison", "cout"].filter((k) => g[k].r === "oui");
     if (elimine.length) resume.verdict = "écarté";
     else if (freine.length && resume.verdict === "feu vert") resume.verdict = "à surveiller";
