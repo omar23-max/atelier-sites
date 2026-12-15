@@ -420,13 +420,16 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
       </div>
 
       {sel === "new" ? (
-        <FormProduit
-          key="new"
-          onFini={async (id) => {
-            await charger();
-            id ? setSel(id) : setSel(null);
-          }}
-        />
+        // En pleine page (2026-12-14) : sous une grille de 100 cartes, le formulaire restait hors de vue.
+        <PleinePage titre="Proposer mon produit" onFermer={() => setSel(null)}>
+          <FormProduit
+            key="new"
+            onFini={async (id) => {
+              await charger();
+              id ? setSel(id) : setSel(null);
+            }}
+          />
+        </PleinePage>
       ) : cur?.variante ? (
         <PleinePage titre={cur.nom} onFermer={() => setSel(null)}>
         <VarianteDetail
