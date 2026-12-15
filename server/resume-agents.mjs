@@ -79,7 +79,7 @@ Fais-en la synthèse critique. Ne recopie pas chaque compte rendu : compare-les.
 
 Grille d'élimination (2026-12-15) : réponds à ces 6 questions par "oui", "non" ou "inconnu", chacune avec sa preuve tirée des fichiers (en nommant l'agent). Le coût d'achat saisi par l'entrepreneur dans produit.json (champ « cout ») passe AVANT les coûts cités par les agents.
 - copie : au moins 2 annonces du MÊME produit (pas un produit voisin) se vendent-elles à moins de 2 fois son coût d'achat (Amazon, Walmart, TikTok Shop, AliExpress…) ? Une seule annonce ou un produit seulement semblable = "non".
-- marge : calcule sur une commande de PLUSIEURS articles (l'offre en lot conseillée par un agent, sinon un lot de 2), avec le coût par vente le plus BAS cité par un agent (sinon 30 % du prix de la commande). Lui reste-t-il moins de 10 $ par commande ? Montre le calcul.
+- marge : calcule sur une commande de PLUSIEURS articles (l'offre en lot conseillée par un agent, sinon un lot de 2), avec un coût de pub FIXE de 30 $ US par commande (règle du propriétaire, quel que soit le coût cité par les agents) et 3 % de frais de paiement : prix de la commande − 3 % − coût livré × nombre d articles − 30 $. Lui reste-t-il moins de 10 $ par commande ? Montre le calcul. Si une plus grosse offre (lot plus grand, kit) ferait passer au-dessus de 10 $, dis-le dans la preuve.
 - marque : une marque domine-t-elle déjà ce produit, ou la vente repose-t-elle sur des promesses de santé ? (information seulement : d'autres angles restent possibles)
 - declin : le trafic ou les pubs du modèle copié baissent-ils de plus de 40 % ?
 - saison : le pic de ventes est-il passé pour plus de 2 mois ?
