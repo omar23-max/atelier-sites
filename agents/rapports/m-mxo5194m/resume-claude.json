@@ -1,86 +1,91 @@
 {
- "le": "2026-12-15T16:54:09.639Z",
+ "le": "2026-12-15T17:08:45.273Z",
  "verdict": "à surveiller",
- "avis": "À ta place, je ne lancerais pas tout de suite. Le produit se vend vraiment : DEOS a une vraie boutique et des pubs Meta qui tournent depuis longtemps. Mais c'est un supplément (une pilule à avaler), donc les règles sont strictes, surtout au Canada où il faut une autorisation de Santé Canada avant de vendre. Avec 30 $ de pub par commande, le lot de 2 ne rapporte presque rien. Commence par obtenir le certificat d'analyse (COA) du fournisseur et par vérifier le statut au Canada. Ensuite seulement, fais un test aux États-Unis avec un lot de 3.",
+ "avis": "Je ne lancerais pas tout de suite. Les ventes sont réelles : DEOS tourne fort sur Meta, avec 151 pubs actives (+35 % en 30 jours). Mais un seul agent a étudié le produit, le coût de Teemdrop n'est pas vérifié, et la vente repose sur des promesses de santé fragiles. Pour qu'il te reste au moins 10 $ par commande, il faut vendre le lot de 2 à 55 $ ou plus, ou pousser le lot de 3. Commence par vérifier le fournisseur et les règles, puis fais un petit test aux États-Unis seulement, avec ta propre marque.",
  "accord": [
-  "Un seul compte rendu dans le dossier (Product Validator) : impossible de comparer plusieurs agents. Tout ce qui suit repose sur une seule source.",
-  "Product Validator et produit.json disent la même chose : DEOS vend ce produit à 35 $ et le fournisseur Teemdrop le livre aux États-Unis pour 6,57 $ l'unité.",
-  "Product Validator voit le moteur des ventes sur Meta, pas sur les pubs TikTok : il n'a trouvé aucune pub TikTok active pour « chlorophyll body deodorizer » aux États-Unis et au Canada.",
-  "Product Validator conseille de vendre en lots (2 ou 3 bouteilles) plutôt qu'à l'unité à 35 $."
+  "Il n'y a qu'un agent (Product Validator). On ne peut donc comparer que son rapport aux chiffres de Whitelabeler notés dans produit.json.",
+  "Les deux sources disent la même chose sur le prix (35 $ US) et le coût Teemdrop (6,57 $ US livré aux États-Unis).",
+  "Les deux montrent que DEOS vise surtout les États-Unis : 100 % des pubs visent les États-Unis et 0 % le Canada selon Whitelabeler, et 5,14 % du trafic vient du Canada selon Product Validator.",
+  "Les deux voient une forte activité de pub sur Meta : 151 pubs (+35 % en 30 jours) selon Whitelabeler, et 110 pubs officielles plus 24 sur une page relais selon Product Validator."
  ],
  "reserves": [
-  "Les chiffres se contredisent : produit.json estime 200 K$ de ventes sur 30 jours (entre 92 K$ et 450 K$), alors que Product Validator cite 491 K$ à 753 K$ pour la boutique. Ce sont tous des estimations d'outils, pas des chiffres comptables.",
-  "Durée des pubs : produit.json donne 31 jours pour la plus longue pub, Product Validator cite des pubs à 63, 79 et 91 jours. Pour le nombre de pubs, c'est 151 contre 110 (+ 24 sur une page relais).",
-  "produit.json classe le produit « nouveau dans les 3 derniers mois », mais Product Validator dit que la boutique Shopify existe depuis septembre 2023 et que DEOS est déjà sur Amazon avec environ 3 359 avis. Ce n'est donc pas une tendance naissante.",
-  "Product Validator cite un vendeur à 8,34 $ sur TikTok Shop et Her Fantasy Box à environ 15,98 $. Il ne dit pas si c'est exactement la même capsule : il faut vérifier.",
-  "Le coût de 6,57 $ est marqué « à vérifier » par Product Validator, sans certificat d'analyse du fournisseur. L'efficacité de la chlorophylle est jugée faible (GoodRx, CHOP) : plus de risque de remboursements."
+  "Les ventes ne concordent pas. Whitelabeler estime 200 000 $ sur 30 jours (fourchette de 92 000 à 450 000 $). Product Validator estime 491 000 à 753 000 $ pour toute la boutique. Les deux chiffres sont des estimations d'outils, pas de vrais chiffres comptables.",
+  "La durée des pubs ne concorde pas non plus. Whitelabeler donne 31 jours pour la plus longue pub. Product Validator cite des pubs de 91, 79 et 63 jours. Il faut vérifier soi-même dans la bibliothèque de pubs Meta.",
+  "Selon Product Validator, le panier moyen estimé de DEOS est de 38,45 $. La plupart des clients achèteraient donc environ 1 bouteille. Rien ne prouve que des lots à 55 $ ou plus se vendront bien.",
+  "Le coût de 6,57 $ vient d'un produit Teemdrop appelé « Chlorophyll body deodorant capsules ». Product Validator le marque lui-même « à vérifier », sans certificat d'analyse. Rien ne confirme que c'est la même formule que DEOS (chlorophylline, persil, menthe). Le coût de livraison au Canada n'est pas connu.",
+  "Product Validator signale des produits voisins vendus beaucoup moins cher : 8,34 $ sur TikTok Shop et environ 15,98 $ chez Her Fantasy Box. Il note aussi une baisse de 40 % des ventes de produits à la chlorophylle sur TikTok Shop (TokConnect). C'est une seule source, et elle porte sur toute la catégorie, pas sur DEOS."
  ],
  "pistes": [
   {
-   "nom": "Lot haleine + corps (capsules + gratte-langue ou spray)",
+   "nom": "Lot haleine + corps (capsules + gratte-langue ou mini spray)",
    "agent": "Product Validator",
-   "avis": "C'est le même produit avec un bonus, mais c'est la piste la plus utile : elle fait monter le panier, et c'est ce qui sauve ta marge."
+   "avis": "C'est le même produit, avec une meilleure offre. C'est pourtant la piste la plus utile, parce qu'elle fait monter le montant de la commande, et c'est ce qui sauve ta marge."
   },
   {
-   "nom": "Angle « conformité propre » (testé en labo, certificat d'analyse visible)",
+   "nom": "Angle « Canada d'abord » (bilingue, livraison rapide au Canada)",
    "agent": "Product Validator",
-   "avis": "Même produit, autre message. Ça aide à gagner la confiance face à DEOS, mais seulement si ton fournisseur fournit vraiment ces documents."
+   "avis": "Bonne idée sur papier, puisque DEOS néglige le Canada. Mais il faut d'abord l'autorisation de Santé Canada (numéro NPN), donc ce n'est pas pour un premier test."
+  },
+  {
+   "nom": "Angle « conformité propre » (produit testé en labo, certificat d'analyse visible)",
+   "agent": "Product Validator",
+   "avis": "C'est le même produit, présenté de façon rassurante. C'est utile pour gagner la confiance face à DEOS, mais ça ne remplace pas une vraie différence."
   },
   {
    "nom": "Angle féminin discret (gym, chaleur, voyage)",
    "agent": "Product Validator",
-   "avis": "Même produit, autre public. Ça peut marcher, mais Her Fantasy Box occupe déjà ce terrain avec beaucoup de pubs."
-  },
-  {
-   "nom": "Angle Canada d'abord (bilingue, livraison rapide)",
-   "agent": "Product Validator",
-   "avis": "Même produit. Le Canada a l'air peu exploité (5 % du trafic de DEOS), mais c'est bloqué tant que tu n'as pas l'autorisation de Santé Canada."
+   "avis": "Même produit, autre public. C'est à tester comme une pub parmi d'autres, sans aucune allusion aux odeurs intimes."
   }
  ],
  "conditions": [
-  "Vendre d'abord aux États-Unis seulement, comme le conseille Product Validator, tant que le statut au Canada n'est pas réglé.",
-  "Mettre en avant le lot de 3 (65 $ à 78 $) ou le lot de 2 à 55 $ minimum. En dessous, la marge ne tient pas avec 30 $ de pub par commande.",
-  "Pas de promesse santé : pas de « détox », pas de « élimine toute odeur », et ne pas dire au client qu'il sent mauvais. Utiliser plutôt un message de fraîcheur au quotidien, avec l'avertissement légal américain pour les suppléments.",
-  "Tester sur Meta avec 3 angles (gêne liée à l'haleine, déodorant qui lâche à midi, fraîcheur au sport) avant de dépenser plus.",
-  "Ne pas se présenter comme un « DEOS moins cher » : d'autres sont déjà plus bas (8,34 $ et 15,98 $ selon Product Validator)."
+  "Teste d'abord aux États-Unis seulement. Le Canada viendra après, une fois l'autorisation de Santé Canada (NPN) et l'étiquette bilingue réglées.",
+  "Lot de 2 à 55 $ minimum. Mets en avant le lot de 3 (65 à 78 $) avec un petit cadeau, comme un gratte-langue.",
+  "Lance ta propre marque. N'utilise jamais le nom « Deos® » et ne te présente pas comme « DEOS moins cher ».",
+  "Garde des messages doux : « aide à garder une sensation de fraîcheur ». Évite « détox » et « élimine toutes les odeurs », et ne dis jamais au client qu'il sent mauvais. Ajoute l'avertissement exigé aux États-Unis pour les suppléments (FDA).",
+  "Budget de test limité à 5 à 7 jours. Arrête si la pub coûte plus de 30 $ par commande."
  ],
  "verifier": [
-  "Le certificat d'analyse (COA) de Teemdrop : métaux lourds, microbes, dose, allergènes.",
-  "Si le produit a, ou peut obtenir, un numéro d'autorisation de Santé Canada (NPN) et une étiquette bilingue.",
-  "Le vrai coût livré pour un lot de 2 ou 3 bouteilles. Le 6,57 $ est un prix à l'unité et reste « à vérifier ».",
-  "Si l'annonce à 8,34 $ sur TikTok Shop et celle de Her Fantasy Box sont exactement la même capsule."
+  "Demande à Teemdrop le certificat d'analyse (métaux lourds, bactéries) et la formule exacte, pour comparer avec DEOS.",
+  "Fais confirmer le coût livré par bouteille quand on en envoie 2 ou 3, et le coût de livraison au Canada.",
+  "Cherche sur Amazon, TikTok Shop et AliExpress s'il existe d'autres annonces de la même capsule à moins de 13,14 $. Si tu en trouves au moins 2, le produit est écarté.",
+  "Vérifie dans la bibliothèque de pubs Meta depuis combien de jours tournent vraiment les pubs de DEOS (31 jours ou 91 jours ?)."
  ],
  "agents": 1,
  "fichiers": [
   "2026-12-15T03-30-58-whitelabeler-product-validator-v-1.md"
  ],
- "duree_s": 41,
+ "duree_s": 52,
  "grille": {
   "copie": {
    "r": "non",
-   "preuve": "Le seuil est 13,14 $ (2 × 6,57 $). Product Validator ne cite qu'une seule annonce en dessous : 8,34 $ sur TikTok Shop, pour un « body deodorizing supplement » pas confirmé identique. Her Fantasy Box est à 15,98 $, au-dessus du seuil."
+   "preuve": "Product Validator ne cite qu'une annonce sous 13,14 $ (2 × 6,57 $) : un supplément « body deodorizing » à 8,34 $ sur TikTok Shop, et rien ne dit que c'est le même produit. Her Fantasy Box (15,98 $) est au-dessus de ce seuil."
   },
   "marge": {
    "r": "non",
-   "preuve": "Lot de 2 à 55 $ (haut de la fourchette de Product Validator) : 55 − 1,65 − 13,14 − 30 = 10,21 $, juste au-dessus. Au bas de la fourchette, à 49 $ : 49 − 1,47 − 13,14 − 30 = 4,39 $, sous les 10 $. Le lot de 3 à 65 $ passe mieux : 65 − 1,95 − 19,71 − 30 = 13,34 $."
+   "preuve": "Lot de 2 conseillé par Product Validator à 55 $ : 55 − 1,65 − 13,14 − 30 = 10,21 $, à peine au-dessus de 10 $. À 49 $, il ne reste que 4,39 $ (49 − 1,47 − 13,14 − 30), donc trop peu. Le lot de 3 à 65 $ laisse 13,34 $ (65 − 1,95 − 19,71 − 30), et à 78 $ il laisse 25,95 $."
   },
   "marque": {
    "r": "oui",
-   "preuve": "Selon Product Validator, DEOS domine (110 pubs Meta, environ 3 359 avis Amazon, revenus estimés élevés), et la vente repose sur des promesses santé (« ça part de l'intestin », mauvaise haleine) que GoodRx juge peu prouvées."
+   "preuve": "Selon Product Validator, DEOS domine : 110 pubs Meta, environ 3 359 avis sur Amazon (outil tiers) et plus de 500 000 commandes revendiquées par la marque. La vente repose sur l'haleine et l'odeur « qui vient de l'intestin », un lien que la science ne démontre pas clairement selon GoodRx."
   },
   "declin": {
    "r": "non",
-   "preuve": "produit.json indique 151 pubs actives, en hausse de 35 % sur 30 jours. La baisse de 40 % citée par Product Validator (TokConnect) concerne la chlorophylle en général sur TikTok Shop, pas DEOS, et n'est pas supérieure à 40 %."
+   "preuve": "Les pubs de DEOS montent (+35 % en 30 jours selon Whitelabeler), et Product Validator voit des pubs encore actives le 14 décembre. Seule toute la catégorie chlorophylle sur TikTok Shop recule de 40 % (une seule source), pas DEOS lui-même."
   },
   "saison": {
    "r": "non",
-   "preuve": "Aucun pic de saison cité. Product Validator voit des pubs encore actives le 14 décembre 2026, dont certaines tournent depuis 63 à 91 jours."
+   "preuve": "Aucun fichier ne montre de saison pour ce produit, et rien n'indique que DEOS est en baisse. Il manque toutefois une comparaison avec la même période l'an passé."
   },
   "cout": {
    "r": "non",
-   "preuve": "produit.json donne 6,57 $ US livré chez Teemdrop, chiffre repris par Product Validator (« à vérifier »)."
+   "preuve": "produit.json donne 6,57 $ US livré aux États-Unis (Teemdrop). Product Validator le marque « à vérifier » et n'a pas de coût pour le Canada."
   }
  },
  "verdictClaude": "à surveiller",
- "raisons": []
+ "raisons": [],
+ "inconnus": [
+  "200000",
+  "92000",
+  "450000"
+ ]
 }
