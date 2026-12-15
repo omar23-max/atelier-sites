@@ -6,8 +6,8 @@ const QUESTIONS = [
   ["copie", "Au moins 2 annonces du même produit à moins de 2 fois ton coût"],
   ["marge", "Il te reste moins de 10 $ par commande (lot) après 30 $ de pub"],
   ["marque", "Une marque domine, ou la vente repose sur des promesses santé (pour info, n'écarte pas)"],
-  ["declin", "Le modèle copié baisse de plus de 40 %"],
-  ["saison", "Le pic de ventes est passé"],
+  ["declin", "Le modèle copié baisse de plus de 40 % hors saison"],
+  ["saison", "Le pic de ventes est passé ou la baisse est saisonnière"],
   ["cout", "Le coût d'achat est inconnu"],
 ];
 const TAG = { "feu vert": "is-vert", "à surveiller": "is-orange", "écarté": "is-rouge" };

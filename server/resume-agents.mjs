@@ -81,8 +81,8 @@ Grille d'élimination (2026-12-15) : réponds à ces 6 questions par "oui", "non
 - copie : au moins 2 annonces du MÊME produit (pas un produit voisin) se vendent-elles à moins de 2 fois son coût d'achat (Amazon, Walmart, TikTok Shop, AliExpress…) ? Une seule annonce ou un produit seulement semblable = "non".
 - marge : calcule sur une commande de PLUSIEURS articles (l'offre en lot conseillée par un agent, sinon un lot de 2), avec un coût de pub FIXE de 30 $ US par commande (règle du propriétaire, quel que soit le coût cité par les agents) et 3 % de frais de paiement : prix de la commande − 3 % − coût livré × nombre d articles − 30 $. Lui reste-t-il moins de 10 $ par commande ? Montre le calcul. Si une plus grosse offre (lot plus grand, kit) ferait passer au-dessus de 10 $, dis-le dans la preuve.
 - marque : une marque domine-t-elle déjà ce produit, ou la vente repose-t-elle sur des promesses de santé ? (information seulement : d'autres angles restent possibles)
-- declin : le trafic ou les pubs du modèle copié baissent-ils de plus de 40 % ?
-- saison : le pic de ventes est-il passé pour plus de 2 mois ?
+- declin : le trafic ou les pubs du modèle copié baissent-ils de plus de 40 % HORS SAISON ? Compare au même mois de l année d avant (ou à la même saison) quand la donnée existe. Une baisse qui suit la saison normale du produit (ex. lunettes de soleil en hiver, cadeau après Noël) n est PAS un déclin : réponds "non" et mets-la dans saison. Réponds "oui" seulement si la baisse dépasse 40 % par rapport à la même période d avant, ou si elle dure hors saison (liquidation, boutique qui ferme, pubs coupées). Si tu ne peux pas trancher, réponds "inconnu" et dis pourquoi.
+- saison : le pic de ventes est-il passé pour plus de 2 mois, ou la baisse actuelle du modèle est-elle surtout saisonnière ? Si oui, dis quand reprendre.
 - cout : le coût d'achat est-il inconnu (ni dans produit.json ni chez un agent) ?
 Un "oui" à copie, marge ou declin impose le verdict "écarté". "marque" n'écarte jamais un produit : c'est une information. Un "oui" à saison ou cout impose au mieux "à surveiller".
 
