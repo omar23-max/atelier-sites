@@ -652,6 +652,31 @@ const motsProduit = (url, texte) => {
   return motsCles(slug) || motsCles(texte);
 };
 const nbAnnonceurs = (r) => new Set((r?.data ?? []).map((a) => a.shopify_shopifydomain || domaine(a.urlStore || a.link) || a.pageName).filter(Boolean)).size;
+
+// Pays et langues au choix (2026-12-15) ; marchés de comparaison avec leurs langues.
+// Une pub allemande est écrite en allemand : chaque marché est cherché avec des mots dans sa langue.
+const PAYS_SOURCE = ["US", "CA", "GB", "AU", "DE", "FR", "IT", "ES", "NL", "BE"];
+const LANGUES_SOURCE = ["en", "fr", "de", "es", "it", "nl"];
+const EUROPE = "DE,FR,IT,ES,NL,BE,AT,IE,PT,SE,DK,FI,PL";
+const MARCHES = {
+  US: { nom: "États-Unis", pays: "US", langues: ["en"] },
+  CA: { nom: "Canada", pays: "CA", langues: ["en", "fr"] },
+  CAEN: { nom: "Canada anglais", pays: "CA", langues: ["en"] },
+  CAFR: { nom: "Canada français", pays: "CA", langues: ["fr"] },
+  GB: { nom: "Royaume-Uni", pays: "GB", langues: ["en"] },
+  AU: { nom: "Australie", pays: "AU", langues: ["en"] },
+  DE: { nom: "Allemagne", pays: "DE", langues: ["de"] },
+  FR: { nom: "France", pays: "FR", langues: ["fr"] },
+  IT: { nom: "Italie", pays: "IT", langues: ["it"] },
+  ES: { nom: "Espagne", pays: "ES", langues: ["es"] },
+  NL: { nom: "Pays-Bas", pays: "NL", langues: ["nl"] },
+  EU: { nom: "Europe", pays: EUROPE, langues: ["de", "fr", "it", "es"] },
+};
+const termes = (k, n = 2) => String(k ?? "").split(/[,;\/|]/).map((s) => s.trim()).filter(Boolean).slice(0, n);
+const choixListe = (v, ok, def) => {
+  const l = [...new Set(String(v ?? "").split(",").map((s) => s.trim()).filter((x) => ok.includes(x)))];
+  return l.length ? l : def;
+};
 const lienAlibaba = (m) => (m ? `https://www.alibaba.com/trade/search?SearchText=${encodeURIComponent(m)}` : "");
 const lien1688 = (m) => (m ? `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(m)}` : "");
 // Coût livré maximum à l'unité pour garder 10 $ par commande après 30 $ de pub et 3 % de frais (règle de l'utilisateur, 2026-12-15).
@@ -664,6 +689,9 @@ const coutMaxUnite = (prix, dev) => {
 async function demarrent(env, opts, etape, ctx) {
   const J = ["7", "14", "21"].includes(String(opts.jours)) ? Number(opts.jours) : 14;
   const niche = /^[A-Z]{2}$/.test(opts.niche ?? "") ? opts.niche : "";
+  const pays = choixListe(opts.pays, PAYS_SOURCE, ["US", "CA"]);
+  const langues = choixListe(opts.langues, LANGUES_SOURCE, ["en", "fr"]);
+  const comparer = choixListe(opts.comparer, Object.keys(MARCHES), ["CA", "DE", "EU"]);
   const appeler = await sessionMcp(env.WINNINGHUNTER_API_KEY);
   // WinningHunter : 2 requêtes à la fois au plus ; on attend et on réessaie.
   const essai = async (nom, args) => {
@@ -680,8 +708,8 @@ async function demarrent(env, opts, etape, ctx) {
   const exclus = { fetes: 0, categories: 0, marches: 0 };
 
   // 1. Pubs Meta récentes déjà copiées
-  etape(`Pubs Meta lancées depuis ${J} jours, déjà copiées 15 fois ou plus…`);
-  const base = { technologies: "SH", page_type: "products", ad_created_from: jour(J), ad_created_to: jour(0), min_duplicates: 15, min_price: 25, max_price: 150, countries: "US,CA", languages: "en,fr", sort_by: "adsetamount", sort_order: "desc" };
+  etape(`Pubs Meta (${pays.join(", ")} ; ${langues.join(", ")}) lancées depuis ${J} jours, déjà copiées 15 fois ou plus…`);
+  const base = { technologies: "SH", page_type: "products", ad_created_from: jour(J), ad_created_to: jour(0), min_duplicates: 15, min_price: 25, max_price: 150, countries: pays.join(","), languages: langues.join(","), sort_by: "adsetamount", sort_order: "desc" };
   if (niche) base.niche = niche;
   const ads = [];
   let scroll;
@@ -768,10 +796,11 @@ async function demarrent(env, opts, etape, ctx) {
   }
   if (!appels.ok) throw new Error(`Recherche échouée : WinningHunter n'a répondu à aucun appel (${appels.erreurs[0] ?? "erreur inconnue"}). Rien n'a été conclu : relance plus tard.`);
 
-  // 3. Boutique, Canada et français pour les meilleures lignes
-  const tete = [...lignes.filter((l) => l.source === "Pub Meta").slice(0, 10), ...lignes.filter((l) => l.source === "TikTok Shop").slice(0, 4)];
+  // 3. Boutique des meilleures lignes
+  const tete = [...lignes.filter((l) => l.source === "Pub Meta").slice(0, 8), ...lignes.filter((l) => l.source === "TikTok Shop").slice(0, 3)];
   for (const [i, l] of tete.entries()) {
-    etape(`Canada et français ${i + 1}/${tete.length} : ${l.marque || l.boutique || l.nom}…`);
+    etape(`Boutiques ${i + 1}/${tete.length} : ${l.marque || l.boutique || l.nom}…`);
+    l.motsCles = l.source === "Pub Meta" ? motsProduit(l.lien, l.nom) : motsCles(l.nom);
     if (l.boutique)
       try {
         const s = await essai("get_store_details", { domain: l.boutique });
@@ -779,16 +808,67 @@ async function demarrent(env, opts, etape, ctx) {
         l.visites = Number(st.monthly_visits ?? st.monthlyVisits ?? st.traffic?.monthly_visits) || null;
         l.creee = dateCreation(st.shop_created_at ?? st.created_at);
       } catch {}
-    const mots = l.source === "Pub Meta" ? motsProduit(l.lien, l.nom) : motsCles(l.nom);
-    l.motsCles = mots;
-    if (!mots) continue;
-    const q = { keyword: mots, page_type: "products", ad_created_from: jour(180), ad_created_to: jour(0), sort_by: "mostrecent", sort_order: "desc" };
+  }
+
+  const { lancer, enFile, dossierDeTravail, jsonDe } = await import("./claude-ecriture.mjs");
+  const parClaude = async (fichiers, consigne) => {
+    const d = await dossierDeTravail(fichiers);
     try {
-      l.annonceursCA = nbAnnonceurs(await essai("search_facebook_ads", { ...q, countries: "CA" }));
-    } catch {}
-    try {
-      l.annonceursFR = nbAnnonceurs(await essai("search_facebook_ads", { ...q, countries: "CA,FR", languages: "fr" }));
-    } catch {}
+      for (let i = 0; ; i++)
+        try {
+          return jsonDe((await enFile(() => lancer(d, consigne, { delai: 6 * 60_000 }))).result);
+        } catch (e) {
+          if (i >= 9 || !/écrit déjà pour d'autres/.test(e.message)) throw e;
+          await new Promise((ok) => setTimeout(ok, 60_000));
+        }
+    } finally {
+      await rm(d, { recursive: true, force: true }).catch(() => {});
+    }
+  };
+
+  // 3 bis. Mots génériques de chaque produit, dans chaque langue (Claude) : une pub allemande est en allemand.
+  etape("Mots du produit dans chaque langue (Claude)…");
+  let mots = {};
+  try {
+    mots = await parClaude(
+      { "produits.json": tete.map((l) => ({ id: l.id, nom: l.nom, texte: l.texte, adresse: l.lien, prix: l.prix })) },
+      `Lis produits.json. Pour chaque produit (id), donne les termes qu'un acheteur ou un annonceur utiliserait pour CE TYPE de produit, jamais un nom de marque ou de boutique : par langue, les 2 termes les plus courants (1 à 3 mots chacun), séparés par une virgule, le plus courant d'abord.
+Réponds UNIQUEMENT avec ce JSON : {"<id>":{"produit":"nom court en français","en":"…","fr":"…","de":"…","es":"…","it":"…","nl":"…","zh":"nom en chinois simplifié pour 1688","tiktok":"2 mots anglais très courants, comme sofa cover ou jump starter"}}`,
+    );
+  } catch {}
+  for (const l of tete) {
+    const m = mots?.[l.id];
+    if (m && typeof m === "object") l.mots = Object.fromEntries(Object.entries(m).map(([k, v]) => [k, court(v, 60)]).filter(([, v]) => v));
+  }
+
+  // 3 ter. Le même produit ailleurs : annonceurs distincts par marché, en 6 mois, avec les mots de la langue du marché.
+  for (const [i, l] of tete.entries()) {
+    etape(`Le produit ailleurs ${i + 1}/${tete.length} : ${l.mots?.produit || l.nom}…`);
+    l.marches = [];
+    for (const code of comparer) {
+      const M = MARCHES[code];
+      const vus = new Set();
+      const motsLus = [];
+      let ok = false;
+      let pubs = 0;
+      for (const lg of M.langues) {
+        const ks = termes(l.mots?.[lg] || (lg === "en" ? l.motsCles : ""));
+        for (const k of ks) {
+          motsLus.push(k);
+          try {
+            const r = await essai("search_facebook_ads", { keyword: k, countries: M.pays, languages: lg, page_type: "products", ad_created_from: jour(180), ad_created_to: jour(0), sort_by: "mostrecent", sort_order: "desc" });
+            for (const a of r.data ?? []) vus.add(a.shopify_shopifydomain || domaine(a.urlStore || a.link) || a.pageName);
+            pubs += Number(r.total) || 0;
+            ok = true;
+          } catch {}
+        }
+      }
+      vus.delete(undefined);
+      vus.delete("");
+      const n = ok ? vus.size : null;
+      l.marches.push({ code, nom: M.nom, n, pubs: ok ? pubs : null, mots: [...new Set(motsLus)].join(", ") });
+      l[`m_${code}`] = n;
+    }
   }
 
   // 4. Revérification des pistes d'il y a 12 à 35 jours
@@ -825,46 +905,32 @@ async function demarrent(env, opts, etape, ctx) {
   etape("Tri des pistes par Claude…");
   let s = { resume: "Aucun produit ne correspond aux filtres cette fois.", pistes: [] };
   if (lignes.length) {
-    const { lancer, enFile, dossierDeTravail, jsonDe } = await import("./claude-ecriture.mjs");
     const donnees = lignes.map(({ images, ...l }) => l);
     const consigne = `Tu es l'agent « Produits qui démarrent » de l'atelier de l'utilisateur (dropshipping, marchés Canada et États-Unis, boutiques en anglais et en français).
-Lis le fichier pistes.json : chaque ligne est un produit OBSERVÉ dans WinningHunter, avec un id. Source « Pub Meta » : pub lancée il y a « jours » jours, « copies » = nombre de copies actives de la pub, « haussePage » = hausse en % des pubs actives de la page sur 14 jours. Source « TikTok Shop » : « hausseCA » = hausse en % du chiffre d'affaires sur 30 jours, « vendus » = ventes sur 30 jours, « vendusTotal » = ventes depuis la mise en vente, « jours » = jours depuis la mise en vente. « annonceursCA » et « annonceursFR » = annonceurs distincts trouvés en 6 mois par les mots « motsCles » au Canada et en français (0 = personne trouvé, absent = pas vérifié). « coutMax » = coût livré maximum à l'unité pour garder 10 $ par commande après 30 $ de pub (négatif = il faut un lot ou un prix plus haut).
+Lis le fichier pistes.json : chaque ligne est un produit OBSERVÉ dans WinningHunter, avec un id. Source « Pub Meta » : pub lancée il y a « jours » jours, « copies » = nombre de copies actives de la pub, « haussePage » = hausse en % des pubs actives de la page sur 14 jours. Source « TikTok Shop » : « hausseCA » = hausse en % du chiffre d'affaires sur 30 jours, « vendus » = ventes sur 30 jours, « vendusTotal » = ventes depuis la mise en vente, « jours » = jours depuis la mise en vente. « marches » = pour chaque marché comparé, « pubs » = nombre total de pubs trouvées en 6 mois et « n » annonceurs distincts parmi les 20 premières pubs de chaque recherche, avec les mots « mots » dans la langue du marché (0 = personne trouvé avec ces mots, null = pas vérifié ; l'échantillon s'arrête à 20 pubs par langue). Pays des pubs cherchées : ${pays.join(", ")} ; langues : ${langues.join(", ")}. « coutMax » = coût livré maximum à l'unité pour garder 10 $ par commande après 30 $ de pub (négatif = il faut un lot ou un prix plus haut).
 But : repérer les produits qui DÉMARRENT, avant qu'ils soient partout.
 - Écarte : les marques connues ou produits de marque, les produits de fêtes ou de saison qui retomberont après les fêtes, les compléments alimentaires, les cosmétiques et soins, tout produit financier.
-- Bons signes : pub récente déjà beaucoup copiée, copies ou pubs de la page en hausse, peu ou pas d'annonceurs au Canada et en français, petite boutique jeune qui teste.
+- Bons signes : pub récente déjà beaucoup copiée, copies ou pubs de la page en hausse, petite boutique jeune qui teste.
+- Un produit qui marche ici mais n'a encore (presque) personne dans un marché comparé est une occasion pour ce marché : dis lequel dans « marchesLibres ».
 - Mauvais signes : déjà beaucoup d'annonceurs, produit banal vendu partout, boutique généraliste sans lien entre ses produits.
 - Une commande de 60 à 80 $ doit être possible, seule ou en lot.
 - Le coût fournisseur est inconnu à ce stade : ne calcule pas de marge, sers-toi de coutMax.
 - N'invente aucun chiffre : seulement ceux de pistes.json ; si une donnée manque, dis-le.
 Réponds en français, UNIQUEMENT avec ce JSON :
-{"resume":"2 phrases","verdicts":{"<id>":"feu vert|à surveiller|écarté"},"pistes":[{"id":"<id>","sujet":"nom court du produit","verdict":"feu vert|à surveiller","pourquoi":"2 phrases avec les chiffres","produitConcret":"le produit précis","angle":"l'angle de vente","risques":["…"],"prochaineEtape":"…","motsAlibaba":"3 à 5 mots anglais pour trouver ce produit sur Alibaba","mots1688":"le nom du produit en chinois simplifié, pour 1688","motsTiktok":"2 mots anglais très courants qui désignent ce type de produit, comme sofa cover ou jump starter, pour chercher les vidéos TikTok"}]}
+{"resume":"2 phrases","verdicts":{"<id>":"feu vert|à surveiller|écarté"},"pistes":[{"id":"<id>","sujet":"nom court du produit","verdict":"feu vert|à surveiller","pourquoi":"2 phrases avec les chiffres","produitConcret":"le produit précis","angle":"l'angle de vente","risques":["…"],"prochaineEtape":"…","marchesLibres":"les marchés comparés encore vides ou presque, avec leurs chiffres, ou « aucun »"}]}
 « pistes » : les 3 à 5 meilleures, jamais un produit écarté.`;
-    const d = await dossierDeTravail({ "pistes.json": donnees });
-    try {
-      let out;
-      for (let i = 0; ; i++)
-        try {
-          out = await enFile(() => lancer(d, consigne, { delai: 6 * 60_000 }));
-          break;
-        } catch (e) {
-          if (i >= 9 || !/écrit déjà pour d'autres/.test(e.message)) throw e;
-          await new Promise((ok) => setTimeout(ok, 60_000));
-        }
-      s = jsonDe(out.result);
-    } finally {
-      await rm(d, { recursive: true, force: true }).catch(() => {});
-    }
+    s = await parClaude({ "pistes.json": donnees }, consigne);
   }
   const f = fusionner(lignes, s);
   // Vidéos TikTok Shop des pistes (chiffres WinningHunter sur 30 jours), avec les mots génériques choisis par Claude.
   for (const [i, p] of (f.pistes ?? []).entries()) {
     const l = lignes.find((x) => String(x.id) === String(p.id));
-    const mots = court(p.motsAlibaba, 80) || l?.motsCles;
+    const mots = termes(l?.mots?.en, 1)[0] || l?.motsCles;
     if (!l || !mots) continue;
     etape(`Vidéos TikTok ${i + 1}/${f.pistes.length} : ${mots}…`);
     try {
       // Mots complets d'abord, puis les deux derniers (« sofa cover ») : la recherche vidéo est très littérale.
-      const essais = [court(p.motsTiktok, 40), mots, mots.split(/\s+/).slice(-2).join(" ")].filter((m, k, a) => m && a.indexOf(m) === k);
+      const essais = [termes(l.mots?.tiktok, 1)[0], mots, mots.split(/\s+/).slice(-2).join(" ")].filter((m, k, a) => m && a.indexOf(m) === k);
       let V = [];
       let motsLus = mots;
       for (const m of essais) {
@@ -897,16 +963,16 @@ Réponds en français, UNIQUEMENT avec ce JSON :
   // Liens fournisseurs : mots choisis par Claude pour les pistes, mots de la ligne sinon.
   for (const l of lignes) {
     const p = (f.pistes ?? []).find((x) => String(x.id) === String(l.id));
-    const en = court(p?.motsAlibaba, 80) || l.motsCles || motsCles(l.nom);
-    const zh = court(p?.mots1688, 40);
+    const en = termes(l.mots?.en, 1)[0] || l.motsCles || motsCles(l.nom);
+    const zh = termes(l.mots?.zh, 1)[0] || "";
     l.fournisseurs = [["Alibaba", lienAlibaba(en)], ...(zh ? [["1688", lien1688(zh)]] : [])].filter(([, u]) => u);
   }
   await completerImages(lignes);
   const partiel = appels.erreurs.length ? ` · résultat PARTIEL : ${appels.erreurs.join(" ; ")}` : "";
   return {
-    reglages: { jours: String(J), niche },
+    reglages: { jours: String(J), niche, pays: pays.join(","), langues: langues.join(","), comparer: comparer.join(",") },
     titre: "Produits qui démarrent",
-    sousTitre: `${ads.length} pubs Meta lues (lancées depuis le ${jour(J)}, 15 copies ou plus) · ${lignes.filter((l) => l.source === "TikTok Shop").length} produits TikTok Shop · écartés d'office : ${exclus.fetes} de fêtes, ${exclus.categories} compléments ou cosmétiques, ${exclus.marches} hors marché${partiel}`,
+    sousTitre: `${ads.length} pubs Meta lues (${pays.join(", ")} ; ${langues.join(", ")} ; lancées depuis le ${jour(J)}, 15 copies ou plus) · comparé avec : ${comparer.map((c) => MARCHES[c].nom).join(", ")} · ${lignes.filter((l) => l.source === "TikTok Shop").length} produits TikTok Shop · écartés d'office : ${exclus.fetes} de fêtes, ${exclus.categories} compléments ou cosmétiques, ${exclus.marches} hors marché${partiel}`,
     colonnes: [
       { cle: "images", label: "", type: "images" },
       { cle: "nom", label: "Produit / pub", type: "nom" },
@@ -916,8 +982,7 @@ Réponds en français, UNIQUEMENT avec ce JSON :
       { cle: "copies", label: "Copies de la pub", type: "barre" },
       { cle: "hausseCA", label: "Hausse des ventes TikTok (30 j)", type: "num", suffixe: " %" },
       { cle: "vendus", label: "Vendus TikTok (30 j)", type: "num" },
-      { cle: "annonceursCA", label: "Annonceurs Canada", type: "num" },
-      { cle: "annonceursFR", label: "Annonceurs en français", type: "num" },
+      ...comparer.map((c) => ({ cle: `m_${c}`, label: `Annonceurs ${MARCHES[c].nom}`, type: "num" })),
       { cle: "vuesTiktok", label: "Vues vidéos TikTok (30 j)", type: "num" },
       { cle: "enregistrementsTiktok", label: "Enregistrements TikTok (30 j)", type: "num" },
       { cle: "prix", label: "Prix", type: "chip" },
@@ -929,7 +994,7 @@ Réponds en français, UNIQUEMENT avec ce JSON :
     ...f,
     autres: revus,
     notes: [
-      "Annonceurs Canada et en français : recherche Meta sur 6 mois avec les mots indiqués ; 0 veut dire personne trouvé avec ces mots, pas forcément personne.",
+      "Annonceurs par marché : recherche Meta sur 6 mois avec des mots génériques dans la langue du marché (choisis par Claude) ; au plus 20 pubs lues par langue. 0 veut dire personne trouvé avec ces mots, pas forcément personne.",
       "Coût max à l'unité = prix × 0,97 − 30 $ de pub − 10 $ à garder. Négatif : il faut un lot ou un prix plus haut.",
       "Alibaba et 1688 refusent le serveur : les liens s'ouvrent dans ton navigateur (1688 sans connexion, en fermant la fenêtre de connexion), ou demande à Claude de les lire dans ton Chrome.",
       "L'onglet « Autres » revérifie les pistes des lancements d'il y a 12 à 35 jours.",

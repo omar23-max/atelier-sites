@@ -6683,3 +6683,10 @@ html.atl-skin .cat--agents .cat-army__main .ap__texte > h3:first-child { margin-
 .ap__couv label { position: relative; cursor: pointer; }
 .ap__couv input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 .ap__couv label:focus-within { outline: 2px solid #a94c31; outline-offset: 2px; }
+
+/* Réglages à choix multiples : pays, langues, marchés comparés (2026-12-15) */
+.om-multi { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; }
+.om-multi__liste { display: flex; flex-wrap: wrap; gap: 6px; }
+.om-multi__c { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #d6d9e0; border-radius: 4px; background: #fff; font-size: 13.5px; color: #2b2f36; cursor: pointer; }
+.om-multi__c.is-on { border-color: #12233f; background: #12233f; color: #fff; }
+.om-multi__c input { margin: 0; accent-color: #d4a017; }

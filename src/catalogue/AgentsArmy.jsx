@@ -871,8 +871,11 @@ const RADAR_CATEGORIES = [["default", "Toutes"], ["beauty", "Beauté"], ["skinca
 const PAYS_OPT = [["ALL", "Tous (les 7 pays)"], ["US", "États-Unis"], ["CA", "Canada"], ["AU", "Australie"], ["GB", "Royaume-Uni"], ["FR", "France"], ["DE", "Allemagne"], ["IT", "Italie"]];
 const REGLAGES = {
   "omar-winninghunter-produits-qui-demarrent": [
+    { cle: "pays", label: "Pays des pubs (un ou plusieurs)", options: [["US", "États-Unis"], ["CA", "Canada"], ["GB", "Royaume-Uni"], ["AU", "Australie"], ["DE", "Allemagne"], ["FR", "France"], ["IT", "Italie"], ["ES", "Espagne"], ["NL", "Pays-Bas"], ["BE", "Belgique"]], multi: true, defaut: "US,CA", large: true },
+    { cle: "langues", label: "Langues des pubs", options: [["en", "anglais"], ["fr", "français"], ["de", "allemand"], ["es", "espagnol"], ["it", "italien"], ["nl", "néerlandais"]], multi: true, defaut: "en,fr", large: true },
+    { cle: "comparer", label: "Voir si le produit est déjà vendu en", options: [["CA", "Canada (anglais et français)"], ["CAEN", "Canada anglais"], ["CAFR", "Canada français"], ["US", "États-Unis"], ["GB", "Royaume-Uni"], ["AU", "Australie"], ["DE", "Allemagne"], ["FR", "France"], ["IT", "Italie"], ["ES", "Espagne"], ["NL", "Pays-Bas"], ["EU", "Europe (toute)"]], multi: true, defaut: "CA,DE,EU", large: true },
     { cle: "jours", label: "Pubs lancées depuis", options: [["14", "14 jours"], ["7", "7 jours"], ["21", "21 jours"]], defaut: "14" },
-    { cle: "niche", label: "Niche", options: [["", "Toutes"], ["BY", "Beauté"], ["SK", "Soins"], ["CG", "Mode"], ["HT", "Santé"], ["HE", "Maison"], ["PS", "Animaux"], ["GG", "Gadgets"], ["FT", "Sport"], ["KS", "Enfants"], ["JY", "Bijoux"]], defaut: "" },
+    { cle: "niche", label: "Niche", options: [["", "Toutes"], ["EL", "Tech et gadgets"], ["HG", "Maison et cuisine"], ["PT", "Animaux"], ["HW", "Santé et sport"], ["SP", "Sport et plein air"], ["BB", "Bébé et enfants"], ["CG", "Mode"], ["JW", "Bijoux et accessoires"], ["BT", "Beauté"]], defaut: "" },
   ],
   "omar-winninghunter-radar-tendances": [
     { cle: "categorie", label: "Catégorie", options: RADAR_CATEGORIES, defaut: "default" },
@@ -901,7 +904,7 @@ const REGLAGES = {
 const libelleReglages = (slug, r) =>
   (REGLAGES[slug] ?? [])
     .filter((f) => !f.zone)
-    .map((f) => (f.options ? (f.options.find(([v]) => v === r?.[f.cle]) ?? [, r?.[f.cle]])[1] : r?.[f.cle]))
+    .map((f) => (f.multi ? String(r?.[f.cle] ?? "").split(",").filter(Boolean).map((c) => (f.options.find(([v]) => v === c) ?? [, c])[1]).join(" + ") : f.options ? (f.options.find(([v]) => v === r?.[f.cle]) ?? [, r?.[f.cle]])[1] : r?.[f.cle]))
     .filter(Boolean)
     .join(" · ");
 const VERDICT_CLASSE = { "feu vert": "is-go", "à surveiller": "is-cond", "écarté": "is-no" };
@@ -989,6 +992,7 @@ function OmarAgent({ a, cible = null, ...fiches }) {
           if (f.zone) return [f.cle, cur[f.cle] ?? f.defaut];
           const v = vu?.reglages?.[f.cle];
           if (v == null) return [f.cle, f.defaut];
+          if (f.multi) return [f.cle, String(v)];
           return [f.cle, f.options && !f.options.some(([o]) => o === String(v)) ? f.defaut : String(v)];
         }),
       ),
@@ -1043,7 +1047,24 @@ function OmarAgent({ a, cible = null, ...fiches }) {
           <section className="om-wrap">
             <p className="om-label om-regl__titre">Prochain lancement : réglages</p>
             <div className="om-regl">
-              {champs.map((f) => (
+              {champs.map((f) =>
+                f.multi ? (
+                  <div key={f.cle} className={`om-multi${f.large ? " om-regl__large" : ""}`}>
+                    <span className="om-label">{f.label}</span>
+                    <span className="om-multi__liste">
+                      {f.options.map(([v, l]) => {
+                        const sel = String(regl[f.cle] ?? f.defaut).split(",").filter(Boolean);
+                        const on = sel.includes(v);
+                        return (
+                          <label key={v} className={`om-multi__c${on ? " is-on" : ""}`}>
+                            <input type="checkbox" checked={on} onChange={() => setRegl({ ...regl, [f.cle]: (on ? sel.filter((x) => x !== v) : [...sel, v]).join(",") })} />
+                            {l}
+                          </label>
+                        );
+                      })}
+                    </span>
+                  </div>
+                ) : (
                 <label key={f.cle} className={f.large ? "om-regl__large" : ""}>
                   <span className="om-label">{f.label}</span>
                   {f.options ? (
@@ -1058,7 +1079,8 @@ function OmarAgent({ a, cible = null, ...fiches }) {
                     <input value={regl[f.cle] ?? ""} placeholder="le domaine d une boutique marche le mieux (ex. : smooche.com), ou un produit précis" onChange={(e) => setRegl({ ...regl, [f.cle]: e.target.value })} />
                   )}
                 </label>
-              ))}
+                ),
+              )}
               {etat?.historique?.length > 0 && (
                 <label className="om-regl__hist">
                   <span className="om-label">Lancements passés</span>
@@ -1375,6 +1397,13 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
                 {p.angle && <p><b>Angle :</b> {p.angle}</p>}
                 {p.risques?.length > 0 && <p><b>Risques :</b> {p.risques.join(" · ")}</p>}
                 {p.prochaineEtape && <p><b>Ensuite :</b> {p.prochaineEtape}</p>}
+                {l?.marches?.length > 0 && (
+                  <p>
+                    <b>Le produit ailleurs (6 derniers mois) :</b> {l.marches.map((m) => (m.n == null ? `${m.nom} ?` : `${m.nom} ${m.n} annonceurs${m.pubs != null ? ` (${m.pubs} pubs)` : ""}`)).join(" · ")}
+                    {l.mots?.produit && <small className="cat-muted"> (mots : {l.marches.map((m) => m.mots).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(" / ")})</small>}
+                  </p>
+                )}
+                {p.marchesLibres && <p><b>Marchés encore libres :</b> {p.marchesLibres}</p>}
                 {l?.tiktok && (
                   <p>
                     <b>Vidéos TikTok (30 j) :</b>{" "}
