@@ -197,7 +197,7 @@ function analyser(brut) {
 const projetExiste = (root, id) => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,120}$/.test(id) && existsSync(join(root, "projets", `${id}.json`));
 function sansProjetsSupprimes(root, e) {
   for (const x of e.sauvegardes ?? []) {
-    if (x.projet && !projetExiste(root, x.projet)) { x.projetSupprime = x.projet; delete x.projet; }
+    if (x.projet && !projetExiste(root, x.projet)) { x.projetSupprime = x.projet; delete x.projet; delete x.dossier; } // toujours dans « Produits à lancer », même envoyé depuis « en attente » (2026-12-16)
     else if (!x.projet && x.projetSupprime && projetExiste(root, x.projetSupprime)) { x.projet = x.projetSupprime; delete x.projetSupprime; }
   }
   for (const m of [...(e.mes ?? []), ...Object.values(e.etats ?? {})]) {
