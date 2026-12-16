@@ -406,7 +406,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
             </span>
             {c.dernierAvis && <small className="rg__avis">dernier avis : {c.dernierAvis.agent} · {date(c.dernierAvis.le)}</small>}
             <ReperValidation v={validations[c.cid ?? c.id]} />
-            {data?.pubs?.[c.cid ?? c.id] && <small className="rg__pubs" title="Statistiques des pubs relevées dans la fiche (WinningHunter)">📊 {data.pubs[c.id].mode === "mot-cle" ? `${data.pubs[c.id].trouvees} pubs trouvées` : data.pubs[c.id].actives != null ? `${data.pubs[c.id].actives} pubs actives` : `${data.pubs[c.id].trouvees} pubs relevées`} · {date(data.pubs[c.id].le)}</small>}
+            {data?.pubs?.[c.cid ?? c.id] && <small className="rg__pubs" title="Statistiques des pubs relevées dans la fiche (WinningHunter)">📊 {data.pubs[c.cid ?? c.id].mode === "mot-cle" ? `${data.pubs[c.cid ?? c.id].trouvees} pubs trouvées` : data.pubs[c.cid ?? c.id].actives != null ? `${data.pubs[c.cid ?? c.id].actives} pubs actives` : `${data.pubs[c.cid ?? c.id].trouvees} pubs relevées`} · {date(data.pubs[c.cid ?? c.id].le)}</small>}
             <small>{c.variante ? `idée de ${c.agent} · à partir de « ${c.parent.nom} »` : c.id.startsWith("m-") ? (c.parent ? `à partir de « ${c.parent.nom} »` : c.prix ? `Prix ${c.prix}` : "") : [c.sauve?.prix && `Prix ${c.sauve.prix}`, ...c.mesures.filter(([k]) => !/^Repéré par|^Prix/i.test(k)).slice(0, 2).map(([k, v]) => `${k} ${v}`)].filter(Boolean).join(" · ") || "pas de mesure relevée"}</small>
             <small className="cat-muted">
               {date(c.le)}
