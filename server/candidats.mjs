@@ -790,8 +790,10 @@ async function copierFiche(root, projet, x, lu, sauf = new Set()) {
   try {
     const { copierPubsVersProjet } = await import("./pubs-produit.mjs");
     const medias = [];
-    nbPubs = await copierPubsVersProjet(root, projet, lu.idsFiche, { reclasser: true, sauf, copies: medias });
-    for (const k of medias) fait(k, "medias");
+    const { lireMediasPubs } = await import("./medias-pubs.mjs");
+    const sauf2 = new Set([...sauf, ...(await lireMediasPubs(root, projet)).copies]); // déjà venues en arrière-plan
+    nbPubs = await copierPubsVersProjet(root, projet, lu.idsFiche, { reclasser: true, sauf: sauf2, copies: medias });
+    for (const k of medias) fait(k, sauf2.has(k) ? null : "medias");
   } catch {
     echecs.push("Pubs téléchargées non copiées dans la médiathèque du projet.");
   }
@@ -883,6 +885,7 @@ async function transfererFiche(root, projet, x) {
     if (!pj.produit) pj.produit = String(x.nom ?? "").slice(0, 120);
     bilan = appliquerTransfert(pj, d, { sauvegarde: x, rattache: { rapports: lu.rapports.length, fichiers: lu.fichiers.length, collages: cp.nbCollages, images: cp.nbImages, anglesPubs: anglesPubs.length, pubsReleves: pubsReleves.reduce((n, r) => n + r.pubs.length, 0), infosFiche: infosFiche.length }, echecs, le });
   });
+  import("./medias-pubs.mjs").then((m) => m.completerMedias(root, projet)); // en arrière-plan
   return bilan;
 }
 
@@ -1802,7 +1805,11 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
       return ok ? json(res, 200, { ok: true }) : json(res, 404, { error: "Cette fiche n'est pas dans ce projet." });
     }
     const reponse = b.sid && Array.isArray(b.ids) ? { sid: String(b.sid), ids: b.ids.map(String).slice(0, 500), garder: b.garder === true } : null;
-    return json(res, 200, { ok: true, ...(await suivreFiches(root, projet, reponse)) });
+    const suivi = await suivreFiches(root, projet, reponse);
+    // Les pubs gardées qui n'ont pas encore leur vidéo ou leur image : en arrière-plan (2026-12-16).
+    const { completerMedias, bilanMediasPubs } = await import("./medias-pubs.mjs");
+    if (!suivi.ancien) completerMedias(root, projet);
+    return json(res, 200, { ok: true, ...suivi, mediasPubs: await bilanMediasPubs(root, projet) });
   }
   // « Lancer ce produit » (grille), 2026-12-02 : le produit va dans « Produits à lancer »
   // (copie avec tout ce qui a été trouvé) ; le projet se crée ensuite depuis là

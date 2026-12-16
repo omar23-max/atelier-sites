@@ -11,7 +11,7 @@ import { mkdir, open, readFile, realpath, rm, writeFile } from "node:fs/promises
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { importsDir, mediasDir, projectsDir, NAME } from "./commun.mjs";
-import { passagesPourOutil } from "../src/engine/passages-fiche.js";
+import { etatSavoir, savoirPage } from "../src/engine/savoir-page.js";
 import { nonValides } from "../src/engine/remplissage-auto.js";
 
 const CLAUDE = join(homedir(), ".local", "bin", "claude");
@@ -90,11 +90,11 @@ function anglesDe(p, typeDePage) {
 
 // Liste des angles pour la fenêtre (sans IA).
 export async function anglesProjet({ projet }) {
-  if (!NAME.test(projet ?? "")) return { angles: [] };
+  if (!NAME.test(projet ?? "")) return { angles: [], savoir: [] };
   const f = join(projectsDir, `${projet}.json`);
-  if (!existsSync(f)) return { angles: [] };
+  if (!existsSync(f)) return { angles: [], savoir: [] };
   const p = JSON.parse(await readFile(f, "utf8"));
-  return { angles: anglesDe(p, null).map((a) => ({ id: a.id ?? a.titre, titre: a.titre, lentille: a.lentille ?? "", pageType: a.pageType ?? "", choisi: !!a.choisi })) };
+  return { savoir: etatSavoir(p), angles: anglesDe(p, null).map((a) => ({ id: a.id ?? a.titre, titre: a.titre, lentille: a.lentille ?? "", pageType: a.pageType ?? "", choisi: !!a.choisi })) };
 }
 
 // Noms des champs du projet dans facts.json (pour dire lesquels ne sont pas validés).
@@ -103,7 +103,8 @@ const nomFait = (c) => NOMS_FAITS[c] ?? c.replace(/^message\./, "core_message.")
 // Règles de lecture ajoutées à chaque demande (2026-12-12) : proposé ≠ validé ; recherche ≠ faits.
 const RESERVES = `
 - facts.json "not_yet_validated" lists fields that hold an AI proposal the owner has NOT approved yet. Use them for direction, but any price, pack, discount, guarantee, delivery term, number or proof found in those fields becomes a bracketed placeholder. "unconfirmed_facts" are not facts: never state them.
-- ./research.json, when it exists, is market research about COMPETITORS and another seller's product. Use it only to understand the buyer, the objections, the angles and the claims to avoid. Never state anything from it (features, numbers, reviews, prices, brands) as a fact about the owner's product.`;
+- forbidden_claims in facts.json are never written, in any wording.
+- ./research.json, when it exists, is market research about COMPETITORS and another seller's product. READ IT IN FULL before you start (in several parts if it is long): it is how you learn the product category, the buyer's own words, the pains, the objections and the angles competitors already use. Use it only to understand the buyer, the objections, the angles and the claims to avoid. Never state anything from it (features, numbers, reviews, prices, brands) as a fact about the owner's product.`;
 
 async function faitsDuProjet(projet, typeDePage) {
   if (!NAME.test(projet ?? "")) return { faits: {}, stade: "" };
@@ -120,11 +121,12 @@ async function faitsDuProjet(projet, typeDePage) {
     description: p.description,
     brief: fd.brief,
     core_message: fd.message,
-    chosen_mechanism: meca,
+    chosen_mechanism: fd.mecanismeChoisi?.aucun ? { none: true, instruction: "The owner decided there is NO mechanism: the product sells through its use, design or offer. Do not invent a scientific explanation or a technical secret.", reason: fd.mecanismeChoisi.raison } : meca,
     offer: p.offre,
     offer_sheet: p.offreFiche,
     buyer: { who: r.qui, ages: r.ages, usage: r.usage, pain: r.douleur, what_failed_before: r.echec, curiosity: r.curiosite, what_makes_it_worse: r.aggravation },
     proof_available: r.preuves,
+    forbidden_claims: r.interdits,
     registered_facts: (fd.faits ?? []).filter((x) => x?.etat === "valide"),
     unconfirmed_facts: (fd.faits ?? []).filter((x) => x && x.etat !== "valide"),
     not_yet_validated: nonValides(p).map(nomFait),
@@ -133,7 +135,7 @@ async function faitsDuProjet(projet, typeDePage) {
     research: { avatars: res.avatars, pains: res.douleurs, buyer_words: res.mots, objections: res.objections, promise: res.promesse },
     prepared_content_for_this_page_type: typeDePage ? fd.contenus?.[typeDePage] : undefined,
   });
-  return { faits, stade: stadeDuBrief(fd.brief?.conscience), recherche: passagesPourOutil(p.dossier, "page", 7000) ?? null };
+  return { faits, stade: stadeDuBrief(fd.brief?.conscience), recherche: savoirPage(p) };
 }
 
 const H = homedir();
@@ -339,8 +341,8 @@ export async function briefsImages({ page, projet, typeDePage, plan, images = []
   const liste0 = (Array.isArray(images) ? images : []).filter((x) => x && typeof x.key === "string").slice(0, 40);
   if (!liste0.length) throw new Error("Aucune image d'origine à refaire dans cette page.");
   return enFile(async () => {
-    const { faits } = await faitsDuProjet(projet, typeDePage);
-    const dossier = await dossierDeTravail({ "facts.json": faits });
+    const { faits, recherche } = await faitsDuProjet(projet, typeDePage);
+    const dossier = await dossierDeTravail({ "facts.json": faits, ...(recherche && { "research.json": recherche }) });
     try {
       const entrees = [];
       for (const [i, x] of liste0.entries()) {
@@ -358,7 +360,7 @@ An image tool will recreate each original image with the owner's product (same c
 - kind: "product" (the product itself, packshot, in use, close-up), "lifestyle" (people, setting, mood, the problem or the result shown as a scene), "illustration" (icon, diagram, drawing), or "proof" (customer photo or avatar of a reviewer, before/after, user-generated content, press or media logo, expert or doctor portrait, certificate, badge, award, lab or test result, screenshot of reviews or ratings).
 - brief: in English, 1 to 3 sentences for the image tool: what this image must show for THIS product and THIS section (scene, action, who, setting, mood), adapted from the original. No numbers, ratings, prices, claims or brand names other than the owner's product. For "proof": write what real proof the owner should provide here instead (for example "a real customer photo using the sharpener").
 - why: one short sentence in French for the owner: the role of this image on the page.
-Never invent proof: proof images are never generated, the owner provides real ones.
+Never invent proof: proof images are never generated, the owner provides real ones.${RESERVES}
 Your final answer is ONLY this JSON object: {"items":[{"key":"<key from images.json>","kind":"product|lifestyle|illustration|proof","brief":"…","why":"…"}]}`;
       const out = await lancer(dossier, ordre, { modele, delai: 6 * 60_000, signal });
       const r = objet(jsonDe(out.result));
@@ -379,8 +381,8 @@ Your final answer is ONLY this JSON object: {"items":[{"key":"<key from images.j
 // ---- Titres : 5 options notées pour un texte (skill headline-writer) ----
 export async function proposerTitres({ projet, typeDePage, stade, langue, texte, role, contexte = {}, modele }, signal) {
   return enFile(async () => {
-    const { faits, stade: stadeBrief } = await faitsDuProjet(projet, typeDePage);
-    const dossier = await dossierDeTravail({ "facts.json": sansNotes({ ...faits, page_settings: contexte }) });
+    const { faits, stade: stadeBrief, recherche } = await faitsDuProjet(projet, typeDePage);
+    const dossier = await dossierDeTravail({ "facts.json": sansNotes({ ...faits, page_settings: contexte }), ...(recherche && { "research.json": recherche }) });
     const ordre = `Use the headline-writer skill (Impact Conversion). NON-INTERACTIVE run: never ask questions.
 ./facts.json holds everything known about the product, buyer and proof.
 Write 5 options for this ${role || "headline"} of a ${typeDePage || "landing"} page. The current text comes from a template about ANOTHER product (keep only its job and length): "${String(texte ?? "").slice(0, 400)}".

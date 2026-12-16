@@ -89,11 +89,19 @@ export function SuiviFiche({ projet, suivi, onSuivi, onChange, onMessage, dossie
         </div>
       </section>
     );
-  if (!total) return null;
+  // Pubs gardées dont la vidéo ou l'image arrive dans les Médias (2026-12-16).
+  const mp = suivi?.mediasPubs;
+  const pubs = mp?.enCours && mp.ok + mp.echecs < mp.total
+    ? `Les vidéos et images des pubs arrivent dans tes Médias : ${mp.ok} sur ${mp.total}. Recharge la page dans quelques minutes.`
+    : mp?.total && dossierOuvert
+      ? `Pubs dans tes Médias : ${mp.ok} sur ${mp.total}.${mp.echecs ? ` ${mp.echecs} ne sont plus disponibles chez WinningHunter.` : ""}`
+      : "";
+  if (!total) return pubs ? <p className="cat-panel sf-pubs" role="status">{pubs}</p> : null;
   return (
     <section className="cat-panel sf" aria-busy={busy}>
       <h2>La fiche a changé</h2>
       <p>{total > 1 ? `${total} points attendent` : "1 point attend"} ta réponse. Les nouveautés de la recherche sont déjà dans le projet. Tes textes ne seront pas remplacés.</p>
+      {pubs && <p role="status">{pubs}</p>}
       {fiches.map((f) => (
         <div key={f.sid} className="sf-fiche">
           {suivi.fiches.length > 1 && <h3>{f.nom}</h3>}

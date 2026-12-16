@@ -4373,6 +4373,7 @@ function RewritePage({ content, root, onApply, onRoot }) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               page: pageName, // coût imputé au projet de la page (plafond, audit Gemini 1.3)
+              savoir: true, // le serveur ajoute ce que le projet sait du produit
               items: batch,
               prompt:
                 "Réécris chaque texte pour MON produit et MA marque (voir contexte), en gardant le rôle du texte dans la page (titre, accroche, liste, avis, bouton…), sa longueur et ses balises de mise en forme. Remplace tout nom de marque, de produit, prix ou chiffre de la page d'origine par les miens ; si une information manque, reste général plutôt que d'inventer." + anglesPrompt + " " + consigneLangue(root),
@@ -4442,6 +4443,7 @@ function ClaudeWritePage({ content, root, onApply }) {
   const [state, setState] = useState(null);
   // Plan Jeffrey + Arsh (étape 1), relu par l'utilisateur avant l'écriture (étape 2).
   const [angles, setAngles] = useState([]);
+  const [savoir, setSavoir] = useState([]); // ce que l'IA sait du produit (2026-12-16)
   const [angle, setAngle] = useState("");
   const [plan, setPlan] = useState(null);
   const [imgs, setImgs] = useState(null); // étape 3 : briefs d'images par Claude
@@ -4450,7 +4452,10 @@ function ClaudeWritePage({ content, root, onApply }) {
     if (!root.projet) return;
     fetch("/api/ia/claude-angles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet: root.projet }) })
       .then((r) => (r.ok ? r.json() : { angles: [] }))
-      .then((b) => setAngles(Array.isArray(b.angles) ? b.angles : []))
+      .then((b) => {
+        setAngles(Array.isArray(b.angles) ? b.angles : []);
+        setSavoir(Array.isArray(b.savoir) ? b.savoir : []);
+      })
       .catch(() => {});
   }, [root.projet]);
   const rows = content
@@ -4469,9 +4474,13 @@ function ClaudeWritePage({ content, root, onApply }) {
   });
   const contexte = () => ({ brand: root.marque ?? "", product: root.produit ?? "", buyer_profile: root.profil ?? "", product_notes: String(root.infos ?? "").slice(0, 8000) });
   const sansFaits = () => !root.projet && !String(root.infos ?? "").trim();
+  // Il manque l'essentiel : la page serait vague. On prévient, tu décides.
+  const manqueSavoir = savoir.filter((x) => x.essentiel && !x.ok);
+  const savoirOk = () => !manqueSavoir.length || confirm(`Claude ne connaît pas encore tout sur ce produit. Il manque :\n\n${manqueSavoir.map((x) => `• ${x.nom} (${x.ou})`).join("\n")}\n\nLa page sera plus vague, avec des trous à remplir. Le mieux : compléter le projet d'abord (« Tout préparer par l'IA »), puis valider.\n\nContinuer quand même ?`);
   async function planRun() {
     if (!total) return setState({ error: "Coche au moins une section qui a des textes." });
     if (sansFaits()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
+    if (!savoirOk()) return;
     setState({ busy: true, step: "Claude prépare le plan avec la méthode Jeffrey + Arsh : angle, mécanisme, croyances, rôle de chaque section (1 à 4 min)…" });
     try {
       const res = await fetch("/api/ia/claude-plan", {
@@ -4535,6 +4544,7 @@ function ClaudeWritePage({ content, root, onApply }) {
   async function run(avecPlan) {
     if (!total) return setState({ error: "Coche au moins une section qui a des textes." });
     if (sansFaits()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
+    if (!avecPlan && !savoirOk()) return;
     if (!confirm(`Claude va écrire ${total} textes dans ${chosen.length} section(s)${avecPlan ? ", en suivant le plan" : ""}.\n\nCompte 2 à 8 minutes. C'est pris sur ton forfait Claude.\nRien n'est mis dans la page avant que tu coches les propositions.`)) return;
     const ref = new Map();
     const sections = chosen.map((r) => {
@@ -4586,6 +4596,19 @@ function ClaudeWritePage({ content, root, onApply }) {
       <p className="atl-aibox__hint">
         En deux temps, à partir des Fondations, de l'offre, des angles du projet et de la fiche « Ma marque et mon produit ». 1. Claude prépare le plan avec la méthode Jeffrey + Arsh (angle, mécanisme, croyances, rôle de chaque section) : tu le relis. 2. Claude écrit les textes avec la méthode Impact Conversion en suivant ce plan. Un fait qui manque devient un trou à remplir comme [REVIEW COUNT] : rien n'est inventé.
       </p>
+      {savoir.length > 0 && (
+        <details className="atl-claude__savoir" open={manqueSavoir.length > 0}>
+          <summary>Ce que l'IA sait de ton produit : {savoir.filter((x) => x.ok).length} sur {savoir.length}</summary>
+          <ul>
+            {savoir.map((x) => (
+              <li key={x.id} className={x.ok ? "is-ok" : "is-manque"}>
+                <b>{x.ok ? "✓" : "✗"} {x.nom}</b> : {x.detail}
+                {!x.ok && <small> → {x.ou}</small>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="atl-claude__choix">
         <label>
           <span>Format</span>

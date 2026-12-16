@@ -245,7 +245,7 @@ export async function pubsSansAngle(root, id) {
 // Tous les relevés gardés d'une fiche : ses boutiques, puis la recherche par nom.
 const tousReleves = (m) => [...m.boutiques, m["mot-cle"]].filter(Boolean);
 
-async function telecharges(root, id) {
+export async function telecharges(root, id) {
   const d = dossierMedias(root, id);
   return existsSync(d) ? (await readdir(d)).filter((f) => MEDIA.test(f)).sort() : [];
 }
@@ -440,7 +440,15 @@ export async function copierPubsVersProjet(root, projet, ids, { reclasser = fals
   return n;
 }
 
-async function telecharger(root, id, cles, projet) {
+// Pubs gardées d'une fiche qui ont un fichier : derniers relevés Meta et TikTok, sans les retirées.
+export async function pubsGardees(root, id) {
+  const ret = await pubsEcartees(root, id);
+  const l = [...tousReleves(await derniersParMode(root, id)).flatMap((r) => r.pubs ?? []), ...(await lireTiktok(root, id)).pubs];
+  const vus = new Set();
+  return l.filter((p) => (p.video || p.image || p.poster) && !ret.has(String(p.cle)) && !vus.has(p.cle) && vus.add(p.cle));
+}
+
+export async function telecharger(root, id, cles, projet) {
   const m = await derniersParMode(root, id);
   const pubs = [...tousReleves(m).flatMap((r) => r.pubs ?? []), ...(await lireTiktok(root, id)).pubs];
   if (!pubs.length) throw Object.assign(new Error("Fais d'abord un relevé des pubs."), { status: 400 });
