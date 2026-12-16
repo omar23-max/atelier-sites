@@ -682,6 +682,24 @@ async function lireFiche(root, x) {
   }
   pubsReleves = pubsReleves.map((r) => ({ ...r, pubs: r.pubs.filter((p) => !toutesRetirees.has(String(p.cle))) }));
   if (d) Object.assign(d, { anglesPubs, infosFiche, fichiers: fichiers.length, pubsReleves });
+  // Ce qui restait seulement sur la fiche (2026-12-16) : pages web lues (adresse et texte), résumé
+  // des agents par Claude, pubs TikTok gardées. Pour lecture : aucune case n'est remplie avec.
+  const complements = { pagesSites: (cGrille?.pagesSites ?? []).map(({ site, titre, url, texte, publie, le }) => ({ site, titre, url, texte, publie, le })), resumesAgents: [], pubsTiktok: [] };
+  for (const id of idsFiche) {
+    const f = join(dossierRapports(root, id), "resume-claude.json");
+    if (!existsSync(f)) continue;
+    try {
+      complements.resumesAgents.push(JSON.parse(await readFile(f, "utf8")));
+    } catch {
+      echecs.push("Résumé des agents illisible : non repris.");
+    }
+  }
+  try {
+    complements.pubsTiktok = await (await import("./pubs-produit.mjs")).tiktokPourProjet(root, idsFiche);
+  } catch {
+    echecs.push("Pubs TikTok non reprises.");
+  }
+  if (d) d.complements = complements;
   // Produit de la grille introuvable : ses avis et ses informations manquent à cette lecture, ils n'ont pas été retirés.
   const complet = !echecs.length && !(x.source?.candidat && !cGrille);
   return { d, cGrille, rapports, fichiers, anglesPubs, infosFiche, pubsReleves, retirees: toutesRetirees, echecs, complet, idsFiche };
@@ -715,6 +733,9 @@ function noteFiche(x, { d, cGrille, anglesPubs, infosFiche, pubsReleves, fichier
     anglesPubs.length ? `\nAngles observés dans les pubs (interprétation ${anglesPubs[0].modele || "IA"}, ${anglesPubs.length} pubs) :\n${anglesPubs.map((a) => `- [${a.type}] ${a.angle}${a.accroche ? ` — accroche : « ${a.accroche} »` : ""}`).join("\n")}` : "",
     infosFiche.length ? `\nInformations classées de la fiche (${infosFiche.length}) :\n${[...parRubrique].map(([k, l]) => `${k} :\n${l.map((i) => `- ${i.texte} [${i.nature}${i.origine ? ` · ${i.origine}` : ""}${i.sujet ? ` · sur : ${i.sujet}` : ""}]`).join("\n")}`).join("\n")}` : "",
     ...pubsReleves.map((r) => `\nPubs relevées (${r.source}, ${r.mode === "mot-cle" ? `mot-clé « ${r.motCle} »` : `boutique ${r.domaine}`}, le ${String(r.le ?? "").slice(0, 10)}) : ${r.pubs.length} pubs${r.totalMarque ? ` sur ${r.totalMarque} au total` : ""}${r.marques.length ? `. Marques : ${r.marques.map((m) => `${m.nom}${m.domaine ? ` (${m.domaine})` : ""} ${m.pubs ?? "?"} pubs`).join(", ")}` : ""}\n${r.pubs.map((q) => `- ${q.titre || "(sans titre)"} · ${q.format}${q.jours != null ? ` · ${q.jours} j` : ""}${q.active ? " · active" : ""}${q.pays?.length ? ` · ${q.pays.join("/")}` : ""}${q.lien ? ` · ${q.lien}` : ""}`).join("\n")}`),
+    ...(d?.complements?.resumesAgents ?? []).map((r) => `\nRésumé des agents par Claude (${String(r.le ?? "").slice(0, 10)}) : ${[r.verdict, r.avis].filter(Boolean).join(" — ")}${[["Ils sont d'accord", r.accord], ["Réserves", r.reserves], ["Conditions", r.conditions], ["À vérifier", r.verifier]].filter(([, l]) => Array.isArray(l) && l.length).map(([t, l]) => `\n${t} :\n${l.map((y) => `- ${typeof y === "string" ? y : Object.values(y ?? {}).filter((v) => typeof v === "string").join(" — ")}`).join("\n")}`).join("")}`),
+    d?.complements?.pagesSites?.length ? `\nPages web lues pour ce produit (résumés d'un tiers, pas des mots de clients) :\n${d.complements.pagesSites.map((p) => `- ${p.site}, ${p.titre} : ${p.url}`).join("\n")}` : "",
+    d?.complements?.pubsTiktok?.length ? `\nPubs TikTok gardées (${d.complements.pubsTiktok.length}, observations de concurrents) :\n${d.complements.pubsTiktok.map((p) => `- ${p.page || "?"} : ${String(p.texte ?? "").replace(/\s+/g, " ").slice(0, 160)}${p.aimes != null ? ` · ${p.aimes} j'aime` : ""}${p.angle ? ` · angle : ${p.angle.angle}` : ""} · ${p.lien ?? ""}`).join("\n")}` : "",
     nbFichiers ? `\nFichiers joints rattachés au projet : ${nbFichiers} (maquettes, tableaux, PDF, images).` : "",
     x.sources?.length ? `\nSources :\n${x.sources.map((s) => `- ${s.titre || s.url}${s.url ? ` : ${s.url}` : ""}`).join("\n")}` : "",
     "\nLimites : relevés et estimations (WinningHunter, Whitelabeler, agents) à leur date ; observations, pas preuves de ton produit.",
@@ -913,6 +934,7 @@ async function suivreMaintenant(root, projet, reponse) {
       const cmp = S.comparerFiche(ici, lu.d, { complet: lu.complet, retirees: lu.retirees, presents, liens });
       ajouts = { ...cmp.ajouts, ...cp.ajouts };
       Object.assign(ici, cmp.fusion, { copies: [...new Set([...sauf, ...cp.copies])] });
+      if (lu.complet) ici.complements = lu.d.complements; // lecture seule : suit la fiche (2026-12-16)
       const lots = () => S.regrouper([...S.casesDeLaFiche(lu.d, rep, pj.dossier.deposes ?? [], ici.ignores ?? []), ...cmp.elements]);
       if (demande) {
         const choisis = lots().filter((g) => demande.has(g.id));

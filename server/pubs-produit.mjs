@@ -859,6 +859,24 @@ export async function pubsReleveesPourProjet(root, ids) {
   return out;
 }
 
+// Pubs TikTok gardées d'une fiche, avec leur angle, pour son projet (2026-12-16). Les pubs retirées ne partent pas.
+export async function tiktokPourProjet(root, ids) {
+  const out = [];
+  const vus = new Set();
+  for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
+    const ret = await pubsEcartees(root, id);
+    const angles = await lireAnglesTiktok(root, id);
+    for (const p of (await lireTiktok(root, id)).pubs) {
+      if (ret.has(String(p.cle)) || vus.has(p.cle)) continue;
+      vus.add(p.cle);
+      const { cle, page, texte, aimes, commentaires, partages, depense_estimee_usd, debut, derniere_vue, jours, pays, page_de_vente, lien, video, image } = p;
+      const a = angles[p.cle];
+      out.push({ cle, page, texte: String(texte ?? "").slice(0, 600), aimes, commentaires, partages, depense_estimee_usd, debut, derniere_vue, jours, pays, page_de_vente, lien, video, image, ...(a?.angle ? { angle: { type: a.type, angle: a.angle, accroche: a.accroche, ou: a.ou } } : {}) });
+    }
+  }
+  return out;
+}
+
 export async function anglesPubsTexte(root, ids) {
   const lignes = [];
   const tiktok = []; // après les pubs Meta, qui ont une durée de diffusion mesurée
