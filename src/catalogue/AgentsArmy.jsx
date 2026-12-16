@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { RechercheGrille, RangerReponse, CollerAvis, televerser } from "./RechercheGrille.jsx";
 import { ProduitsSauvegardes, SauverLigne, candidatPour, messageAgent } from "./ProduitsSauvegardes.jsx";
-import { FichesAgent, entreesAgent } from "./FichesAgent.jsx";
+import { FichesAgent, entreesAgent, ligneSure } from "./FichesAgent.jsx";
 import { MenuRecherche, VueEnsembleRecherche, DecisionsRelire, PassesEnProjet } from "./RecherchePilotage.jsx";
 
 // Les pages Whitelabeler (cadre isolé) restaient blanches jusqu'au premier
@@ -1298,6 +1298,7 @@ function ResultatAilleurs({ a }) {
     </p>
   );
 }
+const pistesNom = (r, id) => (r.pistes ?? []).find((p) => String(p.id) === String(id))?.sujet || (r.lignes ?? []).find((l) => l.id === id)?.nom || "";
 function VoirAilleurs({ slug, fichier, l }) {
   const [ouvert, setOuvert] = useState(false);
   const [choix, setChoix] = useState(["US", "CAFR", "DE", "FR", "EU"]);
@@ -1361,9 +1362,13 @@ function VoirAilleurs({ slug, fichier, l }) {
 function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
   const [onglet, setOnglet] = useState(vise ? "detail" : "fiches");
   const [ailleursId, setAilleursId] = useState(null);
+  const panneauRef = useRef(null);
+  useEffect(() => {
+    if (ailleursId != null) panneauRef.current?.scrollIntoView({ block: "center" });
+  }, [ailleursId]);
   const entrees = useMemo(() => entreesAgent(r), [r]);
   useDescendreVers(vise, onglet);
-  const lignes = r.lignes ?? [];
+  const lignes = (r.lignes ?? []).map(ligneSure);
   const maxi = Object.fromEntries((r.colonnes ?? []).filter((c) => c.type === "barre").map((c) => [c.cle, Math.max(1, ...lignes.map((l) => Number(l[c.cle]) || 0))]));
   // Présentation (2026-12-01) : une colonne vide sur toutes les lignes est masquée (signalée sous le tableau).
   const vide = (v) => v == null || v === "" || v === "—" || (Array.isArray(v) && !v.length);
@@ -1398,6 +1403,15 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
     if (c.type === "liens") return v?.length ? v.map(([t, u], i) => <span key={t}>{i > 0 && " · "}<a className="om-lien" href={u} target="_blank" rel="noreferrer">{t}</a></span>) : "—";
     return v ?? "—";
   };
+  const panneauAilleurs = ailleursId != null && lignes.some((x) => x.id === ailleursId) && (
+    <div className="om-ailleurs__panneau" ref={panneauRef}>
+      <p className="om-ailleurs__titre">
+        <b>{pistesNom(r, ailleursId)}</b>
+        <button type="button" className="cat-link" onClick={() => setAilleursId(null)}>Fermer</button>
+      </p>
+      <VoirAilleurs key={ailleursId} slug={slug} fichier={fichier} l={lignes.find((x) => x.id === ailleursId)} />
+    </div>
+  );
   const ONGLETS = [["fiches", "Fiches", "#a94c31"], ["tableau", "Tableau", "#d4a017"], ["detail", "Pistes en détail", "#12233f"], ...(r.autres?.length ? [["autres", "Autres", "#12233f"]] : []), ["regles", "Règles du guide", "#1f8a4c"]];
   return (
     <section className="om-wrap">
@@ -1416,7 +1430,8 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
         </nav>
         {onglet === "fiches" && (
           <div className="om-board__corps">
-            {entrees.cartes.length ? <FichesAgent key={r.le} entrees={entrees.cartes} vise={vise} {...fiches} /> : <p>Rien à afficher pour ces réglages.</p>}
+            {panneauAilleurs}
+            {entrees.cartes.length ? <FichesAgent key={r.le} entrees={entrees.cartes} vise={vise} onAilleurs={fichier ? setAilleursId : null} {...fiches} /> : <p>Rien à afficher pour ces réglages.</p>}
             {r.resume && <p className="om-board__note">{r.resume}</p>}
             <p className="om-board__note om-portee">
               <b>D'où viennent les chiffres :</b> relevés WinningHunter du {new Date(r.le).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}, sur un échantillon · verdict = avis de l'IA, à vérifier.
@@ -1447,15 +1462,7 @@ function AgentResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
             ) : (
               <p className="om-board__note">Rien à afficher pour ces réglages.</p>
             )}
-            {ailleursId != null && lignes.some((x) => x.id === ailleursId) && (
-              <div className="om-ailleurs__panneau">
-                <p className="om-ailleurs__titre">
-                  <b>{lignes.find((x) => x.id === ailleursId).nom}</b>
-                  <button type="button" className="cat-link" onClick={() => setAilleursId(null)}>Fermer</button>
-                </p>
-                <VoirAilleurs key={ailleursId} slug={slug} fichier={fichier} l={lignes.find((x) => x.id === ailleursId)} />
-              </div>
-            )}
+            {panneauAilleurs}
             {lignes.length > 0 && masquees.length > 0 && <p className="om-board__note om-masquees">Colonnes sans aucune donnée dans cette recherche, masquées : {masquees.map((c) => c.label).join(", ")}.</p>}
             <p className="om-board__note">{r.resume}</p>
             {(r.notes ?? []).map((n) => <p key={n} className="om-board__note">{n}</p>)}

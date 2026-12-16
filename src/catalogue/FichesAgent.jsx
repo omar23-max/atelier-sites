@@ -28,13 +28,16 @@ export function entreesAgent(r) {
   const cle = (type) => cols.find((c) => c.type === type)?.cle;
   const pistes = r.pistes ?? [];
   const prises = new Set();
-  const lignes = (r.lignes ?? []).map((l) => {
+  const lignes = (r.lignes ?? []).map(ligneSure).map((l) => {
     const p = pistes.find((x) => String(x.id) === String(l.id)) ?? pistes.find((x) => l.boutique && String(x.id ?? "") === l.boutique);
     if (p) prises.add(p);
     const accroche = String(l[cle("nom")] ?? l.texte ?? "").trim();
     const nom = p?.sujet || nomDuLien(l.lien) || accroche || l.boutique || "Produit sans nom";
     return {
       cle: `l-${l.id}`,
+      id: l.id,
+      l,
+      trouveLe: r.le,
       p,
       nom,
       accroche: accroche && accroche !== nom ? accroche : "",
@@ -60,6 +63,48 @@ export function entreesAgent(r) {
   return { cartes: [...lignes, ...seules], autres };
 }
 
+// Haut de la carte (2026-12-16) : prix, ventes, pubs et hausse. Ces chiffres ne sont pas répétés dans « Nos infos ».
+const EN_TETE = ["Prix", "Source", "Pubs actives de la page", "Pubs de la page, 30 jours", "Ventes boutique / mois (est.)", "Coût max à l'unité"];
+// Avant le 2026-12-16, la devise des pubs Meta n'était pas relevée : le coût max calculé alors n'est pas fiable.
+export const ligneSure = (l) => (l?.source === "Pub Meta" && l.coutMax != null && !/[A-Z]{3}$/.test(String(l.prix ?? "")) ? { ...l, coutMax: null } : l);
+const court = (v) => (v >= 1e6 ? `${(v / 1e6).toLocaleString("fr-CA", { maximumFractionDigits: 1 })} M` : v >= 1e3 ? `${Math.round(v / 1e3).toLocaleString("fr-CA")} k` : String(Math.round(v)));
+const fourchette = (a, b) => {
+  const [x, y] = [court(a), court(b)];
+  return x.slice(-1) === y.slice(-1) && /[kM]$/.test(y) ? `${x.slice(0, -2)} à ${y}$` : `${x} à ${y}$`;
+};
+const NOMS_DEVISE = { USD: "$ US", CAD: "$ CA", EUR: "€", GBP: "£", AUD: "$ AU" };
+function Prix({ l }) {
+  const m = /^([\d.,]+)(?: ([A-Z]{3}))?$/.exec(String(l?.prix ?? "").trim());
+  if (!m) return <strong>Prix inconnu</strong>;
+  return (
+    <strong>
+      {m[1].replace(".", ",")} {m[2] ? NOMS_DEVISE[m[2]] ?? m[2] : <small className="fa__usd">devise non relevée</small>}
+      {m[2] && m[2] !== "USD" && <small className="fa__usd">{l.prixUsd != null ? `≈ ${Math.round(l.prixUsd)} $ US` : "devise à vérifier"}</small>}
+    </strong>
+  );
+}
+function Chiffres({ e }) {
+  const l = e.l ?? {};
+  const hausse = l.hausse30 ?? l.haussePage ?? l.hausseCA;
+  const titre = l.hausse30 != null ? "Pubs, 30 jours" : l.haussePage != null ? "Pubs, 14 jours" : "Ventes TikTok, 30 jours";
+  const rangs = [
+    l.caMax ? ["Ventes boutique", fourchette(l.caMin, l.caMax), "", "Ventes de toute la boutique sur 30 jours, en $ US, estimées par WinningHunter"] : null,
+    l.pubsPage != null ? ["Pubs actives", nb(l.pubsPage), ""] : null,
+    hausse != null ? [titre, `${hausse > 0 ? "+" : ""}${nb(Number(hausse))} %`, hausse > 0 ? "is-plus" : hausse < 0 ? "is-moins" : ""] : null,
+    l.coutMax != null ? ["Coût livré max", l.coutMax > 0 ? `${l.coutMax.toLocaleString("fr-CA")} $` : "en lot", l.coutMax > 0 ? "" : "is-moins"] : null,
+  ].filter(Boolean);
+  if (!rangs.length) return null;
+  return (
+    <span className="fa__chiffres">
+      {rangs.map(([k, v, c, aide]) => (
+        <span key={k} title={aide}>
+          {k} <b className={c}>{v}</b>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 // Repère d'un produit : celui de la piste, ou nom + boutique pour une simple ligne de résultat (sert à « Supprimer »).
 const repere = (e) => (e.p ? `p-${cleNom(e.p.sujet)}` : `p-ligne-${cleNom(`${e.nom} ${e.boutique}`)}`);
 
@@ -68,7 +113,7 @@ const poster = (corps) =>
     .then(async (r) => ({ ...(await r.json().catch(() => ({}))), ...(r.ok ? {} : { echec: true }) }))
     .catch(() => ({ echec: true, error: "le serveur n'a pas répondu" }));
 
-export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter, onOuvrir, vise = null }) {
+export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter, onOuvrir, vise = null, onAilleurs = null }) {
   const [data, setData] = useState(null);
   const [ouvert, setOuvert] = useState(null); // { cid, sid }
   const [msg, setMsg] = useState("");
@@ -178,22 +223,27 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
           const etoile = data && (!trie || ou === "En attente" || aLancer);
           const agir = (ev) => (ev.preventDefault(), ev.stopPropagation(), !aLancer && !occupe && garder(e));
           return (
-            <button key={e.cle} type="button" disabled={!data || occupe} className={`rg__cell${visee(e) ? " is-on" : ""}${trie ? " is-suppr" : ""}`} onClick={() => ouvrir(e)}>
+            <button key={e.cle} type="button" disabled={!data || occupe} className={`rg__cell fa__carte${visee(e) ? " is-on" : ""}${trie ? " is-suppr" : ""}`} onClick={() => ouvrir(e)}>
               {etoile && (
                 <span role="button" tabIndex={0} className={`rg__sauve${aLancer ? " is-on" : ""}`} aria-disabled={aLancer} aria-label={aLancer ? `« ${e.nom} » est dans Produits à lancer` : `Ranger « ${e.nom} » dans Produits à lancer`} title={aLancer ? "Dans « Produits à lancer »" : "Ranger dans « Produits à lancer »"} onClick={agir} onKeyDown={(ev) => (ev.key === " " || ev.key === "Enter") && agir(ev)}>
                   {aLancer ? "★" : "☆"}
                 </span>
               )}
               <span className="rg__img"><Couverture e={e} src={fiche?.image || kase?.image || e.image} onTrouvee={(u) => (trouvees.current[e.cle] = u)} /></span>
-              <b>{e.nom}</b>
-              {data && <small className={`rg__qui${trie && !suppr && ou !== "Écarté" ? " is-whitelabeler" : ""}`}>{trie ? ou : "À trier"}</small>}
-              <span className="rg__ligne">
+              <span className="fa__badge">
                 <Verdict v={e.verdict} />
+                {data && <small className={`rg__qui${trie && !suppr && ou !== "Écarté" ? " is-whitelabeler" : ""}`}>{trie ? ou : "À trier"}</small>}
               </span>
-              {e.boutique && <small>{e.boutique}</small>}
-              {e.mesures.length > 0 && (
+              <b title={e.nom}>{e.nom}</b>
+              <small className="fa__boutique" title={[e.marque, e.boutique].filter(Boolean).join(" · ")}>{[e.marque, e.boutique].filter(Boolean).join(" · ") || "\u00a0"}</small>
+              <span className="fa__prix">
+                <Prix l={e.l} />
+                {e.l?.source && <small>{e.l.source}</small>}
+              </span>
+              <Chiffres e={e} />
+              {e.mesures.some(([k]) => !e.l || !EN_TETE.includes(k)) && (
                 <span className="fa__mesures">
-                  {e.mesures.map(([k, v]) => (
+                  {e.mesures.filter(([k]) => !e.l || !EN_TETE.includes(k)).map(([k, v]) => (
                     <small key={k}>
                       {k} <b>{v}</b>
                     </small>
@@ -204,8 +254,13 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
               {data && (
                 <span className="fa__actions">
                   {(!trie || suppr) && (
-                    <span className="ps-act" aria-label={`Envoyer « ${e.nom} » vers Produits en attente de validation`} {...bouton(() => attente(e))}>
-                      Envoyer vers {"«\u00a0Produits en attente\u00a0»"}
+                    <span className="ps-act fa__principal" title="Envoyer vers « Produits en attente de validation »" aria-label={`Envoyer « ${e.nom} » vers Produits en attente de validation`} {...bouton(() => attente(e))}>
+                      Mettre en attente
+                    </span>
+                  )}
+                  {onAilleurs && e.id != null && (
+                    <span className="ps-act" aria-label={`Voir « ${e.nom} » sur d'autres marchés`} {...bouton(() => onAilleurs(e.id))}>
+                      🌍 Voir sur d'autres marchés
                     </span>
                   )}
                   {suppr && (
@@ -220,6 +275,7 @@ export function FichesAgent({ entrees, slug, titre, agentsChat = [], onDiscuter,
                   )}
                 </span>
               )}
+              {e.trouveLe && <small className="fa__date">Trouvé le <span>{new Date(e.trouveLe).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" })}</span></small>}
             </button>
           );
         })}

@@ -252,7 +252,37 @@ const domaine = (u) => {
     return "";
   }
 };
-const devise = (c) => (typeof c === "string" ? c : c?.code ?? c?.currency ?? "");
+const devise = (c) => (typeof c === "string" ? c : c?.active ?? c?.code ?? c?.currency ?? "");
+// Taux du jour : combien d'unités de chaque devise pour 1 $ US. Pas de taux = pas de conversion, jamais un chiffre supposé.
+const tauxUsd = async () => {
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/USD", { signal: AbortSignal.timeout(10_000) });
+    const d = await r.json();
+    return d?.result === "success" ? d.rates : { USD: 1 };
+  } catch {
+    return { USD: 1 };
+  }
+};
+// Prix et devise lus sur la page produit de la boutique (Shopify : <page>.json). La devise donnée par
+// WinningHunter est parfois fausse (26 CLP pour un produit à 26 $ US) : la boutique passe d'abord.
+const prixBoutique = async (lien, prixWh) => {
+  try {
+    const u = new URL(String(lien));
+    if (u.protocol !== "https:" || !/\/products\/[^/]+/.test(u.pathname)) return null;
+    const r = await fetch(`${u.origin}${u.pathname.replace(/\/$/, "")}.json`, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return null;
+    const V = (await r.json())?.product?.variants ?? [];
+    const v = V.find((x) => Number(x.price) === Number(prixWh)) ?? V[0];
+    return Number(v?.price) > 0 && /^[A-Z]{3}$/.test(v.price_currency ?? "") ? { prix: v.price, devise: v.price_currency } : null;
+  } catch {
+    return null;
+  }
+};
+const enUsd = (prix, dev, taux) => {
+  const p = Number(String(prix ?? "").replace(",", "."));
+  const t = Number(taux?.[String(dev ?? "").toUpperCase()]);
+  return p > 0 && t > 0 ? Math.round((p / t) * 100) / 100 : null;
+};
 const dateCreation = (v) => {
   if (v == null || v === "") return "";
   const n = Number(v);
@@ -796,6 +826,7 @@ async function demarrent(env, opts, etape, ctx) {
     if (EXCLUS_CAT.test(txt)) return (exclus.categories++, false);
     return true;
   };
+  const taux = await tauxUsd();
   const parBoutique = new Map();
   for (const a of ads) {
     const d = a.shopify_shopifydomain || domaine(a.urlStore || a.link || a.product_url);
@@ -817,8 +848,12 @@ async function demarrent(env, opts, etape, ctx) {
         jours: joursDepuis(a.started),
         copies: Number(a.countActive) || null,
         haussePage: a.total_active_ads_on_page_growth_14d ?? null,
+        pubsPage: Number(a.total_active_ads_on_page) || null,
+        hausse30: a.total_active_ads_on_page_growth_1m ?? null,
         prix: a.shopify_productprice ? `${a.shopify_productprice} ${dev}`.trim() : "—",
-        coutMax: coutMaxUnite(a.shopify_productprice, dev),
+        // Provisoire : seul un prix déjà en $ US est gardé, la boutique est lue plus bas.
+        prixUsd: dev === "USD" ? Number(a.shopify_productprice) || null : null,
+        coutMax: coutMaxUnite(a.shopify_productprice, dev || "?"),
         lien: a.product_url || a.link || a.urlStore,
         texte: court(a.copy || a.caption, 220),
       };
@@ -850,6 +885,7 @@ async function demarrent(env, opts, etape, ctx) {
         vendusTotal: Number(p.sold_count_lifetime) || null,
         hausseCA: p.revenue_growth_rate_30d != null ? Math.round(p.revenue_growth_rate_30d) : null,
         prix: prix != null ? `${prix} USD` : "—",
+        prixUsd: prix,
         coutMax: coutMaxUnite(prix, "USD"),
         lien: p.winninghunter_product_url ?? "",
         texte: "",
@@ -863,15 +899,33 @@ async function demarrent(env, opts, etape, ctx) {
 
   // 3. Boutique des meilleures lignes
   const tete = [...lignes.filter((l) => l.source === "Pub Meta").slice(0, 8), ...lignes.filter((l) => l.source === "TikTok Shop").slice(0, 3)];
-  for (const [i, l] of tete.entries()) {
-    etape(`Boutiques ${i + 1}/${tete.length} : ${l.marque || l.boutique || l.nom}…`);
+  const toutes = [...tete, ...lignes.filter((l) => !tete.includes(l))];
+  for (const [i, l] of toutes.entries()) {
+    etape(`Boutiques ${i + 1}/${toutes.length} : ${l.marque || l.boutique || l.nom}…`);
     l.motsCles = l.source === "Pub Meta" ? motsProduit(l.lien, l.nom) : motsCles(l.nom);
+    if (l.source === "Pub Meta") {
+      const b = await prixBoutique(l.lien, parseFloat(l.prix));
+      if (b) {
+        l.prix = `${b.prix} ${b.devise}`;
+        l.prixUsd = enUsd(b.prix, b.devise, taux);
+        l.coutMax = coutMaxUnite(l.prixUsd, "USD");
+        l.prixLu = true;
+      }
+    }
     if (l.boutique)
       try {
         const s = await essai("get_store_details", { domain: l.boutique });
         const st = s.data ?? s.store ?? s;
         l.visites = Number(st.monthly_visits ?? st.monthlyVisits ?? st.traffic?.monthly_visits) || null;
         l.creee = dateCreation(st.shop_created_at ?? st.created_at);
+        // Ventes de TOUTE la boutique sur 30 jours, estimées par WinningHunter (fourchette).
+        const bas = Number(st["30d_rev_estimated_min"]) || 0;
+        const haut = Number(st["30d_rev_estimated_max"]) || 0;
+        if (haut > 0) {
+          l.caMin = bas;
+          l.caMax = haut;
+          l.caMois = `${bas.toLocaleString("fr-CA")} à ${haut.toLocaleString("fr-CA")} $ US`;
+        }
       } catch {}
   }
 
@@ -972,7 +1026,7 @@ Réponds UNIQUEMENT avec ce JSON : {"<id>":{"produit":"nom court en français","
   if (lignes.length) {
     const donnees = lignes.map(({ images, ...l }) => l);
     const consigne = `Tu es l'agent « Produits qui démarrent » de l'atelier de l'utilisateur (dropshipping, marchés Canada et États-Unis, boutiques en anglais et en français).
-Lis le fichier pistes.json : chaque ligne est un produit OBSERVÉ dans WinningHunter, avec un id. Source « Pub Meta » : pub lancée il y a « jours » jours, « copies » = nombre de copies actives de la pub, « haussePage » = hausse en % des pubs actives de la page sur 14 jours. Source « TikTok Shop » : « hausseCA » = hausse en % du chiffre d'affaires sur 30 jours, « vendus » = ventes sur 30 jours, « vendusTotal » = ventes depuis la mise en vente, « jours » = jours depuis la mise en vente. « marches » = pour chaque marché comparé, « pubs » = nombre total de pubs trouvées en 6 mois et « n » annonceurs distincts parmi les 20 premières pubs de chaque recherche, avec les mots « mots » dans la langue du marché (0 = personne trouvé avec ces mots, null = pas vérifié ; l'échantillon s'arrête à 20 pubs par langue). Pays des pubs cherchées : ${pays.join(", ")} ; langues : ${langues.join(", ")}. « coutMax » = coût livré maximum à l'unité pour garder 10 $ par commande après 30 $ de pub (négatif = il faut un lot ou un prix plus haut).
+Lis le fichier pistes.json : chaque ligne est un produit OBSERVÉ dans WinningHunter, avec un id. Source « Pub Meta » : pub lancée il y a « jours » jours, « copies » = nombre de copies actives de la pub, « haussePage » = hausse en % des pubs actives de la page sur 14 jours, « pubsPage » = pubs actives de la page, « hausse30 » = leur hausse en % sur 30 jours, « caMin » et « caMax » = ventes estimées de toute la boutique sur 30 jours en $ US, « visites » = visites par mois, « prix » = prix avec sa devise, « prixUsd » = le même prix converti en $ US (c'est lui qui compte pour la marge). Source « TikTok Shop » : « hausseCA » = hausse en % du chiffre d'affaires sur 30 jours, « vendus » = ventes sur 30 jours, « vendusTotal » = ventes depuis la mise en vente, « jours » = jours depuis la mise en vente. « marches » = pour chaque marché comparé, « pubs » = nombre total de pubs trouvées en 6 mois et « n » annonceurs distincts parmi les 20 premières pubs de chaque recherche, avec les mots « mots » dans la langue du marché (0 = personne trouvé avec ces mots, null = pas vérifié ; l'échantillon s'arrête à 20 pubs par langue). Pays des pubs cherchées : ${pays.join(", ")} ; langues : ${langues.join(", ")}. « coutMax » = coût livré maximum à l'unité pour garder 10 $ par commande après 30 $ de pub (négatif = il faut un lot ou un prix plus haut).
 But : repérer les produits qui DÉMARRENT, avant qu'ils soient partout.
 - Écarte : les marques connues ou produits de marque, les produits de fêtes ou de saison qui retomberont après les fêtes, les compléments alimentaires, les cosmétiques et soins, tout produit financier.
 - Bons signes : pub récente déjà beaucoup copiée, copies ou pubs de la page en hausse, petite boutique jeune qui teste.
@@ -1045,6 +1099,10 @@ Réponds en français, UNIQUEMENT avec ce JSON :
       { cle: "boutique", label: "Boutique", type: "lien" },
       { cle: "jours", label: "Depuis (jours)", type: "num" },
       { cle: "copies", label: "Copies de la pub", type: "barre" },
+      { cle: "pubsPage", label: "Pubs actives de la page", type: "num" },
+      { cle: "hausse30", label: "Pubs de la page, 30 jours", type: "num", suffixe: " %" },
+      { cle: "caMois", label: "Ventes boutique / mois (est.)", type: "chip" },
+      { cle: "visites", label: "Visites / mois", type: "num" },
       { cle: "hausseCA", label: "Hausse des ventes TikTok (30 j)", type: "num", suffixe: " %" },
       { cle: "vendus", label: "Vendus TikTok (30 j)", type: "num" },
       ...comparer.map((c) => ({ cle: `m_${c}`, label: `Annonceurs ${MARCHES[c].nom}`, type: "num" })),
@@ -1060,7 +1118,9 @@ Réponds en français, UNIQUEMENT avec ce JSON :
     autres: revus,
     notes: [
       "Annonceurs par marché : recherche Meta sur 6 mois avec des mots génériques dans la langue du marché (choisis par Claude) ; au plus 20 pubs lues par langue. 0 veut dire personne trouvé avec ces mots, pas forcément personne.",
-      "Coût max à l'unité = prix × 0,97 − 30 $ de pub − 10 $ à garder. Négatif : il faut un lot ou un prix plus haut.",
+      "Ventes boutique : estimation WinningHunter pour toute la boutique sur 30 jours, pas pour ce produit seul. Pubs actives : toutes les pubs de la page Facebook.",
+      "Prix : lu sur la page de la boutique, tel qu'elle l'affiche au Canada, converti en $ US au taux du jour. Si la boutique ne répond pas et que la devise est douteuse, le coût max n'est pas calculé.",
+      "Coût max à l'unité = prix en $ US × 0,97 − 30 $ de pub − 10 $ à garder. Négatif : il faut un lot ou un prix plus haut.",
       "Alibaba et 1688 refusent le serveur : les liens s'ouvrent dans ton navigateur (1688 sans connexion, en fermant la fenêtre de connexion), ou demande à Claude de les lire dans ton Chrome.",
       "L'onglet « Autres » revérifie les pistes des lancements d'il y a 12 à 35 jours.",
       "Vidéos TikTok : les 10 vidéos TikTok Shop les plus vues sur 30 jours avec les mots de la piste (WinningHunter). Seules les vidéos liées à TikTok Shop sont couvertes ; 0 ne veut pas dire que personne n'en parle. Le texte des commentaires se lit dans ton Chrome : demande-le à Claude.",
