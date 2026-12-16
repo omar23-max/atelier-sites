@@ -262,6 +262,21 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   );
 }
 
+// Règle de marge de l'utilisateur, texte approuvé par lui le 2026-12-16 : ne pas le changer sans son accord.
+export const REGLE_MARGE = `
+
+Règle de marge à appliquer, elle remplace tes propres seuils de marge :
+- Coût de pub fixe : 30 $ US par commande, quel que soit le prix. N'utilise jamais un pourcentage du prix ni une autre estimation.
+- Frais de paiement : 3 % du prix de la commande.
+- Calcul : prix de la commande − 3 % − (coût livré × nombre d'articles) − 30 $ US. Il doit rester au moins 10 $ US.
+- Fais le calcul pour 1 article, puis pour un lot de 2 ou l'offre que tu conseilles. Si le prix du lot n'est pas observé, écris « hypothèse ».
+- Calcule tout en dollars US. Si tu convertis un prix, donne le taux et sa date. Le coût livré aux États-Unis suffit.
+- Mon coût d'achat, s'il est indiqué, passe avant tous les autres. Précise s'il comprend la livraison.
+- Si 1 article laisse moins de 10 $ mais qu'un lot passe, dis : « à vendre en lot seulement ».
+- Si aucune offre réaliste ne laisse 10 $, le verdict est « écarté ».
+- Si le coût est inconnu, écris « marge inconnue » et ne donne pas de feu vert. N'invente aucun coût.
+- Montre le calcul ligne par ligne.`;
+
 // Message prêt à envoyer selon l'agent choisi (2026-12-02) : l'utilisateur le relit
 // et l'envoie lui-même ; la fiche du produit est déjà jointe à la conversation.
 export function messageAgent(slug, x) {
@@ -272,12 +287,14 @@ export function messageAgent(slug, x) {
   const marche = " Marché visé : Canada et États-Unis.";
   const m = {
     "whitelabeler-product-validator-v-1": `Valide ce produit : ${p}.${marche}${teem} Fais la validation complète (demande, pubs, recette publicitaire, boutique, concurrence, compatibilité Meta), donne le score sur 10 et le verdict, avec les conditions pour le lancer ou les signaux d'alerte.`,
-    "whitelabeler-niche-analyser-v-1": `Analyse la niche de ce produit : ${p}.${marche} Taille et tendance de la demande, concurrents et leurs prix, pubs actives, angles qui marchent, saturation et risques. Dis-moi si cette niche vaut la peine.`,
+    "whitelabeler-niche-analyser-v-1": `Analyse la niche de ce produit : ${p}.${marche}${teem} Taille et tendance de la demande, concurrents et leurs prix, pubs actives, angles qui marchent, saturation et risques. Dis-moi si cette niche vaut la peine.`,
     "shopfunnels-ai-product-research-analyst": `Fais l'analyse complète de ce produit avant lancement : ${p}.${marche}${teem} Marché, concurrents, prix de vente conseillé, coût et marge, angles, préparation du lancement et note sur 10.`,
     "whitelabeler-ai-supplier-scout-v-2": `Trouve-moi des fournisseurs pour ce produit : ${p}.${teem} Compare AliExpress et Alibaba : coût unitaire, coût livré au Canada et aux États-Unis, délais, qualité, et la marge au prix de vente visé.`,
     "shopfunnels-winning-hunter-assistant-v-1": `À partir de ce produit : ${p}.${marche} Montre-moi les annonceurs et les boutiques qui le vendent, leurs meilleures pubs, et des produits proches qui gagnent en ce moment.`,
   };
-  return m[slug] ?? `Analyse ce produit pour moi : ${p}.${marche}${teem} Dis-moi s'il vaut la peine d'être lancé.`;
+  // Cet agent cherche des annonceurs et des pubs, il ne juge pas la marge.
+  if (slug === "shopfunnels-winning-hunter-assistant-v-1") return m[slug];
+  return (m[slug] ?? `Analyse ce produit pour moi : ${p}.${marche}${teem} Dis-moi s'il vaut la peine d'être lancé.`) + REGLE_MARGE;
 }
 
 export const venuDeWhitelabeler = (x) => /whitelabeler/i.test(x.source?.agent ?? "") || typeof x.score === "number" || Boolean(x.teemdropInfo);
