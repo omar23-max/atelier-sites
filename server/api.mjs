@@ -787,12 +787,14 @@ export function atelierApi() {
               }
               if (parts[1] === "textes") {
                 // Toute la page réécrite (2026-12-16) : l'IA reçoit aussi ce que le projet sait du produit.
-                if (b.savoir && NAME.test(b.page ?? "")) {
+                if (b.regles !== false && NAME.test(b.page ?? "")) {
                   const idPj = JSON.parse(await readFile(join(pagesDir, `${b.page}.json`), "utf8").catch(() => "{}")).root?.props?.projet;
                   const fPj = join(projectsDir, `${idPj}.json`);
                   if (NAME.test(idPj ?? "") && existsSync(fPj)) {
                     const { contexteProjet } = await import("../src/engine/contexte-projet.js");
-                    b.contexte = { ...b.contexte, projet: contexteProjet(JSON.parse(await readFile(fPj, "utf8")), { limite: 16000, outil: "page" }).texte };
+                    const pjT = JSON.parse(await readFile(fPj, "utf8"));
+                    const interdits = pjT.fondations?.reponses?.interdits; // jamais écrits, quel que soit l'outil
+                    b.contexte = { ...b.contexte, ...(interdits ? { interdits } : {}), ...(b.savoir ? { projet: contexteProjet(pjT, { limite: 16000, outil: "page" }).texte } : {}) };
                   }
                 }
                 const items = await rewriteTexts({ key: env.OPENAI_API_KEY, items: b.items, prompt: b.prompt, contexte: b.contexte, references: b.references ?? [], regles: b.regles !== false });

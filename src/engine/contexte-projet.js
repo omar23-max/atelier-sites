@@ -11,7 +11,7 @@
 //     signalée comme ne prouvant rien pour notre produit.
 import { MARQUEUR, realText, withoutResearch } from "./fondations-etat.js";
 import { packsCalcules } from "./offre-fiche.js";
-import { blocRecherche, dossierPourContexte, fichesDuProjet } from "./dossier-produit.js";
+import { blocRecherche, descriptionDeFiche, dossierPourContexte, fichesDuProjet } from "./dossier-produit.js";
 import { passagesPourOutil } from "./passages-fiche.js";
 import { nonValides } from "./remplissage-auto.js";
 
@@ -134,7 +134,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
   // Rubriques par ordre d'importance (les dernières partent d'abord si c'est trop long).
   const rubriques = [
     // Audit F12 (2026-11-25) : décisions verrouillées (jamais retirées faute de place).
-    ["identite", { projet: p.nom, produit: prod, marque: p.marque?.nom || undefined, description: court(p.description, 900), statutFondations: f.statut, verrouille: p.marque?.nom ? "Le nom de marque et le produit sont déjà décidés : ne les renomme pas et ne propose pas d'autre nom, sauf si on te le demande." : undefined }],
+    ["identite", { projet: p.nom, produit: prod, marque: p.marque?.nom || undefined, description: court(p.description, 900), descriptionStatut: descriptionDeFiche(p) ? "produit REPÉRÉ pendant la recherche, pas encore confirmé chez le fournisseur : dit ce que c'est et à quoi ça sert ; ses chiffres, prix et caractéristiques précises ne sont pas des faits" : undefined, statutFondations: f.statut, verrouille: p.marque?.nom ? "Le nom de marque et le produit sont déjà décidés : ne les renomme pas et ne propose pas d'autre nom, sauf si on te le demande." : undefined }],
     ["campagne", campagne || undefined],
     ["offreCommerciale", commerciale ? { ...commerciale, regle: "Prix, devise, packs, garantie, retours et bonus de référence : à reprendre tels quels. En cas de contradiction avec le texte de l'offre, CETTE fiche fait foi ; signale le conflit." } : undefined],
     ["decide", { promesseRetenue: realText(f.message?.promesse) ? court(f.message.promesse, 400) : undefined, variantesPromesse: Array.isArray(f.message?.variantes) && f.message.variantes.some((v) => String(v).trim()) ? { liste: f.message.variantes.filter((v) => String(v).trim()).slice(0, 8).map((v) => court(v, 200)), note: "Variantes à tester (accroches de pubs, tests) : jamais présentées comme la promesse officielle du projet." } : undefined, offre: offreTexte ? court(offreTexte, 3000) : undefined, messageCentral: f.message ? court((({ variantes, ...reste }) => reste)(typeof f.message === "object" ? f.message : { texte: f.message }), 1800) : undefined, mecanismeChoisi: mecanisme, anglesChoisis: anglesChoisis.length ? anglesChoisis.slice(0, 6) : undefined }],
@@ -157,9 +157,14 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
   // 2e rubrique retirée. Elle est d'abord raccourcie (250 caractères par réponse),
   // et retirée en tout dernier : un agent qui écrit doit savoir à qui il parle.
   const reduites = [];
-  for (const nom of ["recherche", "client:court", "rechercheRetenue", "dossierProduit", "marque", "brief", "aVerifier", "client"]) {
+  for (const nom of ["recherche", "client:court", "rechercheRetenue", "dossierProduit", "marque", "brief", "aVerifier:court", "client"]) {
     if (json.length <= limite) break;
-    if (nom === "client:court") {
+    if (nom === "aVerifier:court") {
+      // Les valeurs restent : leurs réserves aussi, en plus court (2026-12-16).
+      if (!data.aVerifier) continue;
+      data.aVerifier = data.aVerifier.map((x) => court(x, 160)).slice(0, 15);
+      reduites.push("aVerifier");
+    } else if (nom === "client:court") {
       if (!data.client) continue;
       data.client = Object.fromEntries(Object.entries(data.client).map(([k, v]) => [k, court(v, 250)]));
       reduites.push("client");

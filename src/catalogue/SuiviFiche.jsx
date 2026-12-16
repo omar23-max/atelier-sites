@@ -91,17 +91,25 @@ export function SuiviFiche({ projet, suivi, onSuivi, onChange, onMessage, dossie
     );
   // Pubs gardées dont la vidéo ou l'image arrive dans les Médias (2026-12-16).
   const mp = suivi?.mediasPubs;
-  const pubs = mp?.enCours && mp.ok + mp.echecs < mp.total
+  const pubs = mp?.enCours && mp.ok + mp.enleves + mp.echecs < mp.total
     ? `Les vidéos et images des pubs arrivent dans tes Médias : ${mp.ok} sur ${mp.total}. Recharge la page dans quelques minutes.`
     : mp?.total && dossierOuvert
-      ? `Pubs dans tes Médias : ${mp.ok} sur ${mp.total}.${mp.echecs ? ` ${mp.echecs} ne sont plus disponibles chez WinningHunter.` : ""}`
+      ? `Pubs dans tes Médias : ${mp.ok} sur ${mp.total}.${mp.enleves ? ` ${mp.enleves} supprimée(s) par toi.` : ""}${mp.echecs ? ` ${mp.echecs} pas récupérée(s) à la source.` : ""}`
       : "";
-  if (!total) return pubs ? <p className="cat-panel sf-pubs" role="status">{pubs}</p> : null;
+  // Ce qui n'a pas pu être lu ou copié, et une fiche supprimée : dit, jamais caché.
+  const soucis = (suivi?.fiches ?? []).flatMap((f) => (f.absente ? [`La fiche « ${f.nom ?? "du produit"} » n'est plus dans « Produits à lancer » : le projet garde sa copie, sans nouveautés.`] : f.echecs ?? []));
+  const etats = (
+    <>
+      {pubs && <p role="status">{pubs}</p>}
+      {soucis.length > 0 && <p role="alert">⚠ {[...new Set(soucis)].slice(0, 5).join(" ")}</p>}
+    </>
+  );
+  if (!total) return pubs || soucis.length ? <div className="cat-panel sf-pubs">{etats}</div> : null;
   return (
     <section className="cat-panel sf" aria-busy={busy}>
       <h2>La fiche a changé</h2>
       <p>{total > 1 ? `${total} points attendent` : "1 point attend"} ta réponse. Les nouveautés de la recherche sont déjà dans le projet. Tes textes ne seront pas remplacés.</p>
-      {pubs && <p role="status">{pubs}</p>}
+      {etats}
       {fiches.map((f) => (
         <div key={f.sid} className="sf-fiche">
           {suivi.fiches.length > 1 && <h3>{f.nom}</h3>}

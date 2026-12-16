@@ -96,7 +96,7 @@ export function passagesPourOutil(dossier, outil = "general", place = 6000) {
     for (const l of piles) {
       const i = l[tour];
       if (!i) continue;
-      const ligne = `${i.texte}${i.sujet ? ` (sur : ${i.sujet})` : ""} [${i.nature || "relevé"}]`;
+      const ligne = `${i.texte}${i.sujet ? ` (sur : ${i.sujet})` : ""} [${i.nature || "relevé"}${i.docs?.[0]?.le ? `, ${String(i.docs[0].le).slice(0, 10)}` : ""}]`;
       const cout = JSON.stringify(ligne).length + 6 + (pris.has(i.sous) ? 0 : i.sous.length + 14);
       if (cout > reste) continue;
       reste -= cout;

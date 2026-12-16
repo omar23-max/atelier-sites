@@ -1,4 +1,5 @@
 import { STYLE_CLIP_KEY, readStyleClipboard } from "./engine/frame.js";
+import { CHAMP_EN_ATTENTE, DEBUT_MARQUE } from "./engine/fondations-etat.js";
 import { croquisFor, dataUrlOf } from "./stylet-ui.jsx";
 import { resumeFiche } from "./engine/offre-fiche.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -2622,7 +2623,7 @@ function AiDialog({ target, item, onClose, onApply, root, onRebuild, onAdapt, on
         const res = await fetch("/api/ia/textes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ page: pageName, items: texts, regles: !/tradui|translat/i.test(prompt), prompt: /tradui|translat/i.test(prompt) ? prompt : `${prompt}
+          body: JSON.stringify({ page: pageName, savoir: !/tradui|translat/i.test(prompt), items: texts, regles: !/tradui|translat/i.test(prompt), prompt: /tradui|translat/i.test(prompt) ? prompt : `${prompt}
 ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.produit ?? "", profil: root.profil ?? "", infosProduit: String(root.infos ?? "").slice(0, 8000), typeDePage: root.pageType ?? "" }, references: refs }),
         });
         const body = await iaJson(res);
@@ -4911,11 +4912,11 @@ function ClaudeTitres({ texte, root, busy, onPick }) {
 // qui porte la marque n'est pas envoyé à l'IA. Retirer seulement la marque
 // ferait passer un chiffre non validé pour un fait (essai du 2026-11-10 :
 // « 4,9/5 sur 115 avis [À VALIDER] » écrit comme une vraie note).
-const NOTE_FD = /\[\s*(MANQUE|À VALIDER|A VALIDER)/i;
+const NOTE_FD = DEBUT_MARQUE; // fondations-etat.js : mêmes marques partout
 // Une ligne faite seulement d'une marque « [À VALIDER …] » porte sur tout le
 // champ (ex. « vérifier que ces avis portent bien sur ce produit ») : le champ
 // entier attend alors la validation de l'utilisateur.
-const CHAMP_A_VALIDER = /(^|\n)\s*\[\s*(À VALIDER|A VALIDER)[^\]]*\]\s*(\n|$)/i;
+const CHAMP_A_VALIDER = CHAMP_EN_ATTENTE;
 const sansNotes = (v) =>
   CHAMP_A_VALIDER.test(String(v ?? "")) ? "" :
   String(v ?? "")
@@ -5386,6 +5387,7 @@ function DeclinePage({ content, root, onApply }) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               page: pageName, // coût imputé au projet de la page (plafond, audit Gemini 1.3)
+              savoir: true,
               items: batch,
               prompt:
                 "Décline chaque texte pour l'ANGLE du contexte. Ces textes sont les zones d'angle de la page (titre, accroche, ouverture, problème, bénéfices, avis mis en avant, boutons) : parle directement à l'avatar de l'angle et à sa douleur, et mène vers la promesse de l'angle, en restant fidèle au message central (même produit, même mécanisme, même offre). Garde le rôle du texte dans la page, sa longueur et ses balises de mise en forme. Ne change ni les prix, ni l'offre, ni la garantie, ni les chiffres ; n'invente aucune preuve, étude ou avis. " +

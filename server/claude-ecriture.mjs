@@ -13,6 +13,8 @@ import { extname, join, resolve, sep } from "node:path";
 import { importsDir, mediasDir, projectsDir, NAME } from "./commun.mjs";
 import { etatSavoir, savoirPage } from "../src/engine/savoir-page.js";
 import { nonValides } from "../src/engine/remplissage-auto.js";
+import { CHAMP_EN_ATTENTE, DEBUT_MARQUE } from "../src/engine/fondations-etat.js";
+import { descriptionDeFiche } from "../src/engine/dossier-produit.js";
 
 const CLAUDE = join(homedir(), ".local", "bin", "claude");
 const SKILLS = join(homedir(), ".claude", "skills");
@@ -37,8 +39,8 @@ export function enFile(fn, signal) {
 // Même règle que « Remplir depuis les Fondations » : une ligne (ou un morceau
 // séparé par « · ») marquée [MANQUE …] ou [À VALIDER …] n'est pas envoyée.
 // Retirer seulement la marque ferait passer un chiffre non validé pour un fait.
-const NOTE_FD = /\[\s*(MANQUE|À VALIDER|A VALIDER)/i;
-const CHAMP_A_VALIDER = /(^|\n)\s*\[\s*(À VALIDER|A VALIDER)[^\]]*\]\s*(\n|$)/i;
+const NOTE_FD = DEBUT_MARQUE;
+const CHAMP_A_VALIDER = CHAMP_EN_ATTENTE;
 function sansNotes(v) {
   if (typeof v === "string") {
     if (CHAMP_A_VALIDER.test(v)) return "";
@@ -118,14 +120,14 @@ async function faitsDuProjet(projet, typeDePage) {
   const faits = sansNotes({
     product: p.produit,
     brand: p.marque,
-    description: p.description,
+    ...(descriptionDeFiche(p) ? { product_to_confirm: { description: p.description, rule: "Describes the product SPOTTED during research, not yet confirmed with the owner's supplier. Use it to know what the product is and what it is for. Any precise feature, number, price, offer, brand or certification in it becomes a bracketed placeholder unless it is also a registered fact." } } : { description: p.description }),
     brief: fd.brief,
     core_message: fd.message,
     chosen_mechanism: fd.mecanismeChoisi?.aucun ? { none: true, instruction: "The owner decided there is NO mechanism: the product sells through its use, design or offer. Do not invent a scientific explanation or a technical secret.", reason: fd.mecanismeChoisi.raison } : meca,
     offer: p.offre,
-    offer_sheet: p.offreFiche,
+    offer_sheet: p.offreFiche && { ...p.offreFiche, bonus: (p.offreFiche.bonus ?? []).filter((b) => b?.livre) },
     buyer: { who: r.qui, ages: r.ages, usage: r.usage, pain: r.douleur, what_failed_before: r.echec, curiosity: r.curiosite, what_makes_it_worse: r.aggravation },
-    proof_available: r.preuves,
+    proof_available: Object.fromEntries(Object.entries(r.preuves ?? {}).filter(([, v]) => v && (typeof v !== "object" || v.oui))),
     forbidden_claims: r.interdits,
     registered_facts: (fd.faits ?? []).filter((x) => x?.etat === "valide"),
     unconfirmed_facts: (fd.faits ?? []).filter((x) => x && x.etat !== "valide"),

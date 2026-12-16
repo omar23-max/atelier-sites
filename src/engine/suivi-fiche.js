@@ -141,6 +141,23 @@ export function comparerFiche(avant, apres, { complet = true, retirees = new Set
   fusion.produit = { ...p0, image: apres.produit.image || p0.image || "", candidat: apres.produit.candidat ?? p0.candidat ?? null };
   if (norm(p0.nom) !== norm(apres.produit.nom)) propose("produit", "change", norm(apres.produit.nom), { libelle: "Nom du produit dans la fiche", avant: p0.nom, apres: apres.produit.nom, seul: true, appliquer: (d) => (d.produit = { ...d.produit, nom: apres.produit.nom }) });
   for (const k of ["rapports", "collages", "fichiers"]) fusion[k] = apres[k] ?? avant[k] ?? 0;
+  // Avis collés retirés de la fiche (mauvais produit…) : proposé ici aussi. Leur texte n'est enlevé
+  // du projet que s'il y est resté tel quel (tes retouches restent).
+  if (Array.isArray(apres.collagesTextes)) {
+    const la = new Set(apres.collagesTextes.map((c) => c.cle));
+    const anciens = (avant.collagesTextes ?? []).filter((c) => !la.has(c.cle));
+    fusion.collagesTextes = complet ? [...apres.collagesTextes, ...anciens] : avant.collagesTextes ?? apres.collagesTextes;
+    if (complet) for (const c of anciens) propose("collages", "retrait", c.cle, { avant: `${c.source} : ${c.texte.slice(0, 220)}`, appliquer: (d, rep = {}) => {
+      d.collagesTextes = d.collagesTextes.filter((y) => y.cle !== c.cle);
+      for (const k of ["collecteAmazon", "collecteReddit", "collecteAmazonContenu", "collecteAutres"]) {
+        const cur = String(rep[k] ?? "");
+        for (const t of [`Descriptif produit (${c.source}) :\n${c.texte}`, c.texte]) if (cur.includes(t)) {
+          rep[k] = cur.replace(t, () => "").replace(/\n{3,}/g, "\n\n").trim();
+          break;
+        }
+      }
+    } });
+  }
   // Rapports effacés de la fiche : leur lien dans le projet ne mène plus à rien.
   if (complet && presents) for (const l of liens) if (!presents.has(`${l.candidat}/${l.fichier}`)) propose("rapports", "retrait", `${l.candidat}/${l.fichier}`, { avant: l.agent === "Fichier joint" ? l.fichier : `${l.agent} (${String(l.le ?? "").slice(0, 10)})`, appliquer: (d, rep) => (rep.rapportsAgents = (rep.rapportsAgents ?? []).filter((y) => !(y.candidat === l.candidat && y.fichier === l.fichier))) });
   return { fusion, ajouts, elements };

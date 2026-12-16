@@ -5,13 +5,14 @@
 import { realText } from "./fondations-etat.js";
 import { fichesDuProjet } from "./dossier-produit.js";
 import { passagesPourOutil } from "./passages-fiche.js";
+import { nonValides } from "./remplissage-auto.js";
 
 const t = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 // Blocs entiers (séparés par une ligne vide), dans la place donnée, pris partout dans le texte
 // et non seulement au début : les premiers avis ne sont pas plus utiles que les derniers.
 export function blocsEntiers(texte, place) {
-  const blocs = String(texte ?? "").split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b.length > 15);
+  const blocs = (Array.isArray(texte) ? texte : String(texte ?? "").split(/\n\s*\n/)).map((b) => b.trim()).filter((b) => b.length > 15);
   const total = blocs.reduce((n, b) => n + b.length + 2, 0);
   if (total <= place) return blocs;
   const pas = Math.max(1, total / place);
@@ -25,6 +26,32 @@ export function blocsEntiers(texte, place) {
       reste -= blocs[i].length + 2;
     }
   return [...pris].sort((a, b) => a - b).map((i) => blocs[i]);
+}
+
+// Avis collés d'Amazon → un avis entier par élément (titre, date, tous ses paragraphes), sans les
+// mots de l'écran (« Report », « Verified Purchase »…). Un autre texte (Reddit…) : ses paragraphes.
+const BRUIT = /^(verified purchase|achat vérifié|report|signaler.*|helpful|utile|translate review to .*|traduit de .*|afficher l.article original|read more|lire la suite|(one person|\d+ people) found this helpful|.* ont? trouvé cela utile|amazon vine customer review.*)$/i;
+const DATE_AVIS = /^(reviewed in |évalué (au|aux|en|dans) |commenté (au|aux|en) )/i;
+export function avisEntiers(texte) {
+  const paras = String(texte ?? "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const out = [];
+  for (const p of paras) {
+    const debut = p.split("\n").slice(0, 4).some((l) => DATE_AVIS.test(l.trim()));
+    if (debut || !out.length || !out.some((x) => x.avis)) out.push({ avis: debut, t: p });
+    else out[out.length - 1].t += `\n${p}`;
+  }
+  return out.map((x) => x.t.split("\n").map((l) => l.trim()).filter((l) => l && !BRUIT.test(l)).join("\n")).filter((x) => x.length > 15);
+}
+// Descriptifs de pages de vente : sans les lignes de prix et de livraison, en morceaux de 900 au plus (lignes entières).
+const LIGNE_PRIX = /^(?=.*(\$|€))[^a-z]*(\$|€|with|avec|per |was|prix|ancien|save|économ)|^(free (delivery|returns?)|livraison|retours? gratuit|two-day|tomorrow|demain|limited-time|offre à durée|terms|coupon|\[\d+-pairs?\]|get \$)/i;
+export function morceauxDescriptif(texte) {
+  const out = [""];
+  for (const l of String(texte ?? "").split("\n").map((x) => x.trim())) {
+    if (!l || LIGNE_PRIX.test(l)) continue;
+    if (out[out.length - 1].length + l.length > 900) out.push("");
+    out[out.length - 1] += `${out[out.length - 1] ? "\n" : ""}${l}`;
+  }
+  return out;
 }
 
 // Angles des pubs concurrentes (Meta et TikTok), sans doublon, à tour de rôle par type d'angle.
@@ -61,13 +88,13 @@ export function savoirPage(p, { place = 46000 } = {}) {
   // Projet d'avant le suivi de la fiche : sa note et sa recherche collée, au lieu de rien.
   else {
     const anciens = [...(r.notesAgents ?? []).map((n) => n.texte), r.collecteAutres].filter(realText).join("\n\n");
-    if (anciens) out.product_sheet_text = blocsEntiers(anciens, part(0.45));
+    if (anciens.length) out.product_sheet_text = blocsEntiers(anciens, part(0.45));
   }
   const avis = {};
   const sources = [["amazon", r.collecteAmazon], ["reddit", r.collecteReddit]].filter(([, v]) => realText(v));
-  for (const [k, v] of sources) avis[k] = blocsEntiers(v, part(0.34 / sources.length));
+  for (const [k, v] of sources) avis[k] = blocsEntiers(avisEntiers(v), part(0.34 / sources.length));
   if (sources.length) out.customer_words = { rule: "Reviews and posts pasted by the owner, usually about SIMILAR products sold by others. Learn the buyer's vocabulary, pains, desires and objections. Never quote them on the page as reviews of the owner's product, never use their names, ratings or counts.", ...avis };
-  if (realText(r.collecteAmazonContenu)) out.similar_product_listings = blocsEntiers(r.collecteAmazonContenu, part(0.06));
+  if (realText(r.collecteAmazonContenu)) out.similar_product_listings = blocsEntiers(morceauxDescriptif(r.collecteAmazonContenu), part(0.08));
   const angles = anglesConcurrents(p);
   if (angles.length) out.competitor_ad_angles = { rule: "Angles read in competitors' ads: what the market already hears. Use them to choose or sharpen an angle, never copy their words or claims.", angles };
   const resumes = fichesDuProjet(p.dossier).flatMap((d) => d.complements?.resumesAgents ?? []).slice(0, 2);
@@ -90,19 +117,23 @@ export function etatSavoir(p) {
   const anglesPubs = anglesConcurrents(p, 500).length;
   const meca = fd.mecanismeChoisi;
   const texteDe = (v) => (typeof v === "string" ? v : Object.values(v ?? {}).filter((x) => typeof x === "string").join(" "));
-  const produitOk = infos > 0 || fiches.some((d) => d.resume?.produit) || realText(p?.description);
+  const produitOk = infos > 0 || fiches.some((d) => d.resume?.produit) || realText(p?.description) || (r.notesAgents ?? []).some((x) => realText(x.texte));
   const clientOk = (realText(r.qui) && realText(r.douleur)) || n(res.avatars) > 0;
   const motsOk = n(res.mots) > 0 || avisColles > 400;
-  const packs = n(p?.offreFiche?.packs);
+  const packs = (p?.offreFiche?.packs ?? []).filter((k) => Number(String(k?.prix ?? "").replace(",", ".")) > 0).length;
+  // Écrit par l'IA et pas encore accepté par toi : présent, mais dit clairement.
+  const attente = nonValides(p ?? {});
+  const av = (re) => (attente.some((c) => re.test(c)) ? ", à valider par toi" : "");
+  const ancienne = !infos && ((r.notesAgents ?? []).some((x) => realText(x.texte)) || realText(r.collecteAutres));
   const l = (id, nom, ok, detail, ou, essentiel = false) => ({ id, nom, ok: Boolean(ok), detail, ou, essentiel });
   return [
-    l("produit", "Le produit", produitOk, infos ? `${infos} infos de la fiche` : produitOk ? "description seulement" : "rien sur le produit", "Fiche produit", true),
-    l("client", "Le client et sa douleur", clientOk, clientOk ? (n(res.avatars) ? `${n(res.avatars)} profils, ${n(res.douleurs)} douleurs` : "écrit dans les Fondations") : "pas encore rempli", "Fondations", true),
+    l("produit", "Le produit", produitOk, infos ? `${infos} infos de recherche sur le produit repéré` : ancienne ? "ancienne note de la fiche : reprends la fiche dans le projet" : produitOk ? "description seulement" : "rien sur le produit", "Fiche produit", true),
+    l("client", "Le client et sa douleur", clientOk, clientOk ? (n(res.avatars) ? `${n(res.avatars)} profils, ${n(res.douleurs)} douleurs` : "écrit dans les Fondations") + av(/^(qui|douleur|usage|resultats\.(avatars|douleurs))/) : "pas encore rempli", "Fondations", true),
     l("mots", "Les mots des clients", motsOk, n(res.mots) ? `${n(res.mots)} retenus` : avisColles > 400 ? "avis Amazon ou Reddit collés" : "aucun avis collé", "Fiche produit, « Amazon et Reddit »"),
-    l("angles", "Les angles", angles, angles ? `${angles} angles, ${choisis} choisi${choisis > 1 ? "s" : ""}` : anglesPubs ? `aucun à toi (${anglesPubs} lus chez les concurrents)` : "aucun", "Projet, Angles", true),
-    l("message", "Le message central", realText(texteDe(fd.message)), realText(texteDe(fd.message)) ? "rempli" : "pas encore rempli", "Fondations", true),
+    l("angles", "Les angles", choisis, angles ? (choisis ? `${angles} angles, ${choisis} choisi${choisis > 1 ? "s" : ""}` : `${angles} angles, aucun choisi par toi`) : anglesPubs ? `aucun à toi (${anglesPubs} lus chez les concurrents)` : "aucun", "Projet, Angles", true),
+    l("message", "Le message central", realText(texteDe(fd.message)), realText(texteDe(fd.message)) ? `rempli${av(/^message/)}` : "pas encore rempli", "Fondations", true),
     l("mecanisme", "Le mécanisme", meca?.id || meca?.aucun, meca?.aucun ? "aucun, par choix" : meca?.id ? "choisi" : "pas encore choisi", "Fondations"),
-    l("offre", "L'offre et les prix", packs || realText(texteDe(p?.offre)), packs ? `${packs} pack${packs > 1 ? "s" : ""}` : realText(texteDe(p?.offre)) ? "texte de l'offre" : "pas encore remplie", "Fondations, Offre", true),
+    l("offre", "L'offre et les prix", packs || realText(texteDe(p?.offre)), packs ? `${packs} pack${packs > 1 ? "s" : ""} avec prix${av(/^offre/)}` : realText(texteDe(p?.offre)) ? "texte de l'offre" : "pas encore remplie", "Fondations, Offre", true),
     l("pubs", "Les pubs des concurrents", anglesPubs, anglesPubs ? `${anglesPubs} angles lus` : "aucun angle lu", "Fiche produit, Pubs"),
   ];
 }

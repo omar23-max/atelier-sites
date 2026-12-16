@@ -435,7 +435,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
       if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
       setBilanLocal(j.bilan);
       const n = (j.bilan?.rempli?.length ?? 0) + (j.bilan?.complete?.length ?? 0);
-      onMessage?.({ text: n ? `Fiche reprise : ${n} case(s) remplie(s) ou complétée(s), rien d'écrasé.` : "Fiche reprise : rien de nouveau à remplir (aucun doublon créé)." });
+      onMessage?.({ text: `${n ? `Fiche reprise : ${n} case(s) remplie(s) ou complétée(s), rien d'écrasé.` : "Fiche reprise : rien de nouveau à remplir (aucun doublon créé)."}${j.enAttente ? ` ${j.enAttente} changement(s) attendent ta réponse dans « La fiche a changé ».` : ""}` });
       onFini?.();
     } catch (e) {
       onMessage?.({ error: true, text: `Reprendre la fiche : ${e.message}` });

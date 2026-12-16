@@ -70,6 +70,7 @@ export function ResumeAgents({ id, signal }) {
         </button>
       </header>
       {travail && <p className="ra__etat" role="status">{travail}</p>}
+      {d.perime?.length > 0 && !d.etat && <p className="cat-error" role="status">Tu as changé {d.perime.join(" et ")} depuis ce résumé : sa marge et son verdict ne sont plus à jour. Clique sur « Refaire ».</p>}
       {(err || d.erreur) && <p className="cat-error" role="alert">Le résumé n'a pas pu être fait : {err || d.erreur}</p>}
       {!r && !d.etat && <p className="fp-doux">Claude compare tous les comptes rendus et te donne son avis. Ensuite, il se met à jour tout seul après chaque nouvel agent.</p>}
       {r && (
@@ -108,6 +109,8 @@ export function ResumeAgents({ id, signal }) {
               </div>
             ))}
           </div>
+          {r.nonLus?.length > 0 && <p className="ra__etat">Pas lus, faute de place : {r.nonLus.length} compte(s) rendu(s) plus ancien(s) ({r.nonLus.join(", ")}).</p>}
+          {r.coupes?.length > 0 && <p className="ra__etat">Très longs, lus en partie seulement : {r.coupes.join(", ")}.</p>}
           {r.inconnus?.length > 0 && <p className="ra__etat">Chiffres introuvables dans les comptes rendus, à ne pas croire sans vérifier : {r.inconnus.join(", ")}.</p>}
           <p className="fp-doux">Proposé à partir des comptes rendus des agents. Le verdict de la fiche reste le tien.</p>
         </>

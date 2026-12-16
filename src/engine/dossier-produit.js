@@ -80,6 +80,9 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
     ajoute("margeEstimee", "Marge estimée par Teemdrop", td.marge, "estimation", "Teemdrop");
     ajoute("articleFournisseur", "Article chez le fournisseur", td.article, "observation", "Teemdrop");
   }
+  // Ton coût d'achat, écrit dans la fiche (2026-12-16) : passe avant les estimations des agents.
+  const coutSaisi = txt(x.cout || c?.cout, 60);
+  if (coutSaisi) ajoute("coutAchat", "Ton coût d'achat (écrit par toi)", coutSaisi, "decision", "Moi");
   if (x.teemdrop) ajoute("lienFournisseur", "Lien fournisseur", x.teemdrop, "observation", "Teemdrop");
   if (x.lien) ajoute("pageConcurrent", "Page du produit repéré", x.lien, "observation");
   if (x.boutique) ajoute("boutique", "Boutique repérée", x.boutique, "observation");
@@ -264,12 +267,19 @@ export function appliquerTransfert(pj, d, { sauvegarde = null, rattache = {}, ec
   };
   // Deux fiches envoyées au même projet (2026-12-12) : la première reste la principale,
   // les autres sont gardées à côté (dossier.autres), aucune n'écrase l'autre.
-  const fiche = { ...d, bloc: String(rep.collecteAutres ?? "").includes(bloc) ? bloc : ancienBloc || bloc, suiviLe: le, ignores: [], copies: d.copies ?? moi?.copies ?? [], suivis: moi?.suivis ?? [] };
+  const fiche = { ...d, bloc: String(rep.collecteAutres ?? "").includes(bloc) ? bloc : ancienBloc || bloc, suiviLe: le, ignores: moi?.ignores ?? [], copies: d.copies ?? moi?.copies ?? [], suivis: moi?.suivis ?? [] };
   const commun = { deposes: [...(avant.deposes ?? []), ...pr.deposes], transferts: [...(avant.transferts ?? []), bilan].slice(-10) };
   const principale = !avant.produit?.sauvegarde || avant.produit.sauvegarde === d.produit.sauvegarde;
   const autres = (avant.autres ?? []).filter((y) => y.produit?.sauvegarde !== d.produit.sauvegarde);
   pj.dossier = principale ? { ...fiche, ...commun, ...(autres.length ? { autres } : {}) } : { ...avant, ...commun, autres: [...autres, fiche] };
   return bilan;
+}
+// La description du projet vient-elle telle quelle de la fiche (produit repéré, pas encore le tien) ?
+export function descriptionDeFiche(p) {
+  const n = (t) => String(t ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  const d = n(p?.description);
+  if (!d) return false;
+  return fichesDuProjet(p.dossier).some((f) => [[f.resume?.produit, f.resume?.usage].filter(Boolean).join(" "), f.resume?.produit, f.infos?.find((i) => i.cle === "notes")?.valeur].some((t) => n(t).length > 10 && (n(t) === d || n(t).startsWith(d) || d.startsWith(n(t)))));
 }
 // Toutes les fiches envoyées à un projet, la principale d'abord.
 export const fichesDuProjet = (dossier) => (dossier ? [dossier, ...(dossier.autres ?? [])] : []);

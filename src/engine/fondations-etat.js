@@ -12,6 +12,10 @@
 // 2026-11-23 (audit FD02) : aussi « [À VÉRIFIER] » écrit par les agents, et
 // les variantes sans accent ou anglaises (TO VERIFY, TBD, MISSING…).
 export const MARQUEUR = /\[\s*(?:MANQUE|[ÀA]\s*VALIDER|[ÀA]\s*CONFIRMER|[ÀA]\s*V[ÉE]RIFIER|TODO|TBD|MISSING|TO\s*VERIFY|TO\s*CONFIRM|NEEDS?\s*VERIFICATION)[^\]]*\]/gi;
+// Début d'une marque (même coupée avant son « ] »), et ligne faite seulement d'une marque
+// « à valider » : elle porte sur tout le champ. Mêmes mots partout (2026-12-16).
+export const DEBUT_MARQUE = new RegExp(MARQUEUR.source.replace("[^\\]]*\\]", ""), "i");
+export const CHAMP_EN_ATTENTE = /(^|\n)\s*\[\s*(?:[ÀA]\s*(?:VALIDER|CONFIRMER|V[ÉE]RIFIER)|TO\s*(?:VERIFY|CONFIRM)|NEEDS?\s*VERIFICATION)[^\]]*\]\s*(\n|$)/i;
 // Texte réellement disponible (ni vide, ni seulement des marqueurs).
 export function realText(v) {
   if (v == null) return false;

@@ -479,11 +479,14 @@ async function copierImagesProjet(root, projet, urls) {
   const { copyFile, mkdir: mk } = await import("node:fs/promises");
   const dir = join(root, "medias", "projets", projet, "televersees");
   await mk(dir, { recursive: true });
+  const ok = new Set(); // seulement celles qui y sont vraiment : les autres seront réessayées
   for (const u of urls) {
     const src = join(root, u.replace(/^\//, ""));
     const nom = `amazon-${u.split("/").pop()}`;
     if (existsSync(src) && !existsSync(join(dir, nom))) await copyFile(src, join(dir, nom)).catch(() => {});
+    if (existsSync(join(dir, nom))) ok.add(u);
   }
+  return ok;
 }
 // Copie aussi un collage dans le projet (cases « Avis Amazon » / « Reddit » des Fondations).
 export async function collerDansProjet(projet, x) {
@@ -494,7 +497,11 @@ export async function collerDansProjet(projet, x) {
     pj.fondations.reponses = pj.fondations.reponses ?? {};
     const cur = String(pj.fondations.reponses[champ] ?? "").replace(/\s+$/, "");
     const bloc = x.type === "descriptif" ? `Descriptif produit (${x.source}) :\n${x.texte}` : x.texte;
-    if (!cur.includes(x.texte.slice(0, 200))) pj.fondations.reponses[champ] = cur ? `${cur}\n\n${bloc}` : bloc;
+    if (cur.includes(x.texte)) return;
+    // Ajouté coupé à 15 000 caractères par l'ancienne règle : remplacé par le texte entier (2026-12-16).
+    const coupe = x.texte.slice(0, 15000);
+    if (x.texte.length > 15000 && cur.includes(coupe)) pj.fondations.reponses[champ] = cur.replace(coupe, () => x.texte);
+    else if (!cur.includes(x.texte.slice(0, 1000))) pj.fondations.reponses[champ] = cur ? `${cur}\n\n${bloc}` : bloc;
   });
   return champ;
 }
@@ -700,6 +707,8 @@ async function lireFiche(root, x) {
     echecs.push("Pubs TikTok non reprises.");
   }
   if (d) d.complements = complements;
+  const { hacher } = await import("../src/engine/suivi-fiche.js");
+  if (d) d.collagesTextes = (cGrille?.collages ?? []).map((y) => ({ cle: `collage:${hacher(`${y.source}|${y.type}|${y.texte}`)}`, source: y.source, type: y.type, texte: y.texte }));
   // Produit de la grille introuvable : ses avis et ses informations manquent à cette lecture, ils n'ont pas été retirés.
   const complet = !echecs.length && !(x.source?.candidat && !cGrille);
   return { d, cGrille, rapports, fichiers, anglesPubs, infosFiche, pubsReleves, retirees: toutesRetirees, echecs, complet, idsFiche };
@@ -812,8 +821,9 @@ async function copierFiche(root, projet, x, lu, sauf = new Set()) {
   let nbImages = 0;
   const amazonNeuves = (cGrille?.imagesAmazon ?? []).filter((y) => !sauf.has(`image:${y.url}`));
   try {
-    if (amazonNeuves.length) await copierImagesProjet(root, projet, amazonNeuves.map((y) => y.url));
-    for (const y of cGrille?.imagesAmazon ?? []) fait(`image:${y.url}`, "medias"), nbImages++;
+    const ok = amazonNeuves.length ? await copierImagesProjet(root, projet, amazonNeuves.map((y) => y.url)) : new Set();
+    for (const y of cGrille?.imagesAmazon ?? []) if (sauf.has(`image:${y.url}`) || ok.has(y.url)) fait(`image:${y.url}`, "medias"), nbImages++;
+    if (ok.size < amazonNeuves.length) echecs.push(`${amazonNeuves.length - ok.size} image(s) Amazon non copiée(s) : nouvel essai à la prochaine ouverture.`);
   } catch {
     echecs.push("Images Amazon non copiées.");
   }
@@ -1578,7 +1588,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     });
     if (double) return json(res, 409, { error: "Ce fichier est déjà dans la fiche." });
     // Produit déjà lancé : copié aussi dans les Fondations de son projet.
-    const champ = lance && /^[a-z0-9][a-z0-9-]{1,90}$/.test(lance) && existsSync(join(root, "projets", `${lance}.json`)) ? await collerDansProjet(lance, { ...x, texte: x.texte.slice(0, 15000) }) : null;
+    const champ = lance && /^[a-z0-9][a-z0-9-]{1,90}$/.test(lance) && existsSync(join(root, "projets", `${lance}.json`)) ? await collerDansProjet(lance, x) : null;
     return json(res, 200, { ok: true, projet: champ ? lance : null });
   }
   // Images copiées d'Amazon (2026-11-25), déjà téléversées dans /medias/recherche-… .
@@ -1777,6 +1787,23 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
       x = sid ? etat.sauvegardes.find((y) => y.id === sid) : null;
     }
     if (!x) return json(res, 404, { error: "Aucune fiche de « Produits à lancer » n'est liée à ce projet. Envoie le produit vers ce projet depuis « Produits à lancer »." });
+    // Le projet suit déjà cette fiche : même chemin que « La fiche a changé » (2026-12-16). Les cases
+    // vides se remplissent ; un changement attend ta réponse, et un « Garder » d'avant est respecté.
+    if (!b.sid && pj.dossier?.version >= 2 && envoyees.length) {
+      const avant = await suivreFiches(root, projet);
+      const rempli = [];
+      for (const f of avant.fiches) {
+        const cases = f.points.filter((p) => p.type === "case");
+        if (!cases.length) continue;
+        await suivreFiches(root, projet, { sid: f.sid, ids: cases.map((p) => p.id), garder: false });
+        rempli.push(...cases.map((p) => p.libelle));
+      }
+      const fin = await suivreFiches(root, projet);
+      const enAttente = fin.fiches.reduce((n, f) => n + f.points.length, 0);
+      (await import("./medias-pubs.mjs")).completerMedias(root, projet);
+      const der = pj.dossier.transferts?.at(-1) ?? {};
+      return json(res, 200, { ok: true, projet, enAttente, bilan: { ...der, le: new Date().toISOString(), rempli, complete: [], conflits: [], echecs: [...new Set(fin.fiches.flatMap((f) => f.echecs ?? []))] } });
+    }
     const bilan = await transfererFiche(root, projet, x);
     if (!b.sid) for (const y of envoyees.slice(1)) {
       const b2 = await transfererFiche(root, projet, y);

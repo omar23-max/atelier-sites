@@ -26,7 +26,7 @@
 //        texte et l'image de chaque pub et PROPOSE son angle (2026-12-08). Gardé à part, dans
 //        agents/rapports/<id>/pubs/angles.json : le relevé WinningHunter n'est pas touché.
 import { existsSync, createReadStream } from "node:fs";
-import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile, unlink } from "node:fs/promises";
+import { link, copyFile, mkdir, readFile, readdir, rename, stat, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { etatTiktok, lireTiktok, releverTiktok } from "./pubs-tiktok.mjs";
 
@@ -396,6 +396,7 @@ export async function enregistrer(src, dest) {
   let type = r.headers.get("content-type") ?? "";
   // WinningHunter sert certaines images sans leur type : la signature du fichier le donne.
   const inconnu = !type || /^(application|binary)\/octet-stream/.test(type);
+  if (Number(r.headers.get("content-length")) > 80 * 1024 * 1024) throw new Error("fichier trop lourd (80 Mo au plus)");
   const buf = inconnu || /^(image|video)\//.test(type) ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
   if (inconnu) type = signature(buf);
   const m = /^(image|video)\/(png|jpe?g|webp|gif|mp4|webm|quicktime)/.exec(type);
@@ -403,7 +404,10 @@ export async function enregistrer(src, dest) {
   if (buf.length > 80 * 1024 * 1024) throw new Error("fichier trop lourd (80 Mo au plus)");
   const ext = m[2] === "jpeg" ? "jpg" : m[2] === "quicktime" ? "mov" : m[2];
   const nom = `${dest}.${ext}`;
-  await writeFile(nom, buf);
+  // Nom final seulement quand le fichier est complet : un autre projet peut le copier au même moment.
+  const tmp = `${nom}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  await writeFile(tmp, buf);
+  await rename(tmp, nom);
   return nom.split("/").pop();
 }
 
@@ -412,12 +416,20 @@ export async function enregistrer(src, dest) {
 // marque : ce sont les photos d'un concurrent (2026-12-12). `reclasser` : aussi celles déjà copiées.
 // sauf : fichiers déjà apportés une fois (un fichier que tu as supprimé du projet ne revient pas) ;
 // copies : reçoit la liste de ceux qui y sont maintenant.
-export async function copierPubsVersProjet(root, projet, ids, { reclasser = false, sauf = new Set(), copies = [] } = {}) {
+export async function copierPubsVersProjet(root, projet, ids, { reclasser = false, sauf = null, copies = [], force = [] } = {}) {
   if (!PROJET.test(projet ?? "")) return 0;
   const cible = join(root, "medias", "projets", projet, "televersees");
+  // Sans liste donnée (bouton « Télécharger », images de site) : ce que le projet a déjà reçu, sauf ce
+  // qui est demandé maintenant (`force`). Un fichier supprimé du projet ne revient donc pas tout seul.
+  const { placeDisque, recusParProjet, noterRecus } = await import("./medias-pubs.mjs");
+  await placeDisque(root);
+  const noter = !sauf;
+  if (!sauf) sauf = new Set([...(await recusParProjet(root, projet))].filter((k) => !force.some((p) => k.includes(`/${p}`))));
   let n = 0;
   for (const id of [...new Set(ids)].filter((v) => ID.test(v ?? ""))) {
-    const fichiers = await telecharges(root, id);
+    // Pubs retirées (ou d'une boutique retirée) : leurs fichiers ne partent pas.
+    const ret = await pubsEcartees(root, id);
+    const fichiers = (await telecharges(root, id)).filter((f) => !(/^wh-/.test(f) && ret.has(f.replace(/^wh-/, "").replace(/\.[a-z0-9]+$/, ""))));
     if (!fichiers.length) continue;
     await mkdir(cible, { recursive: true });
     const meta = await readFile(join(dossier(root, id), "site.json"), "utf8").then(JSON.parse).catch(() => ({}));
@@ -428,7 +440,8 @@ export async function copierPubsVersProjet(root, projet, ids, { reclasser = fals
         continue;
       }
       const nouveau = !existsSync(join(cible, f));
-      if (nouveau) await copyFile(join(dossierMedias(root, id), f), join(cible, f));
+      // Lien vers le même fichier (pas de place en double) ; copie si ce n'est pas possible.
+      if (nouveau) await link(join(dossierMedias(root, id), f), join(cible, f)).catch((e) => (e.code === "EEXIST" ? null : copyFile(join(dossierMedias(root, id), f), join(cible, f))));
       if (/^site-/.test(f) && (nouveau || reclasser)) {
         const { noterFiche } = await import("./mediatheque.mjs");
         const marque = meta[f]?.marque || "";
@@ -437,6 +450,7 @@ export async function copierPubsVersProjet(root, projet, ids, { reclasser = fals
       if (!/\.(jpg|png|webp|gif)$/.test(f) || !fichiers.some((g) => g !== f && g.replace(/\.[a-z0-9]+$/, "") === f.replace(/\.[a-z0-9]+$/, ""))) n++;
     }
   }
+  if (noter) await noterRecus(root, projet, copies);
   return n;
 }
 
@@ -475,7 +489,7 @@ export async function telecharger(root, id, cles, projet) {
     }
   }
   let projetCopie = 0;
-  if (projet && PROJET.test(projet) && existsSync(join(root, "projets", `${projet}.json`))) projetCopie = await copierPubsVersProjet(root, projet, [id]);
+  if (projet && PROJET.test(projet) && existsSync(join(root, "projets", `${projet}.json`))) projetCopie = await copierPubsVersProjet(root, projet, [id], { force: voulues.map((p) => `wh-${p.cle}.`) });
   return { items, projet: projetCopie ? projet : null, telecharges: await telecharges(root, id) };
 }
 
@@ -736,8 +750,8 @@ export async function pubsRoute(req, res, parts, { root, readBody, json }) {
     }
     const projet = String(b.projet ?? "");
     let projetCopie = 0;
-    if (n && PROJET.test(projet) && existsSync(join(root, "projets", `${projet}.json`))) projetCopie = await copierPubsVersProjet(root, projet, [id]);
-    if (n) await ecrireMeta(meta);
+    if (n && PROJET.test(projet) && existsSync(join(root, "projets", `${projet}.json`))) (await ecrireMeta(meta)), (projetCopie = await copierPubsVersProjet(root, projet, [id]));
+    else if (n) await ecrireMeta(meta); // marque et adresse d'abord : la copie les lit
     return json(res, 200, await reponse({ ajoutees: n, ko, projet: projetCopie ? projet : null }));
   }
   if (parts[3] === "tiktok") {

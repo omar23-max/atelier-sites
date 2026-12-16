@@ -37,11 +37,15 @@ async function dernier(root, ids) {
 }
 
 export async function etatResume(root, id) {
-  const { cle, ids } = await identites(root, id);
+  const { cle, ids, produit } = await identites(root, id);
   const [resume, cr] = [await dernier(root, ids), await comptesRendus(root, ids)];
   const lus = new Set(resume?.fichiers ?? []);
   const la = new Set(cr.map((r) => r.fichier));
-  return { resume, etat: enCours.get(cle) ?? null, erreur: erreurs.get(cle) ?? null, nb: cr.length, nouveaux: resume ? cr.filter((r) => !lus.has(r.fichier)).length : cr.length, retires: [...lus].filter((f) => !la.has(f)).length };
+  // Prix ou coût changés depuis le résumé (2026-12-16) : sa marge et son verdict ne tiennent plus. Dit à
+  // l'écran, refait seulement sur ta demande. Un résumé d'avant cette date ne le sait pas.
+  const n = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+  const perime = resume?.entrees ? [["prix", "le prix"], ["cout", "ton coût d'achat"]].filter(([k]) => n(resume.entrees[k]) !== n(produit[k])).map(([, t]) => t) : [];
+  return { resume, perime, etat: enCours.get(cle) ?? null, erreur: erreurs.get(cle) ?? null, nb: cr.length, nouveaux: resume ? cr.filter((r) => !lus.has(r.fichier)).length : cr.length, retires: [...lus].filter((f) => !la.has(f)).length };
 }
 
 // Appelé après chaque compte rendu : attend un peu, et la fin des autres agents lancés sur ce produit.
@@ -123,13 +127,17 @@ async function faire(root, cle) {
     if (!tous.length) return;
     // Le plus récent de chaque agent (les recherches de Claude sur les pubs sont toutes différentes : gardées).
     const vus = new Set();
-    const lus = tous.filter((r) => /^claude-/.test(r.agent) || (!vus.has(r.agent) && vus.add(r.agent))).slice(0, 12);
+    const retenus = tous.filter((r) => /^claude-/.test(r.agent) || (!vus.has(r.agent) && vus.add(r.agent)));
+    const lus = retenus.slice(0, 12);
+    const coupes = [];
     const { lancer, enFile, dossierDeTravail, jsonDe } = await import("./claude-ecriture.mjs");
     const fichiers = { "produit.json": produit };
     let donnees = JSON.stringify(produit);
     const noms = [];
     for (const r of lus) {
-      const t = (await readFile(join(dossier(root, r.id), r.fichier), "utf8")).slice(0, 60_000);
+      const entier = await readFile(join(dossier(root, r.id), r.fichier), "utf8");
+      const t = entier.slice(0, 60_000);
+      if (entier.length > t.length) coupes.push(r.agent);
       fichiers[r.fichier] = t;
       donnees += t;
       noms.push({ nom: r.fichier });
@@ -160,7 +168,10 @@ async function faire(root, cle) {
       conditions: liste(r.conditions, 5),
       verifier: liste(r.verifier, 4),
       agents: lus.length,
-      fichiers: tous.map((x) => x.fichier),
+      fichiers: tous.map((x) => x.fichier), // pris en compte (sert à voir les nouveaux) ; pas forcément lus :
+      ...(retenus.length > lus.length ? { nonLus: retenus.slice(12).map((x) => x.agent) } : {}),
+      ...(coupes.length ? { coupes } : {}),
+      entrees: { prix: produit.prix, cout: produit.cout },
       duree_s: Math.round((out.duration_ms ?? 0) / 1000),
     };
     // Grille d'élimination : appliquée par le code, pas seulement demandée (2026-12-15).
