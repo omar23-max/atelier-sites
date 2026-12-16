@@ -63,6 +63,36 @@ export async function fetchPublic(url, init = {}) {
 
 export const stamp = () => new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 
+// Rapports et journal IA d'un projet (projets-rapports/<id>) : ils suivent le projet
+// dans la corbeille et en reviennent avec lui (2026-12-16). Sinon un nouveau projet du
+// même nom affichait « Préparée » avec l'historique de l'ancien. Rien n'est effacé.
+const rapportsDe = (racine, id) => join(racine, "projets-rapports", id);
+const rapportsCorbeille = (racine, id, quand) => join(racine, "corbeille", "projets-rapports", `${id}__${quand}`);
+export async function rangerRapports(racine, id, quand) {
+  const de = rapportsDe(racine, id);
+  if (!NAME.test(id) || !existsSync(de)) return false;
+  let vers = rapportsCorbeille(racine, id, quand);
+  if (existsSync(vers)) vers = rapportsCorbeille(racine, id, `${stamp()}-${Math.random().toString(36).slice(2, 6)}`);
+  await mkdir(dirname(vers), { recursive: true });
+  await rename(de, vers);
+  return true;
+}
+export async function rendreRapports(racine, id, quand) {
+  const de = rapportsCorbeille(racine, id, quand);
+  if (!existsSync(de) || existsSync(rapportsDe(racine, id))) return false;
+  await mkdir(dirname(rapportsDe(racine, id)), { recursive: true });
+  await rename(de, rapportsDe(racine, id));
+  return true;
+}
+// Avant de créer un projet : des rapports laissés par un ancien projet du même nom
+// (supprimé avant cette règle) rejoignent sa version la plus récente dans la corbeille.
+export async function nouveauProjetPropre(racine, id) {
+  if (!existsSync(rapportsDe(racine, id)) || existsSync(join(racine, "projets", `${id}.json`))) return false;
+  const dir = join(racine, "corbeille", "projets");
+  const dates = (existsSync(dir) ? await readdir(dir) : []).filter((f) => f.startsWith(`${id}__`) && f.endsWith(".json")).map((f) => f.slice(id.length + 2, -5)).sort();
+  return rangerRapports(racine, id, dates.at(-1) ?? stamp());
+}
+
 export async function readBody(req) {
   // 2026-11-25 : morceaux réunis AVANT le décodage UTF-8 (sinon un « é » coupé
   // entre deux morceaux devenait « �� » dans les gros enregistrements).

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
-import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture, captureMobileManquante } from "./commun.mjs";
+import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture, captureMobileManquante, rangerRapports, rendreRapports, nouveauProjetPropre } from "./commun.mjs";
 const jsonOut = json;
 import { empreinte, statutFondations } from "../src/engine/fondations-etat.js";
 // Compteur de coûts (lot 1, 2026-11-25) : chaque appel payant est noté et imputé.
@@ -451,6 +451,7 @@ export function atelierApi() {
               const when = stamp();
               if (!(await moveToBin(kind, id, when))) return json(res, 404, { error: "Élément introuvable." });
               const moved = [`${kind}/${id}`];
+              if (kind === "projets") await rangerRapports(root, id, when);
               if (kind === "projets" && existsSync(pagesDir)) {
                 for (const f of (await readdir(pagesDir)).filter((x) => x.endsWith(".json"))) {
                   const p = JSON.parse(await readFile(join(pagesDir, f), "utf8"));
@@ -483,6 +484,7 @@ export function atelierApi() {
                 }
               };
               await back(kind, id);
+              if (kind === "projets") await rendreRapports(root, id, when);
               if (kind === "projets" || kind === "templates") {
                 const dir = join(BIN, "pages");
                 for (const entry of existsSync(dir) ? await readdir(dir) : []) {
@@ -553,6 +555,7 @@ export function atelierApi() {
               }
               if (next.fondations) next.fondations = statutFondations(next);
               await mkdir(projectsDir, { recursive: true });
+              if (!existsSync(file)) await nouveauProjetPropre(root, parts[1]);
               await writeAtomic(file, JSON.stringify(next, null, 2) + "\n");
               const rev = `"${createHash("sha1").update(JSON.stringify(next)).digest("hex").slice(0, 20)}"`;
               return json(res, 200, { ok: true, file: `projets/${parts[1]}.json`, rev, fondations: next.fondations ?? null });

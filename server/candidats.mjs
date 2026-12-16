@@ -1714,6 +1714,7 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
       projet = norm(nom).slice(0, 60);
       if (!nom || !/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet)) return json(res, 400, { error: "Donne un nom au nouveau projet." });
       if (existsSync(join(root, "projets", `${projet}.json`))) return json(res, 409, { error: `Le projet « ${nom} » existe déjà : choisis-le dans la liste.` });
+      await (await import("./commun.mjs")).nouveauProjetPropre(root, projet); // pas les rapports d'un ancien projet du même nom
       await writeAtomic(join(root, "projets", `${projet}.json`), JSON.stringify({ id: projet, nom, produit: court(x.nom, 120), description: (x.resume?.valide ? [x.resume.produit, x.resume.usage] : []).filter(Boolean).join(" ") || (x.notes ?? ""), creeLe: new Date().toISOString() }, null, 2) + "\n");
     }
     if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(projet) || !existsSync(join(root, "projets", `${projet}.json`))) return json(res, 404, { error: "Projet introuvable." });
