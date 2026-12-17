@@ -6404,6 +6404,12 @@ html.atl-skin .cat:has(.rp-shell) .rp-pagemenu__liste .rp-pagemenu__sup:hover { 
 html.atl-skin .cat:has(.rp-shell) .rp-pagevue__apercu { top: 56px; padding: 10px; gap: 8px; }
 html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-mobile .rp-tel.rp-tel--vrai { height: calc(100vh - 130px); min-height: 560px; max-height: 1100px; }
 html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-desktop .rp-tel { height: calc(100vh - 130px); }
+/* Page ouverte : téléphone encore plus grand, réglé sur la largeur de la colonne
+   et non plus sur la hauteur de la fenêtre (2026-12-16). Plus haut que l écran :
+   le haut négatif laisse le bloc défiler jusqu au bas du téléphone, puis il colle. */
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-mobile { width: 100%; display: flex; justify-content: center; }
+html.atl-skin .cat:has(.rp-shell) .rp-pagevue__cadre.is-mobile .rp-tel.rp-tel--vrai { width: min(96%, 515px); height: auto; min-height: 0; max-height: none; }
+@media (min-width: 1301px) { html.atl-skin .cat:has(.rp-shell) .rp-pagevue__apercu:has(.rp-pagevue__cadre.is-mobile) { top: min(56px, calc(100vh - 1262px)); } }
 
 html.atl-skin .cat:has(.rp-shell) .rp-autres-angles { margin: 12px 0 4px; font-size: 14.5px; }
 html.atl-skin .cat:has(.rp-shell) .rp-ligne.is-non-retenu b { color: #62665b; font-weight: 600; }
