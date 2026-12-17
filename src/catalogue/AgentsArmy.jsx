@@ -227,7 +227,7 @@ export function AgentsArmy({ espace = null }) {
         ) : cur === "__relire" ? (
           <DecisionsRelire />
         ) : cur === "__projets" ? (
-          <PassesEnProjet />
+          <PassesEnProjet onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__ecartes" && data ? (
           <RechercheGrille key="ecartes" dossier="ecartes" agentsOmar={[]} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : cur === "__sauves" ? (

@@ -147,6 +147,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   const [ordres, setOrdres] = useState(null);
   const ordre = useOrdre("lancer", ["recent", "ancien", "moi", "whitelabeler", "agents", "nom", "perso"], "recent", ordres);
   const [cands, setCands] = useState(() => new Map());
+  const [toutes, setToutes] = useState([]); // tous les dossiers : une fiche demandée par son adresse s'ouvre où qu'elle soit (2026-12-16)
   async function charger() {
     try {
       const d = await fetch("/api/candidats").then((r) => r.json());
@@ -155,6 +156,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
       // Un produit, un seul endroit (2026-12-03) : s il a aussi une fiche dans Produits à lancer,
       // sa fiche « à valider » ne s affiche plus (priorité à Produits à lancer).
       const aLancerIds = new Set((d.sauvegardes ?? []).filter((x) => !x.dossier).map((x) => x.source?.candidat).filter(Boolean));
+      setToutes(d.sauvegardes ?? []);
       const l = (d.sauvegardes ?? []).filter((x) => (x.dossier === "whitelabeler") === wl && !(wl && aLancerIds.has(x.source?.candidat)));
       // À valider : les plus prometteurs d'abord (score décroissant).
       setListe(wl ? [...l].sort((a, b) => (b.prometteur ? 1 : 0) - (a.prometteur ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0)) : l);
@@ -179,6 +181,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   };
   const vus = trier(triBrut, ordre.premier);
   const toutVu = () => trier(actifs, ordre.premier);
+  const fiche = ouvert ? (liste ?? []).find((x) => x.id === ouvert) ?? toutes.find((x) => x.id === ouvert) : null;
   return (
     <section className="ps">
       <header className="ps__head">
@@ -255,11 +258,38 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           ))}
         </div>
       )}
-      {ouvert && liste?.find((x) => x.id === ouvert) && (
-        <Fiche x={liste.find((x) => x.id === ouvert)} cand={cands.get(liste.find((x) => x.id === ouvert)?.source?.candidat)} wl={wl} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
+      {fiche && (
+        <Fiche key={fiche.id} x={fiche} cand={cands.get(fiche.source?.candidat)} wl={enAttenteSeul(fiche)} onFermer={() => setOuvert(null)} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />
       )}
     </section>
   );
+}
+
+const enAttenteSeul = (x) => x.dossier === "whitelabeler" && !x.projet;
+
+// La fiche seule, par-dessus une autre page (« Produits passés en projet ») : la fermer y ramène.
+export function FicheSeule({ id, onFermer, onChange, onDiscuter, agentsChat = [], onGrille }) {
+  const [d, setD] = useState(null);
+  const charger = async () => {
+    const r = await fetch("/api/candidats").then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    if (r) setD(r);
+    else setD((v) => v ?? { erreur: true });
+    onChange?.();
+  };
+  useEffect(() => {
+    charger();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  if (!d) return null;
+  const x = (d.sauvegardes ?? []).find((y) => y.id === id);
+  if (!x)
+    return (
+      <p className="psf-msg" role="alert">
+        ⚠ {d.erreur ? "Impossible de lire la fiche : recharge la page." : "Cette fiche n'existe plus."}{" "}
+        <button type="button" className="cat-link" onClick={onFermer}>Fermer</button>
+      </p>
+    );
+  return <Fiche key={x.id} x={x} cand={(d.candidats ?? []).find((c) => c.id === x.source?.candidat) ?? null} wl={enAttenteSeul(x)} onFermer={onFermer} onChange={charger} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />;
 }
 
 // Règle de marge de l'utilisateur, texte approuvé par lui le 2026-12-16 : ne pas le changer sans son accord.

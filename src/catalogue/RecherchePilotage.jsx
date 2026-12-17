@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
+import { FicheSeule } from "./ProduitsSauvegardes.jsx";
 
 const date = (s) => (s ? new Date(s).toLocaleDateString("fr-CA", { day: "numeric", month: "short" }) : "");
 const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict === "écarté"); // même règle que RechercheGrille
@@ -215,8 +216,17 @@ export function DecisionsRelire() {
   );
 }
 
-export function PassesEnProjet() {
+export function PassesEnProjet({ onDiscuter = null, agentsChat = [], onGrille = null }) {
   const t = useTableau();
+  // Fiche ouverte ici même, gardée dans l'adresse : la fermer ramène à cette liste (2026-12-16).
+  const [ouvert, setOuvert] = useState(() => new URLSearchParams(location.search).get("fiche"));
+  const ouvrir = (id) => {
+    const u = new URL(location.href);
+    for (const k of ["fiche", "partie", "infos"]) u.searchParams.delete(k);
+    if (id) u.searchParams.set("fiche", id);
+    history.replaceState(history.state, "", u.href);
+    setOuvert(id);
+  };
   const ordre = useOrdre("projets", ["recent", "ancien", "nom", "perso"], "recent", t?.ordres);
   const trier = (l, choix) => {
     const le = (x) => Date.parse(x.envoi?.le ?? x.le ?? "") || 0;
@@ -229,37 +239,43 @@ export function PassesEnProjet() {
     <div className="rpi">
       <header>
         <h2>Produits passés en projet</h2>
-        <p className="cat-muted">Produits déjà envoyés dans un projet. Leur fiche reste ouverte : elle peut encore envoyer de nouvelles infos au projet (« 4 · Passer au projet »).</p>
+        <p className="cat-muted">Produits déjà envoyés dans un projet. Leur fiche reste ouverte : elle peut encore envoyer de nouvelles infos au projet.</p>
       </header>
       {!t.projets.length ? (
         <p className="cat-muted">Aucun produit envoyé dans un projet pour l'instant.</p>
       ) : (
         <>
-        <ChoixPremier o={ordre} />
-        {t.projets.length > 1 && <AideOrdre o={ordre} />}
-        <ul className="rpi__liste">
+        {t.projets.length > 1 && (
+          <div className="rpi__tri">
+            <AideOrdre o={ordre} />
+            <ChoixPremier o={ordre} />
+          </div>
+        )}
+        <ul className="rpi__projets">
           {trier(t.projets, ordre.premier).map((x) => (
             <li key={x.id} {...ordre.glisser(trier(t.projets, ordre.premier), x.id)}>
-              <MettreEnPremier nom={x.nom} faire={() => ordre.placer(trier(t.projets, ordre.premier), x.id)} />
-              {x.image ? <img src={x.image} alt="" draggable={false} /> : null}
-              <span>
+              <span className="rpi__photo">{x.image ? <img src={x.image} alt="" draggable={false} /> : "📦"}</span>
+              <div className="rpi__nom">
                 <b>{x.nom}</b>
-                <br />
-                <small className="cat-muted">
-                  projet « {x.projet} »{x.envoi?.le ? ` · envoyé le ${date(x.envoi.le)}` : ""}
+                <small>
+                  {[x.prix && `Prix vu : ${x.prix}`, x.envoi?.le && `Envoyé en projet le ${date(x.envoi.le)}`].filter(Boolean).join(" · ") || "Envoyé en projet"}
                 </small>
-              </span>
-              <a className="psf-lien" href={x.case ? `/recherche.html?agent=__grille&produit=${encodeURIComponent(x.id)}` : `/recherche.html?agent=__sauves&fiche=${encodeURIComponent(x.id)}`}>
-                Fiche
-              </a>
-              <a className="psf-btn" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`}>
-                Ouvrir le projet ↗
-              </a>
+              </div>
+              <div className="rpi__actions">
+                {x.case ? (
+                  <a className="psf-btn" href={`/recherche.html?agent=__grille&produit=${encodeURIComponent(x.id)}`}>Voir la fiche</a>
+                ) : (
+                  <button type="button" className="psf-btn" onClick={() => ouvrir(x.id)}>Voir la fiche</button>
+                )}
+                <a className="psf-btn is-primaire" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`}>Ouvrir le projet</a>
+                {t.projets.length > 1 && <MettreEnPremier nom={x.nom} faire={() => ordre.placer(trier(t.projets, ordre.premier), x.id)} />}
+              </div>
             </li>
           ))}
         </ul>
         </>
       )}
+      {ouvert && <FicheSeule id={ouvert} onFermer={() => ouvrir(null)} onDiscuter={onDiscuter} agentsChat={agentsChat} onGrille={onGrille} />}
     </div>
   );
 }

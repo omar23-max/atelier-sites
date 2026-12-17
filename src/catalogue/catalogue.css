@@ -6750,3 +6750,21 @@ html.atl-skin .cat--agents .cat-army__main .ap__texte > h3:first-child { margin-
 .cat .fa .fa__usd { display: block; line-height: 1.3; }
 .cat .fa .fa__chiffres { font-size: 13px; }
 .cat .fa .fa__chiffres b { font-size: 14px; }
+
+/* Produits passés en projet (2026-12-16) : une carte par produit. */
+.rpi__tri { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.rpi__tri .ordre__aide { margin: 0; }
+.rpi__projets { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.rpi__projets li { display: flex; align-items: center; gap: 18px; padding: 14px 18px; background: #fff; border: 1px solid #dedfd5; border-radius: 12px; cursor: grab; transition: border-color .15s; }
+.rpi__projets li:hover { border-color: #b9bbad; }
+.rpi__photo { flex: none; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: #f4f3ee; display: grid; place-items: center; font-size: 26px; }
+.rpi__photo img { width: 100%; height: 100%; object-fit: cover; }
+.rpi__nom { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.rpi__nom b { font-size: 17px; line-height: 1.3; color: #292c25; }
+.rpi__nom small { font-size: 14px; color: #5b5f55; }
+.rpi__actions { display: flex; align-items: center; gap: 10px; flex: none; }
+.rpi__actions .psf-btn { white-space: nowrap; text-decoration: none; }
+.rpi__actions .ordre__haut { width: 36px; height: 36px; }
+.rpi__actions .ordre__haut:hover { background: #f4f3ee; }
+.rpi__projets li[data-vise="avant"] { box-shadow: 0 -3px 0 0 #a94c31; }
+.rpi__projets li[data-vise="apres"] { box-shadow: 0 3px 0 0 #a94c31; }
