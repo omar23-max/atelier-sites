@@ -1,5 +1,5 @@
 import { SuiviFiche, suivreFiche } from "./SuiviFiche.jsx";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sections } from "../engine/sections.js";
 import { normalizeProps } from "../engine/render.js";
 import { PAGE_TYPES, declineParAngle, pageTypeById } from "../engine/page-types.js";
@@ -245,6 +245,12 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   const [templates, setTemplates] = useState([]);
   // Étape ouverte gardée dans l'adresse (?etape=…, 2026-11-25) : un
   // rafraîchissement ramène sur la même étape du projet.
+  const allerRef = useRef(null);
+  useEffect(() => {
+    const f = (e) => allerRef.current?.(e.detail);
+    window.addEventListener("atl-aller", f);
+    return () => window.removeEventListener("atl-aller", f);
+  }, []);
   const [ongletFd, setOngletFd] = useState({}); // onglet choisi dans Dossier produit / Offre (refonte, lot 3)
   const [decisionsFd, setDecisionsFd] = useState(null); // place de l'écran Décisions IA (refonte, lot 3)
   const [enteteFd, setEnteteFd] = useState(null); // place de l'en-tête des Fondations, au-dessus du menu
@@ -376,6 +382,10 @@ export function ProjectDetail({ id, onBack, onMessage }) {
     OLD_TABS[tab] ?? tab ?? (skinActif() ? "resume" : null) ?? (project.fondations?.statut !== "validée" ? "produit" : (project.angles ?? []).some((a) => a.choisi) ? "pages" : "angles");
   const menuIndex = PROJECT_MENU.findIndex((m) => m.id === currentTab);
   const ux = skinActif();
+  allerRef.current = ({ page, onglet }) => {
+    setTab(page);
+    setOngletFd((o) => ({ ...o, [page]: onglet }));
+  };
   const ongletActif = ux && ONGLETS_FD[currentTab] ? ongletFd[currentTab] ?? ONGLETS_FD[currentTab][0][0] : undefined;
   // Étape précédente / suivante (2026-11-25) : on remonte en haut de la nouvelle étape.
   const navOf = (i) => (PROJECT_MENU[i] ? { label: PROJECT_MENU[i].label, go: () => (setTab(PROJECT_MENU[i].id), window.scrollTo({ top: 0, behavior: "smooth" })) } : null);

@@ -10,20 +10,20 @@ export function lieuDuChamp(champ = "") {
   const l = (page, onglet) => ({ page, onglet, etape: ETAPE[page] });
   if (zone === "brief") return l("angles", "brief");
   if (c === "offreFiche") return l("message", "offre");
-  if (zone === "offre") return l("message", "vente");
+  if (zone === "offre") return l("message", "offre");
   if (zone === "message") return l("message", "message");
   if (zone === "resultats") return l("recherche", "resultats");
   if (/^(qui|genre|ages|pays)$/.test(k)) return l("recherche", "client");
   if (/^(douleur|echec|essaye|curiosite|aggravation)$/.test(k)) return l("recherche", "probleme");
   if (/^(collecte|liensRecherche)/.test(k)) return l("recherche", "avis");
   if (/^preuves/.test(k)) return l("recherche", "preuves");
-  if (/^(sites|ton)$/.test(k)) return l("recherche", "rivaux");
+  if (k === "sites") return l("produit", "concurrents");
   return l("produit", "produit");
 }
 // Textes écrits par l'IA et pas encore validés : { page: n } et { "page/onglet": n }.
 export function comptesAValider(project) {
   const out = { total: 0 };
-  for (const b of aValider(project?.fondations?.reponses?.brouillonsAgents)) {
+  for (const b of aValider(project?.fondations?.reponses?.brouillonsAgents, project)) {
     const { page, onglet } = lieuDuChamp(b.champ);
     out.total++;
     out[page] = (out[page] ?? 0) + 1;

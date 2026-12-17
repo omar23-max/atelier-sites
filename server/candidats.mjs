@@ -7,6 +7,7 @@
 //   GET  /api/candidats                       → { candidats, enCours }
 //   POST /api/candidats { action, … }         → ajouter | modifier | retirer |
 //        statut | ajouts | ajouterProduits | extraire | lancer
+import { aValider as aValiderDe } from "../src/engine/remplissage-auto.js";
 import { avisEntiers, blocsEntiers } from "../src/engine/savoir-page.js";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
@@ -111,7 +112,7 @@ async function resumeEnvoi(root, projet) {
     if (c && c.mtimeMs === mtimeMs) return c.fn;
     const pj = JSON.parse(await readFile(f, "utf8"));
     const transferts = pj.dossier?.transferts ?? [];
-    const aValider = (pj.fondations?.reponses?.brouillonsAgents ?? []).filter((b) => b.statut === "prérempli").length;
+    const aValider = aValiderDe(pj.fondations?.reponses?.brouillonsAgents, pj).length;
     const fn = (sid) => {
       const t = [...transferts].reverse().find((x) => x.sauvegarde === sid);
       if (!t) return aValider ? { aValider } : null;

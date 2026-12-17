@@ -100,7 +100,7 @@ export function Mecanismes({ value = [], choix, onChange, onChoix, onToMessage, 
             + Ajouter une piste
           </button>
         )}
-        <button type="button" className="cat-btn" disabled={busy} onClick={onAsk}>
+        <button type="button" className="cat-btn cat-btn--ghost" disabled={busy} onClick={onAsk}>
           {busy ? "Envoi…" : `Demander ${value.length ? "d'autres " : ""}pistes à Claude`}
         </button>
       </div>
@@ -277,7 +277,7 @@ export function BriefCampagne({ project, value = {}, onChange, fondations, piste
         </div>
       </div>
       <p className="cat-brief__auto">
-        <b>Mécanisme :</b> {piste ? `${piste.nom || "piste choisie"}${piste.statut === "etaye" ? "" : " (hypothèse)"}` : "aucune piste choisie (au-dessus)"} · <b>Offre :</b>{" "}
+        <b>Mécanisme :</b> {piste ? `${piste.nom || "piste choisie"}${piste.statut === "etaye" ? "" : " (hypothèse)"}` : "aucune piste choisie (Offre & message › Mécanisme)"} · <b>Offre :</b>{" "}
         {fiche ? offreEnUneLigne(fiche) : "pas de fiche d'offre (étape « Preuves et offre »)"}
       </p>
       <span className="cat-fd__label">Preuves autorisées pour cette campagne</span>

@@ -124,7 +124,7 @@ export function OffreFiche({ value, onChange, texteOffre }) {
               <option value="mois">mois</option>
             </select>
           </div>
-          <input value={fiche.garantie?.conditions ?? ""} onChange={(e) => up({ garantie: { ...fiche.garantie, conditions: e.target.value } })} placeholder="ex. remboursé même flacon vide" aria-label="Conditions de la garantie" />
+          <textarea rows={2} value={fiche.garantie?.conditions ?? ""} onChange={(e) => up({ garantie: { ...fiche.garantie, conditions: e.target.value } })} placeholder="ex. remboursé même flacon vide" aria-label="Conditions de la garantie" />
         </fieldset>
         <fieldset className={niveauDe("retours")} data-cible="offre-retours">
           <legend>Retours</legend>
@@ -135,11 +135,11 @@ export function OffreFiche({ value, onChange, texteOffre }) {
               <option value="mois">mois</option>
             </select>
           </div>
-          <input value={fiche.retours?.conditions ?? ""} onChange={(e) => up({ retours: { ...fiche.retours, conditions: e.target.value } })} placeholder="ex. frais de retour à la charge du client" aria-label="Conditions de retour" />
+          <textarea rows={2} value={fiche.retours?.conditions ?? ""} onChange={(e) => up({ retours: { ...fiche.retours, conditions: e.target.value } })} placeholder="ex. frais de retour à la charge du client" aria-label="Conditions de retour" />
         </fieldset>
         <fieldset className={niveauDe("livraison")} data-cible="offre-livraison">
           <legend>Livraison</legend>
-          <input value={fiche.livraison?.texte ?? ""} onChange={(e) => up({ livraison: { ...fiche.livraison, texte: e.target.value } })} placeholder="ex. 3 à 5 jours ouvrables" aria-label="Délai de livraison" />
+          <textarea rows={2} value={fiche.livraison?.texte ?? ""} onChange={(e) => up({ livraison: { ...fiche.livraison, texte: e.target.value } })} placeholder="ex. 3 à 5 jours ouvrables" aria-label="Délai de livraison" />
           <input inputMode="decimal" value={fiche.livraison?.seuilGratuit ?? ""} onChange={(e) => up({ livraison: { ...fiche.livraison, seuilGratuit: e.target.value } })} placeholder={`Gratuite dès… ${dev}`} aria-label="Seuil de livraison gratuite" />
         </fieldset>
         <fieldset className={niveauDe("rarete")} data-cible="offre-rarete">

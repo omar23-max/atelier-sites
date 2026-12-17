@@ -16,6 +16,8 @@ const NATURE = { argent: "Prix, montant", pourcent: "Pourcentage", duree: "Duré
 const nature = (n) => NATURE[n] ?? n;
 const NOM_PREUVE = { certification: "Certification / label", etude: "Étude ou test clinique", expert: "Avis d'un expert, médecin", presse: "Presse, médias" };
 
+// Affichage seulement : « 89.9 $ » se lit « 89,90 $ ».
+export const prixLisibles = (t) => String(t ?? "").replace(/(\d+)\.(\d{1,2})(?= \$)/g, (_, a, b) => `${a},${b.padEnd(2, "0")}`);
 export function RegistreFaits({ project }) {
   const f = project.fondations ?? {};
   const rep = f.reponses ?? {};
@@ -47,7 +49,12 @@ export function RegistreFaits({ project }) {
   const fiche = offreTexte && !erreursOffre ? [{ nature: "Offre commerciale", valeur: offreTexte }] : [];
   const known = knownClaims(project);
   const ctx = contexteProjet(project).data ?? {};
-  const manques = [...(ctx.aVerifier ?? [])];
+  const manques = (ctx.aVerifier ?? []).map((x) => {
+    // Les noms internes des cases ne disent rien à l'utilisateur : un compte suffit.
+    if (!/^cases écrites par l'IA/.test(x)) return x;
+    const n = x.split(":").pop().split(",").length;
+    return `${n} texte${n > 1 ? "s" : ""} de l'IA pas encore validé${n > 1 ? "s" : ""} (chiffres jaunes du menu).`;
+  });
   const controles = project.offreFiche ? controlesFiche(project.offreFiche).filter((c) => c.niveau === "erreur" || c.niveau === "attention") : [];
   const contradictions = [];
   for (const c of controles) contradictions.push({ texte: `Offre${c.niveau === "erreur" ? "" : " (à surveiller)"} : ${c.texte}`, cible: c.cible ? `offre-${c.cible}` : "offre-devise" });
@@ -57,6 +64,10 @@ export function RegistreFaits({ project }) {
   const nbAtrier = (rep.brouillonsAgents ?? []).filter((b) => b.statut === "proposé").length;
   // Fait défiler jusqu'à l'élément en cause et le fait clignoter.
   function allerA(cible) {
+    if (String(cible).startsWith("offre-") && !document.querySelector(`[data-cible="${cible}"]`)?.checkVisibility?.()) window.dispatchEvent(new CustomEvent("atl-aller", { detail: { page: "message", onglet: "offre" } }));
+    setTimeout(() => montrer(cible), 350);
+  }
+  function montrer(cible) {
     const el = document.querySelector(`[data-cible="${cible}"]`) ?? (cible.startsWith("offre-pack") ? document.querySelector('[data-cible^="offre-pack"]') : null);
     if (!el) return;
     el.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -72,8 +83,8 @@ export function RegistreFaits({ project }) {
 
   return (
     <section className="cat-panel cat-reg">
-      <h3>Registre des faits et preuves</h3>
-      <p className="cat-muted">Ce que ton projet peut affirmer, d'où ça vient, et ce qui manque encore. Lecture seule : tu corriges dans les cases plus bas (preuves, faits chiffrés, offre). L'IA et le Page Score suivent exactement ces règles.</p>
+      <h3>Ce que tes pages ont le droit de dire</h3>
+      <p className="cat-muted">Le résumé calculé à partir de tes preuves, de tes chiffres et de ton offre. Rien à remplir ici : l'IA suit exactement ces règles.</p>
 
       <div className="cat-reg__grille">
         <div>
@@ -92,14 +103,14 @@ export function RegistreFaits({ project }) {
             ))}
             {fiche.map((x, i) => (
               <li key={`o${i}`}>
-                <b>{x.nature}</b> : {x.valeur} {x.unite ?? ""} <span className="cat-muted">· fiche d'offre</span>
+                <b>{x.nature}</b> : {prixLisibles(x.valeur)} {x.unite ?? ""} <span className="cat-muted">· fiche d'offre</span>
               </li>
             ))}
           </ul>
         </div>
 
         <div>
-          <h4>Ce que tes pages ont le droit d'affirmer</h4>
+          <h4>Permis ou interdit</h4>
           <ul className="cat-reg__claims">
             {CLAIMS.map((c) => {
               const ok = known.has(c.id);
@@ -149,8 +160,8 @@ export function RegistreFaits({ project }) {
             {contradictions.map((x, i) => (
               <li key={`c${i}`} className="cat-reg__contra">
                 {typeof x === "object" && x.cible ? (
-                  <button type="button" className="cat-reg__aller" onClick={() => allerA(x.cible)} title="Aller à l'endroit concerné, plus bas">
-                    {x.texte} ↓
+                  <button type="button" className="cat-reg__aller" onClick={() => allerA(x.cible)} title="Aller à l'endroit concerné">
+                    {x.texte} →
                   </button>
                 ) : typeof x === "string" ? (
                   x

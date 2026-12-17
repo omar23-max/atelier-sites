@@ -121,6 +121,7 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
 
   return (
     <div className="cat-angles">
+      <h3 className="cat-angles__titre">Les angles</h3>
       <p className="cat-muted">
         Ici, on choisit seulement les angles à tester (3 ou 4 suffisent) : coche-les, corrige leurs mots si besoin, puis enregistre. Le type de
         page et la page mère de chaque type se choisissent à l'étape suivante,{" "}

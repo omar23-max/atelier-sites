@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
 import { importsDir, mediasDir, projectsDir, NAME } from "./commun.mjs";
 import { etatSavoir, savoirPage } from "../src/engine/savoir-page.js";
+import { offreUtile } from "../src/engine/offre-unique.js";
 import { nonValides } from "../src/engine/remplissage-auto.js";
 import { CHAMP_EN_ATTENTE, DEBUT_MARQUE } from "../src/engine/fondations-etat.js";
 import { descriptionDeFiche } from "../src/engine/dossier-produit.js";
@@ -125,7 +126,7 @@ async function faitsDuProjet(projet, typeDePage) {
     brief: fd.brief,
     core_message: fd.message,
     chosen_mechanism: fd.mecanismeChoisi?.aucun ? { none: true, instruction: "The owner decided there is NO mechanism: the product sells through its use, design or offer. Do not invent a scientific explanation or a technical secret.", reason: fd.mecanismeChoisi.raison } : meca,
-    offer: p.offre,
+    offer: offreUtile(p),
     offer_sheet: p.offreFiche && { ...p.offreFiche, bonus: (p.offreFiche.bonus ?? []).filter((b) => b?.livre) },
     buyer: { who: r.qui, ages: r.ages, usage: r.usage, pain: r.douleur, what_failed_before: r.echec, curiosity: r.curiosite, what_makes_it_worse: r.aggravation },
     proof_available: Object.fromEntries(Object.entries(r.preuves ?? {}).filter(([, v]) => v && (typeof v !== "object" || v.oui))),
@@ -134,7 +135,7 @@ async function faitsDuProjet(projet, typeDePage) {
     unconfirmed_facts: (fd.faits ?? []).filter((x) => x && x.etat !== "valide"),
     not_yet_validated: nonValides(p).map(nomFait),
     angles: anglesDe(p, typeDePage).map((a) => ({ title: a.titre, lens: a.lentille, avatar: a.avatar, pain: a.douleur, promise: a.promesse, page_type: a.pageType, chosen_by_owner: a.choisi || undefined })),
-    ad_angles: p.offre?.angles,
+    ad_angles: offreUtile(p)?.angles,
     research: { avatars: res.avatars, pains: res.douleurs, buyer_words: res.mots, objections: res.objections, promise: res.promesse },
     prepared_content_for_this_page_type: typeDePage ? fd.contenus?.[typeDePage] : undefined,
   });

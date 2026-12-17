@@ -206,7 +206,15 @@ export function MargeTab({ project, pages = [], onSave }) {
 }
 
 function Marge({ project, onSave, recherche = null, page = null }) {
-  const [m, setM] = useState(() => ({ prix: "", cout: "", livraison: "", paiement: "3", cpa: "", ...(project.validationMarge ?? {}) }));
+  const [m, setM] = useState(() => {
+    // Rien à retaper (2026-12-16) : coût livré de la fiche, frais de 3 %, 30 $ de pub
+    // par commande (règle de l'utilisateur). Enregistré seulement s'il corrige.
+    const infos = project.dossier?.infos ?? [];
+    const decide = String(infos.find((i) => i.cle === "coutAchat")?.valeur ?? "").match(/\d+(?:[.,]\d+)?/)?.[0];
+    const livre = decide ?? infos.find((i) => i.cle === "coutLivre")?.valeur;
+    const sauve = Object.fromEntries(Object.entries(project.validationMarge ?? {}).filter(([, v]) => String(v ?? "").trim() !== ""));
+    return { prix: "", livraison: "0", ...(livre != null && livre !== "" ? { cout: String(livre) } : { cout: "" }), paiement: "3", cpa: "30", ...sauve };
+  });
   // Supplier Scout (2026-11-26) : ses chiffres remplissent le calcul, que tu corriges ensuite.
   const scout = (recherche?.rapports ?? []).filter((x) => /supplier scout/i.test(x.agent ?? "")).sort((x, y) => String(y.le).localeCompare(String(x.le)))[0] ?? null;
   const avisScout = [...(recherche?.analyses ?? [])].reverse().find((a) => /supplier scout/i.test(a.agent ?? ""));
@@ -222,10 +230,15 @@ function Marge({ project, onSave, recherche = null, page = null }) {
     setFourn({ note: b.note, voie: b.voie });
   }
   const n = (k) => Number(String(m[k] ?? "").replace(",", ".")) || 0;
-  const frais = (n("prix") * n("paiement")) / 100;
-  const brut = n("prix") - n("cout") - n("livraison") - frais;
-  const net = brut - n("cpa");
-  const pct = (x) => (n("prix") ? `${Math.round((x / n("prix")) * 100)} %` : "—");
+  const unite = n("cout") + n("livraison");
+  const arg = (x) => `${x < 0 ? "−" : ""}${Math.abs(x).toFixed(2).replace(".", ",")} $`;
+  const nb = (v) => Number(String(v ?? "").replace(",", ".")) || 0;
+  const packs = (project.offreFiche?.packs ?? []).filter((x) => nb(x.prix) > 0);
+  const lignes = (packs.length ? packs.map((x) => ({ nom: x.nom || "Pack", prix: nb(x.prix), q: (nb(x.quantite) || 1) + nb(x.offertes) })) : n("prix") ? [{ nom: "Une unité", prix: n("prix"), q: 1 }] : []).map((x) => {
+    const cout = unite * x.q;
+    const frais = (x.prix * n("paiement")) / 100;
+    return { ...x, cout, frais, reste: x.prix - cout - frais - n("cpa") };
+  });
   const champ = (k, label) => (
     <label key={k}>
       <span className="cat-fd__label">{label}</span>
@@ -234,10 +247,11 @@ function Marge({ project, onSave, recherche = null, page = null }) {
   );
   return (
     <div className="cat-val__marge">
-      <h4>Marge (tes chiffres)</h4>
-      <div className="cat-val__fourn">
+      <h3>Marge</h3>
+      <p className="cat-muted cat-fd__aide">Ce qu'il te reste sur chaque pack, une fois tout payé. Les prix viennent de « Offre et prix » ; corrige les coûts ici si besoin.</p>
+      {(scout || fourn) && <div className="cat-val__fourn">
         <b>Coût fournisseur</b>{" "}
-        {scout ? (
+        {scout && (
           <>
             <span className="cat-muted">
               Supplier Scout du {new Date(scout.le).toLocaleDateString("fr-CA")}
@@ -252,38 +266,52 @@ function Marge({ project, onSave, recherche = null, page = null }) {
               </button>
             </div>
           </>
-        ) : (
-          <>
-            <span className="cat-muted">L'agent Supplier Scout cherche des fournisseurs (AliExpress pour tester, Alibaba pour monter en volume) et calcule le coût livré d'une unité.</span>
-            <div className="cat-actions">
-              <a className={`cat-btn${page ? "" : " is-disabled"}`} href={page ? `/agents.html?agent=whitelabeler-ai-supplier-scout-v-2&page=${encodeURIComponent(page)}` : undefined}>
-                Chercher les fournisseurs (Supplier Scout)
-              </a>
-            </div>
-            <span className="cat-muted">Pour que son rapport s'attache à la fiche du produit, lance-le plutôt depuis la Recherche (« Discuter de ce produit »).</span>
-          </>
         )}
         {fourn?.err && <p className="cat-flash is-error">⚠ {fourn.err}</p>}
         {fourn?.note && <p className="cat-muted">Repris : {fourn.voie ? `${fourn.voie}. ` : ""}{fourn.note} Corrige les cases si tes devis sont différents.</p>}
-      </div>
+      </div>}
       <div className="cat-val__margeChamps">
-        {champ("prix", "Prix de vente")}
-        {champ("cout", "Coût du produit")}
-        {champ("livraison", "Livraison")}
-        {champ("paiement", "Frais de paiement %")}
-        {champ("cpa", "Coût pub par vente (CPA)")}
+        {champ("cout", "Coût d'une unité, livrée ($ US)")}
+        {champ("livraison", "Autres frais par unité ($ US)")}
+        {champ("paiement", "Frais de paiement (%)")}
+        {champ("cpa", "Pub par commande ($ US)")}
       </div>
-      <div className="cat-val__margeRes">
-        <span>
-          Marge brute <b>{brut.toFixed(2)}</b> <em>{pct(brut)}</em>
-        </span>
-        <span>
-          Après pub <b className={net < 0 ? "is-neg" : ""}>{net.toFixed(2)}</b> <em>{pct(net)}</em>
-        </span>
-        <span>
-          CPA maximum pour ne pas perdre <b>{Math.max(0, brut).toFixed(2)}</b>
-        </span>
-      </div>
+      {lignes.length ? (
+        <table className="cat-val__packs">
+          <thead>
+            <tr>
+              <th>Pack</th>
+              <th>Prix</th>
+              <th>Produit livré</th>
+              <th>Paiement</th>
+              <th>Pub</th>
+              <th>Il te reste</th>
+              <th>Avis</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lignes.map((x, i) => (
+              <tr key={i} className={x.reste < 10 ? "is-faible" : ""}>
+                <td>{x.nom}</td>
+                <td>{arg(x.prix)}</td>
+                <td>{arg(-x.cout)}</td>
+                <td>{arg(-x.frais)}</td>
+                <td>{arg(-n("cpa"))}</td>
+                <td><b>{n("cout") ? arg(x.reste) : "—"}</b></td>
+                <td>{!n("cout") ? "Il manque le coût" : x.reste < 0 ? "Tu perds de l'argent" : x.reste < 10 ? "Trop faible" : "Correct"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="cat-muted">Écris d'abord tes prix dans Offre & message › Offre et prix.</p>
+      )}
+      {n("cout") > 0 && (
+        <p className="cat-val__mini">
+          Pour garder 10 $ par commande, une unité seule doit se vendre au moins <b>{arg(Math.ceil((unite + n("cpa") + 10) / (1 - n("paiement") / 100)))}</b>.
+        </p>
+      )}
+      <p className="cat-muted">Calcul en $ US, si les prix de l'offre sont aussi en $ US. Le coût livré est compté pour chaque unité : un envoi groupé peut coûter moins cher.</p>
     </div>
   );
 }

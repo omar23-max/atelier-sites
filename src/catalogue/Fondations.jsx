@@ -16,6 +16,7 @@ import { ceQuilManque } from "../engine/dossier-produit.js";
 import { EtatIA, IAContexte } from "./EtatIA.jsx";
 import { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { lieuDuChamp } from "../engine/lieu-champ.js";
+import { OU_EST, couvertesOffre } from "../engine/offre-unique.js";
 import { CHOIX_BRIEF_AUTO, aValider, fusionVides, validerSelection } from "../engine/remplissage-auto.js";
 
 // Fondations d'un projet (phase 0, une seule fois par produit) : un
@@ -69,7 +70,7 @@ const PREUVES = [
 const TEXTES = {
   produit: [
     ["role", "Ce que fait le produit, en une phrase", "ex. Une crème qui raffermit la peau du visage et du cou en 4 semaines", 2],
-    ["usage", "Comment on l'utilise", "ex. Matin et soir, sur peau propre", 1],
+    ["usage", "Comment on l'utilise", "ex. Matin et soir, sur peau propre", 2],
     ["lien", "Lien de ton produit ou du fournisseur", "https://… (ta page produit, ou la fiche de ton fournisseur ; pas un concurrent)", 1],
   ],
   clients: [["qui", "Qui sont-ils, en quelques mots", "ex. Femmes actives 50+, qui voient leur visage s'affaisser", 2]],
@@ -447,7 +448,7 @@ function DossierComplet({ d }) {
 const NATURES_DOSSIER = { observation: "relevé", estimation: "estimation", suggestion: "avis d'agent", decision: "ta décision", inconnu: "inconnu" };
 // « Ce qu'il manque » par étape (2026-12-04) : chaque étape montre ses manques ;
 // le dossier produit, les transferts et les conflits restent dans « Produit et faisabilité ».
-function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
+function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0, garde = null }) {
   const [busy, setBusy] = useState(false);
   const [bilanLocal, setBilanLocal] = useState(null);
   const p = { ...project, ...local, fondations: { ...(project.fondations ?? {}), ...local.fondations } };
@@ -484,13 +485,13 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
       setBusy(false);
     }
   }
-  const parEtape = [0, 1, 2, 3].map((i) => m.trous.filter((t) => t.etape === i)).map((l, i) => [i, l]).filter(([i, l]) => l.length && i === step);
+  const parEtape = [0, 1, 2, 3].map((i) => m.trous.filter((t) => t.etape === i && (!garde || garde(t)))).map((l, i) => [i, l]).filter(([i, l]) => l.length && i === step);
   if (step !== 0) {
     if (!parEtape.length) return null;
     return (
       <section className="cat-panel cat-fd__manque cat-fd__boite">
         <div className="cat-fd__boite-g">
-        <h3>Ce qu'il manque · {NOMS_ETAPES[step]}</h3>
+        <h3>Ce qu'il manque</h3>
         </div>
         <div className="cat-fd__boite-d">
         {parEtape.map(([i, l]) => (
@@ -512,7 +513,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
   return (
     <section className="cat-panel cat-fd__manque cat-fd__boite">
       <div className="cat-fd__boite-g">
-      <h3>Ce qu'il manque · {NOMS_ETAPES[0]}</h3>
+      <h3>Infos reçues de la fiche</h3>
       {d ? (
         <p className="cat-muted">
           Dossier produit repris de « {d.origine?.agent} » : {m.connu} information(s) (chiffres, coût fournisseur, avis d'agents). Elles sont <b>relevées, pas validées</b> : elles
@@ -636,9 +637,9 @@ const GROUPES_PRE = [
 const groupePre = (champ) => GROUPES_PRE.find(([, re]) => re.test(champ))[0];
 // Les textes préremplis et leurs actions, partagés par les cases (EtatIA) et la
 // liste complète de Décisions IA. Chaque décision est enregistrée toute seule.
-function usePreremplies({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage }) {
+function usePreremplies({ projet, projetLocal = null, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage }) {
   const l = rep.brouillonsAgents ?? [];
-  const pre = aValider(l);
+  const pre = aValider(l, projetLocal);
   const [err, setErr] = useState(null);
   const [run, setRun] = useState(null);
   // Suivi de « Tout préparer » : relu toutes les 8 s tant qu'il tourne ; rechargement à la fin.
@@ -1234,6 +1235,7 @@ const NOMS_ETAPES_FD = ["Dossier produit", "Clients & preuves", "Offre & message
 const CHAMP_CONNU = /^(role|usage|lien|qui|douleur|echec|curiosite|aggravation|sites|offreFiche)$|^collecte|^(resultats|brief|offre|message)\./;
 const etapeDuChamp = (champ) => (CHAMP_CONNU.test(String(champ ?? "")) ? lieuDuChamp(champ).etape : null);
 function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null, setMsg = null, fiche = null, setFiche = null, brief = {}, setBrief = null, projet = null, rafraichir = null, step = null, mode = null, onStep = null }) {
+  const ia = useContext(IAContexte);
   const l = rep.brouillonsAgents ?? [];
   const [edits, setEdits] = useState({});
   const [filtreD, setFiltreD] = useState(null); // écran Décisions IA
@@ -1407,7 +1409,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
   // toutes les propositions du projet, triées par état ; « Reprendre dans le
   // champ » et « Rejeter » utilisent la même logique que l'encadré des étapes.
   if (mode === "decisions") {
-    const pre = aValider(l);
+    const pre = ia.pre;
     const preIds = new Set(pre.map((b) => b.id));
     const etatDe = (b) => (preIds.has(b.id) ? "prérempli" : b.statut ?? "proposé");
     const groupes = {
@@ -2165,7 +2167,8 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     )}
   </div>
   );
-  const ia = usePreremplies({ projet: project.id, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage });
+  const projetLocal = { ...project, offre, offreFiche: fiche, fondations: { ...f, reponses: rep, message: msg } };
+  const ia = usePreremplies({ projet: project.id, projetLocal, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage });
   return (
     <IAContexte.Provider value={ia}>
     <div className="cat-fd" ref={boitesRef}>
@@ -2270,157 +2273,10 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       <div className="cat-fd__step" hidden={step !== 0}>
       <div data-og="dossier"><CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} /></div>
-      <div data-og="produit"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="produit" onFini={recharger} /></div>
-      <section className="cat-panel" data-og="produit">
-        <h3>Le produit</h3>
-        {TEXTES.produit.map(([k, l, p, r]) => (
-          <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-            <EtatIA champ={k} valeur={rep[k]} />
-          </Fragment>
-        ))}
-      </section>
-
-      <div data-og="concurrents"><VideosConcurrents siteDefaut={(String(rep.sites ?? "").match(/https?:\/\/[^\s,;]+/) ?? [])[0] || (/^https?:\/\//.test(project.dossier?.produit?.lien ?? "") ? project.dossier.produit.lien : "")} value={rep.videosConcurrents} onChange={(v) => set("videosConcurrents", v)} project={project} onMessage={onMessage} preuves={preuves} onAdopt={(k, detail) => setPreuve(k, { oui: true, detail })} /></div>
-
-      </div>
-      <div className="cat-fd__step" hidden={step !== 1}>
-      {/* Étapes regroupées (2026-11-27, avis ChatGPT) : 5 étapes au lieu de 7. */}
-      {/* 2. Clients et preuves : recherche client, puis ce qu'on peut prouver. */}
-      <div className="cat-fd__og" data-og="client">
-      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={1} />
-      </div>
-      <section className="cat-panel" data-og="client">
-        <h3>Qui achète</h3>
-        <span className="cat-fd__label">Genre</span>
-        <Cases options={CHOIX.genre} value={rep.genre} onChange={(v) => set("genre", v)} />
-        <span className="cat-fd__label">Âge</span>
-        <Cases options={CHOIX.ages} value={rep.ages} onChange={(v) => set("ages", v)} />
-        <span className="cat-fd__label">Où ils vivent</span>
-        <Cases options={CHOIX.pays} value={rep.pays} onChange={(v) => set("pays", v)} />
-        {TEXTES.clients.map(([k, l, p, r]) => (
-          <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-            <EtatIA champ={k} valeur={rep[k]} />
-          </Fragment>
-        ))}
-      </section>
-
-      <section className="cat-panel" data-og="probleme">
-        <h3>Le problème</h3>
-        {TEXTES.probleme.slice(0, 1).map(([k, l, p, r]) => (
-          <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-            <EtatIA champ={k} valeur={rep[k]} />
-          </Fragment>
-        ))}
-        <span className="cat-fd__label">Ce qu'ils ont déjà essayé</span>
-        <Cases options={CHOIX.essaye} value={rep.essaye} onChange={(v) => set("essaye", v)} />
-        {TEXTES.probleme.slice(1).map(([k, l, p, r]) => (
-          <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-            <EtatIA champ={k} valeur={rep[k]} />
-          </Fragment>
-        ))}
-        <span className="cat-fd__label">Pour aller plus loin (facultatif)</span>
-        {TEXTES.recherche.map(([k, l, p, r]) => (
-          <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-            <EtatIA champ={k} valeur={rep[k]} />
-          </Fragment>
-        ))}
-      </section>
-
-      <div className="cat-fd__og" data-og="resultats">
-      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="recherche" onFini={recharger} />
-      {/* Ce que l'IA a trouvé : chaque ligne se valide sur place (2026-12-16). */}
-      <section className="cat-panel cat-fd__res">
-        <h3>Ce que l'IA a trouvé sur tes clients</h3>
-        {!res && <p className="cat-muted">Rien pour l'instant : lance la recherche client ci-dessus.</p>}
-        {res &&
-          [
-            ["promesse", "Promesse"],
-            ["avatars", "Profils de clients"],
-            ["douleurs", "Douleurs"],
-            ["mots", "Les mots des clients"],
-            ["objections", "Objections et réponses"],
-            ["angles", "Pistes d'angles"],
-            ["notes", "Notes"],
-          ].map(([k, l]) => {
-            if (!filled(res[k])) return null;
-            const lignes = (Array.isArray(res[k]) ? res[k] : [res[k]]).map((x) => (typeof x === "string" ? x : Object.values(x).filter(Boolean).join(" — ")));
-            const memes = (b, x) => String(b.ajoute ?? b.texte).trim() === x.trim();
-            return (
-              <div key={k}>
-                <h4 className="cat-fd__res-titre">{l}</h4>
-                {lignes.map((x, i) => (
-                  <div key={i} className="cat-fd__res-ligne">
-                    <p>{x}</p>
-                    <EtatIA champ={`resultats.${k}`} valeur={x} filtre={(b) => memes(b, x)} />
-                  </div>
-                ))}
-                <EtatIA champ={`resultats.${k}`} cite filtre={(b) => !lignes.some((x) => memes(b, x))} />
-              </div>
-            );
-          })}
-      </section>
-      </div>
-      <div className="cat-fd__og" data-og="avis">
-      <section className="cat-panel">
-        <h3>Ce que tu as trouvé toi-même</h3>
-        <p className="cat-muted">
-          Les vrais mots des clients, source par source. Amazon et Reddit refusent l'accès aux agents IA : ce que tu colles ici est la
-          seule façon d'en profiter. Claude le lit en premier, puis complète avec ce qu'il peut consulter lui-même (sites, Trustpilot,
-          revendeurs).
-        </p>
-        {TEXTES.collecte.map(([k, l, p, r]) => (
-          <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-            <EtatIA champ={k} valeur={rep[k]} />
-          </Fragment>
-        ))}
-      </section>
-      </div>
-      <div className="cat-fd__og" data-og="preuves">
-      {/* Lot 1 (2026-11-25) : registre calculé sur le brouillon en cours. */}
-      <RegistreFaits project={{ ...project, offre, offreFiche: fiche, fondations: { ...f, reponses: rep, faits, message: msg } }} />
-<section className="cat-panel">
-        <h3>Les preuves que tu as vraiment</h3>
-        <div className="cat-fd__preuves">
-          {PREUVES.map(([k, l, p]) => (
-            <div key={k} className={preuves[k]?.oui ? "is-on" : ""}>
-              <label>
-                <input type="checkbox" checked={Boolean(preuves[k]?.oui)} onChange={(e) => setPreuve(k, { oui: e.target.checked })} />
-                {l}
-              </label>
-              {preuves[k]?.oui && <input value={preuves[k]?.detail ?? ""} onChange={(e) => setPreuve(k, { detail: e.target.value })} placeholder={p} />}
-            </div>
-          ))}
-        </div>
-      </section>
-
-<section className="cat-panel">
-        <h3>Faits chiffrés</h3>
-        <p className="cat-muted">
-          Chaque chiffre que les pages peuvent citer : sa nature (un prix de 30 $ n'autorise pas « 30 jours »), sa valeur, d'où il vient. « Validé » :
-          utilisable ; « Retiré » : interdit, même s'il reste écrit ailleurs dans les Fondations ; « À confirmer » : à vérifier avant publication.
-        </p>
-        <FaitsEditor
-          value={faits}
-          onChange={setFaits}
-          sources={[
-            ["Questionnaire : produit", rep.role],
-            ["Questionnaire : preuves", JSON.stringify(rep.preuves ?? {})],
-            ["Offre", JSON.stringify(offre ?? {})],
-          ]}
-        />
-      </section>
-
-      </div>
-      <div className="cat-fd__og" data-og="rapports">
+      <div className="cat-fd__og" data-og="dossier">
       {rep.rapportsAgents?.length > 0 && (
         <section className="cat-panel">
-          <h3>Rapports complets des agents</h3>
+          <h3>Rapports des agents</h3>
           <p className="cat-muted">Les rapports des agents de la Recherche sur ce produit, gardés tels quels (fichiers agents/rapports/). Observations et estimations : elles inspirent la recherche client et l'offre, elles ne prouvent rien. Claude les lit quand tu lui envoies une demande.</p>
           {rep.rapportsAgents.map((r) => r.type === "fichier" ? (
             <p key={r.id ?? r.fichier} className="cat-fdv__analyse">
@@ -2470,19 +2326,168 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       {!rep.rapportsAgents?.length && !rep.notesAgents?.length && <p className="cat-muted">Aucun rapport pour l'instant.</p>}
       </div>
-      <div className="cat-fd__og" data-og="rivaux">
-<section className="cat-panel">
-        <h3>Concurrents et ton</h3>
+      <div data-og="produit"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="produit" onFini={recharger} /></div>
+      <section className="cat-panel" data-og="produit">
+        <h3>Produit</h3>
+        <p className="cat-muted cat-fd__aide">Ce que fait ton produit et comment on s'en sert. Toutes les pages partent de ces phrases.</p>
+        {TEXTES.produit.map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+      </section>
+
+      <section className="cat-panel" data-og="concurrents">
+        <h3>Concurrents</h3>
+        <p className="cat-muted cat-fd__aide">Les boutiques qui vendent un produit semblable. L'IA s'en inspire, elle ne copie rien.</p>
         {TEXTES.concurrents.map(([k, l, p, r]) => (
           <Fragment key={k}>
             <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
-        <span className="cat-fd__label">Ton de la marque</span>
-        <Cases options={CHOIX.ton} value={rep.ton} onChange={(v) => set("ton", v)} />
+      </section>
+      <div data-og="concurrents"><VideosConcurrents siteDefaut={(String(rep.sites ?? "").match(/https?:\/\/[^\s,;]+/) ?? [])[0] || (/^https?:\/\//.test(project.dossier?.produit?.lien ?? "") ? project.dossier.produit.lien : "")} value={rep.videosConcurrents} onChange={(v) => set("videosConcurrents", v)} project={project} onMessage={onMessage} preuves={preuves} onAdopt={(k, detail) => setPreuve(k, { oui: true, detail })} /></div>
+
+      </div>
+      <div className="cat-fd__step" hidden={step !== 1}>
+      {/* Étapes regroupées (2026-11-27, avis ChatGPT) : 5 étapes au lieu de 7. */}
+      {/* 2. Clients et preuves : recherche client, puis ce qu'on peut prouver. */}
+      <div className="cat-fd__og" data-og="client">
+      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={1} garde={(t) => t.cle !== "preuves"} />
+      </div>
+      <section className="cat-panel" data-og="client">
+        <h3>Qui achète</h3>
+        <p className="cat-muted cat-fd__aide">À qui tu vends. Les profils détaillés sont dans « Ce que l'IA a trouvé ».</p>
+        <span className="cat-fd__label">Genre</span>
+        <Cases options={CHOIX.genre} value={rep.genre} onChange={(v) => set("genre", v)} />
+        <span className="cat-fd__label">Âge</span>
+        <Cases options={CHOIX.ages} value={rep.ages} onChange={(v) => set("ages", v)} />
+        <span className="cat-fd__label">Où ils vivent</span>
+        <Cases options={CHOIX.pays} value={rep.pays} onChange={(v) => set("pays", v)} />
+        {TEXTES.clients.map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
       </section>
 
+      <section className="cat-panel" data-og="probleme">
+        <h3>Son problème</h3>
+        <p className="cat-muted cat-fd__aide">Ce qui gêne ton client aujourd'hui, et pourquoi ses autres solutions ne suffisent pas.</p>
+        {TEXTES.probleme.slice(0, 1).map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+        <span className="cat-fd__label">Ce qu'ils ont déjà essayé</span>
+        <Cases options={CHOIX.essaye} value={rep.essaye} onChange={(v) => set("essaye", v)} />
+        {TEXTES.probleme.slice(1).map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+        <span className="cat-fd__label">Pour aller plus loin (facultatif)</span>
+        {TEXTES.recherche.map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+      </section>
+
+      <div className="cat-fd__og" data-og="resultats">
+      <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="recherche" onFini={recharger} />
+      {/* Ce que l'IA a trouvé : chaque ligne se valide sur place (2026-12-16). */}
+      <section className="cat-panel cat-fd__res">
+        <h3>Ce que l'IA a trouvé</h3>
+        <p className="cat-muted cat-fd__aide">La matière trouvée dans les avis et les rapports. Garde ce qui est vrai pour ton produit ; le texte final s'écrit dans « Message central ».</p>
+        {!res && <p className="cat-muted">Rien pour l'instant : lance la recherche client ci-dessus.</p>}
+        {res &&
+          [
+            ["promesse", "Le résultat que les clients cherchent"],
+            ["avatars", "Profils de clients"],
+            ["douleurs", "Douleurs"],
+            ["mots", "Les mots des clients"],
+            ["objections", "Objections et réponses"],
+            ["angles", "Pistes d'angles"],
+            ["notes", "Notes"],
+          ].map(([k, l]) => {
+            if (!filled(res[k])) return null;
+            const lignes = (Array.isArray(res[k]) ? res[k] : [res[k]]).map((x) => (typeof x === "string" ? x : Object.values(x).filter(Boolean).join(" — ")));
+            const memes = (b, x) => String(b.ajoute ?? b.texte).trim() === x.trim();
+            return (
+              <div key={k}>
+                <h4 className="cat-fd__res-titre">{l}</h4>
+                {lignes.map((x, i) => (
+                  <div key={i} className="cat-fd__res-ligne">
+                    <p>{x}</p>
+                    <EtatIA champ={`resultats.${k}`} valeur={x} filtre={(b) => memes(b, x)} />
+                  </div>
+                ))}
+                <EtatIA champ={`resultats.${k}`} cite filtre={(b) => !lignes.some((x) => memes(b, x))} />
+              </div>
+            );
+          })}
+      </section>
+      </div>
+      <div className="cat-fd__og" data-og="avis">
+      <section className="cat-panel">
+        <h3>Avis collés</h3>
+        <p className="cat-muted">
+          Les vrais mots des clients, source par source. Amazon et Reddit refusent l'accès aux agents IA : ce que tu colles ici est la
+          seule façon d'en profiter. Claude le lit en premier, puis complète avec ce qu'il peut consulter lui-même (sites, Trustpilot,
+          revendeurs).
+        </p>
+        {TEXTES.collecte.map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+      </section>
+      </div>
+      <div className="cat-fd__og" data-og="preuves">
+      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={1} garde={(t) => t.cle === "preuves"} />
+<section className="cat-panel">
+        <h3>Tes preuves</h3>
+        <p className="cat-muted cat-fd__aide">Coche seulement ce que tu as vraiment, avec le détail. Sans preuve cochée, les pages n'en parlent pas.</p>
+        <div className="cat-fd__preuves">
+          {PREUVES.map(([k, l, p]) => (
+            <div key={k} className={preuves[k]?.oui ? "is-on" : ""}>
+              <label>
+                <input type="checkbox" checked={Boolean(preuves[k]?.oui)} onChange={(e) => setPreuve(k, { oui: e.target.checked })} />
+                {l}
+              </label>
+              {preuves[k]?.oui && <input value={preuves[k]?.detail ?? ""} onChange={(e) => setPreuve(k, { detail: e.target.value })} placeholder={p} />}
+            </div>
+          ))}
+        </div>
+      </section>
+
+<section className="cat-panel">
+        <h3>Faits chiffrés</h3>
+        <p className="cat-muted">
+          Chaque chiffre que les pages peuvent citer : sa nature (un prix de 30 $ n'autorise pas « 30 jours »), sa valeur, d'où il vient. « Validé » :
+          utilisable ; « Retiré » : interdit, même s'il reste écrit ailleurs dans les Fondations ; « À confirmer » : à vérifier avant publication.
+        </p>
+        <FaitsEditor
+          value={faits}
+          onChange={setFaits}
+          sources={[
+            ["Questionnaire : produit", rep.role],
+            ["Questionnaire : preuves", JSON.stringify(rep.preuves ?? {})],
+            ["Offre", JSON.stringify(offre ?? {})],
+          ]}
+        />
+      </section>
+
+      {/* Lot 1 (2026-11-25) : registre calculé sur le brouillon en cours. */}
+      <RegistreFaits project={{ ...project, offre, offreFiche: fiche, fondations: { ...f, reponses: rep, faits, message: msg } }} />
       </div>
       </div>
       <div className="cat-fd__step" hidden={step !== 2}>
@@ -2492,24 +2497,47 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {/* 5. L'offre : un seul formulaire (OfferTab), avec son propre bouton
           Enregistrer — plus de doublon avec un onglet Offre séparé (2026-11-08). */}
       <section className="cat-panel" data-og="offre">
-        <h3>L'offre</h3>
-        <h4 className="cat-fd__sub">Fiche d'offre (packs, prix, conditions)</h4>
-        <p className="cat-muted">
-          Les données commerciales : les prix par unité et les remises se calculent seuls, et les pages reprennent ces chiffres. Les champs en dessous restent le
-          texte de vente.
+        <h3>Offre et prix</h3>
+        <p className="cat-muted cat-fd__aide">
+          Packs, prix, garantie, livraison et bonus : les pages reprennent exactement ces chiffres. Les prix par unité et les remises se calculent seuls.
         </p>
         <EtatIA champ="offreFiche" entier="packs, prix, garantie et bonus de cette fiche" />
         <OffreFiche value={fiche} onChange={setFiche} texteOffre={offre.packs} />
       </section>
-      <section className="cat-panel" data-og="vente">
-        <h4 className="cat-fd__sub">Texte de vente de l'offre</h4>
-        {offer && cloneElement(offer, { form: offre, setForm: setOffre, onSaveAll: (silent) => saveAll(silent), sources: { promesse: normalizeMessage(msg).promesse, packs: fiche?.packs ?? [] } })}
-      </section>
+      {offer && (() => {
+        // Un texte, un seul endroit (2026-12-16) : ne restent ici que les textes sans autre case.
+        const couvert = couvertesOffre(projetLocal);
+        const restants = Object.keys(OU_EST).filter((k) => !couvert.has(k) && realText(offre?.[k]));
+        const anciens = Object.keys(OU_EST).filter((k) => couvert.has(k) && realText(offre?.[k]));
+        return (
+          <>
+            {restants.length > 0 && (
+              <section className="cat-panel" data-og="offre">
+                <h3>Autres textes de l'offre</h3>
+                <p className="cat-muted cat-fd__aide">Ces textes n'ont pas encore de case ailleurs dans le projet.</p>
+                {cloneElement(offer, { form: offre, setForm: setOffre, seulement: restants, onSaveAll: (silent) => saveAll(silent), sources: { promesse: normalizeMessage(msg).promesse, packs: fiche?.packs ?? [] } })}
+              </section>
+            )}
+            {anciens.length > 0 && (
+              <details className="cat-panel cat-fd__anciens" data-og="offre">
+                <summary>Anciens textes de l'offre, gardés mais plus utilisés ({anciens.length})</summary>
+                <p className="cat-muted cat-fd__aide">Ils répétaient des cases déjà remplies. Les pages suivent maintenant seulement la bonne case.</p>
+                {anciens.map((k) => (
+                  <div key={k}>
+                    <b>{(CHAMPS_BROUILLON[`offre.${k}`] ?? k).replace(/^Offre : /, "")}</b> <span className="cat-muted">maintenant dans {OU_EST[k]}</span>
+                    <p>{offre[k]}</p>
+                  </div>
+                ))}
+              </details>
+            )}
+          </>
+        );
+      })()}
 
       <div data-og="mecanismes"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="mecanisme" onFini={recharger} /></div>
       <div data-og="message"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="message" onFini={recharger} /></div>
 <section className="cat-panel" data-og="mecanismes">
-        <h3>Pistes de mécanisme (méthode Jeffrey)</h3>
+        <h3>Mécanisme</h3>
         <p className="cat-muted">
           Jusqu'à 5 pistes, chacune avec le mécanisme du problème (pourquoi rien n'a marché) et celui de la solution (pourquoi ce produit marche). Tu en choisis une
           et tu notes pourquoi ; les autres restent gardées. Une piste sans preuve reste une hypothèse.
@@ -2938,7 +2966,7 @@ function VideosConcurrents({ value, onChange, project, onMessage, preuves = {}, 
   const nameOf = (u) => decodeURIComponent(String(u).split("/").pop());
   return (
     <section className="cat-panel cat-fdv">
-      <h3>Vidéos et images des concurrents (facultatif)</h3>
+      <h3>Leurs vidéos et leurs images (facultatif)</h3>
       <div className="cat-fdv__onglets" role="tablist">
         {[["video", "Vidéos"], ["image", "Images"]].map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={onglet === k} className={onglet === k ? "is-on" : ""} onClick={() => setOnglet(k)}>

@@ -6834,3 +6834,56 @@ html.atl-skin .cat:has(.rp-shell) .cat-prep, html.atl-skin .cat:has(.rp-shell) .
 html.atl-skin .cat:has(.rp-shell) .cat-fd__brouillon { background: #fbf3e2; border-color: #ecdcb4; padding: 16px 20px; margin-bottom: 18px; }
 html.atl-skin .cat:has(.rp-shell) .cat-fd__brouillon > b { font-size: 18px !important; }
 html.atl-skin .cat:has(.rp-shell) .cat-fd__brouillon > p { font-size: 16px !important; margin: 0; max-width: none; color: inherit; }
+
+/* ===== Même présentation dans tous les onglets du projet (2026-12-16) ===== */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] :is(.cat-panel, .cat-card.cat-val) { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 24px 28px; box-shadow: none; margin: 0 0 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel h3, html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-val__marge h3 { font: 400 24px/1.25 Georgia, "Times New Roman", serif !important; color: #292c25; margin: 0 0 6px !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel h4 { font-size: 18px !important; margin: 0 0 10px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel h3 + p { margin: 0 0 20px !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel :is(.cat-muted, small), html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-val .cat-muted { font-size: 15px !important; line-height: 1.5; max-width: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] :is(.cat-panel, .cat-val) :is(.cat-fd__label, legend), html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel .cat-field > span:first-child { font-size: 16px !important; font-weight: 600 !important; color: #292c25 !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel .cat-fd__label { display: block; margin: 18px 0 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel label > .cat-fd__label { margin-top: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] :is(.cat-panel, .cat-val) :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px !important; min-height: 44px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fd__cases label, html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fd__preuves label { font-size: 16px !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel .cat-btn { font-size: 16px; }
+/* Encadrés « il manque » et « infos reçues » : toute la largeur, plus rien de coupé */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-panel.cat-fd__boite { display: block !important; height: auto !important; max-height: none !important; padding: 24px 28px; margin: 0 0 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fd__boite > * { max-height: none !important; overflow: visible !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fd__boite :is(p, li, summary) { font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fd__boite .cat-fd__trous ul { margin: 0; padding-left: 20px; }
+/* Offre : conditions et leviers sur deux colonnes larges */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche :is(.cat-fiche__grid, .cat-fiche__leviers) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; max-width: none; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche fieldset { padding: 14px 16px; min-width: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche fieldset textarea { min-height: 78px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche fieldset .cat-fiche__row select { min-width: 110px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche__packs :is(th, td) { font-size: 15px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche__controles { font-size: 15px; }
+/* Preuves : résumé sur deux colonnes lisibles */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-reg__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-reg__grille > div { background: #faf9f5; border-color: #e6e4da; padding: 18px 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-reg__grille :is(ul, li, button) { font-size: 15px; line-height: 1.5; }
+/* Marge */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-val__marge { border: 0; padding: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-val__margeChamps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-val__margeChamps input { font-family: inherit; }
+.cat-val__packs { width: 100%; border-collapse: collapse; margin: 24px 0 16px; font-size: 16px; }
+.cat-val__packs th { text-align: left; font-weight: 600; padding: 10px 12px; border-bottom: 2px solid #dedfd5; }
+.cat-val__packs td { padding: 13px 12px; border-bottom: 1px solid #ecebe4; font-variant-numeric: tabular-nums; }
+.cat-val__packs td:nth-last-child(-n+2) { color: #276248; font-weight: 600; }
+.cat-val__packs .is-faible td:nth-last-child(-n+2) { color: #a3301c; }
+.cat-val__mini { margin: 0 0 8px; font-size: 16px; }
+/* Anciens textes de l'offre */
+.cat-fd__anciens summary { cursor: pointer; font-size: 16px; font-weight: 600; }
+.cat-fd__anciens > p { margin: 12px 0; }
+.cat-fd__anciens div { padding: 12px 0; border-top: 1px solid #ecebe4; font-size: 16px; }
+.cat-fd__anciens div p { margin: 4px 0 0; white-space: pre-line; }
+/* Marge et Les angles s'enregistrent eux-mêmes : la barre du bas ne sert que s'il reste un changement */
+html.atl-skin .cat:has(.rp-shell) .rp-col:is([data-og=marge], [data-og=angles]) .cat-fd__bar:not(:has(.is-dirty)) { display: none !important; }
+/* Un texte long agrandit sa case au lieu d'être coupé */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] textarea { field-sizing: content; min-height: 78px; max-height: 460px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche fieldset textarea { width: 100%; box-sizing: border-box; margin-top: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-angles__titre { font: 400 24px/1.25 Georgia, "Times New Roman", serif !important; color: #292c25; margin: 0 0 6px !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-angles > .cat-muted { font-size: 15px !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche__packs :is(th, td):first-child { width: 24%; }
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche__packs td:first-child input { width: 100%; box-sizing: border-box; }

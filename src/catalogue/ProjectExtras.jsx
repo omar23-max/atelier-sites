@@ -107,7 +107,11 @@ function migrer(brand) {
 }
 
 export function BrandTab({ project, pages, onSave, onMessage }) {
-  const [form, setForm] = useState(() => migrer(project.marque ?? {}));
+  const [form, setForm] = useState(() => {
+    const m = migrer(project.marque ?? {});
+    // Le ton se choisit ici seulement (2026-12-16) ; un ton coché autrefois dans Clients & preuves est repris.
+    return m.ton ? m : { ...m, ton: [project.fondations?.reponses?.ton ?? []].flat().join(", ") };
+  });
   const [busy, setBusy] = useState(null);
   const [prop, setProp] = useState(null);
   const [demande, setDemande] = useState("");
@@ -584,7 +588,7 @@ function SourceUnique({ k, form, setForm, sources }) {
   return null;
 }
 
-export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: ctrlSet, onSaveAll, sources = null }) {
+export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: ctrlSet, onSaveAll, sources = null, seulement = null }) {
   const [own, setOwn] = useState(project.offre ?? {});
   const form = ctrlForm ?? own;
   const setForm = ctrlSet ?? setOwn;
@@ -607,7 +611,7 @@ export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: 
   return (
     <div className="cat-extra">
       <section className="cat-panel cat-offer">
-        {OFFER_FIELDS.map(([key, label, placeholder, rows]) => (
+        {OFFER_FIELDS.filter(([key]) => !seulement || seulement.includes(key)).map(([key, label, placeholder, rows]) => (
           <div key={key} className="cat-offer__case">
           <label className="cat-field">
             <span>{label}</span>

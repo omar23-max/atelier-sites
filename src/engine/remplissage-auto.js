@@ -9,6 +9,8 @@
 // texte est celui de l'agent, [MANQUE] compris) ; le mécanisme et les angles ne
 // sont jamais choisis à la place de l'utilisateur.
 
+import { champCouvert } from "./offre-unique.js";
+
 export const CHOIX_BRIEF_AUTO = { conscience: ["inconscient", "probleme", "solution", "produit", "pret"], trafic: ["pub-froide", "recherche", "retargeting", "email", "boutique", "influence"], typePage: ["advertorial", "listicle", "comparatif", "landing", "offre", "produit", "accueil"], langue: ["fr", "en"] };
 const vide = (v) => v == null || String(v).trim() === "";
 const LISTES = new Set(["avatars", "douleurs", "mots", "objections"]);
@@ -127,7 +129,7 @@ export function nonValides(p) {
   const lieu = { reponses: f.reponses, offre: p?.offre, brief: f.brief, message: f.message, resultats: f.resultats };
   const out = new Set();
   for (const b of f.reponses?.brouillonsAgents ?? []) {
-    if (b?.statut !== "prérempli" || !b.champ) continue;
+    if (b?.statut !== "prérempli" || !b.champ || champCouvert(p, b.champ)) continue;
     if (b.champ === "offreFiche") {
       if (p.offreFiche) out.add("offreFiche");
       continue;
@@ -143,7 +145,8 @@ export function nonValides(p) {
   return [...out];
 }
 // Cases préremplies par l'IA, pas encore validées par l'utilisateur.
-export const aValider = (brouillons) => (brouillons ?? []).filter((b) => b.statut === "prérempli");
+// Avec le projet : sans les vieux textes d'offre déjà écrits ailleurs.
+export const aValider = (brouillons, projet = null) => (brouillons ?? []).filter((b) => b.statut === "prérempli" && !(projet && champCouvert(projet, b.champ)));
 // « Valider la sélection » : seules les propositions cochées deviennent « acceptées ».
 export function validerSelection(brouillons, ids, le = new Date().toISOString()) {
   const sel = new Set(ids ?? []);
