@@ -6893,3 +6893,57 @@ html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-angles__titre { font: 40
 html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-angles > .cat-muted { font-size: 15px !important; }
 html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche__packs :is(th, td):first-child { width: 24%; }
 html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche__packs td:first-child input { width: 100%; box-sizing: border-box; }
+
+/* ===== Publicités refaite (2026-12-17) : cartes, 3 étapes, grandes vignettes ===== */
+html.atl-skin .cat:has(.rp-shell) .pub-ecran { display: flex; flex-direction: column; gap: 20px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 24px 28px; min-width: 0; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte h3 { font: 400 24px/1.25 Georgia, "Times New Roman", serif !important; color: #292c25; margin: 0 0 8px !important; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte :is(.pub-intro, .cat-muted) { font-size: 16px !important; line-height: 1.5; color: #62665b; max-width: none; margin: 0; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg { margin: 0; gap: 14px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__head h3 { margin: 0 !important; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__grid:empty { display: none; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__chip { font-size: 14.5px; padding: 7px 13px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__info { font-size: 15px; gap: 8px; padding: 14px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__info small { font-size: 14px !important; }
+html.atl-skin .cat:has(.rp-shell) .pub-pas { display: flex; align-items: center; gap: 12px; margin: 34px 0 16px !important; padding-top: 26px; border-top: 1px solid #ecebe4; font: 600 19px/1.3 Inter, system-ui, sans-serif !important; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .pub-intro + .pub-pas { margin-top: 22px !important; }
+html.atl-skin .cat:has(.rp-shell) .pub-pas span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #a94c31; color: #fff; font-size: 16px; }
+html.atl-skin .cat:has(.rp-shell) .pub-groupe + .pub-groupe { margin-top: 24px; }
+html.atl-skin .cat:has(.rp-shell) .pub-groupe h5 { margin: 0 0 10px; font: 600 16px/1.3 Inter, system-ui, sans-serif; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .pub-groupe h5 em { font-style: normal; font-weight: 400; color: #62665b; margin-left: 8px; }
+html.atl-skin .cat:has(.rp-shell) .pub-groupe > .pub-intro { margin: 0 0 12px; }
+html.atl-skin .cat:has(.rp-shell) .pub-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+html.atl-skin .cat:has(.rp-shell) .pub-modes button { display: flex; flex-direction: column; gap: 5px; text-align: left; padding: 15px 17px; border: 1px solid #dedfd5; border-radius: 10px; background: #fff; color: #292c25; cursor: pointer; font: inherit; }
+html.atl-skin .cat:has(.rp-shell) .pub-modes button:hover { border-color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .pub-modes button.is-on { border-color: #a94c31; box-shadow: inset 0 0 0 1px #a94c31; background: #fbf1eb; }
+html.atl-skin .cat:has(.rp-shell) .pub-modes b { font-size: 16.5px; font-weight: 600; line-height: 1.3; }
+html.atl-skin .cat:has(.rp-shell) .pub-modes small { font-size: 14px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__classes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__classes button { border: 1px solid #dedfd5; border-radius: 999px; background: #fff; padding: 8px 15px; font: 500 15px Inter, system-ui, sans-serif; color: #292c25; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__classes button b { color: #62665b; font-weight: 500; margin-left: 4px; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__classes button.is-on { background: #292c25; border-color: #292c25; color: #fff; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__classes button.is-on b { color: #d9d8cf; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 10px; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__grille button { position: relative; padding: 0; aspect-ratio: 1; border: 1px solid #dedfd5; border-radius: 10px; overflow: hidden; background: #f5f3ee; cursor: pointer; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__grille button:hover { border-color: #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__grille img { width: 100%; height: 100%; object-fit: contain; display: block; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__grille button.is-on { border-color: #a94c31; box-shadow: 0 0 0 3px #a94c31; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix__grille span { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #a94c31; color: #fff; font: 600 15px Inter, system-ui, sans-serif; }
+html.atl-skin .cat:has(.rp-shell) .pub-choix .cat-link { font-size: 15.5px; padding: 6px 0; }
+html.atl-skin .cat:has(.rp-shell) .pub-reglages { gap: 16px; }
+html.atl-skin .cat:has(.rp-shell) .pub-reglages label { gap: 6px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-pub__plan textarea { height: auto; }
+html.atl-skin .cat:has(.rp-shell) .pub-reglages .cat-fd__label { font-size: 16px !important; font-weight: 600; color: #292c25; margin-bottom: 4px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte :is(.cat-pub__row, .cat-reg__filters) :is(select, input), html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-pub__plan textarea { font-size: 16px !important; height: 48px; box-sizing: border-box; }
+html.atl-skin .cat:has(.rp-shell) .pub-lancer { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 22px; }
+html.atl-skin .cat:has(.rp-shell) .pub-lancer .cat-btn { font-size: 17px; padding: 13px 24px; flex: none; }
+html.atl-skin .cat:has(.rp-shell) .pub-lancer span { font-size: 15.5px; color: #62665b; }
+html.atl-skin .cat:has(.rp-shell) .pub-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+html.atl-skin .cat:has(.rp-shell) .pub-duo .pub-carte { display: flex; flex-direction: column; gap: 12px; }
+html.atl-skin .cat:has(.rp-shell) .pub-duo .pub-carte h3 { margin: 0 !important; }
+html.atl-skin .cat:has(.rp-shell) .pub-duo .cat-actions { margin-top: auto; padding-top: 8px; justify-content: flex-start; }
+html.atl-skin .cat:has(.rp-shell) .pub-duo .cat-btn { font-size: 16px; padding: 11px 18px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-pub__plans { margin-top: 24px; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte :is(button, a):focus-visible { outline: 3px solid #1f5f8b; outline-offset: 2px; }
+@media (max-width: 1200px) { html.atl-skin .cat:has(.rp-shell) .pub-duo { grid-template-columns: 1fr; } }

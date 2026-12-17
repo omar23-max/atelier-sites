@@ -392,6 +392,12 @@ function PlansVideo({ project, data, charger }) {
   );
 }
 
+// Types de pub rangés par point de départ (2026-12-17).
+const GROUPES = [
+  ["À partir d'une pub existante", (x) => x.source && x.kind !== "video"],
+  ["Une image, à partir de ton projet", (x) => !x.source && x.kind !== "video"],
+  ["Une vidéo, à partir de tes photos", (x) => x.kind === "video"],
+];
 // Nom lisible de l'agent de chaque mode (mêmes noms que les fiches des médias).
 const AGENTS_PUB = { ugcVideo: "UGC Video Producer V2", pubVideo: "AI Video Ad Generator", rebuild: "AI Ad Rebuilder V3", replicator: "AI Winning Ad Replicator", ugc: "Hyper Realistic UGC Image Studio", mockup: "Product Mockup Generator", marque: "Branded Image Creator", scroll: "Scroll-Stopping Image Ad Specialists", transformation: "Transformation Image Ad Generator", concept: "ChatGPT 2.0 Image Ad Generator", rebuildWL: "AI Ad Rebuilder V1 (WL)", maquetteMarque: "Brand Mockup Studio V1" };
 const nomAgent = (k, x) => AGENTS_PUB[k] ?? String(x?.agent ?? "").replace(/^(whitelabeler|shopfunnels)-/, "").replace(/-v-(\d)/, " V$1").replace(/-/g, " ");
@@ -424,16 +430,16 @@ function RegistrePubs({ project, page, data, charger }) {
   return (
     <div className="cat-reg">
       <div className="cat-reg__head">
-        <h4>Registre des pubs</h4>
-        <div className="cat-reg__counts">
+        <h3>Mes pubs</h3>
+        {pubs.length > 0 && <div className="cat-reg__counts">
           {Object.entries(SUIVI).map(([k, l]) => (
             <button key={k} type="button" className={`cat-reg__chip is-${k}${f.suivi === k ? " is-on" : ""}`} onClick={() => setF({ ...f, suivi: f.suivi === k ? "" : k })}>
               {l} <b>{compte(k)}</b>
             </button>
           ))}
-        </div>
+        </div>}
       </div>
-      <div className="cat-reg__filters">
+      {pubs.length > 0 && <div className="cat-reg__filters">
         <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
           <option value="">Images et vidéos</option>
           <option value="image">Images</option>
@@ -447,9 +453,9 @@ function RegistrePubs({ project, page, data, charger }) {
             </option>
           ))}
         </select>
-        <span className="cat-muted">{list.length} pub(s)</span>
-      </div>
-      {!pubs.length && <p className="cat-muted">Aucune pub pour l'instant. Crée-en une ci-dessous ou dans le Canvas, ou ajoute une image ou une vidéo depuis Médias (« En faire une pub »).</p>}
+        <span className="cat-muted">{list.length} pub{list.length > 1 ? "s" : ""}</span>
+      </div>}
+      {!pubs.length && <p className="cat-muted">Aucune pub pour l'instant. Crée la première juste en dessous, ou ajoute une image depuis Médias avec « En faire une pub ».</p>}
       <div className="cat-reg__grid">
         {list.map((x) => {
           const media = x.type === "video" ? x.video : x.image;
@@ -543,12 +549,52 @@ function RegistrePubs({ project, page, data, charger }) {
   );
 }
 
+// Choix d'images dans la médiathèque (2026-12-17) : classées comme dans Médias,
+// les images choisies restent visibles même quand la liste est repliée.
+const CLASSES_IMG = [["projet", "Mon produit et ma marque"], ["creee", "Créées par l'IA"], ["pubs", "Pubs des concurrents"], ["sites", "Photos de leurs sites"]];
+const classeImg = (x) => (x.provenance !== "reference" ? x.provenance : ["site", "origine"].includes(x.sous) ? "sites" : "pubs");
+const VUES_IMG = 16;
+function ChoixImages({ medias, depart, choisies, onPick }) {
+  const nb = (k) => medias.filter((x) => classeImg(x) === k).length;
+  const [classe, setClasse] = useState(() => (nb(depart) ? depart : CLASSES_IMG.find(([k]) => nb(k))?.[0] ?? depart));
+  const [tout, setTout] = useState(false);
+  const liste = medias.filter((x) => classeImg(x) === classe);
+  const vues = tout ? liste : liste.filter((x, i) => i < VUES_IMG || choisies.includes(x.url));
+  return (
+    <div className="pub-choix">
+      <div className="pub-choix__classes">
+        {CLASSES_IMG.filter(([k]) => nb(k)).map(([k, l]) => (
+          <button key={k} type="button" className={classe === k ? "is-on" : ""} aria-pressed={classe === k} onClick={() => (setClasse(k), setTout(false))}>
+            {l} <b>{nb(k)}</b>
+          </button>
+        ))}
+      </div>
+      <div className="pub-choix__grille">
+        {vues.map((x) => {
+          const i = choisies.indexOf(x.url);
+          return (
+            <button key={x.url} type="button" className={i >= 0 ? "is-on" : ""} aria-pressed={i >= 0} onClick={() => onPick(x.url)} aria-label={x.origine?.marque ? `Image de ${x.origine.marque}` : "Image du projet"} title={x.origine?.marque || undefined}>
+              <img src={x.url} alt="" loading="lazy" />
+              {i >= 0 && <span>{choisies.length > 1 ? i + 1 : "✓"}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {liste.length > VUES_IMG && (
+        <button type="button" className="cat-link" onClick={() => setTout(!tout)}>
+          {tout ? "Montrer moins" : `Voir les ${liste.length} images`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // Étape « Publicités » (lot 4, 2026-11-23) : pubs images guidées par un agent
 // (contexte du projet + contrôle des promesses) et suivi des vidéos Mirror.
 export function PublicitesTab({ project, pages }) {
   const page = pages[0]?.info?.name;
   const [data, setData] = useState({ modes: {}, pubs: [] });
-  const [medias, setMedias] = useState([]);
+  const [medias, setMedias] = useState(null);
   const [mirrors, setMirrors] = useState([]);
   const [mode, setMode] = useState("rebuild");
   const [source, setSource] = useState(null);
@@ -565,9 +611,9 @@ export function PublicitesTab({ project, pages }) {
       .catch(() => {});
   useEffect(() => {
     charger();
-    fetch(`/api/medias/projet-${project.id}?detail=1`)
+    fetch(`/api/mediatheque/projet-${project.id}`)
       .then((r) => r.json())
-      .then((l) => setMedias((Array.isArray(l) ? l : []).filter((m) => m.kind !== "video" && /\.(png|jpe?g|webp)$/i.test(m.url))))
+      .then((d) => setMedias((d.items ?? []).filter((x) => x.type === "image" && x.choix !== "ecartee" && /\.(png|jpe?g|webp)$/i.test(x.url))))
       .catch(() => {});
     fetch(`/api/mirror?page=projet-${project.id}`)
       .then((r) => r.json())
@@ -586,6 +632,7 @@ export function PublicitesTab({ project, pages }) {
   const choisirMode = (k) => {
     setMode(k);
     const v = data.modes[k]?.kind === "video";
+    if (v) setRefs((l) => l.slice(0, 3));
     setFormat((f) => (v ? (f === "16:9" ? "16:9" : "9:16") : ["4:5", "1:1", "9:16"].includes(f) ? f : "4:5"));
   };
   async function creer() {
@@ -596,51 +643,56 @@ export function PublicitesTab({ project, pages }) {
     setConsigne("");
     charger();
   }
-  const toggleRef = (u) => setRefs((l) => (l.includes(u) ? l.filter((x) => x !== u) : [...l, u].slice(0, video ? 3 : 6)));
+  const maxRefs = video ? 3 : 6;
+  const manque = !m ? "Choisis un type de pub." : m.source && !source ? "Choisis d'abord la pub à refaire." : video && !refs.length ? "Choisis au moins une photo de ton produit." : "";
+  const toggleRef = (u) => setRefs((l) => (l.includes(u) ? l.filter((x) => x !== u) : [...l, u].slice(0, maxRefs)));
   const ouvrir = (espace) => page && (location.href = espace === "canvas" ? `/canvas.html?page=${encodeURIComponent(page)}` : `/?page=${encodeURIComponent(page)}&ouvrir=${espace}`);
   return (
-    <section className="cat-card cat-val">
-      <h3>Publicités</h3>
-      <p className="cat-muted">Chaque mode utilise le meilleur agent pour ce type de pub, avec ton produit, ton offre, ta marque et tes preuves. Contrôle des promesses : sur l'image, seules tes preuves peuvent apparaître ; celles d'une pub concurrente sont remplacées par ta preuve équivalente, reformulées en bénéfice ou retirées, et chaque remplacement est listé.</p>
+    <div className="pub-ecran">
+      <section className="pub-carte">
+        <RegistrePubs project={project} page={page} data={data} charger={charger} />
+      </section>
 
-      <RegistrePubs project={project} page={page} data={data} charger={charger} />
+      <section className="pub-carte">
+        <h3>Créer une pub</h3>
+        <p className="pub-intro">L'IA part de ton produit, de ton offre et de ta marque. Elle n'affiche que tes preuves à toi : les promesses d'une pub concurrente sont remplacées ou retirées, et tu vois la liste.</p>
 
-      <h4>Créer une pub ici (image ou vidéo)</h4>
-      <p className="cat-muted">Tu peux aussi créer dans le Canvas (bouton Créer : proposition, correction, discussion avec l'agent) : les pubs arrivent dans ce même registre.</p>
-      <div className="cat-pub__modes">
-        {Object.entries(data.modes).map(([k, x]) => (
-          <button key={k} type="button" className={`cat-pub__mode${mode === k ? " is-on" : ""}${x.kind === "video" ? " is-video" : ""}`} onClick={() => choisirMode(k)} title={`${x.kind === "video" ? "Vidéo" : "Image"} · agent : ${nomAgent(k, x)}`}>
-            <b>{x.label}</b>
-            <small>{x.kind === "video" ? "🎬 Vidéo · depuis tes photos" : `🖼 Image · ${x.source ? "depuis une pub existante" : "depuis le projet"}`}</small>
-            <small className="cat-pub__agent">Agent : {nomAgent(k, x)}</small>
-          </button>
-        ))}
-      </div>
-      {medias.length === 0 && <p className="cat-flash">Aucune image dans les médias du projet : ajoute la pub d'origine et les photos du produit (étape Médias, ou le Canvas).</p>}
-      {m?.source && (
-        <div>
-          <span className="cat-fd__label">Pub d'origine (une image)</span>
-          <div className="cat-pub__pick">
-            {medias.map((x) => (
-              <button key={x.url} type="button" className={source === x.url ? "is-on" : ""} onClick={() => setSource(source === x.url ? null : x.url)} title={x.url.split("/").pop()}>
-                <img src={x.url} alt="" loading="lazy" />
-              </button>
-            ))}
+        <h4 className="pub-pas"><span>1</span> Quel type de pub ?</h4>
+        {GROUPES.map(([titre, garde]) => {
+          const l = Object.entries(data.modes).filter(([, x]) => garde(x));
+          return l.length > 0 && (
+            <div key={titre} className="pub-groupe">
+              <h5>{titre}</h5>
+              <div className="pub-modes">
+                {l.map(([k, x]) => (
+                  <button key={k} type="button" className={mode === k ? "is-on" : ""} aria-pressed={mode === k} onClick={() => choisirMode(k)}>
+                    <b>{x.label}</b>
+                    <small>{nomAgent(k, x)}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+
+        <h4 className="pub-pas"><span>2</span> Quelles images ?</h4>
+        {medias?.length === 0 && <p className="cat-flash">Aucune image dans ce projet. Ajoute d'abord tes photos dans Médias.</p>}
+        {medias?.length > 0 && m?.source && (
+          <div className="pub-groupe">
+            <h5>La pub à refaire <em>{source ? "1 choisie" : "choisis-en une"}</em></h5>
+            <ChoixImages key="source" medias={medias} depart="pubs" choisies={source ? [source] : []} onPick={(u) => setSource(source === u ? null : u)} />
           </div>
-        </div>
-      )}
-      <div>
-        <span className="cat-fd__label">{video ? "Photos du produit (jusqu'à 3 ; la première sert d'image de départ)" : "Références du produit et de la marque (jusqu'à 6)"}</span>
-        {video && <p className="cat-muted">Gemini Omni filme un seul plan continu de 4 à 15 s. Pour passer son filtre : pas d'enfant à l'image, pas de marque concurrente. Choisis des photos de TON produit, sinon il sera inventé.</p>}
-        <div className="cat-pub__pick">
-          {medias.map((x) => (
-            <button key={x.url} type="button" className={refs.includes(x.url) ? "is-on" : ""} onClick={() => toggleRef(x.url)} title={x.url.split("/").pop()}>
-              <img src={x.url} alt="" loading="lazy" />
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="cat-pub__row">
+        )}
+        {medias?.length > 0 && (
+          <div className="pub-groupe">
+            <h5>{video ? "Les photos de ton produit" : "Ton produit et ta marque"} <em>{refs.length ? `${refs.length} sur ${maxRefs}` : `jusqu'à ${maxRefs}`}</em></h5>
+            {video && <p className="pub-intro">La première photo sert d'image de départ. Évite les enfants et les marques concurrentes : le filtre de Gemini les refuse.</p>}
+            <ChoixImages key={`refs-${video}`} medias={medias} depart="projet" choisies={refs} onPick={toggleRef} />
+          </div>
+        )}
+
+        <h4 className="pub-pas"><span>3</span> Réglages</h4>
+      <div className="cat-pub__row pub-reglages">
         <label>
           <span className="cat-fd__label">Format</span>
           {video ? (
@@ -680,28 +732,37 @@ export function PublicitesTab({ project, pages }) {
         )}
         <label className="cat-pub__consigne">
           <span className="cat-fd__label">Précision (facultatif)</span>
-          <input value={consigne} onChange={(e) => setConsigne(e.target.value)} placeholder="ex. angle « fatigué même après 8 h de sommeil », ambiance matinale" />
+          <input value={consigne} onChange={(e) => setConsigne(e.target.value)} placeholder="Ex. : table de café, lumière du matin, angle travail hybride" />
         </label>
-        <button type="button" className="cat-btn" disabled={!m || (m.source && !source) || (video && !refs.length)} onClick={creer} title={video ? "L'agent écrit d'abord le plan (≈ 0,05 $) ; tu le relis juste en dessous, puis tu cliques « Filmer » (le prix estimé est affiché avant)." : "Payant : l'agent prépare la pub puis l'image est générée tout de suite (≈ 0,05 $). Pour relire la proposition avant de générer, passe par le Canvas (Créer avec un agent)."}>
-          {video ? "Préparer le plan vidéo" : "Préparer et générer (payant)"}
-        </button>
       </div>
-      {err && <p className="cat-flash is-error">⚠ {err}</p>}
-      <PlansVideo project={project} data={data} charger={charger} />
+        <div className="pub-lancer">
+          <button type="button" className="cat-btn" disabled={Boolean(manque)} onClick={creer}>
+            {video ? "Préparer le plan vidéo" : "Créer la pub"}
+          </button>
+          <span>{manque || (video ? "Environ 0,05 $ pour le plan. Tu le relis avant de filmer, avec le prix affiché." : "Environ 0,05 $. L'image est créée tout de suite. Pour relire la proposition avant, passe par le Canvas.")}</span>
+        </div>
+        {err && <p className="cat-flash is-error">⚠ {err}</p>}
+        <PlansVideo project={project} data={data} charger={charger} />
+      </section>
 
-      <h4>Plan de lancement Meta</h4>
-      <p className="cat-muted">Une fois tes pubs prêtes : comment les lancer sur Facebook et Instagram (structure de campagne, budget de départ, quand couper, quand monter). L'agent lit ton projet (offre, angles, message central) ; dis-lui quelles pubs du registre tu veux tester. C'est une conversation : rien n'est dépensé chez Meta.</p>
+      <div className="pub-duo">
+      <section className="pub-carte">
+      <h3>Lancer sur Meta</h3>
+      <p className="pub-intro">Une fois tes pubs prêtes : budget de départ, quand couper, quand monter. C'est une conversation avec un agent qui connaît ton projet. Rien n'est dépensé chez Meta.</p>
       <div className="cat-actions">
         <a className={`cat-btn${page ? "" : " is-disabled"}`} href={page ? `/agents.html?agent=shopfunnels-ai-andromeda-ad-strategist&page=${encodeURIComponent(page)}` : undefined} title="AI Andromeda Ad Strategist (ShopFunnels) : plan de lancement et de montée en budget, adapté au système Andromeda de Meta">
-          Plan de lancement (Andromeda)
+          Préparer le plan de lancement
         </a>
         <a className={`cat-btn cat-btn--ghost${page ? "" : " is-disabled"}`} href={page ? `/agents.html?agent=whitelabeler-facebook-ad-strategist-v-2&page=${encodeURIComponent(page)}` : undefined} title="Facebook Ad Strategist V2 (Whitelabeler) : analyse des pubs des concurrents">
           Analyser les pubs concurrentes
         </a>
       </div>
 
-      <h4>Pubs vidéos</h4>
-      <p className="cat-muted">Mirror vidéo, dans le Canvas : analyse d'une pub concurrente (plans, script), adaptation à ton produit avec le contexte du projet, images de référence, puis prompts pour TopView ou Seedance.</p>
+      </section>
+
+      <section className="pub-carte">
+      <h3>Refaire une vidéo concurrente</h3>
+      <p className="pub-intro">Dans le Canvas, Mirror analyse la vidéo (plans, script), l'adapte à ton produit, puis prépare les consignes pour TopView ou Seedance.</p>
       {mirrors.filter((x) => x.kind !== "image").length > 0 ? (
         <ul className="cat-pub__mirrors">
           {mirrors
@@ -713,16 +774,18 @@ export function PublicitesTab({ project, pages }) {
             ))}
         </ul>
       ) : (
-        <p className="cat-muted">Aucune vidéo Mirror dans ce projet pour l'instant.</p>
+        <p className="cat-muted">Aucune vidéo analysée pour l'instant.</p>
       )}
       <div className="cat-actions">
         <button type="button" className="cat-btn" disabled={!page} onClick={() => ouvrir("canvas")}>
-          Ouvrir le Canvas (Mirror vidéo)
+          Ouvrir le Canvas
         </button>
         <button type="button" className="cat-btn cat-btn--ghost" disabled={!page} onClick={() => ouvrir("studio")}>
           Ouvrir le Studio
         </button>
       </div>
-    </section>
+      </section>
+      </div>
+    </div>
   );
 }
