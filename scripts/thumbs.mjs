@@ -46,6 +46,23 @@ const servirMedias = (page) =>
     if (!type || chemin.includes("..") || !existsSync(fichier)) return route.abort();
     return route.fulfill({ path: fichier, contentType: type });
   });
+// Avant une capture de page entière (2026-12-17) : les images « lazy » plus bas
+// dans la page sont chargées et attendues (sinon cadres vides), et les barres
+// fixées en bas d'écran sont cachées (sinon elles flottent au milieu de la page).
+async function pretPourCapture(page) {
+  await page.evaluate(async () => {
+    const images = [...document.images];
+    for (const i of images) i.loading = "eager";
+    const attente = (ms) => new Promise((r) => setTimeout(r, ms));
+    const chargees = images.map((i) => (i.complete ? null : new Promise((r) => ["load", "error"].forEach((e) => i.addEventListener(e, r, { once: true })))));
+    await Promise.race([Promise.all(chargees), attente(15000)]);
+    await Promise.race([Promise.all(images.filter((i) => i.naturalWidth).map((i) => i.decode().catch(() => {}))), attente(5000)]);
+    for (const e of document.body.querySelectorAll("*")) {
+      if (getComputedStyle(e).position === "fixed" && e.getBoundingClientRect().top > innerHeight / 2) e.style.setProperty("visibility", "hidden", "important");
+    }
+  });
+  await page.waitForTimeout(300);
+}
 const IMPORT = /@import\s+(?:url\([^)]*\)|"[^"]*"|'[^']*')[^;]*;/g;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -175,7 +192,7 @@ try {
         await servirMedias(mob);
         await mob.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
         await mob.evaluate(() => document.fonts.ready);
-        await mob.waitForTimeout(300);
+        await pretPourCapture(mob);
         const hMob = Math.min(20000, await mob.evaluate(() => document.documentElement.scrollHeight));
         await mob.screenshot({ path: join(out, `${name}-mobile.jpg`), type: "jpeg", quality: 80, fullPage: true, clip: { x: 0, y: 0, width: 390, height: hMob } });
         await mob.close();
@@ -191,6 +208,7 @@ try {
         await servirMedias(full);
         await full.setContent(await page.content(), { waitUntil: "networkidle", timeout: 60000 });
         await full.evaluate(() => document.fonts.ready);
+        await pretPourCapture(full);
         const height = Math.min(15000, await full.evaluate(() => document.documentElement.scrollHeight));
         await full.screenshot({ path: join(out, `${name}-full.jpg`), type: "jpeg", quality: 82, fullPage: true, clip: { x: 0, y: 0, width: 1440, height } });
         await full.close();
