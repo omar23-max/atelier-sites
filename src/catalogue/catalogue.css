@@ -6346,10 +6346,6 @@ html.atl-skin .cat:has(.rp-shell) .rp-side { top: 51px; height: calc(100vh - 51p
   html.atl-skin .cat:has(.rp-shell) .rp-famille h3 { font-size: 18px; }
   html.atl-skin .cat:has(.rp-shell) .rp-famille .cat-btn { width: 100%; max-width: 100%; white-space: normal; padding: 8px 10px; font-size: 14px; text-align: center; justify-content: center; }
 }
-/* Carte de famille : bouton « Ouvrir la famille » et nombre de pages sur une ligne. */
-html.atl-skin .cat:has(.rp-shell) .rp-famille__pied { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
-html.atl-skin .cat:has(.rp-shell) .rp-famille__pied .rp-compte { margin-left: 0; }
-@media (max-width: 700px) { html.atl-skin .cat:has(.rp-shell) .rp-famille__pied .cat-btn { width: auto; flex: 1 1 auto; } }
 /* Carte d une page (dans une famille) : les 4 actions en grille 2 x 2 compacte,
    sous le téléphone, au lieu d une pile de boutons sur 4 lignes. */
 html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-famille__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; max-width: 290px; }
@@ -6358,8 +6354,12 @@ html.atl-skin .cat:has(.rp-shell) .rp-famille:has(.rp-famille__btns) { gap: 7px;
 html.atl-skin .cat:has(.rp-shell) .rp-famille:has(.rp-famille__btns) h3 { font-size: 18px; margin: 0; }
 html.atl-skin .cat:has(.rp-shell) .rp-famille:has(.rp-famille__btns) > .cat-link { font-size: 13px; }
 @media (max-width: 700px) { html.atl-skin .cat:has(.rp-shell) .rp-famille .rp-famille__btns .cat-btn { white-space: normal; } }
-/* Vue des familles : le nom de la famille au-dessus du téléphone. */
-html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne .rp-famille:has(.rp-famille__pied) > h3 { order: -1; margin: 0 0 2px; }
+/* Vue des familles : nom et nombre de pages, bouton, puis téléphone. Les trois rangées
+   sont communes à toute la ligne : un nom sur deux lignes ne décale pas son téléphone. */
+html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne { row-gap: 10px; }
+html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne .rp-famille { display: grid; grid-row: span 3; grid-template-rows: subgrid; justify-items: center; align-items: start; gap: 10px; margin-bottom: 16px; }
+html.atl-skin .cat:has(.rp-shell) .rp-familles.is-ligne .rp-famille > h3 { align-self: end; margin: 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-famille__nb { font-size: 17px; color: #5d625f; white-space: nowrap; }
 
 /* Carte d une page : téléphone à gauche, titre et actions à droite (2026-12-10). */
 html.atl-skin .cat:has(.rp-shell) .rp-familles:has(.rp-pagecarte) { grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); }
