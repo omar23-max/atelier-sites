@@ -6896,8 +6896,10 @@ html.atl-skin .cat:has(.rp-shell) .rp-col[data-og] .cat-fiche__packs td:first-ch
 
 /* ===== Publicités refaite (2026-12-17) : cartes, 3 étapes, grandes vignettes ===== */
 html.atl-skin .cat:has(.rp-shell) .pub-ecran { display: flex; flex-direction: column; gap: 20px; }
-html.atl-skin .cat:has(.rp-shell) .pub-carte { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 24px 28px; min-width: 0; }
-html.atl-skin .cat:has(.rp-shell) .pub-carte h3 { font: 400 24px/1.25 Georgia, "Times New Roman", serif !important; color: #292c25; margin: 0 0 8px !important; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 18px 28px 24px; min-width: 0; }
+html.atl-skin .cat:has(.rp-shell) .pub-ecran.is-vide .pub-carte--registre { order: 1; }
+html.atl-skin .cat:has(.rp-shell) .pub-ecran.is-vide .pub-duo { order: 2; }
+html.atl-skin .cat:has(.rp-shell) .pub-carte h3 { font: 400 28px/1.2 Georgia, "Times New Roman", serif !important; color: #292c25; margin: 0 0 8px !important; }
 html.atl-skin .cat:has(.rp-shell) .pub-carte :is(.pub-intro, .cat-muted) { font-size: 16px !important; line-height: 1.5; color: #62665b; max-width: none; margin: 0; }
 html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg { margin: 0; gap: 14px; }
 html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__head h3 { margin: 0 !important; }
@@ -6906,12 +6908,12 @@ html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__chip { font-size: 14.5px;
 html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
 html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__info { font-size: 15px; gap: 8px; padding: 14px; }
 html.atl-skin .cat:has(.rp-shell) .pub-carte .cat-reg__info small { font-size: 14px !important; }
-html.atl-skin .cat:has(.rp-shell) .pub-pas { display: flex; align-items: center; gap: 12px; margin: 34px 0 16px !important; padding-top: 26px; border-top: 1px solid #ecebe4; font: 600 19px/1.3 Inter, system-ui, sans-serif !important; color: #292c25; }
-html.atl-skin .cat:has(.rp-shell) .pub-intro + .pub-pas { margin-top: 22px !important; }
+html.atl-skin .cat:has(.rp-shell) .pub-pas { display: flex; align-items: center; gap: 12px; margin: 34px 0 16px !important; padding-top: 26px; border-top: 1px solid #ecebe4; font: 600 23px/1.3 Inter, system-ui, sans-serif !important; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .pub-intro + .pub-pas { margin-top: 14px !important; padding-top: 16px; }
 html.atl-skin .cat:has(.rp-shell) .pub-pas span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #a94c31; color: #fff; font-size: 16px; }
 html.atl-skin .cat:has(.rp-shell) .pub-groupe + .pub-groupe { margin-top: 24px; }
-html.atl-skin .cat:has(.rp-shell) .pub-groupe h5 { margin: 0 0 10px; font: 600 16px/1.3 Inter, system-ui, sans-serif; color: #292c25; }
-html.atl-skin .cat:has(.rp-shell) .pub-groupe h5 em { font-style: normal; font-weight: 400; color: #62665b; margin-left: 8px; }
+html.atl-skin .cat:has(.rp-shell) .pub-groupe h5 { margin: 0 0 12px; font: 700 20px/1.25 Inter, system-ui, sans-serif; letter-spacing: .03em; text-transform: uppercase; color: #292c25; }
+html.atl-skin .cat:has(.rp-shell) .pub-groupe h5 em { font: 400 16px/1.25 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: #62665b; margin-left: 8px; }
 html.atl-skin .cat:has(.rp-shell) .pub-groupe > .pub-intro { margin: 0 0 12px; }
 html.atl-skin .cat:has(.rp-shell) .pub-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 html.atl-skin .cat:has(.rp-shell) .pub-modes button { display: flex; flex-direction: column; gap: 5px; text-align: left; padding: 15px 17px; border: 1px solid #dedfd5; border-radius: 10px; background: #fff; color: #292c25; cursor: pointer; font: inherit; }

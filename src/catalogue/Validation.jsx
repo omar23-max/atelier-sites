@@ -455,7 +455,7 @@ function RegistrePubs({ project, page, data, charger }) {
         </select>
         <span className="cat-muted">{list.length} pub{list.length > 1 ? "s" : ""}</span>
       </div>}
-      {!pubs.length && <p className="cat-muted">Aucune pub pour l'instant. Crée la première juste en dessous, ou ajoute une image depuis Médias avec « En faire une pub ».</p>}
+      {!pubs.length && <p className="cat-muted">Aucune pub pour l'instant. Crée la première juste au-dessus, ou ajoute une image depuis Médias avec « En faire une pub ».</p>}
       <div className="cat-reg__grid">
         {list.map((x) => {
           const media = x.type === "video" ? x.video : x.image;
@@ -648,8 +648,8 @@ export function PublicitesTab({ project, pages }) {
   const toggleRef = (u) => setRefs((l) => (l.includes(u) ? l.filter((x) => x !== u) : [...l, u].slice(0, maxRefs)));
   const ouvrir = (espace) => page && (location.href = espace === "canvas" ? `/canvas.html?page=${encodeURIComponent(page)}` : `/?page=${encodeURIComponent(page)}&ouvrir=${espace}`);
   return (
-    <div className="pub-ecran">
-      <section className="pub-carte">
+    <div className={`pub-ecran${data.pubs?.length ? "" : " is-vide"}`}>
+      <section className="pub-carte pub-carte--registre">
         <RegistrePubs project={project} page={page} data={data} charger={charger} />
       </section>
 
