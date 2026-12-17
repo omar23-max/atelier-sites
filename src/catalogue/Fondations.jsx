@@ -595,10 +595,21 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0 }) {
 // « prérempli ») ; ici tu coches ce qui te va puis « Valider la sélection »,
 // tu prends une autre option, ou tu retires (jamais si tu as corrigé la case).
 const ETAPES_TOUT = { produit: "Produit", recherche: "Clients", offre: "Offre", mecanisme: "Mécanisme", message: "Message", angles: "Angles", brief: "Brief" };
+// Liste rangée par thème, sur toute la largeur (2026-12-16).
+const GROUPES_PRE = [
+  ["Produit et client", /^(?!offreFiche)[^.]+$/],
+  ["Recherche client", /^resultats\./],
+  ["Offre", /^(offre\.|offreFiche$)/],
+  ["Message", /^message\./],
+  ["Brief de campagne", /^brief\./],
+  ["Autres", /./],
+];
+const groupePre = (champ) => GROUPES_PRE.find(([, re]) => re.test(champ))[0];
 function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage }) {
   const l = rep.brouillonsAgents ?? [];
   const pre = aValider(l);
   const [sel, setSel] = useState([]);
+  const choisis = sel.filter((id) => pre.some((b) => b.id === id));
   const [err, setErr] = useState(null);
   const [run, setRun] = useState(null);
   // Suivi de « Tout préparer » : relu toutes les 8 s tant qu'il tourne ; rechargement à la fin.
@@ -693,9 +704,9 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
     set("brouillonsAgents", l.map((b) => (b.id === cur.id ? { ...b, statut: "proposé", ajoute: undefined, auto: undefined, prerempliLe: undefined } : b.id === alt.id ? { ...b, statut: "accepté", ajoute: String(alt.texte).trim(), decideLe: le, valideLe: le } : b)));
   }
   function valider() {
-    if (!sel.length) return;
-    set("brouillonsAgents", validerSelection(l, sel));
-    onMessage?.({ text: `${sel.length} case(s) validée(s). Pense à enregistrer.` });
+    if (!choisis.length) return;
+    set("brouillonsAgents", validerSelection(l, choisis));
+    onMessage?.({ text: `${choisis.length} case(s) validée(s). Pense à enregistrer.` });
     setSel([]);
   }
   const enCours = run?.statut === "en cours";
@@ -704,66 +715,84 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
   const alts = (champ) => l.filter((b) => b.statut === "proposé" && b.champ === champ && b.origine?.type === "preparer");
   const coche = (ids, on) => setSel((s) => (on ? [...new Set([...s, ...ids])] : s.filter((x) => !ids.includes(x))));
   return (
-    <section className="cat-panel cat-fd__auto cat-fd__boite is-ref">
-      <div className="cat-fd__boite-g">
-      <h3>Préremplies par l'IA, à valider {pre.length > 0 && <span className="cat-fd__propsnb">{pre.length}</span>}</h3>
-      {run && (
-        <p className="cat-muted">
-          « Tout préparer » {enCours ? "en cours" : run.statut === "a-trier" ? "terminé" : run.statut === "erreur" ? `arrêté : ${run.erreur ?? "erreur"} (relance depuis le Chef de projet)` : run.statut} :{" "}
-          {(run.etapes ?? []).map((e) => `${e.statut === "fait" ? "✓" : e.statut === "en cours" ? "…" : e.statut === "erreur" ? "✗" : "○"} ${ETAPES_TOUT[e.etape] ?? e.etape}`).join("  ")}
-        </p>
-      )}
-      </div>
-      <div className="cat-fd__boite-d">
+    <section className="cat-panel cat-fd__pre">
+      <header className="cat-fd__pre-tete">
+        <h3>Préremplies par l'IA, à valider {pre.length > 0 && <span className="cat-fd__propsnb">{pre.length}</span>}</h3>
+        {run && run.statut !== "a-trier" && (
+          <p className="cat-muted">
+            « Tout préparer » {enCours ? "en cours" : run.statut === "erreur" ? `arrêté : ${run.erreur ?? "erreur"} (relance depuis le Chef de projet)` : run.statut} :{" "}
+            {(run.etapes ?? []).map((e) => `${e.statut === "fait" ? "✓" : e.statut === "en cours" ? "…" : e.statut === "erreur" ? "✗" : "○"} ${ETAPES_TOUT[e.etape] ?? e.etape}`).join("  ")}
+          </p>
+        )}
+        {pre.length > 0 ? (
+          <p className="cat-muted">
+            Ces textes sont déjà dans le projet, mais pas encore approuvés. Coche ceux qui te vont, puis « Valider la sélection ». « Retirer » sort le texte de sa case. [MANQUE] = rien de connu. Le mécanisme et les angles se choisissent dans leurs pages.
+          </p>
+        ) : (
+          <p className="cat-muted">Rien à valider : tout est trié.</p>
+        )}
+      </header>
+      {err && <p className="cat-flash is-error">⚠ {err}</p>}
       {pre.length > 0 && (
         <>
-          <p className="cat-muted">
-            Dossier complet ne veut pas dire projet validé : ces cases sont des propositions de l'IA, tirées de la fiche et des rapports ([MANQUE] = rien de connu). Coche ce qui te va puis « Valider la sélection » ; prends une autre option ; ou retire. Le mécanisme et les angles restent à choisir par toi (étapes Offre et message, Angles).
-          </p>
-          <label>
-            <input type="checkbox" checked={sel.length === pre.length} onChange={(e) => coche(pre.map((b) => b.id), e.target.checked)} /> Tout cocher
-          </label>
-          <ul>
-            {parChamp.map((champ) => {
-              const items = pre.filter((b) => b.champ === champ);
-              const a = alts(champ);
-              return (
-                <li key={champ}>
-                  <b>{CHAMPS_BROUILLON[champ] ?? champ}</b>
-                  {items.map((b) => (
-                    <div key={b.id}>
-                      <label>
-                        <input type="checkbox" checked={sel.includes(b.id)} onChange={(e) => coche([b.id], e.target.checked)} /> {champ === "offreFiche" ? "Fiche d'offre chiffrée proposée (packs, prix, garantie, leviers) : à relire dans l'étape Offre" : String(b.ajoute ?? b.texte).slice(0, 400)}
-                      </label>{" "}
-                      <button type="button" className="cat-link" onClick={() => retirer(b)}>
-                        Retirer
-                      </button>
-                    </div>
-                  ))}
-                  {items.length === 1 && a.length > 0 && (
-                    <details className="cat-fd__alt">
-                      <summary>{a.length} autre(s) option(s)</summary>
-                      {a.map((o) => (
-                        <div key={o.id}>
-                          {String(o.texte).slice(0, 400)}{" "}
-                          <button type="button" className="cat-link" onClick={() => choisir(items[0], o)}>
-                            Prendre celle-ci
+          <div className="cat-fd__pre-barre">
+            <label>
+              <input type="checkbox" checked={choisis.length === pre.length} onChange={(e) => coche(pre.map((b) => b.id), e.target.checked)} /> Tout cocher
+            </label>
+            <button type="button" className="cat-btn" disabled={!choisis.length} onClick={valider}>
+              Valider la sélection ({choisis.length})
+            </button>
+          </div>
+          {GROUPES_PRE.map(([titre]) => {
+            const champs = parChamp.filter((c) => groupePre(c) === titre);
+            if (!champs.length) return null;
+            const ids = pre.filter((b) => champs.includes(b.champ)).map((b) => b.id);
+            return (
+              <section key={titre} className="cat-fd__pre-groupe">
+                <div className="cat-fd__pre-titre">
+                  <h4>{titre}</h4>
+                  <label>
+                    <input type="checkbox" checked={ids.every((id) => sel.includes(id))} onChange={(e) => coche(ids, e.target.checked)} /> Cocher ce groupe ({ids.length})
+                  </label>
+                </div>
+                {champs.map((champ) => {
+                  const items = pre.filter((b) => b.champ === champ);
+                  const a = alts(champ);
+                  return (
+                    <div key={champ} className="cat-fd__pre-champ">
+                      <b>{CHAMPS_BROUILLON[champ] ?? champ}</b>
+                      {items.map((b) => (
+                        <div key={b.id} className={`cat-fd__pre-ligne${sel.includes(b.id) ? " is-on" : ""}`}>
+                          <label>
+                            <input type="checkbox" checked={sel.includes(b.id)} onChange={(e) => coche([b.id], e.target.checked)} />
+                            <span>{champ === "offreFiche" ? "Fiche d'offre chiffrée proposée (packs, prix, garantie, leviers) : à relire dans l'étape Offre" : String(b.ajoute ?? b.texte)}</span>
+                          </label>
+                          <button type="button" className="cat-link" onClick={() => retirer(b)}>
+                            Retirer
                           </button>
                         </div>
                       ))}
-                    </details>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <button type="button" className="cat-btn" disabled={!sel.length} onClick={valider}>
-            Valider la sélection ({sel.length})
-          </button>
+                      {items.length === 1 && a.length > 0 && (
+                        <details className="cat-fd__alt">
+                          <summary>{a.length} autre(s) option(s)</summary>
+                          {a.map((o) => (
+                            <div key={o.id} className="cat-fd__pre-ligne">
+                              <span>{String(o.texte)}</span>
+                              <button type="button" className="cat-link" onClick={() => choisir(items[0], o)}>
+                                Prendre celle-ci
+                              </button>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
         </>
       )}
-      {err && <p className="cat-flash is-error">⚠ {err}</p>}
-      </div>
     </section>
   );
 }

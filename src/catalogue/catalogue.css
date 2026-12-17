@@ -6768,3 +6768,31 @@ html.atl-skin .cat--agents .cat-army__main .ap__texte > h3:first-child { margin-
 .rpi__actions .ordre__haut:hover { background: #f4f3ee; }
 .rpi__projets li[data-vise="avant"] { box-shadow: 0 -3px 0 0 #a94c31; }
 .rpi__projets li[data-vise="apres"] { box-shadow: 0 3px 0 0 #a94c31; }
+
+/* Préremplies par l'IA, à valider : toute la largeur, par thème (2026-12-16). */
+.cat-panel.cat-fd__pre { display: block; margin: 8px 0; padding: 22px 26px; max-height: 70vh; overflow: auto; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__pre { max-height: none; overflow: visible; }
+.cat-panel.cat-fd__pre .cat-fd__pre-tete h3 { margin: 0 0 6px; font-size: 26px; }
+.cat-fd__pre .cat-fd__pre-tete p { margin: 0 0 6px; font-size: 15px; line-height: 1.5; max-width: none; }
+.cat-fd__pre label { cursor: pointer; }
+.cat-fd__pre input[type="checkbox"] { width: 18px; height: 18px; margin: 0; flex: none; }
+.cat-fd__pre-barre { position: sticky; top: var(--pre-haut, 0px); z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 0; padding: 12px 0; background: #fff; border-bottom: 1px solid #e4e0d6; }
+.cat-fd__pre-barre label, .cat-fd__pre-titre label { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+.cat-fd__pre-groupe { margin-top: 26px; }
+.cat-fd__pre-titre { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 8px; border-bottom: 2px solid #d9cfbb; }
+.cat-fd__pre-titre h4 { margin: 0; font-size: 23px; }
+.cat-fd__pre-champ { padding: 14px 0; border-bottom: 1px solid #ece8df; }
+.cat-fd__pre-champ > b { display: block; margin-bottom: 4px; font-size: 18px; }
+.cat-fd__pre-ligne { display: flex; align-items: flex-start; gap: 20px; padding: 8px 10px; border-radius: 8px; font-size: 16px; line-height: 1.5; }
+.cat-fd__pre-ligne.is-on { background: #f8f4ec; }
+.cat-fd__pre-ligne > label { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; font-size: inherit; }
+.cat-fd__pre-ligne > label input { margin-top: 3px; }
+.cat-fd__pre-ligne span { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.cat-fd__pre-ligne > .cat-link { flex: none; font-size: 15px; line-height: 1.6; }
+/* Tailles gardées malgré l habillage de l espace Projet ; barre sous le menu du haut. */
+.cat-panel.cat-fd__pre .cat-fd__pre-tete h3 { font-size: 26px !important; }
+.cat-panel.cat-fd__pre .cat-fd__pre-titre h4 { font-size: 23px !important; }
+.cat-panel.cat-fd__pre .cat-fd__pre-champ > b { font-size: 18px !important; }
+.cat-panel.cat-fd__pre .cat-fd__pre-ligne, .cat-panel.cat-fd__pre .cat-fd__pre-ligne :is(label, span, button) { font-size: 17px !important; }
+.cat-panel.cat-fd__pre .cat-fd__pre-tete p, .cat-panel.cat-fd__pre :is(.cat-fd__pre-barre, .cat-fd__pre-titre) label { font-size: 16px !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__pre { --pre-haut: 50px; }
