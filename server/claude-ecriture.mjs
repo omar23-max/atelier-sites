@@ -106,7 +106,8 @@ const nomFait = (c) => NOMS_FAITS[c] ?? c.replace(/^message\./, "core_message.")
 const RESERVES = `
 - facts.json "not_yet_validated" lists fields that hold an AI proposal the owner has NOT approved yet. Use them for direction, but any price, pack, discount, guarantee, delivery term, number or proof found in those fields becomes a bracketed placeholder. "unconfirmed_facts" are not facts: never state them.
 - forbidden_claims in facts.json are never written, in any wording.
-- ./research.json, when it exists, is market research about COMPETITORS and another seller's product. READ IT IN FULL before you start (in several parts if it is long): it is how you learn the product category, the buyer's own words, the pains, the objections and the angles competitors already use. Use it only to understand the buyer, the objections, the angles and the claims to avoid. Never state anything from it (features, numbers, reviews, prices, brands) as a fact about the owner's product.`;
+- ./research.json, when it exists, is market research about COMPETITORS and another seller's product. READ IT IN FULL before you start (in several parts if it is long): it is how you learn the product category, the buyer's own words, the pains, the objections and the angles competitors already use. Use it only to understand the buyer, the objections, the angles and the claims to avoid. Never state anything from it (features, numbers, reviews, prices, brands) as a fact about the owner's product.
+- Complaints found in reviews (cheap, flimsy, wrong size, bad smell...) are about OTHER sellers' products. Never write or hint on the page that the owner's product is cheap, flimsy or disappointing, and never quote a negative review. A complaint may only guide which reassurance or objection answer to give, without claiming a quality that is not a registered fact.`;
 
 async function faitsDuProjet(projet, typeDePage) {
   if (!NAME.test(projet ?? "")) return { faits: {}, stade: "" };

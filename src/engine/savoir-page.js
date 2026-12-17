@@ -93,7 +93,7 @@ export function savoirPage(p, { place = 46000 } = {}) {
   const avis = {};
   const sources = [["amazon", r.collecteAmazon], ["reddit", r.collecteReddit]].filter(([, v]) => realText(v));
   for (const [k, v] of sources) avis[k] = blocsEntiers(avisEntiers(v), part(0.34 / sources.length));
-  if (sources.length) out.customer_words = { rule: "Reviews and posts pasted by the owner, usually about SIMILAR products sold by others. Learn the buyer's vocabulary, pains, desires and objections. Never quote them on the page as reviews of the owner's product, never use their names, ratings or counts.", ...avis };
+  if (sources.length) out.customer_words = { rule: "Reviews and posts pasted by the owner, usually about SIMILAR products sold by others. Learn the buyer's vocabulary, pains, desires and objections. Never quote them on the page as reviews of the owner's product, never use their names, ratings or counts. Negative reviews describe faults of those OTHER products: never quote them and never present such a fault as one of the owner's product.", ...avis };
   if (realText(r.collecteAmazonContenu)) out.similar_product_listings = blocsEntiers(morceauxDescriptif(r.collecteAmazonContenu), part(0.08));
   const angles = anglesConcurrents(p);
   if (angles.length) out.competitor_ad_angles = { rule: "Angles read in competitors' ads: what the market already hears. Use them to choose or sharpen an angle, never copy their words or claims.", angles };

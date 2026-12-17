@@ -45,7 +45,7 @@ const ETAPES = {
     methode: METHODE_RECHERCHE,
     agentNom: "Synthèse client (méthode market research)",
     schema: `{"propositions":[{"champ":"resultats.avatars|resultats.douleurs|resultats.mots|resultats.objections|curiosite|aggravation|echec","texte":"…","source":"Amazon|Reddit|rapport|[WH]|[Web]|déduction"}]}`,
-    consigneSortie: "Avatars (3 à 4, incarnés), douleurs (5 à 10, avec les mots qui piquent), mots des clients (citations EXACTES tirées des avis ou commentaires collés, avec leur source ; aucune citation inventée, et une accroche de pub n'est pas un mot de client), objections (5 à 8, chacune avec sa réponse), et si les sources le permettent : curiosité (solution inhabituelle ou ancienne) et aggravation (ce qui a aggravé le problème).",
+    consigneSortie: "Avatars (3 à 4, incarnés), douleurs (5 à 10, avec les mots qui piquent), mots des clients (SEULEMENT du positif : citations EXACTES, avec leur source, tirées d'avis 5 étoiles ; si les étoiles ne sont pas visibles, seulement des avis entièrement positifs. Jamais une plainte, jamais un extrait positif découpé dans un avis mitigé. 10 au plus ; s'il y en a peu ou pas, n'en mets pas plus et dis dans ton rapport qu'il faut coller des avis 5 étoiles. Aucune citation inventée, et une accroche de pub n'est pas un mot de client), défauts cités dans les avis négatifs (uniquement dans les douleurs ou les objections, toujours présentés comme des défauts d'AUTRES produits, jamais du nôtre), objections (5 à 8, chacune avec sa réponse), et si les sources le permettent : curiosité (solution inhabituelle ou ancienne) et aggravation (ce qui a aggravé le problème).",
     sourcesLongues: true,
   },
   offre: {
