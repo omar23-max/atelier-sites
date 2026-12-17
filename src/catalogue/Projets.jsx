@@ -6,7 +6,7 @@ import { PAGE_TYPES, declineParAngle, pageTypeById } from "../engine/page-types.
 import { familiesOf, scorePage } from "../engine/page-score.js";
 import { blueprintOf, briefPourSection } from "../engine/page-blueprints.js";
 import { originalPhotoTargets } from "../engine/photos.js";
-import { pageTexts } from "../engine/texts.js";
+import { pageTexts, estTexteVisible } from "../engine/texts.js";
 import { changePageOrigin, confirmDelete, createPage, empreinte, getPage, listMedias, listPages, listProjects, listTemplates, pageNameFor, renameProductInPages, renommerPage, saveProject, trashItem, uniquePageName } from "../projects.js";
 import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages-ui.jsx";
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
@@ -1414,7 +1414,7 @@ function EditedImagesTab({ pages, project, onMessage }) {
 // (s276, i274), sans « Image 0×0 », noms de fichiers ni libellés « Texte · … ».
 function textesLisibles(data) {
   const out = [];
-  for (const t of pageTexts(data)) {
+  for (const t of pageTexts(data).filter(estTexteVisible)) {
     const brut = String(t.text ?? "");
     if (/^(Texte|Lien) ·/.test(brut)) continue; // libellés en double du texte qui suit
     const text = brut

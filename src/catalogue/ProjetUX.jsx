@@ -12,7 +12,7 @@ import { CoutsPanneau } from "./Couts.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
 import { confirmDelete, createPage, pageNameFor, trashItem, uniquePageName } from "../projects.js";
 import { pageMenuGroups } from "../pages-ui.jsx";
-import { mapTexts, pageTexts } from "../engine/texts.js";
+import { mapTexts, pageTexts, estTexteVisible } from "../engine/texts.js";
 
 export const skinActif = () => typeof document !== "undefined" && document.documentElement.classList.contains("atl-skin");
 
@@ -487,7 +487,7 @@ const nettoyer = (brut) =>
     .trim();
 function textesDe(data) {
   const out = [];
-  for (const t of pageTexts(data ?? { content: [] })) {
+  for (const t of pageTexts(data ?? { content: [] }).filter(estTexteVisible)) {
     const brut = String(t.text ?? "");
     if (/^(Texte|Lien) ·/.test(brut)) continue;
     const lisible = nettoyer(brut);

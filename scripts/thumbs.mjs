@@ -10,7 +10,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { chromium } from "playwright-core";
 import { renderSectionHtml, setPhotoResolver } from "../src/engine/render.js";
 import { parseDesign } from "../src/engine/design.js";
@@ -30,6 +30,22 @@ const designsDir = join(root, "designs");
 // Hors du serveur de l'atelier, les adresses de srcset (/imports/…) ne
 // répondent pas et le navigateur les préfère à src (image intégrée) : retirées.
 const noSrcset = (html) => html.replace(/\s(srcset|sizes)="[^"]*"/g, "");
+// Images de la médiathèque (/medias/…) : sans serveur, elles n'ont pas d'adresse et
+// sortaient cassées (2026-12-16). Adresse fictive, servie depuis le dossier medias/.
+const MEDIAS = "http://medias.atelier.invalid";
+const avecMedias = (html) => html.replace(/(["'(,\s;])\/medias\//g, `$1${MEDIAS}/medias/`);
+const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml", ".avif": "image/avif", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" };
+const servirMedias = (page) =>
+  page.route(`${MEDIAS}/**`, (route) => {
+    let chemin = "";
+    try {
+      chemin = decodeURIComponent(new URL(route.request().url()).pathname);
+    } catch {}
+    const type = TYPES[extname(chemin).toLowerCase()];
+    const fichier = join(root, chemin);
+    if (!type || chemin.includes("..") || !existsSync(fichier)) return route.abort();
+    return route.fulfill({ path: fichier, contentType: type });
+  });
 const IMPORT = /@import\s+(?:url\([^)]*\)|"[^"]*"|'[^']*')[^;]*;/g;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -149,12 +165,14 @@ try {
     await mkdir(out, { recursive: true });
     const context = await browser.newContext({ viewport: { width: 1440, height: 1600 }, deviceScaleFactor: SCALE });
     const page = await context.newPage();
+    await servirMedias(page);
     for (const name of pageNames) {
       try {
-        const html = await renderPage(name, { withPhotos: true });
+        const html = avecMedias(await renderPage(name, { withPhotos: true }));
         // Capture téléphone (2026-12-08) : la page en largeur mobile (390 px,
         // comme un iPhone), entière, pour les cadres de téléphone de l'onglet Pages.
         const mob = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
+        await servirMedias(mob);
         await mob.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
         await mob.evaluate(() => document.fonts.ready);
         await mob.waitForTimeout(300);
@@ -170,6 +188,7 @@ try {
         await page.screenshot({ path: join(out, `${name}.png`), clip: { x: 0, y: 0, width: 1440, height: 1600 } });
         // Page entière, nette, pour le grand aperçu au survol (on y fait défiler).
         const full = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 0.75 });
+        await servirMedias(full);
         await full.setContent(await page.content(), { waitUntil: "networkidle", timeout: 60000 });
         await full.evaluate(() => document.fonts.ready);
         const height = Math.min(15000, await full.evaluate(() => document.documentElement.scrollHeight));

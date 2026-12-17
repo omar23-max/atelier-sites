@@ -30,6 +30,19 @@ export function pageTexts(page) {
   return out;
 }
 
+// Réglages internes d'un bloc (étiquette, emplacement, style, ordre, taille…) :
+// présents dans la page, mais jamais lus par le client (2026-12-16). Sert aux
+// listes de textes du projet ; mapTexts et pageTexts gardent tout.
+const CLES_TECHNIQUES = new Set(["repere", "slot", "style", "ordres", "apres", "modele", "link", "image"]);
+export function estTexteVisible({ path, text }) {
+  const cle = /([^.[\]]+)(?:\[\d+\])*$/.exec(path)?.[1];
+  if (CLES_TECHNIQUES.has(cle)) return false;
+  // Réglages de l'atelier (atl_styles, atl_ancre…) : seul le texte d'un bloc ajouté compte.
+  if (/\.atl_/.test(path) && cle !== "text") return false;
+  // Un symbole seul (★★★★★, ▾, +) n'est pas un texte à corriger.
+  return /[\p{L}\p{N}]/u.test(String(text).replace(/<[^>]+>/g, " ").replace(/&#?\w+;/g, " "));
+}
+
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Garde la casse du mot trouvé : AURIVITA → CLEARFLOW, aurivita → clearflow.
