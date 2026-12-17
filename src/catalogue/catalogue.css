@@ -6825,3 +6825,12 @@ html.atl-skin .cat:has(.rp-shell) .rp-dec .cat-fd__pre { --pre-haut: 50px; max-h
 html.atl-skin .cat:has(.rp-shell) .rp-navbutton > span { white-space: nowrap; }
 html.atl-skin .cat:has(.rp-shell) .rp-navbutton { padding-right: 8px; gap: 6px; }
 @media (min-width: 1001px) { html.atl-skin .cat:has(.rp-shell) .rp-shell { grid-template-columns: 264px minmax(0, 1fr); } }
+/* Un seul bouton IA par onglet, valider en premier (2026-12-16) */
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia { display: block; padding: 14px 20px; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia > div { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; }
+html.atl-skin .cat:has(.rp-shell) .rp-barre-ia .cat-btn { font-size: 16px !important; }
+.cat-prep.is-fait { background: transparent; border: 0; padding: 0 2px; margin-bottom: 16px; }
+html.atl-skin .cat:has(.rp-shell) .cat-prep, html.atl-skin .cat:has(.rp-shell) .cat-prep :is(span, label, a) { font-size: 15px !important; }
+html.atl-skin .cat:has(.rp-shell) .cat-fd__brouillon { background: #fbf3e2; border-color: #ecdcb4; padding: 16px 20px; margin-bottom: 18px; }
+html.atl-skin .cat:has(.rp-shell) .cat-fd__brouillon > b { font-size: 18px !important; }
+html.atl-skin .cat:has(.rp-shell) .cat-fd__brouillon > p { font-size: 16px !important; margin: 0; max-width: none; color: inherit; }

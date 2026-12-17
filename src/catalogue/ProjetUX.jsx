@@ -231,7 +231,7 @@ const ICONE = { done: "✓", doing: "◐", todo: "○", none: "" };
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 export function ouvrirChef(onGo) {
   onGo("produit");
-  setTimeout(() => document.querySelector(".rp-barre-ia [data-ia=chef]")?.click(), 300);
+  setTimeout(() => window.dispatchEvent(new Event("atl-chef")), 300);
 }
 export function VueEnsemble({ project, pages, onGo }) {
   const { st, prochaine } = etatsEtapes(project, pages);

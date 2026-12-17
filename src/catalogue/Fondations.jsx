@@ -118,6 +118,28 @@ function nomDuChamp(path) {
   return path;
 }
 
+// Ce que contient un brouillon pas encore enregistré, en mots simples.
+function resumeBrouillon(base, local) {
+  const out = [];
+  const avant = new Map((base.fondations.reponses?.brouillonsAgents ?? []).map((b) => [b.id, b.statut]));
+  const faits = (local.fondations.reponses?.brouillonsAgents ?? []).filter((b) => avant.has(b.id) && avant.get(b.id) !== b.statut);
+  const v = faits.filter((b) => b.statut === "accepté").length;
+  const autres = faits.length - v;
+  if (v) out.push(`${v} texte${v > 1 ? "s" : ""} validé${v > 1 ? "s" : ""}`);
+  if (autres) out.push(`${autres} autre${autres > 1 ? "s" : ""} choix sur les textes de l'IA`);
+  const noms = new Set();
+  const compare = (zone, a, b) => {
+    for (const k of new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])) if (!/^(brouillonsAgents|rapportsAgents)$/.test(k) && !same(a?.[k], b?.[k])) noms.add(nomDuChamp(`${zone}.${k}`));
+  };
+  for (const z of ["reponses", "message", "contenus", "brief"]) compare(z, base.fondations[z], local.fondations[z]);
+  compare("offre", base.offre, local.offre);
+  for (const z of ["faits", "mecanismes", "mecanismeChoisi"]) if (!same(base.fondations[z], local.fondations[z])) noms.add(nomDuChamp(z));
+  if (!same(base.offreFiche, local.offreFiche)) noms.add(nomDuChamp("offreFiche"));
+  const l = [...noms];
+  if (l.length) out.push(`texte modifié : ${l.slice(0, 5).join(", ")}${l.length > 5 ? ` et ${l.length - 5} autre(s)` : ""}`);
+  return out;
+}
+
 function Cases({ options, value = [], onChange }) {
   return (
     <div className="cat-fd__cases">
@@ -1078,11 +1100,11 @@ function BoutonPreparer({ projet, etape, onFini, brouillons = [] }) {
     charger();
   }
   return (
-    <div className="cat-prep">
-      <button type="button" className="cat-btn" disabled={Boolean(tourne)} onClick={go} title={`L'agent ${E?.agent} déroule sa méthode avec tout le projet, puis range ses propositions (à trier en haut des Fondations). Environ 0,10 à 0,40 $ ; plus avec la recherche web.`}>
-        {moi ? "⏳ Préparation en cours…" : (d?.derniers ?? []).some((x) => x.etape === etape && !x.erreur) ? `✨ Relancer : ${E?.titre}` : `✨ Préparer : ${E?.titre}`}
+    <div className={`cat-prep${dernier && !dernier.erreur ? " is-fait" : ""}`}>
+      <button type="button" className={`cat-btn${dernier && !dernier.erreur ? " cat-btn--ghost" : ""}`} disabled={Boolean(tourne)} onClick={go} title={`L'agent ${E?.agent} déroule sa méthode avec tout le projet, puis range ses propositions (à trier en haut des Fondations). Environ 0,10 à 0,40 $ ; plus avec la recherche web.`}>
+        {moi ? "⏳ Préparation en cours…" : (d?.derniers ?? []).some((x) => x.etape === etape && !x.erreur) ? "✨ Refaire avec l'IA" : `✨ Préparer avec l'IA : ${E?.titre}`}
       </button>
-      <span className="cat-muted">avec {E?.agent}</span>
+      {!(dernier && !dernier.erreur) && <span className="cat-muted">avec {E?.agent}</span>}
       <label className="cat-prep__web" title="L'agent peut chercher sur le web (plus complet, plus cher)">
         <input type="checkbox" checked={web} disabled={Boolean(tourne)} onChange={(e) => setWeb(e.target.checked)} /> recherche web
       </label>
@@ -1092,7 +1114,7 @@ function BoutonPreparer({ projet, etape, onFini, brouillons = [] }) {
         <span className={dernier.erreur ? "rg__err" : "cat-muted"}>
           {dernier.erreur
             ? `⚠ ${dernier.erreur}`
-            : `Dernière fois le ${new Date(dernier.le).toLocaleDateString("fr-CA")} : ${dernier.n} proposition(s)${dernier.dollars != null ? ` · ≈ ${dernier.dollars} $` : ""}${dernier.sansJson ? " · réponse sans propositions rangées (voir le rapport)" : ""} · `}
+            : `Déjà fait le ${new Date(dernier.le).toLocaleDateString("fr-CA", { day: "numeric", month: "long" })}${dernier.dollars != null ? ` (≈ ${String(dernier.dollars).replace(".", ",")} $ ; refaire coûte de nouveau)` : ""}${dernier.sansJson ? " · réponse sans propositions rangées (voir le rapport)" : ""} · `}
           {!dernier.erreur && (
             <a className="cat-link" href={`/api/preparer/${projet}/rapport/${dernier.fichier}`} target="_blank" rel="noopener noreferrer">
               rapport complet
@@ -1106,7 +1128,6 @@ function BoutonPreparer({ projet, etape, onFini, brouillons = [] }) {
               </button>
             </>
           )}
-          {!dernier.erreur && PREFIXES[etape] && !restent && <span className="cat-muted"> · tout est trié</span>}
         </span>
       )}
       {err && <span className="rg__err">⚠ {err}</span>}
@@ -1704,7 +1725,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
 // la maquette retenue) : les trois encadrés de l'IA restent montés mais repliés ;
 // un bouton ouvre celui qu'on veut, les champs remontent en haut de l'écran.
 const etapeDeChampFd = (champ) => lieuDuChamp(champ).etape;
-function BarreIA({ nomEtape, nbPropositions = 0, chef, propositions, page, onOnglet }) {
+function BarreIA({ nbPropositions = 0, chef, propositions, page, onOnglet }) {
   const { pre } = useContext(IAContexte);
   const ici = pre.filter((b) => lieuDuChamp(b.champ).page === page);
   // « Aller au suivant » : ouvre le bon onglet et montre la case, l'une après l'autre.
@@ -1727,33 +1748,37 @@ function BarreIA({ nomEtape, nbPropositions = 0, chef, propositions, page, onOng
     }, 120);
   };
   const [ouvert, setOuvert] = useState(null);
+  // Le Chef de projet IA s'ouvre par le bouton du haut de l'écran.
+  useEffect(() => {
+    const f = () => {
+      setOuvert("chef");
+      setTimeout(() => document.querySelector(".rp-barre-ia")?.scrollIntoView({ block: "center" }), 50);
+    };
+    window.addEventListener("atl-chef", f);
+    return () => window.removeEventListener("atl-chef", f);
+  }, []);
   const bascule = (k) => setOuvert((o) => (o === k ? null : k));
   return (
     <>
-      <section className="rp-barre-ia" aria-label="Lancer, relire et valider l'intelligence artificielle">
+      <section className="rp-barre-ia" aria-label="Valider les textes de l'IA">
         <div>
-          <span className="rp-barre-ia__etape">1 · Préparer</span>
-          <button type="button" data-ia="chef" className={`cat-btn${ouvert === "chef" ? " is-on" : ""}`} onClick={() => bascule("chef")} aria-expanded={ouvert === "chef"}>
-            Lancer l'IA · {nomEtape}
-          </button>
-        </div>
-        <div>
-          <span className="rp-barre-ia__etape">2 · Relire</span>
-          <button type="button" className={`cat-btn cat-btn--ghost${ouvert === "props" ? " is-on" : ""}`} onClick={() => bascule("props")} aria-expanded={ouvert === "props"}>
-            Propositions & historique{nbPropositions ? ` (${nbPropositions})` : ""}
-          </button>
-        </div>
-        <div>
-          <span className="rp-barre-ia__etape">3 · Valider</span>
           {ici.length ? (
-            <button type="button" className="cat-btn cat-btn--ghost" onClick={suivant}>
-              {ici.length} texte{ici.length > 1 ? "s" : ""} à valider : aller au suivant
+            <button type="button" className="cat-btn" onClick={suivant}>
+              {ici.length === 1 ? "1 texte à valider : y aller" : `${ici.length} textes à valider : aller au suivant`}
             </button>
           ) : (
-            <span className="rp-barre-ia__ok">✓ Rien à valider sur cette page</span>
+            <span className="rp-barre-ia__ok">✓ Aucun texte à valider sur cette page</span>
+          )}
+          {ouvert === "chef" ? (
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setOuvert(null)}>
+              Fermer le Chef de projet IA
+            </button>
+          ) : (
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={() => bascule("props")} aria-expanded={ouvert === "props"}>
+              {ouvert === "props" ? "Fermer" : nbPropositions ? `${nbPropositions} autre${nbPropositions > 1 ? "s" : ""} idée${nbPropositions > 1 ? "s" : ""} de l'IA à trier` : "Mes choix passés"}
+            </button>
           )}
         </div>
-        <p>Les textes écrits par l'IA se valident directement sous leur case. Un texte validé reste où il est.</p>
       </section>
       <div className="rp-barre-ia__panneau" hidden={ouvert !== "chef"}>{chef}</div>
       <div className="rp-barre-ia__panneau" hidden={ouvert !== "props"}>{propositions}</div>
@@ -2186,7 +2211,6 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {ux ? (
         <>
         <BarreIA
-          nomEtape={NOMS_ETAPES[step] ?? "Fondations"}
           nbPropositions={(rep.brouillonsAgents ?? []).filter((b) => b.statut === "proposé" && (step == null || etapeDeChampFd(b.champ) === step)).length}
           chef={<ChefDeProjet projet={project.id} onFini={recharger} />}
           page={["produit", "recherche", "message", "angles"][step]}
@@ -2204,13 +2228,17 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       )}
       {restaure && !conflit && (
         <div className="cat-fd__brouillon" role="status">
-          <b>Brouillon repris</b> : tu avais quitté les Fondations sans enregistrer{restaure.at ? ` (le ${new Date(restaure.at).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" })})` : ""}.
+          <b>Tu as des changements pas encore enregistrés</b>
+          <p>
+            {resumeBrouillon(baseView(), localNow()).join(" · ") || "Petits changements"}
+            {restaure.at ? ` (le ${new Date(restaure.at).toLocaleString("fr-CA", { dateStyle: "long", timeStyle: "short" })})` : ""}.
+          </p>
           <span>
             <button type="button" className="cat-btn" onClick={() => save().catch(() => {})}>
               Enregistrer maintenant
             </button>
-            <button type="button" className="cat-btn cat-btn--ghost" onClick={takeServer}>
-              Abandonner ce brouillon
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={() => window.confirm("Effacer ces changements ? Le projet revient à la dernière version enregistrée.") && takeServer()}>
+              Effacer ces changements
             </button>
           </span>
         </div>
