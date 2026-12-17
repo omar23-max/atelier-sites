@@ -482,7 +482,8 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           nav={{ prev: navOf(menuIndex - 1), next: navOf(menuIndex + 1) }}
           entete={enteteFd}
           decisions={ux && currentTab === "decisions" ? decisionsFd : null}
-          onglets={ongletActif ? <OngletsFd liste={ONGLETS_FD[currentTab]} actif={ongletActif} onChange={(id) => setOngletFd((o) => ({ ...o, [currentTab]: id }))} /> : null}
+          onOnglet={(id) => setOngletFd((o) => ({ ...o, [currentTab]: id }))}
+          onglets={ongletActif ? <OngletsFd page={currentTab} project={project} liste={ONGLETS_FD[currentTab]} actif={ongletActif} onChange={(id) => setOngletFd((o) => ({ ...o, [currentTab]: id }))} /> : null}
         />
       </div>
       {/* « Validation produit » (Product Validator) retirée de « Produit et faisabilité » (2026-12-04) : le produit est déjà validé dans la fiche produit. */}

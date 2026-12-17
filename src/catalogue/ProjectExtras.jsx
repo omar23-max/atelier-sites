@@ -1,3 +1,4 @@
+import { EtatIA } from "./EtatIA.jsx";
 import { useEffect, useState } from "react";
 import { designById } from "../engine/designs.js";
 import { pageTypeById } from "../engine/page-types.js";
@@ -607,7 +608,8 @@ export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: 
     <div className="cat-extra">
       <section className="cat-panel cat-offer">
         {OFFER_FIELDS.map(([key, label, placeholder, rows]) => (
-          <label key={key} className="cat-field">
+          <div key={key} className="cat-offer__case">
+          <label className="cat-field">
             <span>{label}</span>
             <SourceUnique k={key} form={form} setForm={setForm} sources={sources} />
             {rows > 1 ? (
@@ -616,6 +618,8 @@ export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: 
               <input value={form[key] ?? ""} onChange={(e) => setForm({ ...form, [key]: e.target.value })} placeholder={placeholder} />
             )}
           </label>
+          <EtatIA champ={`offre.${key}`} valeur={form[key]} />
+          </div>
         ))}
       </section>
       {/* Dans les Fondations (2026-11-25) : un seul « Enregistrer », celui de la

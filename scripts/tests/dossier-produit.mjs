@@ -88,7 +88,7 @@ check("Bilan : 1 proposition rangée", 1, b6.rangees);
 
 // Ce qu'il manque : vrais trous, repères de prix sans décider à ta place.
 const m = ceQuilManque(pj);
-check("Trous obligatoires du produit", ["douleur", "qui"], m.trous.filter((t) => t.etape === 0 && t.niveau === "obligatoire").map((t) => t.cle));
+check("Trous obligatoires du client (Clients & preuves)", ["douleur", "qui"], m.trous.filter((t) => t.etape === 1 && t.niveau === "obligatoire").map((t) => t.cle));
 const prix = m.trous.find((t) => t.cle === "prix");
 check("Prix à décider, avec repères", [true, true], [/prix vu chez le concurrent : \$34\.95/.test(prix.repere), /coût livré : 14\.91/.test(prix.repere)]);
 check("[MANQUE] compte comme un trou", true, ceQuilManque({ fondations: { reponses: { role: "[MANQUE]" } } }).trous.some((t) => t.cle === "role"));

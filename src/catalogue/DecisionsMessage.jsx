@@ -1,3 +1,4 @@
+import { EtatIA } from "./EtatIA.jsx";
 import { useState } from "react";
 import { resumeFiche } from "../engine/offre-fiche.js";
 import { realText } from "../engine/fondations-etat.js";
@@ -188,6 +189,7 @@ export function BriefCampagne({ project, value = {}, onChange, fondations, piste
   return (
     <div className="cat-brief">
       <div className="cat-fiche__grid">
+        <div>
         <label className="cat-field">
           <span>Avatar prioritaire</span>
           <input list="atl-brief-avatars" value={value.avatar ?? ""} onChange={(e) => up({ avatar: e.target.value })} placeholder="ex. Femme 45-60 ans fatiguée dès le matin" />
@@ -197,10 +199,16 @@ export function BriefCampagne({ project, value = {}, onChange, fondations, piste
             ))}
           </datalist>
         </label>
+        <EtatIA champ="brief.avatar" valeur={value.avatar} montre={String(value.avatar ?? "").length > 80} />
+        </div>
+        <div>
         <label className="cat-field">
           <span>Situation d'achat</span>
-          <input value={value.situation ?? ""} onChange={(e) => up({ situation: e.target.value })} placeholder="ex. Voit la pub le soir, a déjà essayé le café et les vitamines" />
+          <textarea rows={2} value={value.situation ?? ""} onChange={(e) => up({ situation: e.target.value })} placeholder="ex. Voit la pub le soir, a déjà essayé le café et les vitamines" />
         </label>
+        <EtatIA champ="brief.situation" valeur={value.situation} />
+        </div>
+        <div>
         <label className="cat-field">
           <span>Niveau de conscience</span>
           <select value={value.conscience ?? ""} onChange={(e) => up({ conscience: e.target.value })}>
@@ -212,6 +220,9 @@ export function BriefCampagne({ project, value = {}, onChange, fondations, piste
             ))}
           </select>
         </label>
+        <EtatIA champ="brief.conscience" valeur={value.conscience} />
+        </div>
+        <div>
         <label className="cat-field">
           <span>Provenance du trafic</span>
           <select value={value.trafic ?? ""} onChange={(e) => up({ trafic: e.target.value })}>
@@ -223,10 +234,16 @@ export function BriefCampagne({ project, value = {}, onChange, fondations, piste
             ))}
           </select>
         </label>
+        <EtatIA champ="brief.trafic" valeur={value.trafic} />
+        </div>
+        <div>
         <label className="cat-field">
           <span>Promesse de la pub (ce que la page doit continuer)</span>
-          <input value={value.promessePub ?? ""} onChange={(e) => up({ promessePub: e.target.value })} placeholder="ex. Retrouver de l'énergie le matin sans stimulant" />
+          <textarea rows={2} value={value.promessePub ?? ""} onChange={(e) => up({ promessePub: e.target.value })} placeholder="ex. Retrouver de l'énergie le matin sans stimulant" />
         </label>
+        <EtatIA champ="brief.promessePub" valeur={value.promessePub} />
+        </div>
+        <div>
         <label className="cat-field">
           <span>Type de page</span>
           <select value={value.typePage ?? ""} onChange={(e) => up({ typePage: e.target.value })}>
@@ -238,6 +255,9 @@ export function BriefCampagne({ project, value = {}, onChange, fondations, piste
             ))}
           </select>
         </label>
+        <EtatIA champ="brief.typePage" valeur={value.typePage} />
+        </div>
+        <div>
         <label className="cat-field">
           <span>Langue</span>
           <select value={value.langue ?? ""} onChange={(e) => up({ langue: e.target.value })}>
@@ -246,10 +266,15 @@ export function BriefCampagne({ project, value = {}, onChange, fondations, piste
             <option value="en">Anglais</option>
           </select>
         </label>
+        <EtatIA champ="brief.langue" valeur={value.langue} />
+        </div>
+        <div>
         <label className="cat-field">
           <span>Action attendue</span>
-          <input value={value.action ?? ""} onChange={(e) => up({ action: e.target.value })} placeholder="ex. Acheter la cure de 90 jours" />
+          <textarea rows={2} value={value.action ?? ""} onChange={(e) => up({ action: e.target.value })} placeholder="ex. Acheter la cure de 90 jours" />
         </label>
+        <EtatIA champ="brief.action" valeur={value.action} />
+        </div>
       </div>
       <p className="cat-brief__auto">
         <b>Mécanisme :</b> {piste ? `${piste.nom || "piste choisie"}${piste.statut === "etaye" ? "" : " (hypothèse)"}` : "aucune piste choisie (au-dessus)"} · <b>Offre :</b>{" "}

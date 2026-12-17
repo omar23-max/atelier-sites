@@ -6,6 +6,8 @@
 import { cloneElement, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { etatsEtapes } from "./Fondations.jsx";
+import { comptesAValider, lieuDuChamp } from "../engine/lieu-champ.js";
+export { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { CoutsPanneau } from "./Couts.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
 import { confirmDelete, createPage, pageNameFor, trashItem, uniquePageName } from "../projects.js";
@@ -39,13 +41,7 @@ export const UX_NAV = [
 
 
 // Le champ visé par une proposition d'agent → l'étape où on la relit.
-export function etapeDuChamp(champ = "") {
-  const [zone, k] = champ.includes(".") ? champ.split(".") : ["reponses", champ];
-  if (zone === "brief") return "angles";
-  if (zone === "offre" || zone === "message" || champ === "offreFiche") return "message";
-  if (zone === "resultats" || /^collecte|^preuves|^liensRecherche/.test(k)) return "recherche";
-  return "produit";
-}
+export const etapeDuChamp = (champ) => lieuDuChamp(champ).page;
 
 function Fenetre({ titre, onClose, children }) {
   return (
@@ -69,6 +65,7 @@ function Fenetre({ titre, onClose, children }) {
 export function ProjetMenuUX({ project, pages, current, onGo }) {
   const { st } = etatsEtapes(project, pages);
   const nbProposees = (project.fondations?.reponses?.brouillonsAgents ?? []).filter((b) => b.statut === "proposé").length;
+  const nbValider = comptesAValider(project);
   const detailDe = (m) => {
     if (m.id === "decisions") return nbProposees ? `${nbProposees} à relire` : "rien à relire";
     if (m.groupe) return m.groupe.map((id) => st[id]?.[1]).filter(Boolean).join(" · ");
@@ -87,6 +84,7 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
                 <button key={m.id} type="button" className="rp-navbutton" aria-current={ici ? "page" : undefined} onClick={() => onGo(m.id)} title={detail ? `${m.label} : ${detail}` : m.label}>
                   <span>{m.label}</span>
                   {m.id === "decisions" && nbProposees > 0 && <i className="rp-count">{nbProposees}</i>}
+                  {nbValider[m.id] > 0 && <i className="rp-count is-valider" title={`${nbValider[m.id]} texte(s) de l'IA à valider sur cette page`}>{nbValider[m.id]}</i>}
                 </button>
               );
             })}
@@ -105,7 +103,7 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
 // Nom lisible d'une étape (titre de l'écran).
 export function nomEtape(id) {
   if (PAGES_TEXTES.includes(id)) return "Pages & textes";
-  return { produit: "Produit et faisabilité", recherche: "Clients et preuves", message: "Offre et message", angles: "Angles et campagne", marque: "Marque et design" }[id] ?? UX_NAV.flatMap(([, l]) => l).find((m) => m.id === id)?.label ?? id;
+  return UX_NAV.flatMap(([, l]) => l).find((m) => m.id === id)?.label ?? id;
 }
 
 // Bande fine du projet : nom à gauche, outils permanents à droite.
@@ -194,7 +192,7 @@ export function TitreEtape({ project, current }) {
     <div className="rp-titre">
       <div>
         <p className="rp-crumb">{court} / Espace de travail</p>
-        <h1>{{ resume: `${court}, du dossier aux pages.`, decisions: "Propositions et validations IA", images: `Médias ${court}`, publication: "Exports HTML" }[current] ?? nomEtape(current)}</h1>
+        <h1>{{ resume: `${court}, du dossier aux pages.`, images: `Médias ${court}`, publication: "Exports HTML" }[current] ?? nomEtape(current)}</h1>
       </div>
       <span className={`rp-fdbadge is-${fd}`}>Fondations · {fd}</span>
     </div>
@@ -244,6 +242,8 @@ export function VueEnsemble({ project, pages, onGo }) {
   const types = [...new Set(pages.map((p) => pageTypeById[p.pageType ?? p.data?.root?.props?.pageType]?.label?.replace(/\s*\(.*?\)/g, "")).filter(Boolean))];
   const enMots = types.length <= 1 ? types.join("") : `${types.slice(0, -1).map((t, i) => (i ? t.toLowerCase() : t)).join(", ")} et ${types.at(-1).toLowerCase()}`;
   const libelle = (id) => UX_NAV.flatMap(([, l]) => l).find((m) => m.id === id || m.groupe?.includes(id))?.label ?? id;
+  const nbValider = comptesAValider(project);
+  const premiere = UX_NAV.flatMap(([, l]) => l).find((m) => nbValider[m.id]);
   const validation = () => {
     onGo("produit");
     setTimeout(() => document.querySelector(".cat-fd__bar")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
@@ -252,6 +252,18 @@ export function VueEnsemble({ project, pages, onGo }) {
     <div className="rp-resume">
       <section className="cat-panel rp-carte">
         <h2>Reprendre le projet</h2>
+        {premiere && (
+          <div className="rp-ligne">
+            <div>
+              <b>{nbValider.total} {nbValider.total > 1 ? "textes écrits" : "texte écrit"} par l'IA à valider</b>
+              <span>Page par page, en suivant le menu. Commence par « {premiere.label} ».</span>
+            </div>
+            <span className="cat-badge rp-attente">Décision en attente</span>
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onGo(premiere.id)}>
+              Commencer
+            </button>
+          </div>
+        )}
         <div className="rp-ligne">
           <div>
             <b>{pluriel(aTrier, "proposition")} à trier</b>
@@ -379,32 +391,14 @@ export function VueEnsemble({ project, pages, onGo }) {
 // Onglets à l'intérieur d'une étape (lot 3, comme le modèle). Ils masquent
 // seulement les autres sections (attribut data-og) : rien n'est démonté, ce
 // qui est tapé reste là d'un onglet à l'autre.
-export const ONGLETS_FD = {
-  produit: [
-    ["produit", "Produit"],
-    ["client", "Client"],
-    ["probleme", "Problème"],
-    ["dossier", "Dossier produit"],
-    ["concurrents", "Images & vidéos concurrentes"],
-    ["marge", "Marge"],
-  ],
-  angles: [
-    ["angles", "Les angles"],
-    ["brief", "Brief de campagne"],
-  ],
-  message: [
-    ["offre", "Offre commerciale"],
-    ["vente", "Texte de vente"],
-    ["mecanismes", "5 mécanismes"],
-    ["message", "Message central"],
-  ],
-};
-export function OngletsFd({ liste, actif, onChange }) {
+export function OngletsFd({ liste, actif, onChange, page = "", project = null }) {
+  const nb = comptesAValider(project);
   return (
     <div className="rp-sousonglets" role="tablist">
       {liste.map(([id, label]) => (
         <button key={id} type="button" role="tab" aria-selected={actif === id} className={actif === id ? "is-active" : ""} onClick={() => onChange(id)}>
           {label}
+          {nb[`${page}/${id}`] > 0 && <i className="rp-count" title={`${nb[`${page}/${id}`]} texte(s) de l'IA à valider`}>{nb[`${page}/${id}`]}</i>}
         </button>
       ))}
     </div>

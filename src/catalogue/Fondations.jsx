@@ -1,6 +1,6 @@
 import { fichePrincipale } from "./SuiviFiche.jsx";
 import { phraseAjouts } from "../engine/suivi-fiche.js";
-import { Fragment, cloneElement, useEffect, useRef, useState } from "react";
+import { Fragment, cloneElement, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { anglesProgress } from "./Angles.jsx";
 import { TYPES_CONTENU, FICHES, blueprintOf, contenuProgress } from "../engine/page-blueprints.js";
@@ -13,6 +13,9 @@ import { BriefCampagne, Mecanismes } from "./DecisionsMessage.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { RegistreFaits } from "./Registre.jsx";
 import { ceQuilManque } from "../engine/dossier-produit.js";
+import { EtatIA, IAContexte } from "./EtatIA.jsx";
+import { ONGLETS_FD } from "../engine/onglets-fd.js";
+import { lieuDuChamp } from "../engine/lieu-champ.js";
 import { CHOIX_BRIEF_AUTO, aValider, fusionVides, validerSelection } from "../engine/remplissage-auto.js";
 
 // Fondations d'un projet (phase 0, une seule fois par produit) : un
@@ -268,6 +271,7 @@ function MessageEditor({ value, onChange, preuvesDispo = [], motsPreuves = [], s
   return (
     <>
       <Champ label="La promesse (le résultat, en une phrase)" rows={2} value={m.promesse} onChange={(v) => up({ promesse: v })} placeholder="ex. Une peau du cou plus ferme en 4 semaines, sans aiguille" />
+      <EtatIA champ="message.promesse" valeur={m.promesse} filtre={(b) => !m.variantes.includes(String(b.ajoute ?? b.texte).trim())} />
       {String(m.promesse).split("\n").filter((x) => x.trim()).length > 1 && (
         <p className="cat-src is-diff">
           Ta promesse contient {String(m.promesse).split("\n").filter((x) => x.trim()).length} lignes : garde la meilleure, les pages et les agents n'en reprennent qu'une.{" "}
@@ -280,8 +284,10 @@ function MessageEditor({ value, onChange, preuvesDispo = [], motsPreuves = [], s
         </p>
       )}
       <Champ label="Variantes à tester (une par ligne : accroches pour les pubs et les tests, pas la promesse officielle)" rows={3} value={m.variantes.join("\n")} onChange={(v) => up({ variantes: v.split("\n") })} placeholder="ex. Moins de chicane sur le divan : chacun son plaid" />
+      <EtatIA champ="message.promesse" cite filtre={(b) => m.variantes.includes(String(b.ajoute ?? b.texte).trim())} />
       <Champ label={sansMeca ? "Le mécanisme (facultatif : tu as choisi « pas de mécanisme » ; laisse vide ou écris ce qui rend le produit unique, sans explication scientifique)" : "Le mécanisme (pourquoi ça marche là où le reste a échoué)"} rows={2} value={m.mecanisme} onChange={(v) => up({ mecanisme: v })} placeholder="ex. Un peptide qui agit sur…, là où les crèmes classiques restent en surface" />
-      <span className="cat-fd__label">Les 3 preuves fortes (seulement celles cochées en 5)</span>
+      <EtatIA champ="message.mecanisme" valeur={m.mecanisme} />
+      <span className="cat-fd__label">Les 3 preuves fortes (seulement celles cochées dans Clients & preuves)</span>
       <div className="cat-fd__mc-list">
         {m.preuves.map((p, i) => {
           // Une preuve écrite à la main qui ne vient pas du registre est signalée.
@@ -314,6 +320,7 @@ function MessageEditor({ value, onChange, preuvesDispo = [], motsPreuves = [], s
           </div>
         ))}
       </div>
+      <EtatIA champ="message.objection" cite />
     </>
   );
 }
@@ -374,7 +381,7 @@ export function MessageRecap({ project, onEdit, open = true }) {
 // produit a apporté (dossier, bilan du dernier transfert) et SEULEMENT les vrais
 // trous et les contradictions, rangés par étape. « Reprendre la fiche » refait le
 // transfert sans doublon : cases vides seulement, rien de ce que tu as corrigé.
-const NOMS_ETAPES = ["Produit et faisabilité", "Clients et preuves", "Offre et message", "Angles et campagne"];
+const NOMS_ETAPES = ["Dossier produit", "Clients & preuves", "Offre & message", "Angles & campagne"];
 const NOMS_CHAMPS_BILAN = { lien: "Lien du fournisseur", sites: "Concurrents", pays: "Où vivent les clients", collecteAutres: "Recherche : chiffres et avis des agents" };
 // Le reste de la fiche envoyée (2026-12-12) : résumé, produits cités par catégorie, informations classées.
 const CITES = [["concurrent", "Concurrents cités"], ["offre", "Offres suggérées"], ["variante", "Variantes"], ["substitut", "Substituts"], ["", "Non classés"]];
@@ -605,11 +612,11 @@ const GROUPES_PRE = [
   ["Autres", /./],
 ];
 const groupePre = (champ) => GROUPES_PRE.find(([, re]) => re.test(champ))[0];
-function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage }) {
+// Les textes préremplis et leurs actions, partagés par les cases (EtatIA) et la
+// liste complète de Décisions IA. Chaque décision est enregistrée toute seule.
+function usePreremplies({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage }) {
   const l = rep.brouillonsAgents ?? [];
   const pre = aValider(l);
-  const [sel, setSel] = useState([]);
-  const choisis = sel.filter((id) => pre.some((b) => b.id === id));
   const [err, setErr] = useState(null);
   const [run, setRun] = useState(null);
   // Suivi de « Tout préparer » : relu toutes les 8 s tant qu'il tourne ; rechargement à la fin.
@@ -671,7 +678,16 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
       return true;
     }
     const cur = lire(champ);
-    if (enlever && !egal(cur)) return false;
+    // Case complétée depuis (lignes ajoutées) : on n'enlève que le texte de l'IA.
+    if (enlever && !egal(cur)) {
+      if (typeof cur !== "string" || !v || zone === "brief" || !cur.includes(v)) return false;
+      const reste = cur.split(v).join("").split("\n").filter((x) => x.trim()).join("\n");
+      if (zone === "reponses") set(k, reste);
+      else if (zone === "offre") setOffre({ ...(offre ?? {}), [k]: reste });
+      else if (zone === "message") setMsg({ ...normalizeMessage(msg), [k]: reste });
+      else return false;
+      return true;
+    }
     // Remplacement (autre option) : seulement si la case contient encore l'option préremplie.
     if (!enlever && String(cur ?? "").trim() && String(cur).trim() !== String(remplace ?? "").trim()) return false;
     const nv = enlever ? "" : zone === "brief" && CHOIX_BRIEF_AUTO[k] ? CHOIX_BRIEF_AUTO[k].find((x) => v.toLowerCase().includes(x)) : v;
@@ -682,37 +698,46 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
     else return false;
     return true;
   }
-  const corrige = () => setErr("Tu as modifié cette case depuis : je n'y touche pas, pour ne pas effacer ta correction.");
+  const corrige = (id) => setErr({ id, texte: "Tu as modifié cette case depuis : je n'y touche pas, pour ne pas effacer ta correction." });
   async function retirer(b) {
     setErr(null);
     if (b.champ === "offreFiche") {
-      if (JSON.stringify(fiche ?? null) !== JSON.stringify(fusionVides(b.ficheAvant ?? null, b.valeur))) return corrige();
+      if (JSON.stringify(fiche ?? null) !== JSON.stringify(fusionVides(b.ficheAvant ?? null, b.valeur))) return corrige(b.id);
       setFiche(b.ficheAvant ?? null);
-    } else if (!(await ecrire(b.champ, b.ajoute, true))) return corrige();
+    } else if (!(await ecrire(b.champ, b.ajoute, true))) return corrige(b.id);
     maj(b.id, { statut: "proposé", ajoute: undefined, auto: undefined, prerempliLe: undefined, ficheAvant: undefined, briefAvant: undefined });
-    if (String(b.champ).startsWith("resultats.")) recharger?.();
+    recharger?.();
   }
   async function choisir(cur, alt) {
     setErr(null);
     const liste = String(cur.champ).startsWith("resultats.");
     if (liste) {
-      if (!(await ecrire(cur.champ, cur.ajoute, true))) return corrige();
+      if (!(await ecrire(cur.champ, cur.ajoute, true))) return corrige(cur.id);
       await ecrire(alt.champ, alt.texte, false);
-      recharger?.();
-    } else if (!(await ecrire(alt.champ, alt.texte, false, cur.ajoute))) return corrige();
+    } else if (!(await ecrire(alt.champ, alt.texte, false, cur.ajoute))) return corrige(cur.id);
     const le = new Date().toISOString();
     set("brouillonsAgents", l.map((b) => (b.id === cur.id ? { ...b, statut: "proposé", ajoute: undefined, auto: undefined, prerempliLe: undefined } : b.id === alt.id ? { ...b, statut: "accepté", ajoute: String(alt.texte).trim(), decideLe: le, valideLe: le } : b)));
+    recharger?.();
   }
-  function valider() {
-    if (!choisis.length) return;
-    set("brouillonsAgents", validerSelection(l, choisis));
-    onMessage?.({ text: `${choisis.length} case(s) validée(s). Pense à enregistrer.` });
-    setSel([]);
+  function valider(ids) {
+    if (!ids.length) return;
+    setErr(null);
+    set("brouillonsAgents", validerSelection(l, ids));
+    onMessage?.({ text: `${ids.length} texte(s) validé(s).` });
+    recharger?.();
   }
+  const alts = (champ) => l.filter((b) => b.statut === "proposé" && b.champ === champ && b.origine?.type === "preparer");
+  return { pre, acceptes: l.filter((b) => b.statut === "accepté"), run, err, retirer, choisir, valider, alts };
+}
+// La liste complète, rangée par thème : écran Décisions IA (et ancien habillage).
+function PrerempliIA() {
+  const { pre, run, err, retirer, choisir, valider: validerIds, alts } = useContext(IAContexte);
+  const [sel, setSel] = useState([]);
+  const choisis = sel.filter((id) => pre.some((b) => b.id === id));
+  const valider = () => (validerIds(choisis), setSel([]));
   const enCours = run?.statut === "en cours";
   if (!pre.length && !run) return null;
   const parChamp = [...new Set(pre.map((b) => b.champ))];
-  const alts = (champ) => l.filter((b) => b.statut === "proposé" && b.champ === champ && b.origine?.type === "preparer");
   const coche = (ids, on) => setSel((s) => (on ? [...new Set([...s, ...ids])] : s.filter((x) => !ids.includes(x))));
   return (
     <section className="cat-panel cat-fd__pre">
@@ -732,7 +757,7 @@ function PrerempliIA({ projet, rep, set, offre, setOffre, msg, setMsg, fiche, se
           <p className="cat-muted">Rien à valider : tout est trié.</p>
         )}
       </header>
-      {err && <p className="cat-flash is-error">⚠ {err}</p>}
+      {err && <p className="cat-flash is-error">⚠ {err.texte}</p>}
       {pre.length > 0 && (
         <>
           <div className="cat-fd__pre-barre">
@@ -1184,15 +1209,9 @@ function ChefDeProjet({ projet, onFini }) {
 // Étape des Fondations où se range chaque champ (2026-12-04) : l'encadré
 // « Propositions des agents » ne montre que celles de l'étape ouverte.
 // null = champ inconnu : montré partout.
-const NOMS_ETAPES_FD = ["Produit et faisabilité", "Clients et preuves", "Offre et message", "Angles et campagne", "Contenu des pages"];
-function etapeDuChamp(champ) {
-  const c = String(champ ?? "");
-  if (/^(role|usage|lien|qui|douleur|echec|curiosite|aggravation)$/.test(c)) return 0;
-  if (c === "sites" || c.startsWith("collecte") || c.startsWith("resultats.")) return 1;
-  if (c.startsWith("brief.") || c === "offre.angles") return 3;
-  if (c.startsWith("offre.") || c.startsWith("message.") || c === "offreFiche") return 2;
-  return null;
-}
+const NOMS_ETAPES_FD = ["Dossier produit", "Clients & preuves", "Offre & message", "Angles & campagne", "Contenu des pages"];
+const CHAMP_CONNU = /^(role|usage|lien|qui|douleur|echec|curiosite|aggravation|sites|offreFiche)$|^collecte|^(resultats|brief|offre|message)\./;
+const etapeDuChamp = (champ) => (CHAMP_CONNU.test(String(champ ?? "")) ? lieuDuChamp(champ).etape : null);
 function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null, setMsg = null, fiche = null, setFiche = null, brief = {}, setBrief = null, projet = null, rafraichir = null, step = null, mode = null, onStep = null }) {
   const l = rep.brouillonsAgents ?? [];
   const [edits, setEdits] = useState({});
@@ -1475,7 +1494,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
                 )}
                 {e === "prérempli" && (
                   <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onStep?.(etape)}>
-                    Valider dans l'étape · {NOMS_ETAPES_FD[etape]}
+                    Voir et valider · {NOMS_ETAPES_FD[etape]}
                   </button>
                 )}
                 {e === "accepté" && (
@@ -1542,7 +1561,8 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
         )}
         {err && <p className="cat-flash is-error">⚠ {err}</p>}
         {!liste.length && <p className="cat-muted">Aucune proposition dans cet état.</p>}
-        {liste.length > 0 && (
+        {filtre === "prérempli" && pre.length > 0 && <PrerempliIA />}
+        {filtre !== "prérempli" && liste.length > 0 && (
           <p className="rp-dec__outils">
             {groupesQ.length} question(s).{" "}
             <button type="button" className="cat-link" onClick={() => setOuverts(ouverts.size ? new Set() : new Set(groupesQ.map((g) => g.champ)))}>
@@ -1550,7 +1570,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
             </button>
           </p>
         )}
-        {groupesQ.map((g) => {
+        {filtre !== "prérempli" && groupesQ.map((g) => {
           const ouvert = ouverts.has(g.champ);
           const nbAttente = g.items.filter((b) => etatDe(b) === "proposé").length;
           const nbAcc = g.items.filter((b) => etatDe(b) === "accepté").length;
@@ -1683,14 +1703,29 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
 // Barre « 1 · Préparer → 2 · Relire → 3 · Décider » (refonte, 2026-12-07, comme
 // la maquette retenue) : les trois encadrés de l'IA restent montés mais repliés ;
 // un bouton ouvre celui qu'on veut, les champs remontent en haut de l'écran.
-function etapeDeChampFd(champ = "") {
-  const [zone, k] = champ.includes(".") ? champ.split(".") : ["reponses", champ];
-  if (zone === "brief") return 3;
-  if (zone === "offre" || zone === "message" || champ === "offreFiche") return 2;
-  if (zone === "resultats" || /^collecte|^preuves|^liensRecherche/.test(k)) return 1;
-  return 0;
-}
-function BarreIA({ nomEtape, nbPropositions = 0, chef, prerempli, propositions }) {
+const etapeDeChampFd = (champ) => lieuDuChamp(champ).etape;
+function BarreIA({ nomEtape, nbPropositions = 0, chef, propositions, page, onOnglet }) {
+  const { pre } = useContext(IAContexte);
+  const ici = pre.filter((b) => lieuDuChamp(b.champ).page === page);
+  // « Aller au suivant » : ouvre le bon onglet et montre la case, l'une après l'autre.
+  const rang = useRef(-1);
+  const suivant = () => {
+    const ordre = (ONGLETS_FD[page] ?? []).map(([id]) => id);
+    const l = [...ici].sort((a, b) => ordre.indexOf(lieuDuChamp(a.champ).onglet) - ordre.indexOf(lieuDuChamp(b.champ).onglet));
+    const vu = document.querySelector(".cat-ia.is-vu");
+    const i = vu ? l.findIndex((b) => b.id === vu.dataset.iaId) : -1;
+    rang.current = i >= 0 ? i + 1 : Math.max(0, rang.current);
+    if (rang.current >= l.length) rang.current = 0;
+    const b = l[rang.current];
+    if (!b) return;
+    onOnglet?.(lieuDuChamp(b.champ).onglet);
+    setTimeout(() => {
+      document.querySelectorAll(".cat-ia.is-vu").forEach((e) => e.classList.remove("is-vu"));
+      const e = document.querySelector(`[data-ia-id="${CSS.escape(b.id)}"]`);
+      e?.classList.add("is-vu");
+      e?.scrollIntoView({ block: "center" });
+    }, 120);
+  };
   const [ouvert, setOuvert] = useState(null);
   const bascule = (k) => setOuvert((o) => (o === k ? null : k));
   return (
@@ -1709,21 +1744,24 @@ function BarreIA({ nomEtape, nbPropositions = 0, chef, prerempli, propositions }
           </button>
         </div>
         <div>
-          <span className="rp-barre-ia__etape">3 · Décider</span>
-          <button type="button" className={`cat-btn cat-btn--ghost${ouvert === "prerempli" ? " is-on" : ""}`} onClick={() => bascule("prerempli")} aria-expanded={ouvert === "prerempli"}>
-            Préremplissages à valider
-          </button>
+          <span className="rp-barre-ia__etape">3 · Valider</span>
+          {ici.length ? (
+            <button type="button" className="cat-btn cat-btn--ghost" onClick={suivant}>
+              {ici.length} texte{ici.length > 1 ? "s" : ""} à valider : aller au suivant
+            </button>
+          ) : (
+            <span className="rp-barre-ia__ok">✓ Rien à valider sur cette page</span>
+          )}
         </div>
-        <p>Les résultats de l'IA restent des propositions. La validation des fondations se fait avec le bouton en bas de l'écran.</p>
+        <p>Les textes écrits par l'IA se valident directement sous leur case. Un texte validé reste où il est.</p>
       </section>
       <div className="rp-barre-ia__panneau" hidden={ouvert !== "chef"}>{chef}</div>
       <div className="rp-barre-ia__panneau" hidden={ouvert !== "props"}>{propositions}</div>
-      <div className="rp-barre-ia__panneau" hidden={ouvert !== "prerempli"}>{prerempli}</div>
     </>
   );
 }
 
-export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null, decisions = null, onglets = null }) {
+export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null, decisions = null, onglets = null, onOnglet = null }) {
   const f = project.fondations ?? {};
   const [rep, setRep] = useState(f.reponses ?? {});
   const [msg, setMsg] = useState(f.message ?? null);
@@ -1843,10 +1881,10 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
   const [p3, p3t] = countOf(TEXTES.collecte.map((x) => x[0]));
   const nbTypes = Object.values(cont ?? {}).filter((t) => Object.values(t ?? {}).some((s) => Object.values(s ?? {}).some((v) => realText(v)))).length;
   const STEPS = [
-    { label: "Produit et faisabilité", etat: `${p1} / ${p1t} rempli(s)`, ok: foundationsFilled({ fondations: { reponses: rep } }) },
-    { label: "Clients et preuves", etat: `${p3} / ${p3t} source(s)${res ? " · résultats" : ""} · ${nbPreuves} preuve(s)`, ok: (p3 > 0 || Boolean(res)) && nbPreuves > 0 },
-    { label: "Offre et message", etat: `${messageFilled({ fondations: { message: msg, mecanismeChoisi: choix } }) ? "rempli" : "à faire"}${choix?.aucun ? " · sans mécanisme" : choix?.id ? " · mécanisme choisi" : mecas.length ? ` · ${mecas.length} piste(s)` : ""}`, ok: messageFilled({ fondations: { message: msg, mecanismeChoisi: choix } }) },
-    { label: "Angles et campagne", etat: brief?.typePage || brief?.promessePub ? "brief rempli" : "brief à remplir", ok: Boolean(brief?.typePage || brief?.promessePub) },
+    { label: "Dossier produit", etat: `${p1} / ${p1t} rempli(s)`, ok: foundationsFilled({ fondations: { reponses: rep } }) },
+    { label: "Clients & preuves", etat: `${p3} / ${p3t} source(s)${res ? " · résultats" : ""} · ${nbPreuves} preuve(s)`, ok: (p3 > 0 || Boolean(res)) && nbPreuves > 0 },
+    { label: "Offre & message", etat: `${messageFilled({ fondations: { message: msg, mecanismeChoisi: choix } }) ? "rempli" : "à faire"}${choix?.aucun ? " · sans mécanisme" : choix?.id ? " · mécanisme choisi" : mecas.length ? ` · ${mecas.length} piste(s)` : ""}`, ok: messageFilled({ fondations: { message: msg, mecanismeChoisi: choix } }) },
+    { label: "Angles & campagne", etat: brief?.typePage || brief?.promessePub ? "brief rempli" : "brief à remplir", ok: Boolean(brief?.typePage || brief?.promessePub) },
     { label: "Contenus des pages", etat: `${nbTypes} type(s) de page`, ok: nbTypes > 0 },
   ];
   const go = (i) => {
@@ -2102,7 +2140,9 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     )}
   </div>
   );
+  const ia = usePreremplies({ projet: project.id, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage });
   return (
+    <IAContexte.Provider value={ia}>
     <div className="cat-fd" ref={boitesRef}>
       {(() => {
         const haut = (
@@ -2149,7 +2189,8 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
           nomEtape={NOMS_ETAPES[step] ?? "Fondations"}
           nbPropositions={(rep.brouillonsAgents ?? []).filter((b) => b.statut === "proposé" && (step == null || etapeDeChampFd(b.champ) === step)).length}
           chef={<ChefDeProjet projet={project.id} onFini={recharger} />}
-          prerempli={<PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />}
+          page={["produit", "recherche", "message", "angles"][step]}
+          onOnglet={onOnglet}
           propositions={<PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />}
         />
         {onglets}
@@ -2157,7 +2198,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       ) : (
         <>
           <ChefDeProjet projet={project.id} onFini={recharger} />
-          <PrerempliIA projet={project.id} rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} recharger={recharger} onMessage={onMessage} />
+          <PrerempliIA />
           <PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />
         </>
       )}
@@ -2203,38 +2244,12 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       <div data-og="dossier"><CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} /></div>
       <div data-og="produit"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="produit" onFini={recharger} /></div>
       <section className="cat-panel" data-og="produit">
-        <h3>1. Le produit</h3>
+        <h3>Le produit</h3>
         {TEXTES.produit.map(([k, l, p, r]) => (
-          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-        ))}
-      </section>
-
-      <section className="cat-panel" data-og="client">
-        <h3>2. Qui achète</h3>
-        <span className="cat-fd__label">Genre</span>
-        <Cases options={CHOIX.genre} value={rep.genre} onChange={(v) => set("genre", v)} />
-        <span className="cat-fd__label">Âge</span>
-        <Cases options={CHOIX.ages} value={rep.ages} onChange={(v) => set("ages", v)} />
-        <span className="cat-fd__label">Où ils vivent</span>
-        <Cases options={CHOIX.pays} value={rep.pays} onChange={(v) => set("pays", v)} />
-        {TEXTES.clients.map(([k, l, p, r]) => (
-          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-        ))}
-      </section>
-
-      <section className="cat-panel" data-og="probleme">
-        <h3>3. Le problème</h3>
-        {TEXTES.probleme.slice(0, 1).map(([k, l, p, r]) => (
-          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-        ))}
-        <span className="cat-fd__label">Ce qu'ils ont déjà essayé</span>
-        <Cases options={CHOIX.essaye} value={rep.essaye} onChange={(v) => set("essaye", v)} />
-        {TEXTES.probleme.slice(1).map(([k, l, p, r]) => (
-          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
-        ))}
-        <span className="cat-fd__label">Pour aller plus loin (facultatif)</span>
-        {TEXTES.recherche.map(([k, l, p, r]) => (
-          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
         ))}
       </section>
 
@@ -2242,21 +2257,139 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       </div>
       <div className="cat-fd__step" hidden={step !== 1}>
-      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={1} />
       {/* Étapes regroupées (2026-11-27, avis ChatGPT) : 5 étapes au lieu de 7. */}
       {/* 2. Clients et preuves : recherche client, puis ce qu'on peut prouver. */}
+      <div className="cat-fd__og" data-og="client">
+      <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={1} />
+      </div>
+      <section className="cat-panel" data-og="client">
+        <h3>Qui achète</h3>
+        <span className="cat-fd__label">Genre</span>
+        <Cases options={CHOIX.genre} value={rep.genre} onChange={(v) => set("genre", v)} />
+        <span className="cat-fd__label">Âge</span>
+        <Cases options={CHOIX.ages} value={rep.ages} onChange={(v) => set("ages", v)} />
+        <span className="cat-fd__label">Où ils vivent</span>
+        <Cases options={CHOIX.pays} value={rep.pays} onChange={(v) => set("pays", v)} />
+        {TEXTES.clients.map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+      </section>
+
+      <section className="cat-panel" data-og="probleme">
+        <h3>Le problème</h3>
+        {TEXTES.probleme.slice(0, 1).map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+        <span className="cat-fd__label">Ce qu'ils ont déjà essayé</span>
+        <Cases options={CHOIX.essaye} value={rep.essaye} onChange={(v) => set("essaye", v)} />
+        {TEXTES.probleme.slice(1).map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+        <span className="cat-fd__label">Pour aller plus loin (facultatif)</span>
+        {TEXTES.recherche.map(([k, l, p, r]) => (
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
+        ))}
+      </section>
+
+      <div className="cat-fd__og" data-og="resultats">
       <BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="recherche" onFini={recharger} />
+      {/* Ce que l'IA a trouvé : chaque ligne se valide sur place (2026-12-16). */}
+      <section className="cat-panel cat-fd__res">
+        <h3>Ce que l'IA a trouvé sur tes clients</h3>
+        {!res && <p className="cat-muted">Rien pour l'instant : lance la recherche client ci-dessus.</p>}
+        {res &&
+          [
+            ["promesse", "Promesse"],
+            ["avatars", "Profils de clients"],
+            ["douleurs", "Douleurs"],
+            ["mots", "Les mots des clients"],
+            ["objections", "Objections et réponses"],
+            ["angles", "Pistes d'angles"],
+            ["notes", "Notes"],
+          ].map(([k, l]) => {
+            if (!filled(res[k])) return null;
+            const lignes = (Array.isArray(res[k]) ? res[k] : [res[k]]).map((x) => (typeof x === "string" ? x : Object.values(x).filter(Boolean).join(" — ")));
+            const memes = (b, x) => String(b.ajoute ?? b.texte).trim() === x.trim();
+            return (
+              <div key={k}>
+                <h4 className="cat-fd__res-titre">{l}</h4>
+                {lignes.map((x, i) => (
+                  <div key={i} className="cat-fd__res-ligne">
+                    <p>{x}</p>
+                    <EtatIA champ={`resultats.${k}`} valeur={x} filtre={(b) => memes(b, x)} />
+                  </div>
+                ))}
+                <EtatIA champ={`resultats.${k}`} cite filtre={(b) => !lignes.some((x) => memes(b, x))} />
+              </div>
+            );
+          })}
+      </section>
+      </div>
+      <div className="cat-fd__og" data-og="avis">
       <section className="cat-panel">
-        <h3>4. Ce que tu as trouvé toi-même</h3>
+        <h3>Ce que tu as trouvé toi-même</h3>
         <p className="cat-muted">
           Les vrais mots des clients, source par source. Amazon et Reddit refusent l'accès aux agents IA : ce que tu colles ici est la
           seule façon d'en profiter. Claude le lit en premier, puis complète avec ce qu'il peut consulter lui-même (sites, Trustpilot,
           revendeurs).
         </p>
         {TEXTES.collecte.map(([k, l, p, r]) => (
-          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
         ))}
       </section>
+      </div>
+      <div className="cat-fd__og" data-og="preuves">
+      {/* Lot 1 (2026-11-25) : registre calculé sur le brouillon en cours. */}
+      <RegistreFaits project={{ ...project, offre, offreFiche: fiche, fondations: { ...f, reponses: rep, faits, message: msg } }} />
+<section className="cat-panel">
+        <h3>Les preuves que tu as vraiment</h3>
+        <div className="cat-fd__preuves">
+          {PREUVES.map(([k, l, p]) => (
+            <div key={k} className={preuves[k]?.oui ? "is-on" : ""}>
+              <label>
+                <input type="checkbox" checked={Boolean(preuves[k]?.oui)} onChange={(e) => setPreuve(k, { oui: e.target.checked })} />
+                {l}
+              </label>
+              {preuves[k]?.oui && <input value={preuves[k]?.detail ?? ""} onChange={(e) => setPreuve(k, { detail: e.target.value })} placeholder={p} />}
+            </div>
+          ))}
+        </div>
+      </section>
+
+<section className="cat-panel">
+        <h3>Faits chiffrés</h3>
+        <p className="cat-muted">
+          Chaque chiffre que les pages peuvent citer : sa nature (un prix de 30 $ n'autorise pas « 30 jours »), sa valeur, d'où il vient. « Validé » :
+          utilisable ; « Retiré » : interdit, même s'il reste écrit ailleurs dans les Fondations ; « À confirmer » : à vérifier avant publication.
+        </p>
+        <FaitsEditor
+          value={faits}
+          onChange={setFaits}
+          sources={[
+            ["Questionnaire : produit", rep.role],
+            ["Questionnaire : preuves", JSON.stringify(rep.preuves ?? {})],
+            ["Offre", JSON.stringify(offre ?? {})],
+          ]}
+        />
+      </section>
+
+      </div>
+      <div className="cat-fd__og" data-og="rapports">
       {rep.rapportsAgents?.length > 0 && (
         <section className="cat-panel">
           <h3>Rapports complets des agents</h3>
@@ -2307,83 +2440,22 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         </section>
       )}
 
-      {res && (
-        <section className="cat-panel cat-fd__res">
-          <details className="cat-fd__resfold">
-          <summary>
-            <b>Résultats de Claude</b> · {["promesse", "avatars", "douleurs", "mots", "objections", "angles", "notes"].filter((k) => filled(res[k])).length} partie(s) — cliquer pour relire
-          </summary>
-          {[
-            ["promesse", "Promesse"],
-            ["avatars", "Avatars"],
-            ["douleurs", "Douleurs"],
-            ["mots", "Les mots des clients"],
-            ["objections", "Objections et réponses"],
-            ["angles", "Pistes d'angles"],
-            ["notes", "Notes"],
-          ].map(([k, l]) =>
-            res[k] ? (
-              <div key={k}>
-                <span className="cat-fd__label">{l}</span>
-                {Array.isArray(res[k]) ? (
-                  <ul>
-                    {res[k].map((x, i) => (
-                      <li key={i}>{typeof x === "string" ? x : Object.values(x).filter(Boolean).join(" — ")}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>{res[k]}</p>
-                )}
-              </div>
-            ) : null,
-          )}
-          </details>
-        </section>
-      )}
-
-      {/* Lot 1 (2026-11-25) : registre calculé sur le brouillon en cours. */}
-      <RegistreFaits project={{ ...project, offre, offreFiche: fiche, fondations: { ...f, reponses: rep, faits, message: msg } }} />
+      {!rep.rapportsAgents?.length && !rep.notesAgents?.length && <p className="cat-muted">Aucun rapport pour l'instant.</p>}
+      </div>
+      <div className="cat-fd__og" data-og="rivaux">
 <section className="cat-panel">
-        <h3>5. Les preuves que tu as vraiment</h3>
-        <div className="cat-fd__preuves">
-          {PREUVES.map(([k, l, p]) => (
-            <div key={k} className={preuves[k]?.oui ? "is-on" : ""}>
-              <label>
-                <input type="checkbox" checked={Boolean(preuves[k]?.oui)} onChange={(e) => setPreuve(k, { oui: e.target.checked })} />
-                {l}
-              </label>
-              {preuves[k]?.oui && <input value={preuves[k]?.detail ?? ""} onChange={(e) => setPreuve(k, { detail: e.target.value })} placeholder={p} />}
-            </div>
-          ))}
-        </div>
-      </section>
-
-<section className="cat-panel">
-        <h3>Faits chiffrés</h3>
-        <p className="cat-muted">
-          Chaque chiffre que les pages peuvent citer : sa nature (un prix de 30 $ n'autorise pas « 30 jours »), sa valeur, d'où il vient. « Validé » :
-          utilisable ; « Retiré » : interdit, même s'il reste écrit ailleurs dans les Fondations ; « À confirmer » : à vérifier avant publication.
-        </p>
-        <FaitsEditor
-          value={faits}
-          onChange={setFaits}
-          sources={[
-            ["Questionnaire : produit", rep.role],
-            ["Questionnaire : preuves", JSON.stringify(rep.preuves ?? {})],
-            ["Offre", JSON.stringify(offre ?? {})],
-          ]}
-        />
-      </section>
-
-<section className="cat-panel">
-        <h3>6. Concurrents et ton</h3>
+        <h3>Concurrents et ton</h3>
         {TEXTES.concurrents.map(([k, l, p, r]) => (
-          <Champ key={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+          <Fragment key={k}>
+            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <EtatIA champ={k} valeur={rep[k]} />
+          </Fragment>
         ))}
         <span className="cat-fd__label">Ton de la marque</span>
         <Cases options={CHOIX.ton} value={rep.ton} onChange={(v) => set("ton", v)} />
       </section>
 
+      </div>
       </div>
       <div className="cat-fd__step" hidden={step !== 2}>
       <div data-og="offre"><CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={2} /></div>
@@ -2392,12 +2464,13 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {/* 5. L'offre : un seul formulaire (OfferTab), avec son propre bouton
           Enregistrer — plus de doublon avec un onglet Offre séparé (2026-11-08). */}
       <section className="cat-panel" data-og="offre">
-        <h3>7. L'offre</h3>
+        <h3>L'offre</h3>
         <h4 className="cat-fd__sub">Fiche d'offre (packs, prix, conditions)</h4>
         <p className="cat-muted">
           Les données commerciales : les prix par unité et les remises se calculent seuls, et les pages reprennent ces chiffres. Les champs en dessous restent le
           texte de vente.
         </p>
+        <EtatIA champ="offreFiche" entier="packs, prix, garantie et bonus de cette fiche" />
         <OffreFiche value={fiche} onChange={setFiche} texteOffre={offre.packs} />
       </section>
       <section className="cat-panel" data-og="vente">
@@ -2424,11 +2497,10 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         />
       </section>
 <section className="cat-panel cat-fd__mc" data-og="message">
-        <h3>8. Message central</h3>
+        <h3>Message central</h3>
         <p className="cat-muted">
           Le discours unique du projet : toutes les pages (listicle, advertorial, landing, page produit, homepage) le reprennent, avec les
-          mots de leur angle autour. « ✨ Préparer » (ou le Chef de projet IA) le propose ; tu le corriges ici. Aucune preuve qui ne soit cochée
-          en 5.
+          mots de leur angle autour. « ✨ Préparer » (ou le Chef de projet IA) le propose ; tu le corriges ici. Aucune preuve qui ne soit cochée dans Clients & preuves.
         </p>
         <MessageEditor value={msg} onChange={setMsg} sansMeca={Boolean(choix?.aucun)} objectionsDispo={[...new Set([...(res?.objections ?? []).map((x) => (typeof x === "string" ? x : x?.objection ?? x?.texte ?? "")), ...String(offre?.objections ?? "").split("\n")].map((x) => x.trim()).filter(Boolean))]} preuvesDispo={preuvesDuRegistre(rep, faits, fiche)} motsPreuves={motsDuRegistre(rep, faits, fiche)} />
       </section>
@@ -2461,7 +2533,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </div>
       <div className="cat-fd__step" hidden={step !== 4}>
       <section className="cat-panel">
-        <h3>9. Contenu par type de page</h3>
+        <h3>Contenu par type de page</h3>
         <p className="cat-muted">
           Ce que chaque page doit dire, section par section, pour ce produit. Les sections sont celles que la couverture de structure attend sur ce type de
           page, dans l'ordre. Écris seulement ce qui est vrai : une preuve ou un chiffre que tu n'as pas se note [MANQUE]. Les cartes des
@@ -2521,6 +2593,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       {barre}
     </div>
+    </IAContexte.Provider>
   );
 }
 
@@ -2596,11 +2669,11 @@ export const PROJECT_PHASES = [
 export const PROJECT_MENU = [
   // 5 étapes de Fondations (2026-11-27) : la validation va dans « Produit et
   // faisabilité », les preuves avec la recherche, l'offre avec le message, le brief avec les angles.
-  { id: "produit", label: "Produit et faisabilité", fd: 0, phase: "valider" },
-  { id: "recherche", label: "Clients et preuves", fd: 1, phase: "valider" },
-  { id: "message", label: "Offre et message", fd: 2, phase: "decider" },
-  { id: "angles", label: "Angles et campagne", fd: 3, phase: "decider" },
-  { id: "marque", label: "Marque et design", phase: "decider" },
+  { id: "produit", label: "Dossier produit", fd: 0, phase: "valider" },
+  { id: "recherche", label: "Clients & preuves", fd: 1, phase: "valider" },
+  { id: "message", label: "Offre & message", fd: 2, phase: "decider" },
+  { id: "angles", label: "Angles & campagne", fd: 3, phase: "decider" },
+  { id: "marque", label: "Marque", phase: "decider" },
   { id: "contenus", label: "Contenu des pages", fd: 4, phase: "produire" },
   { id: "textes", label: "Textes", phase: "produire" },
   { id: "images", label: "Médias", phase: "produire" },

@@ -302,9 +302,9 @@ export function ceQuilManque(p) {
   const trous = [];
   const t = (etape, cle, texte, niveau = "obligatoire", repere = "") => trous.push({ etape, cle, texte, niveau, repere });
   if (!plein(rep.role)) t(0, "role", NOMS.role);
-  if (!plein(rep.douleur)) t(0, "douleur", NOMS.douleur);
-  if (!plein(rep.qui) && vide(rep.genre)) t(0, "qui", NOMS.qui);
-  for (const k of ["usage", "echec", "pays", "lien"]) if (!plein(rep[k])) t(0, k, NOMS[k], "utile");
+  if (!plein(rep.douleur)) t(1, "douleur", NOMS.douleur);
+  if (!plein(rep.qui) && vide(rep.genre)) t(1, "qui", NOMS.qui);
+  for (const k of ["usage", "echec", "pays", "lien"]) if (!plein(rep[k])) t(k === "echec" || k === "pays" ? 1 : 0, k, NOMS[k], "utile");
   const preuves = Object.values(rep.preuves ?? {}).filter((x) => x?.oui).length;
   if (!preuves) t(1, "preuves", "Au moins une preuve réelle (avis, photos, tests…) — ou rien : l'atelier n'en inventera pas", "utile");
   const packs = (p?.offreFiche?.packs ?? []).filter((k) => Number(String(k?.prix ?? "").replace(",", ".")) > 0).length;

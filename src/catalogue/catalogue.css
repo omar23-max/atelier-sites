@@ -6796,3 +6796,32 @@ html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__pre { max-heigh
 .cat-panel.cat-fd__pre .cat-fd__pre-ligne, .cat-panel.cat-fd__pre .cat-fd__pre-ligne :is(label, span, button) { font-size: 17px !important; }
 .cat-panel.cat-fd__pre .cat-fd__pre-tete p, .cat-panel.cat-fd__pre :is(.cat-fd__pre-barre, .cat-fd__pre-titre) label { font-size: 16px !important; }
 html.atl-skin .cat:has(.rp-shell) .rp-barre-ia__panneau .cat-fd__pre { --pre-haut: 50px; }
+
+/* Valider dans la case ; Clients & preuves en onglets (2026-12-16). */
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="resultats"] [data-og]:not([data-og="resultats"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="avis"] [data-og]:not([data-og="avis"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="preuves"] [data-og]:not([data-og="preuves"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="rapports"] [data-og]:not([data-og="rapports"]),
+html.atl-skin .cat:has(.rp-shell) .rp-col[data-og="rivaux"] [data-og]:not([data-og="rivaux"]) { display: none !important; }
+.cat-fd__og { display: flex; flex-direction: column; gap: 18px; }
+.cat-fd__og:empty { display: none; }
+.cat-ia { margin: 6px 0 16px; padding: 10px 14px; background: #fbf3e4; border: 1px solid #ecdcb9; border-radius: 10px; font-size: 16px; line-height: 1.45; color: #292c25; }
+.cat-ia.is-vu { border-color: #a94c31; box-shadow: 0 0 0 3px #f6e8df; }
+.cat-ia.is-ok { display: block; padding: 0; margin: 4px 0 14px; background: none; border: 0; color: #276248; font-size: 15px; font-weight: 600; }
+.cat-ia__ligne { display: flex; align-items: center; gap: 10px; }
+.cat-ia__ligne > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 16px !important; }
+.cat-ia__ligne > .cat-btn { flex: none; font-size: 15px !important; padding: 7px 14px !important; min-height: 0 !important; }
+.cat-ia details { margin-top: 8px; }
+.cat-ia details summary { cursor: pointer; }
+.cat-ia details .cat-ia__ligne { padding: 8px 0; border-top: 1px solid #ecdcb9; }
+.cat-fd__res-titre { margin: 24px 0 4px; font-size: 20px; }
+.cat-fd__res-ligne { padding: 12px 0 4px; border-top: 1px solid #ece8df; }
+.cat-fd__res .cat-fd__res-ligne > p { margin: 0 0 6px; font-size: 16px; line-height: 1.5; white-space: pre-line; }
+.rp-barre-ia__ok { color: #276248; font-weight: 600; font-size: 15px; padding: 9px 0; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton .rp-count.is-valider, html.atl-skin .cat:has(.rp-shell) .rp-sousonglets .rp-count { font-style: normal; font-size: 13px; font-weight: 600; color: #6b4a0c; background: #f6e3b8; border-radius: 6px; padding: 0 7px; }
+html.atl-skin .cat:has(.rp-shell) .rp-sousonglets .rp-count { margin-left: 8px; }
+html.atl-skin .cat:has(.rp-shell) .rp-dec .cat-fd__pre { --pre-haut: 50px; max-height: none; overflow: visible; }
+.cat-brief .cat-fiche__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton > span { white-space: nowrap; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton { padding-right: 8px; gap: 6px; }
+@media (min-width: 1001px) { html.atl-skin .cat:has(.rp-shell) .rp-shell { grid-template-columns: 264px minmax(0, 1fr); } }
