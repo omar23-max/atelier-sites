@@ -1306,16 +1306,10 @@ export function Inspector({ children }) {
         <SectionResizer
           sectionId={sel.sectionId}
           type={itemOf(sel.sectionId).type}
-          onCommit={(px) => {
+          minHeight={itemOf(sel.sectionId).props.atl_styles?.section?.all?.base?.["min-height"] ?? null}
+          onCommit={(r) => {
             const item = itemOf(sel.sectionId);
-            const styles = structuredClone(item.props.atl_styles ?? {});
-            styles.section ??= {};
-            styles.section.all ??= {};
-            const base = { ...(styles.section.all.base ?? {}) };
-            if (px == null) delete base["min-height"];
-            else base["min-height"] = `${px}px`;
-            styles.section.all.base = base;
-            updateProps(sel.sectionId, { ...item.props, atl_styles: styles });
+            updateProps(sel.sectionId, { ...item.props, atl_styles: withSectionHeight(item.props.atl_styles, r) });
           }}
         />
       )}
@@ -3551,7 +3545,66 @@ function ElementFrame({ sectionId, node, onCommit }) {
   );
 }
 
-function SectionResizer({ sectionId, type, onCommit }) {
+// Hauteur d'une section tirée à la poignée (2026-12-17).
+// Plus haute que son contenu : hauteur minimale, sur tous les écrans.
+// Moins haute : on rogne le vide du haut et du bas, sans jamais couper le
+// contenu. Avant, seule la hauteur minimale était écrite : réduire ne faisait
+// rien. Le vide n'est pas le même sur téléphone : la réduction ne vaut que pour
+// l'écran affiché (« d » ou « m »).
+const ROGNE = ["margin-top", "margin-bottom", "clip-path"];
+const rogneCss = ({ haut, bas, mt, mb }) => ({ "margin-top": `${mt - haut}px`, "margin-bottom": `${mb - bas}px`, "clip-path": `inset(${haut}px 0px ${bas}px 0px)` });
+
+// r : null (hauteur d'origine), { h } (agrandir) ou { rogne, ecran } (réduire).
+function withSectionHeight(atlStyles, r) {
+  const styles = structuredClone(atlStyles ?? {});
+  const sec = (styles.section ??= {});
+  const base = (dev) => ((sec[dev] ??= {}).base ??= {});
+  const rogne = (dev) => Boolean(sec[dev]?.base?.["clip-path"]);
+  const sansRogne = (dev) => rogne(dev) && ROGNE.forEach((p) => delete sec[dev].base[p]);
+  for (const dev of ["all", "d", "m"]) if (sec[dev]?.base && (!r || dev === "all" || dev === r.ecran)) delete sec[dev].base["min-height"];
+  if (!r) ["d", "m"].forEach(sansRogne);
+  else if (r.rogne) Object.assign(base(r.ecran), rogneCss(r.rogne));
+  else {
+    sansRogne(r.ecran);
+    base(rogne(r.ecran === "d" ? "m" : "d") ? r.ecran : "all")["min-height"] = `${r.h}px`;
+  }
+  return styles;
+}
+
+// Vide (px) au-dessus et au-dessous de ce qui se voit dans la section : textes,
+// images, et blocs avec un fond ou une bordure. Un fond qui prend toute la
+// largeur de la section n'est pas un contenu.
+function videDeSection(target) {
+  const win = target.ownerDocument.defaultView;
+  const t = target.getBoundingClientRect();
+  let haut = Infinity;
+  let bas = -Infinity;
+  const voir = (r) => {
+    if (r.width < 1 || r.height < 1) return;
+    haut = Math.min(haut, r.top);
+    bas = Math.max(bas, r.bottom);
+  };
+  const plage = target.ownerDocument.createRange();
+  const visite = (el) => {
+    const cs = win.getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0" || cs.position === "fixed") return;
+    const r = el.getBoundingClientRect();
+    const large = r.width >= t.width - 2;
+    if (/^(img|svg|video|iframe|canvas|input|select|textarea|hr)$/i.test(el.tagName)) return voir(r);
+    const fond = cs.backgroundImage !== "none" || !/^(transparent|rgba\(.*, 0\))$/.test(cs.backgroundColor);
+    if (!large && (fond || parseFloat(cs.borderTopWidth) || parseFloat(cs.borderBottomWidth))) voir(r);
+    for (const n of el.childNodes) {
+      if (n.nodeType === 1 && !/^(style|script|template|noscript)$/i.test(n.tagName)) visite(n);
+      else if (n.nodeType === 3 && n.data.trim()) (plage.selectNodeContents(n), [...plage.getClientRects()].forEach(voir));
+    }
+  };
+  visite(target);
+  if (bas < haut) return { haut: 0, bas: 0 };
+  const marge = 8; // un peu d'air gardé autour du contenu
+  return { haut: Math.max(0, Math.floor(haut - t.top - marge)), bas: Math.max(0, Math.floor(t.bottom - bas - marge)) };
+}
+
+function SectionResizer({ sectionId, type, minHeight, onCommit }) {
   const [box, setBox] = useState(null);
   const [drag, setDrag] = useState(null); // { h }
   const dragRef = useRef(null);
@@ -3584,7 +3637,7 @@ function SectionResizer({ sectionId, type, onCommit }) {
   }, [sectionId, type]);
 
   const down = (e) => {
-    const { frame, target } = find();
+    const { frame, root, target } = find();
     if (!frame || !target) return;
     e.preventDefault();
     e.stopPropagation();
@@ -3593,16 +3646,44 @@ function SectionResizer({ sectionId, type, onCommit }) {
     } catch {}
     const fr = frame.getBoundingClientRect();
     const z = fr.width / frame.offsetWidth || 1;
-    dragRef.current = { y: e.clientY, h: target.offsetHeight, z, target, prev: target.style.getPropertyValue("min-height"), prevPrio: target.style.getPropertyPriority("min-height") };
-    setDrag({ h: target.offsetHeight });
+    const noms = ["min-height", ...ROGNE];
+    const saved = noms.map((k) => [k, target.style.getPropertyValue(k), target.style.getPropertyPriority(k)]);
+    const win = frame.contentWindow;
+    const cs = win.getComputedStyle(target);
+    // Rogné en ce moment (inset(haut 0 bas 0)), puis mesures sans nos réglages.
+    const [ch = 0, cb = 0] = cs.clipPath.startsWith("inset(") ? ((v) => [v[0], v[2] ?? v[0]])(cs.clipPath.slice(6, -1).split(" ").map((x) => parseFloat(x) || 0)) : [];
+    const h = target.offsetHeight - ch - cb;
+    const mt = (parseFloat(cs.marginTop) || 0) + ch;
+    const mb = (parseFloat(cs.marginBottom) || 0) + cb;
+    if (minHeight) target.style.setProperty("min-height", "0px", "important");
+    const naturel = target.offsetHeight;
+    const vide = videDeSection(target);
+    if (minHeight) target.style.setProperty("min-height", minHeight, "important");
+    const cadre = root !== target ? { el: root, display: root.style.display } : null;
+    if (cadre) root.style.display = "flow-root"; // la section suivante suit le geste
+    dragRef.current = { y: e.clientY, h, z, target, cadre, saved, naturel, vide, mt, mb, ecran: win.innerWidth >= 750 ? "d" : "m" };
+    setDrag({ h });
   };
   const move = (e) => {
     const d = dragRef.current;
     if (!d) return;
-    const h = Math.max(40, Math.round(d.h + (e.clientY - d.y) / d.z));
-    d.target.style.setProperty("min-height", `${h}px`, "important");
+    const min = Math.max(40, d.naturel - d.vide.haut - d.vide.bas);
+    const voulu = Math.round(d.h + (e.clientY - d.y) / d.z);
+    const h = Math.max(min, voulu);
+    const pose = (decl) => Object.entries(decl).forEach(([k, v]) => d.target.style.setProperty(k, v, "important"));
+    if (h < d.naturel) {
+      // Autant en haut qu'en bas, tant qu'il reste du vide des deux côtés.
+      const trop = d.naturel - h;
+      const haut = Math.min(d.vide.haut, Math.max(Math.floor(trop / 2), trop - d.vide.bas));
+      const rogne = { haut, bas: trop - haut, mt: d.mt, mb: d.mb };
+      pose({ "min-height": "0px", ...rogneCss(rogne) });
+      d.out = { rogne, ecran: d.ecran };
+    } else {
+      pose({ "min-height": `${h}px`, "margin-top": `${d.mt}px`, "margin-bottom": `${d.mb}px`, "clip-path": "none" });
+      d.out = { h, ecran: d.ecran };
+    }
     d.last = h;
-    setDrag({ h });
+    setDrag({ h, min: voulu < min });
   };
   const up = () => {
     const d = dragRef.current;
@@ -3610,9 +3691,9 @@ function SectionResizer({ sectionId, type, onCommit }) {
     setDrag(null);
     if (!d) return;
     // Le style en ligne laisse la place à celui de la page (écrit ci-dessous).
-    if (d.prev) d.target.style.setProperty("min-height", d.prev, d.prevPrio);
-    else d.target.style.removeProperty("min-height");
-    if (d.last != null && Math.abs(d.last - d.h) >= 2) onCommit(d.last);
+    if (d.cadre) d.cadre.el.style.display = d.cadre.display;
+    for (const [k, v, prio] of d.saved) v ? d.target.style.setProperty(k, v, prio) : d.target.style.removeProperty(k);
+    if (d.out && Math.abs(d.last - d.h) >= 2) onCommit(d.out);
   };
   if (!box) return null;
   return createPortal(
@@ -3626,7 +3707,7 @@ function SectionResizer({ sectionId, type, onCommit }) {
       onDoubleClick={() => onCommit(null)}
       title="Tirer pour changer la hauteur de la section · double-clic : hauteur d'origine"
     >
-      <span>{drag ? `${drag.h} px` : "⇕ Hauteur"}</span>
+      <span>{drag ? `${drag.h} px${drag.min ? " · minimum, le contenu touche" : ""}` : "⇕ Hauteur"}</span>
     </div>,
     document.body,
   );

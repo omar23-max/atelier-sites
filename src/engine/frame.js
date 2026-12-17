@@ -140,6 +140,9 @@ export function frameCss(section, props, scope, { pageBackground = null, imageUr
   // sélecteur égal la dernière règle gagne, la retouche garde le dernier mot.
   rules.push(...stylesCss(props.atl_charte, scope, imageUrl ?? props.atl_fond_image));
   rules.push(...stylesCss(props.atl_styles, scope, imageUrl ?? props.atl_fond_image));
+  // Section réduite à la poignée (marges négatives + clip-path) : le cadre garde
+  // ces marges pour lui, sa hauteur est celle qu'on voit.
+  if (["d", "m"].some((e) => props.atl_styles?.section?.[e]?.base?.["clip-path"])) rules.push(`${scope}{display:flow-root}`);
   const anim = ANIMATIONS[props.atl_animation];
   if (anim) {
     const name = `atl-anim-${props.atl_animation}`;
