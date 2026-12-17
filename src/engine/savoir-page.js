@@ -31,12 +31,13 @@ export function blocsEntiers(texte, place) {
 // Avis collés d'Amazon → un avis entier par élément (titre, date, tous ses paragraphes), sans les
 // mots de l'écran (« Report », « Verified Purchase »…). Un autre texte (Reddit…) : ses paragraphes.
 const BRUIT = /^(verified purchase|achat vérifié|report|signaler.*|helpful|utile|translate review to .*|traduit de .*|afficher l.article original|read more|lire la suite|(one person|\d+ people) found this helpful|.* ont? trouvé cela utile|amazon vine customer review.*)$/i;
-const DATE_AVIS = /^(reviewed in |évalué (au|aux|en|dans) |commenté (au|aux|en) )/i;
+export const DATE_AVIS = /^(reviewed in |évalué (au|aux|en|dans) |commenté (au|aux|en) )/i;
 export function avisEntiers(texte) {
-  const paras = String(texte ?? "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  // Fichier importé : un avis par ligne « #12 5/5 … », sans ligne vide entre eux.
+  const paras = String(texte ?? "").replace(/\n(?=#\d+ )/g, "\n\n").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const out = [];
   for (const p of paras) {
-    const debut = p.split("\n").slice(0, 4).some((l) => DATE_AVIS.test(l.trim()));
+    const debut = /^#\d+ /.test(p) || p.split("\n").slice(0, 4).some((l) => DATE_AVIS.test(l.trim()));
     if (debut || !out.length || !out.some((x) => x.avis)) out.push({ avis: debut, t: p });
     else out[out.length - 1].t += `\n${p}`;
   }

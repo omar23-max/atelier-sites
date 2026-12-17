@@ -124,7 +124,7 @@ export async function brouillonsRoute(req, res, parts, { root, readBody, json })
   }
   // Avis Amazon / Reddit collés depuis le chat d'un agent (2026-11-25).
   if (b.action === "coller") {
-    const texte = String(b.texte ?? "").replace(/\r/g, "").trim().slice(0, 15000);
+    const texte = String(b.texte ?? "").replace(/\r/g, "").trim().slice(0, 40000);
     if (!texte) return json(res, 400, { error: "Colle d'abord le texte des avis." });
     const { collerDansProjet } = await import("./candidats.mjs");
     const champ = await collerDansProjet(projet, { source: b.source === "Reddit" ? "Reddit" : "Amazon", type: b.type === "descriptif" ? "descriptif" : "avis", texte });

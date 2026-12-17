@@ -7,6 +7,7 @@
 //   GET  /api/candidats                       → { candidats, enCours }
 //   POST /api/candidats { action, … }         → ajouter | modifier | retirer |
 //        statut | ajouts | ajouterProduits | extraire | lancer
+import { avisEntiers, blocsEntiers } from "../src/engine/savoir-page.js";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -463,16 +464,16 @@ ${String(texte).slice(0, 20000)}`,
 // Collages (Amazon, Reddit) en texte, les plus récents d'abord, coupé à `max` caractères.
 const SOURCES_COLLAGE = ["Amazon", "Reddit"];
 export function texteCollages(l, max = 12000) {
-  let out = "";
-  for (const x of [...(l ?? [])].reverse()) {
-    const bloc = `— ${x.type === "descriptif" ? `Descriptif produit copié de ${x.source} (texte du vendeur : caractéristiques et promesses, pas des preuves)` : `${x.source} (avis / commentaires de clients)`}, collé le ${String(x.le ?? "").slice(0, 10)} :\n${x.texte}\n`;
-    if (out.length + bloc.length > max) {
-      out += `${bloc.slice(0, Math.max(0, max - out.length))}…\n`;
-      break;
-    }
-    out += bloc;
-  }
-  return out;
+  const tous = [...(l ?? [])].reverse().map((x) => ({ x, tete: `— ${x.type === "descriptif" ? `Descriptif produit copié de ${x.source} (texte du vendeur : caractéristiques et promesses, pas des preuves)` : `${x.source} (avis / commentaires de clients)`}, collé le ${String(x.le ?? "").slice(0, 10)} :\n`, t: String(x.texte ?? "") }));
+  // Trop long : chaque collage garde sa part (5 étoiles comme 1 étoile), en avis entiers (2026-12-16).
+  let reste = max;
+  const ordre = [...tous].sort((a, b) => a.t.length - b.t.length);
+  ordre.forEach((y, i) => {
+    const part = Math.floor(reste / (ordre.length - i)) - y.tete.length - 2;
+    if (y.t.length > part) y.t = part < 100 ? "" : y.x.type === "descriptif" ? `${y.t.slice(0, part - 2)}…` : blocsEntiers(avisEntiers(y.t), part).join("\n\n") || `${y.t.slice(0, part - 2)}…`;
+    reste -= y.t ? y.tete.length + y.t.length + 1 : 0;
+  });
+  return tous.filter((y) => y.t).map((y) => `${y.tete}${y.t}\n`).join("");
 }
 // Images Amazon d'un produit lancé : copiées dans les médias du projet (Médiathèque, chat).
 async function copierImagesProjet(root, projet, urls) {
@@ -1573,7 +1574,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return json(res, 200, { ok: true });
   }
   if (b.action === "coller") {
-    const x = { source: SOURCES_COLLAGE.includes(b.source) ? b.source : "Amazon", type: b.type === "descriptif" ? "descriptif" : "avis", texte: String(b.texte ?? "").replace(/\r/g, "").trim().slice(0, b.fichier ? 40000 : 15000), le: new Date().toISOString() };
+    const x = { source: SOURCES_COLLAGE.includes(b.source) ? b.source : "Amazon", type: b.type === "descriptif" ? "descriptif" : "avis", texte: String(b.texte ?? "").replace(/\r/g, "").trim().slice(0, 40000), le: new Date().toISOString() };
     if (!x.texte) return json(res, 400, { error: "Colle d'abord le texte des avis." });
     const cp = await copie();
     let double = false;

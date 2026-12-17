@@ -8,6 +8,7 @@ import { Icone } from "./FicheParties.jsx";
 import { accordEcarter, signalerDeja } from "./doublon.js";
 import { PanneauLot, SuiviLot } from "./ValidationLot.jsx";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
+import { MAX_FICHIER, marquerEtoiles } from "./fichier-avis.js";
 import { AvisClasses, ImporterFichier, SitesAmazon } from "./AvisClasses.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
@@ -998,7 +999,7 @@ function Lancer({ c, onFait, classe = "cat-btn" }) {
 // accès à ces sites. Avis, descriptif produit (texte) et images Amazon ; pas
 // de lien (inutile : personne ne peut ouvrir ces pages).
 const ONGLETS_COLLAGE = [
-  ["avis-Amazon", "Avis Amazon", "Colle ici les avis copiés (surtout 1 à 3 étoiles) : note, titre, texte…"],
+  ["avis-Amazon", "Avis Amazon", "Colle ici les avis copiés, de toutes les étoiles : les 5 étoiles montrent ce que les clients aiment, les 1 à 3 étoiles ce qui les déçoit. Colle un groupe d'étoiles à la fois et choisis sa note au-dessus."],
   ["descriptif-Amazon", "Contenu Amazon", "Colle ici le contenu de la page Amazon du produit : titre, points clés, description, caractéristiques…"],
   ["images-Amazon", "Images Amazon", ""],
   ["avis-Reddit", "Reddit", "Colle ici le fil ou les commentaires copiés…"],
@@ -1020,6 +1021,8 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
   const [ouvert, setOuvert] = useState(!compact);
   const [onglet, setOnglet] = useState("avis-Amazon");
   const [texte, setTexte] = useState("");
+  // Note des avis collés (2026-12-16) : Amazon ne copie pas les étoiles, on les écrit sur chaque avis.
+  const [etoiles, setEtoiles] = useState(0);
   const [fichiers, setFichiers] = useState([]);
   const [etat, setEtat] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -1047,11 +1050,14 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
       return fini(r);
     }
     if (!texte.trim()) return setEtat("⚠ Colle d'abord le texte.");
+    const envoi = onglet === "avis-Amazon" && etoiles ? marquerEtoiles(texte, etoiles) : texte;
+    if (envoi.length > MAX_FICHIER) return setEtat(`⚠ Texte trop long (${envoi.length.toLocaleString("fr-CA")} caractères, ${MAX_FICHIER.toLocaleString("fr-CA")} au plus) : colle-le en deux fois.`);
     setBusy(true);
-    const r = await onColler({ source, type, texte });
+    const r = await onColler({ source, type, texte: envoi });
     setBusy(false);
     if (r?.erreur) return setEtat(`⚠ ${r.erreur}`);
     setTexte("");
+    setEtoiles(0);
     fini(r);
   }
   const ajouterFichiers = (l) => {
@@ -1070,6 +1076,18 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
         </span>
         {importer}
       </div>
+      {onglet === "avis-Amazon" && (
+        <div className="rg-coller__bar">
+          <span className="cat-muted">Note de ces avis :</span>
+          <span className="rg-coller__src" role="group" aria-label="Note des avis collés">
+            {[0, 5, 4, 3, 2, 1].map((n) => (
+              <button key={n} type="button" className={etoiles === n ? "is-on" : ""} aria-pressed={etoiles === n} onClick={() => setEtoiles(n)}>
+                {n ? `${n} ★` : "Mélangées"}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
       {type === "images" ? (
         <div className="rg-coller__images" tabIndex={0} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), ajouterFichiers(e.dataTransfer?.files))}>
           <span className="cat-muted">Glisse des images ici, colle-les (Ctrl + V après « Copier l'image » sur Amazon), ou </span>

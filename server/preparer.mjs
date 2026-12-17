@@ -45,7 +45,7 @@ const ETAPES = {
     methode: METHODE_RECHERCHE,
     agentNom: "Synthèse client (méthode market research)",
     schema: `{"propositions":[{"champ":"resultats.avatars|resultats.douleurs|resultats.mots|resultats.objections|curiosite|aggravation|echec","texte":"…","source":"Amazon|Reddit|rapport|[WH]|[Web]|déduction"}]}`,
-    consigneSortie: "Avatars (3 à 4, incarnés), douleurs (5 à 10, avec les mots qui piquent), mots des clients (SEULEMENT du positif : citations EXACTES, avec leur source, tirées d'avis 5 étoiles ; si les étoiles ne sont pas visibles, seulement des avis entièrement positifs. Jamais une plainte, jamais un extrait positif découpé dans un avis mitigé. 10 au plus ; s'il y en a peu ou pas, n'en mets pas plus et dis dans ton rapport qu'il faut coller des avis 5 étoiles. Aucune citation inventée, et une accroche de pub n'est pas un mot de client), défauts cités dans les avis négatifs (uniquement dans les douleurs ou les objections, toujours présentés comme des défauts d'AUTRES produits, jamais du nôtre), objections (5 à 8, chacune avec sa réponse), et si les sources le permettent : curiosité (solution inhabituelle ou ancienne) et aggravation (ce qui a aggravé le problème).",
+    consigneSortie: "Avatars (3 à 4, incarnés), douleurs (5 à 10, avec les mots qui piquent), mots des clients (SEULEMENT du positif : citations EXACTES, avec leur source, tirées d'avis 5 étoiles (« Note : 5/5 », « #12 5/5 »…) ; si les étoiles ne sont pas visibles, seulement des avis entièrement positifs. Jamais une plainte, jamais un extrait positif découpé dans un avis mitigé. 10 au plus ; s'il y en a peu ou pas, n'en mets pas plus et dis dans ton rapport qu'il faut coller des avis 5 étoiles. Aucune citation inventée, et une accroche de pub n'est pas un mot de client), défauts cités dans les avis négatifs (uniquement dans les douleurs ou les objections, toujours présentés comme des défauts d'AUTRES produits, jamais du nôtre), objections (5 à 8, chacune avec sa réponse), et si les sources le permettent : curiosité (solution inhabituelle ou ancienne) et aggravation (ce qui a aggravé le problème).",
     sourcesLongues: true,
   },
   offre: {
@@ -121,11 +121,8 @@ async function sourcesChoisies(root, pj, theme, candidats, listerRapports) {
   const { autreProduit, choisirSections } = await import("../src/engine/passages-fiche.js");
   // Toutes les fiches envoyées à ce projet (2026-12-12), la principale d'abord.
   const produits = [pj.dossier, ...(pj.dossier.autres ?? [])].map((d) => d.produit ?? {});
-  let avis = "";
-  if (theme !== "pubs") for (const x of produits.flatMap((prod) => [...(candidats.find((y) => y.id === prod.candidat)?.collages ?? [])].reverse())) {
-    const bloc = `\n— ${x.type === "descriptif" ? `Descriptif ${x.source}` : x.source} (collé par l'utilisateur) :\n${x.texte}\n`;
-    if (avis.length + bloc.length <= 30000) avis += bloc;
-  }
+  const { texteCollages } = await import("./candidats.mjs");
+  const avis = theme === "pubs" ? "" : `\n${texteCollages(produits.flatMap((prod) => candidats.find((y) => y.id === prod.candidat)?.collages ?? []), 30000)}`;
   const rapports = [];
   for (const [n, prod] of produits.entries()) for (const id of [prod.sauvegarde, prod.candidat].filter((v) => /^[pms]-[a-z0-9-]{1,90}$/.test(v ?? "")))
     for (const r of await listerRapports(root, id)) {

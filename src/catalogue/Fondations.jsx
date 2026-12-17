@@ -86,7 +86,7 @@ const TEXTES = {
   // Un champ par source (Amazon et Reddit refusent les agents IA : ces avis
   // viennent de l'utilisateur). Claude les lit en premier.
   collecte: [
-    ["collecteAmazon", "Avis Amazon (le produit et ses concurrents, surtout 1 à 3 étoiles)", "Concurrent X — 2 étoiles :\n« … »\n\nConcurrent Y — 5 étoiles :\n« … »", 8],
+    ["collecteAmazon", "Avis Amazon (le produit et ses concurrents, toutes les étoiles)", "Concurrent X — 2 étoiles :\n« … »\n\nConcurrent Y — 5 étoiles :\n« … »", 8],
     ["collecteAmazonContenu", "Contenu Amazon (caractéristiques, points clés et description des produits trouvés)", "Produit X — titre :\n• point clé…\n• point clé…\nCaractéristiques : matière, taille, contenu du paquet…", 6],
     ["collecteReddit", "Reddit (fils, commentaires)", "r/… — titre du fil :\n« … »", 6],
     ["collecteSocial", "Instagram, TikTok, Facebook (commentaires sous les posts et les pubs)", "TikTok @marque — commentaire :\n« … »", 6],

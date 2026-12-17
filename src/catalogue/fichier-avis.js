@@ -1,6 +1,7 @@
 // Fichier d'avis ou de description (Thunderbit, Excel, CSV ; 2026-12-12) → un texte propre pour la fiche.
 // Reconnaît seul un fichier d'avis, une description de produit ou une liste de produits (refusée).
 // Les avis sont numérotés : le classement peut dire « 12 avis sur 100 » et on peut le vérifier.
+import { DATE_AVIS } from "../engine/savoir-page.js";
 export const MAX_FICHIER = 40000;
 const plat = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const propre = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
@@ -55,13 +56,24 @@ export function lireFichier(lignes) {
   return { type: "descriptif", blocs, texte };
 }
 
-// Texte gardé dans la fiche. Les avis critiques d'abord, puis les plus détaillés : si un agent
-// n'en lit qu'une partie, il lit les plus utiles.
+// Amazon ne copie pas les étoiles : la note choisie est écrite sous la date de chaque avis
+// (ou en tête si le texte n'a pas de date). Un avis qui a déjà sa note n'est pas touché.
+export function marquerEtoiles(texte, n) {
+  const l = String(texte ?? "").replace(/\r/g, "").split("\n");
+  if (!(n >= 1 && n <= 5) || l.some((x) => /\b[1-5]([.,]\d)? (out of 5|sur 5)/i.test(x))) return String(texte ?? "");
+  if (!l.some((x) => DATE_AVIS.test(x.trim()))) return `Note de tous ces avis : ${n}/5\n${texte}`;
+  return l.flatMap((x) => (DATE_AVIS.test(x.trim()) ? [x, `Note : ${n}/5`] : [x])).join("\n");
+}
+
+// Texte gardé dans la fiche. Positifs, critiques et moyens à tour de rôle, les plus détaillés
+// d'abord : si un agent n'en lit qu'une partie, il voit les deux côtés (2026-12-16).
 export function texteFichier(f, produit = "") {
   const de = propre(produit).slice(0, 160);
   if (f.type === "descriptif") return { texte: `${de ? `Produit décrit : ${de}\n` : ""}${f.texte}`.slice(0, MAX_FICHIER), gardes: null };
-  const rang = (a) => (a.note == null ? 2 : a.note <= 3 ? 0 : a.note < 5 ? 1 : 2);
-  const tries = [...f.avis].sort((a, b) => rang(a) - rang(b) || b.texte.length - a.texte.length);
+  const groupe = (a) => (a.note == null ? 2 : a.note >= 5 ? 0 : a.note <= 3 ? 1 : 2);
+  const groupes = [0, 1, 2].map((g) => f.avis.filter((a) => groupe(a) === g).sort((a, b) => b.texte.length - a.texte.length));
+  const tries = [];
+  for (let i = 0; tries.length < f.avis.length; i++) for (const g of groupes) if (g[i]) tries.push(g[i]);
   const lignes = [];
   let n = 400;
   for (const a of tries) {
