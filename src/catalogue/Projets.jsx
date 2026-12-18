@@ -464,6 +464,7 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {(currentTab === "resume" || currentTab === "produit") && (
         <SuiviFiche
           projet={id}
+          project={project}
           suivi={suivi}
           onSuivi={setSuivi}
           onMessage={onMessage}

@@ -2,6 +2,7 @@
 // la fiche produit rejoignent le dossier toutes seules (recherche, sans IA) ; ici
 // s'affiche ce qui demande ton accord : changements, retraits, cases à remplir.
 import { useState } from "react";
+import { avatarsDecides, candidatsAvatars, cleAvatar, memeAvatar } from "../engine/avatars-projet.js";
 
 const appel = async (corps) => {
   const r = await fetch("/api/candidats/fiche", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
@@ -35,18 +36,34 @@ function blocsResume(t) {
     return { titre: m[1], items: m[1] === "Usage" ? null : items, phrases: m[1] === "Usage" ? [m[2]] : null };
   });
 }
-function TexteResume({ texte }) {
+// Décision du projet pour un avatar écrit dans le résumé de la fiche.
+const ETIQ_AVATAR = { principal: "ton avatar principal", secondaire: "avatar secondaire du projet", ecarte: "écarté dans le projet", "a-trier": "à trier dans Clients & preuves" };
+function decisionAvatar(project, texte) {
+  if (!project) return null;
+  const nom = String(texte).split(" (")[0];
+  const c = candidatsAvatars(project).find((a) => a.id === cleAvatar(texte) || memeAvatar(a.texte, nom) || (a.aussi ?? []).some((v) => memeAvatar(v.texte, nom)));
+  if (!c) return { statut: "a-trier", texte: null };
+  const meme = !memeAvatar(c.texte, nom) || null;
+  return { statut: c.statut, texte: meme && String(c.texte).split(/[.:]/)[0].slice(0, 90) };
+}
+function TexteResume({ texte, project = null }) {
   return (
     <div className="sf-resume">
       {blocsResume(texte).map((b, i) => (
         <div key={i} className="sf-resume__bloc">
-          {b.titre && <h4>{b.titre}</h4>}
+          {b.titre && <h4>{b.titre === "Avatars" ? "Avatars proposés par la fiche" : b.titre}</h4>}
           {b.phrases && b.phrases.map((ph, j) => <p key={j}>{ph}</p>)}
           {b.items && (
             <ul>
               {b.items.map((it, j) => {
                 const a = it.match(/^([^(]{2,80}) \(([\s\S]+)\)$/);
-                return <li key={j}>{a ? <><b>{a[1]}</b> : {a[2]}</> : it}</li>;
+                const d = b.titre === "Avatars" ? decisionAvatar(project, it) : null;
+                return (
+                  <li key={j}>
+                    {a ? <><b>{a[1]}</b> : {a[2]}</> : it}
+                    {d && <span className={`sf-avdec is-${d.statut}`}>{ETIQ_AVATAR[d.statut] ?? d.statut}{d.texte ? ` (même personne que « ${d.texte} »)` : ""}</span>}
+                  </li>
+                );
               })}
             </ul>
           )}
@@ -56,7 +73,26 @@ function TexteResume({ texte }) {
   );
 }
 
-function Point({ p, busy, onPrendre, onGarder }) {
+function AvatarsDuProjet({ project }) {
+  const d = project ? avatarsDecides(project) : null;
+  const court = (t) => String(t).replace(/^\s*avatar\s+[^\s:]+\s*:\s*/i, "");
+  return (
+    <div className="sf-avprojet">
+      <h4>Avatars choisis pour ton projet</h4>
+      {d ? (
+        <ul>
+          <li><b>Principal</b> : {court(d.principal)}</li>
+          {d.secondaires.map((t, i) => <li key={i}><b>Secondaire</b> : {court(t)}</li>)}
+        </ul>
+      ) : (
+        <p>Pas encore d'avatar principal : choisis-le dans Clients & preuves → Ce que l'IA a trouvé.</p>
+      )}
+      <p className="sf-avprojet__note">C'est cette liste que lisent les agents et l'IA qui écrit. Prendre ou garder le résumé ne la change pas : un avatar nouveau de la fiche arrive « à trier ».</p>
+    </div>
+  );
+}
+
+function Point({ p, busy, onPrendre, onGarder, project = null }) {
   const retrait = p.type === "retrait";
   return (
     <li className="sf-point">
@@ -64,8 +100,9 @@ function Point({ p, busy, onPrendre, onGarder }) {
         <b>{p.libelle}</b>
         {p.type === "change" && p.details.length === 0 && /^Résumé/.test(p.libelle ?? "") && (
           <div className="sf-diff sf-diff--resume">
-            <section><em>Dans le projet</em><TexteResume texte={p.avant} /></section>
-            <section><em>Dans la fiche</em><TexteResume texte={p.apres} /></section>
+            <section><em>Dans le projet</em><TexteResume texte={p.avant} project={project} /></section>
+            <section><em>Dans la fiche</em><TexteResume texte={p.apres} project={project} /></section>
+            <AvatarsDuProjet project={project} />
           </div>
         )}
         {p.type === "change" && p.details.length === 0 && !/^Résumé/.test(p.libelle ?? "") && (
@@ -99,7 +136,7 @@ function Point({ p, busy, onPrendre, onGarder }) {
   );
 }
 
-export function SuiviFiche({ projet, suivi, onSuivi, onChange, onMessage, dossierOuvert = false }) {
+export function SuiviFiche({ projet, project = null, suivi, onSuivi, onChange, onMessage, dossierOuvert = false }) {
   const [busy, setBusy] = useState(false);
   const fiches = (suivi?.fiches ?? []).filter((f) => f.points.length);
   const total = fiches.reduce((n, f) => n + f.points.length, 0);
@@ -165,7 +202,7 @@ export function SuiviFiche({ projet, suivi, onSuivi, onChange, onMessage, dossie
           {suivi.fiches.length > 1 && <h3>{f.nom}</h3>}
           <ul className="sf-liste">
             {f.points.map((p) => (
-              <Point key={p.id} p={p} busy={busy} onPrendre={() => repondre(f, [p.id], false)} onGarder={() => repondre(f, [p.id], true)} />
+              <Point key={p.id} p={p} project={project} busy={busy} onPrendre={() => repondre(f, [p.id], false)} onGarder={() => repondre(f, [p.id], true)} />
             ))}
           </ul>
           <div className="sf-pied">
