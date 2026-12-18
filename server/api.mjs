@@ -129,7 +129,8 @@ export function atelierApi() {
             const report = ["advertorial.json", "capture.json", "template.json"].map((f) => join(base, f)).find((f) => existsSync(f) && /"url"\s*:\s*"https?:/.test(readFileSync(f, "utf8")));
             const r0 = report ? JSON.parse(await readFile(report, "utf8")) : {};
             const aCapture = existsSync(file) || existsSync(join(base, "desktop.png"));
-            if (!/^[a-z0-9-]+$/.test(parts[1]) || (!existsSync(file) && !r0.url)) return json(res, 404, { error: "Pas de page d'origine pour cet import." });
+            // Templates Impact Conversion (2026-12-18) : ni adresse ni page.html, mais une capture complète.
+            if (!/^[a-z0-9-]+$/.test(parts[1]) || (!existsSync(file) && !r0.url && !existsSync(join(base, "desktop.png")))) return json(res, 404, { error: "Pas de page d'origine pour cet import." });
             const liveFile = join(base, "live.html");
             const liveInfoFile = join(base, "live.json");
             const liveInfo = existsSync(liveInfoFile) ? JSON.parse(await readFile(liveInfoFile, "utf8")) : null;

@@ -17,7 +17,7 @@ import { ROLES_VISUELS, autoRole, charteForItem, measureIn, roleLabel } from "./
 import { consigneLangue, langueOf } from "./engine/langue.js";
 import { scorePage, familiesOf } from "./engine/page-score.js";
 import { TYPES_CONTENU, briefFor, briefPourSection } from "./engine/page-blueprints.js";
-import { pageTypeById } from "./engine/page-types.js";
+import { declineParAngle, pageTypeById } from "./engine/page-types.js";
 import { fondationsPourAudit, localFidelity, knownNumbers, hasUnknownFigure, knownClaims, hasUnknownClaim } from "./engine/fidelite.js";
 import { isAngleZone, pageRole, zonesFromMother } from "./angle-zones.js";
 import { getPage } from "./projects.js";
@@ -4542,6 +4542,8 @@ function ClaudeWritePage({ content, root, onApply }) {
   const [angles, setAngles] = useState([]);
   const [savoir, setSavoir] = useState([]); // ce que l'IA sait du produit (2026-12-16)
   const [angle, setAngle] = useState("");
+  // Angle : seulement pour la landing (2026-12-18) ; les autres types puisent dans tous les angles.
+  const parAngle = declineParAngle(root.pageType || "landing");
   const [plan, setPlan] = useState(null);
   const [imgs, setImgs] = useState(null); // étape 3 : briefs d'images par Claude
   const cadres = useMemo(() => originalPhotoTargets(content), [content]);
@@ -4589,7 +4591,7 @@ function ClaudeWritePage({ content, root, onApply }) {
           typeDePage: root.pageType ?? "",
           format,
           stade,
-          angle,
+          angle: parAngle ? angle : "",
           consigne: consigne.trim(),
           contexte: contexte(),
           sections: chosen.map((r) => ({ id: r.item.props.id, nom: r.label, textes: r.texts.map((t) => ({ texte: t.text, role: t.role || undefined })) })),
@@ -4691,7 +4693,7 @@ function ClaudeWritePage({ content, root, onApply }) {
     <div className="atl-aibox atl-claude">
       <p className="atl-aibox__title">✍️ Écrire avec Claude</p>
       <p className="atl-aibox__hint">
-        En deux temps, à partir des Fondations, de l'offre, des angles du projet et de la fiche « Ma marque et mon produit ». 1. Claude prépare le plan avec la méthode Jeffrey + Arsh (angle, mécanisme, croyances, rôle de chaque section) : tu le relis. 2. Claude écrit les textes avec la méthode Impact Conversion en suivant ce plan. Un fait qui manque devient un trou à remplir comme [REVIEW COUNT] : rien n'est inventé.
+        En deux temps, à partir des Fondations, de l'offre, des angles du projet et de la fiche « Ma marque et mon produit ». 1. Claude prépare le plan avec la méthode Jeffrey + Arsh ({parAngle ? "angle, " : ""}mécanisme, croyances, rôle de chaque section) : tu le relis. 2. Claude écrit les textes avec la méthode Impact Conversion en suivant ce plan. Un fait qui manque devient un trou à remplir comme [REVIEW COUNT] : rien n'est inventé.
       </p>
       {savoir.length > 0 && (
         <details className="atl-claude__savoir" open={manqueSavoir.length > 0}>
@@ -4728,7 +4730,8 @@ function ClaudeWritePage({ content, root, onApply }) {
           </select>
         </label>
       </div>
-      {angles.length > 0 && (
+      {!parAngle && <p className="atl-aibox__hint">Pas d'angle pour ce type de page (seules les landings en ont) : le plan puise dans tous les angles, avatars, bénéfices et objections du projet.</p>}
+      {parAngle && angles.length > 0 && (
         <label className="atl-claude__angle">
           <span>Angle</span>
           <select value={angle} onChange={(e) => setAngle(e.target.value)} disabled={state?.busy}>
@@ -5089,6 +5092,14 @@ const PLAN_ACTIONS = {
 };
 // Éléments gardés quand on neutralise une section (libellés d'interface).
 const GARDER_ELEMENT = /^(Bouton|Menu|Compteur|Mention|Lien)/i;
+// Sections sans contenu dans les Fondations (lot 3, 2026-12-18).
+const SANS_TITRE_LISIBLE = new Set(["autres", "article", "entete", "pied-de-page", "bandeaux"]);
+const LOREM = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua ut enim ad minim veniam quis nostrud exercitation".split(" ");
+function loremDe(html) {
+  const n = Math.max(3, String(html ?? "").replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length);
+  const mots = Array.from({ length: n }, (_, i) => LOREM[i % LOREM.length]);
+  return mots.join(" ").replace(/^./, (c) => c.toUpperCase()) + ".";
+}
 // Finitions du remplissage (2026-12-01) : liens vers le site d'origine, textes
 // d'interface, nombres annoncés dans un titre.
 const LIEN_EXTERNE = /^(https?:)?\/\/|^\/(?!\/)|^mailto:|^tel:|^www\./i;
@@ -5180,7 +5191,7 @@ function FillFromFoundations({ content, root, onApply }) {
     const total = jobs.reduce((n, j) => n + j.texts.length, 0);
     const aNeutraliser = neutr ? rows.filter((r) => r.action === "neutraliser" || (r.action === "avis" && r.texts.length + r.avis.length)) : [];
     if (!total && !aNeutraliser.length) return setState({ error: "Coche au moins une section." });
-    if (!confirm(`Remplir ${jobs.length} section(s) (${total} textes) avec le contenu des Fondations${aNeutraliser.length ? `, et neutraliser ${aNeutraliser.length} section(s) sans contenu prévu (leurs textes du concurrent deviennent des consignes « [À écrire : …] », sans IA)` : ""} ? Les textes actuels seront remplacés (Ctrl+Z pour annuler).`)) return;
+    if (!confirm(`Remplir ${jobs.length} section(s) (${total} textes) avec le contenu des Fondations${aNeutraliser.length ? `, et neutraliser ${aNeutraliser.length} section(s) sans contenu prévu (leurs textes du concurrent sont remplacés, sans IA : un titre qui dit à quoi sert la section, du lorem ipsum dans le reste)` : ""} ? Les textes actuels seront remplacés (Ctrl+Z pour annuler).`)) return;
     // Suivi de ce qui est posé (finitions : textes encore d'origine, nombres).
     const poses = {};
     const poser = (id, vals) => {
@@ -5192,9 +5203,15 @@ function FillFromFoundations({ content, root, onApply }) {
     let neutralises = 0;
     for (const r of aNeutraliser) {
       const vals = {};
+      let titreFait = false;
       for (const x of r.texts) {
         if (GARDER_ELEMENT.test(x.role ?? "")) continue;
-        vals[x.id] = { text: `[À écrire : ${(x.role ?? "texte").toLowerCase()} — ${r.label}]` };
+        // Lot 3 (2026-12-18) : le premier titre dit à quoi sert la section (sa famille),
+        // le reste devient du lorem ipsum de même longueur ; jamais de lorem dans un titre.
+        const titreLisible = r.role && !SANS_TITRE_LISIBLE.has(r.role.id) ? r.role.label : "";
+        if (/^titre/i.test(x.role ?? "") && titreLisible && !titreFait) { vals[x.id] = { text: titreLisible }; titreFait = true; }
+        else if (/^titre/i.test(x.role ?? "")) vals[x.id] = { text: `[${x.role} — ${titreLisible || "à écrire"}]` };
+        else vals[x.id] = { text: loremDe(x.text) };
         neutralises++;
       }
       if (r.avis?.length) for (const x of r.avis) vals[x.id] = { text: CONSIGNE_AVIS[x.genre ?? "citation"] };
@@ -5385,7 +5402,7 @@ function FillFromFoundations({ content, root, onApply }) {
                   <small>
                     {r.role ? `Rôle : ${r.role.label}` : ""}
                     {r.action === "ecrire" ? ` · reçoit : ${r.sources.join(" + ")} · ${r.texts.length} texte(s)` : ""}
-                    {r.action === "neutraliser" ? ` · rien dans les Fondations pour cette section : ${r.texts.length} texte(s) du concurrent deviendront des consignes « [À écrire : …] »` : ""}
+                    {r.action === "neutraliser" ? ` · rien dans les Fondations pour cette section : ${r.texts.length} texte(s) du concurrent seront remplacés (titre de la section + lorem ipsum)` : ""}
                     {r.action === "garder" ? " · en-tête ou pied de page : laissé tel quel, à vérifier" : ""}
                     {r.action === "rien" ? " · pas de texte" : ""}
                     {r.action === "avis" ? " · section d'avis : ses avis du concurrent deviennent « À REMPLACER : avis client réel » ; place tes vrais avis à la main (jamais écrits par l'IA)" : ""}

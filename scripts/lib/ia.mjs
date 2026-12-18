@@ -49,7 +49,7 @@ export async function rewriteTexts({ key, items, prompt, contexte = {}, referenc
     "- garde à peu près la même longueur que l'original (la mise en page en dépend), sauf si la consigne demande autre chose ;",
     "- garde la même langue que l'original, sauf si la consigne demande une autre langue ;",
     "- garde les balises <span style=\"…\"> et <br> : entoure les mots équivalents avec les mêmes balises, ne crée pas d'autres balises ;",
-    "- n'invente pas de chiffres, d'études ni d'avis clients qui ne sont pas dans les textes ou le contexte ;",
+    "- n'invente pas de chiffres, d'études ni d'avis clients : un chiffre, une étude ou un avis des textes ne se garde que s'il est aussi dans le contexte ou parle déjà de notre produit ; celui d'une autre marque devient une consigne courte entre crochets ;",
     "- un texte très court (bouton, étiquette, date, nom) reste très court ;",
     "- les textes forment une même page : reste cohérent d'un texte à l'autre.",
     references.length

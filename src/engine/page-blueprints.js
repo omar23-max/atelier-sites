@@ -34,7 +34,7 @@ export const FICHES = {
       "Un article, pas une pub : titre de presse, signature, date, ton de témoignage ou d'enquête.",
       "Le produit n'apparaît qu'après le problème et la découverte du mécanisme.",
       "Un appel à l'action doux, façon recommandation, vers la page d'achat.",
-      "Une page par angle : elle reprend l'accroche de la pub qui y mène.",
+      "Pas d'angle : l'histoire part de l'avatar principal, les autres angles servent d'arguments ; des variantes reprennent l'accroche de la pub qui y mène.",
     ],
   },
   listicle: {
@@ -43,9 +43,9 @@ export const FICHES = {
     mission: "Réchauffer par une liste facile à parcourir : chaque raison lève un doute ou donne un bénéfice, puis renvoie vers la page d'achat.",
     regles: [
       "Un titre chiffré : « 7 raisons pour lesquelles… ».",
-      "Chaque raison = un angle du projet : un titre-bénéfice, 2-3 phrases, une image.",
+      "Chaque raison vient du projet (un angle, un avatar secondaire, un bénéfice ou une objection levée) : un titre-bénéfice, 2-3 phrases, une image.",
       "Un bouton vers la page d'achat toutes les 2-3 raisons, et une barre collante.",
-      "Une seule page pour tous les angles.",
+      "Pas d'angle choisi : la liste regroupe tous les angles et avatars ; on fait des variantes, pas une page par angle.",
     ],
   },
   comparatif: {
@@ -128,7 +128,7 @@ const BASE = {
     C("mecanismeSolution", "Pourquoi ce produit marche (mécanisme de la solution)", "L'élément unique qui règle cette cause. Reprend le mécanisme du message central.", 3),
   ],
   avantages: [C("benefices", "3 à 6 bénéfices", "Un par ligne : le bénéfice d'abord, la caractéristique ensuite. Ex. « Peau plus ferme en 4 semaines (peptide X à 5 %) ».", 5)],
-  listicle: [C("raisons", "Les raisons", "Une par ligne : un titre-bénéfice + 2 phrases. Chaque raison reprend un angle du projet.", 8)],
+  listicle: [C("raisons", "Les raisons", "Une par ligne : un titre-bénéfice + 2 phrases. Chaque raison vient d'un angle, d'un avatar, d'un bénéfice ou d'une objection du projet.", 8)],
   temoignages: [
     C("avis", "Les avis à mettre en avant", "De vrais avis, titrés par leur résultat, de clients qui ressemblent à la cible. Colle-les ici (prénom, texte). Aucun avis inventé.", 5),
     C("chiffre", "La note et le nombre d'avis", "Ex. « 4,7 / 5 sur 283 avis ». Seulement si c'est vrai.", 1),
@@ -234,7 +234,7 @@ const PAR_TYPE = {
       C("titre", "Titre de la liste", "Chiffré. Ex. « 7 raisons pour lesquelles les femmes de 50 ans passent à… ».", 2),
       C("chapeau", "Chapeau", "1-2 phrases : à qui s'adresse la liste et ce qu'elle va apprendre.", 2),
     ],
-    listicle: [C("raisons", "Les raisons (une par angle du projet)", "Une par ligne : numéro, titre-bénéfice, 2-3 phrases. 5 à 7 raisons pour un produit sous 60 $, jusqu'à 10 au-delà.", 10)],
+    listicle: [C("raisons", "Les raisons (tirées de tous les angles et avatars du projet)", "Une par ligne : numéro, titre-bénéfice, 2-3 phrases. 5 à 7 raisons pour un produit sous 60 $, jusqu'à 10 au-delà.", 10)],
   },
   comparatif: {
     hero: [

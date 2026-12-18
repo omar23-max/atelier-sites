@@ -23,12 +23,28 @@ export function brief(html, label) {
   return `[ ${label} — ${w} mot${w > 1 ? "s" : ""} ]`;
 }
 
+import { familyOf } from "./families.js";
+
+// Titre lisible (2026-12-18) : le premier titre d'une section vierge reçoit le nom de
+// sa famille (« Guarantee », « Customer reviews »…) pour savoir à quoi elle sert.
+const SANS_TITRE = new Set(["autres", "article", "entete", "pied-de-page", "bandeaux"]);
+
 const TEXTUAL = ["text", "textarea", "richtext", "inline_richtext"];
 
 export function placeholderContent(content = [], sectionsById = {}) {
   return content.map((item) => {
     const section = sectionsById[item.type];
     const props = { ...item.props, wireframe: true };
+    const fam = section ? familyOf(section) : null;
+    const titreSection = fam && !SANS_TITRE.has(fam.id) ? fam.label : "";
+    let titrePris = false;
+    const briefSec = (html, label) => {
+      if (titreSection && !titrePris && /^(titre|title|heading)/i.test(label ?? "") && plainText(html)) {
+        titrePris = true;
+        return titreSection;
+      }
+      return brief(html, label);
+    };
     // Noms des éléments d'une copie (meta.arbre) : Titre H2, Paragraphe…
     const names = {};
     (function walk(t) {
@@ -44,20 +60,20 @@ export function placeholderContent(content = [], sectionsById = {}) {
         if (!b || typeof b !== "object") return b;
         const out = { ...b };
         if ("slot" in out) {
-          if (out.text) out.text = brief(out.text, names[out.slot] ?? "Texte");
+          if (out.text) out.text = briefSec(out.text, names[out.slot] ?? "Texte");
           if (out.image) out.image = "";
           return out;
         }
         for (const s of defs) {
           if (s.type === "image_picker") out[s.id] = "";
-          else if (TEXTUAL.includes(s.type) && out[s.id]) out[s.id] = brief(out[s.id], s.label ?? "Texte");
+          else if (TEXTUAL.includes(s.type) && out[s.id]) out[s.id] = briefSec(out[s.id], s.label ?? "Texte");
         }
         return out;
       });
     }
     for (const s of section && !section.meta?.pageSpecific ? section.schema?.settings ?? [] : []) {
       if (s.type === "image_picker") props[s.id] = "";
-      else if (TEXTUAL.includes(s.type) && props[s.id]) props[s.id] = brief(props[s.id], s.label ?? "Texte");
+      else if (TEXTUAL.includes(s.type) && props[s.id]) props[s.id] = briefSec(props[s.id], s.label ?? "Texte");
     }
     return { ...item, props };
   });

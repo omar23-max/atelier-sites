@@ -18,6 +18,7 @@ import { scorePage } from "./engine/page-score.js";
 import { IconGauge, IconGrid, IconHistory, IconImage, IconList, IconPalette, IconPlusSquare, IconSettings, IconSparkles } from "./icons.jsx";
 import { isAngleZone, pageRole, suggestAngleZones, zonesFromMother } from "./angle-zones.js";
 import { getPage, listTemplates, templateScore } from "./projects.js";
+import { declineParAngle } from "./engine/page-types.js";
 import { ScreenshotDrop } from "./pages-ui.jsx";
 import { pushRecent, toggleFavori, useGalleryPrefs } from "./gallery-prefs.js";
 
@@ -1319,6 +1320,8 @@ function ImagesTool() {
 // ---- ✨ IA : les outils qui changent TOUTE la page ----
 // (une section ou un élément : clic droit → Retravailler avec l'IA.)
 function AiTool() {
+  // Angles : seulement pour la landing (2026-12-18). Les autres types n'ont que des variantes.
+  const pageType = usePuckSelect((s) => s.appState.data.root?.props?.pageType ?? "");
   const open = (name, detail) => window.dispatchEvent(new CustomEvent(name, detail ? { detail } : undefined));
   const item = (title, hint, onClick) => (
     <button type="button" onClick={onClick}>
@@ -1335,10 +1338,14 @@ function AiTool() {
       <div className="atl-choices">
         {item("Auditer la page", "La grille de la méthode : 5 croyances, 5 premières secondes, confiance, bloc d'achat. Gains rapides et textes prêts à coller.", () => open("atl-ai-page", "auditer"))}
       </div>
-      <p className="atl-tool-panel__group">Angle</p>
-      <div className="atl-choices">
-        {item("Décliner pour cet angle", "Page d'angle : réécrit seulement les zones d'angle (hero, ouverture, problème, bénéfices, avis, boutons) pour son avatar et sa promesse. Le socle ne bouge pas.", () => open("atl-ai-page", "decliner"))}
-      </div>
+      {declineParAngle(pageType || "landing") && (
+        <>
+        <p className="atl-tool-panel__group">Angle</p>
+        <div className="atl-choices">
+          {item("Décliner pour cet angle", "Page d'angle : réécrit seulement les zones d'angle (hero, ouverture, problème, bénéfices, avis, boutons) pour son avatar et sa promesse. Le socle ne bouge pas.", () => open("atl-ai-page", "decliner"))}
+        </div>
+        </>
+      )}
       <p className="atl-tool-panel__group">Textes</p>
       <div className="atl-choices">
         {item("Remplir depuis les Fondations", "Chaque section reçoit le contenu préparé dans les Fondations du projet pour ce type de page (partie 9). Une section ou toute la page.", () => open("atl-ai-page", "fondations"))}

@@ -660,11 +660,11 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage, 
   }
   async function creer(tpl) {
     const angle = choisis.find((a) => a.id === angleId) ?? null;
-    if (!confirm(variante ? `Créer la Variante ${numVariante} « ${typeLabel} » à partir de « ${tpl.nom} » ? L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.` : `Créer la page mère « ${typeLabel} » à partir de « ${tpl.nom} »${angle ? ` (angle principal : « ${angle.titre} »)` : ""} ? L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.`)) return;
+    if (!confirm(variante ? `Créer la Variante ${numVariante} « ${typeLabel} » à partir de « ${tpl.nom} » ? La page part vide (structure et design du template, sans ses textes ni ses images) ; l'original reste visible à côté dans l'éditeur. L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.` : `Créer la page mère « ${typeLabel} » à partir de « ${tpl.nom} »${angle ? ` (angle principal : « ${angle.titre} »)` : ""} ? L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.`)) return;
     setBusy(tpl.id);
     try {
       const name = uniquePageName(pageNameFor(project.id, type, variante ? `variante-${numVariante}` : "mere"), allPages);
-      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: variante ? `Variante ${numVariante}` : "Tous les angles", source: tpl.page, pageAchat: "", origine: { type: "template", source: tpl.page } }, allPages);
+      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: variante ? `Variante ${numVariante}` : "Tous les angles", source: tpl.page, pageAchat: "", origine: { type: "template", source: tpl.page }, vierge: true }, allPages);
       // Langue du brief (sinon la page reste en anglais, langue par défaut des templates).
       const lu = await fetch(`/api/pages/${encodeURIComponent(name)}`);
       if (lu.ok) {
@@ -827,7 +827,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
   // ou "vide" (page vide). Une page d'angle part par défaut d'une copie de la
   // page mère de son type. L'origine est enregistrée (root.props.origine) et
   // peut être changée ensuite (bouton « Changer » de la colonne Origine).
-  const [form, setForm] = useState({ pageType: typeInitial || "produit", role: "mere", profil: "", source: "", depuis: "page", url: "", vierge: false });
+  const [form, setForm] = useState({ pageType: typeInitial || "produit", role: "mere", profil: "", source: "", depuis: "page", url: "", vierge: null });
   const [busy, setBusy] = useState(false);
   const [requests, setRequests] = useState([]);
   const [originFor, setOriginFor] = useState(null); // page dont on change l'origine
@@ -873,6 +873,10 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
   }
   const mereRoleOf = (role) => role === "mere" || role.startsWith("mere:");
   const isAngleRole = !mereRoleOf(form.role) && form.role !== "";
+  // Vierge par défaut (2026-12-18) : un template d'une autre marque part sans ses textes ni
+  // ses images ; une copie d'une page du projet garde son contenu. vierge: null = automatique.
+  const sourceActuelle = form.source || (isAngleRole ? motherOf(form.pageType) : "");
+  const viergeAuto = !!sourceActuelle && !pageNames.includes(sourceActuelle);
   // Choix par défaut, à chaque changement de type : sans page mère, la page
   // mère pour le premier angle coché ; avec, la page de ce premier angle.
   // Type sans pages d'angle (listicle, accueil, produit… : parAngle false) :
@@ -914,7 +918,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
           source,
           pageAchat: buyPages[0]?.info.name ?? "",
           origine,
-          vierge: form.depuis === "page" && form.vierge,
+          vierge: form.depuis === "page" && (form.vierge ?? !!isTemplate),
         },
         allPages,
       );
@@ -924,7 +928,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
       const linked = angle ? angles.map((a) => (a.id === angle.id ? { ...a, page: name, choisi: true, pageType: form.pageType } : a)) : null;
       if (mereRole) await onSave({ meresParType: { ...(project.meresParType ?? {}), [form.pageType]: name }, ...(linked ? { angles: linked } : {}) }, true);
       else if (linked) await onSave({ angles: linked }, true);
-      setForm({ ...form, profil: "", source: "", url: "" });
+      setForm({ ...form, profil: "", source: "", url: "", vierge: null });
       const label = pageTypeById[form.pageType]?.label ?? form.pageType;
       onMessage({ text: estVariante && !fromUrl ? `Variante ${numV} « ${label} » ajoutée au projet.` : fromUrl ? `Page « ${label} » créée ; demande d'import envoyée pour ${form.url.trim()}.` : blank ? `Page vide « ${label} » ajoutée au projet.` : mereRole ? `Page mère « ${label} » ajoutée au projet${angle ? ` (angle « ${angle.titre} »)` : ""}.` : `Page ajoutée au projet${profil ? ` pour l'angle « ${profil} »` : ""}${source && source === motherOf(form.pageType) ? " (copie de la page mère)" : ""}.` });
       onChanged();
@@ -1120,7 +1124,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
             <span>Partir de</span>
             {form.depuis === "lien" && <input type="url" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://… page à reproduire" />}
             {form.depuis === "page" && (
-              <SourcePicker value={form.source || (isAngleRole ? motherOf(form.pageType) : "")} onChange={(source) => setForm({ ...form, source })} templates={templates} pages={pages} pageType={form.pageType} noBlank />
+              <SourcePicker value={form.source || (isAngleRole ? motherOf(form.pageType) : "")} onChange={(source) => setForm({ ...form, source, vierge: null })} templates={templates} pages={pages} pageType={form.pageType} noBlank />
             )}
             {form.depuis === "vide" && <div className="cat-addpage__vide">Page vide : tu la construis dans l'éditeur.</div>}
             <div className="cat-depuis" role="radiogroup" aria-label="Origine de la page">
@@ -1137,10 +1141,10 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
             {form.depuis === "page" && isAngleRole && !form.source && hasMother && <small className="cat-muted">{parAngle ? "Par défaut : copie de la page mère de ce type." : "Par défaut : copie de la première variante."}</small>}
             {form.depuis === "page" && (
               <label className="cat-use__vierge">
-                <input type="checkbox" checked={form.vierge} onChange={(e) => setForm({ ...form, vierge: e.target.checked })} />
+                <input type="checkbox" checked={form.vierge ?? viergeAuto} onChange={(e) => setForm({ ...form, vierge: e.target.checked })} />
                 <span>
                   <b>Sans les textes ni les images d'origine</b>
-                  <small>Consignes « [ Titre H2 — 7 mots ] » à la place des textes, emplacements d'image vides.</small>
+                  <small>Coché d'office pour un template d'une autre marque. Les titres disent à quoi sert chaque section, les autres textes deviennent des consignes « [ Paragraphe — 20 mots ] », les images sont vides. L'original reste visible à côté dans l'éditeur.</small>
                 </span>
               </label>
             )}

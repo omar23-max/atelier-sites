@@ -10,7 +10,8 @@ import { existsSync } from "node:fs";
 import { mkdir, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
-import { importsDir, mediasDir, projectsDir, NAME } from "./commun.mjs";
+import { importsDir, mediasDir, pagesDir, projectsDir, NAME } from "./commun.mjs";
+import { declineParAngle } from "../src/engine/page-types.js";
 import { etatSavoir, savoirPage } from "../src/engine/savoir-page.js";
 import { offreUtile } from "../src/engine/offre-unique.js";
 import { nonValides } from "../src/engine/remplissage-auto.js";
@@ -91,6 +92,31 @@ function anglesDe(p, typeDePage) {
   const rang = (a) => (a.choisi ? 0 : 2) + (typeDePage && a.pageType === typeDePage ? 0 : 1);
   return [...tous].sort((a, b) => rang(a) - rang(b)).slice(0, 8);
 }
+
+// Origine des textes de la page (2026-12-18) : copie d'un template d'une autre
+// marque, page vierge (consignes) ou copie d'une page du projet (déjà écrite pour
+// notre produit). Lue dans pages/<page>.json, root.props.origine.
+async function origineDesTextes(page) {
+  if (!NAME.test(page ?? "")) return "autre";
+  try {
+    const o = JSON.parse(await readFile(join(pagesDir, `${page}.json`), "utf8"))?.root?.props?.origine;
+    if (o?.vierge) return "consignes";
+    if (o?.type === "page") return "projet";
+  } catch {}
+  return "autre";
+}
+const TEXTES_EN = {
+  autre: "The current texts come from a template about ANOTHER product: keep only each text's job in the page and its approximate length; never reuse its facts, names, numbers or reviews.",
+  consignes: "The page started blank: its current texts are instructions such as [ Paragraphe — 20 mots ] (the element and its length) or a plain section title naming the section's purpose. Use them only for each text's job and length; they hold no facts.",
+  projet: "The current texts were already written for the OWNER's product (this page is a copy of one of the project's own pages): start from them, keep what is right and consistent with facts.json, rewrite the rest. A number, review or claim that is not in facts.json still becomes a bracketed placeholder.",
+};
+const TEXTES_FR = {
+  autre: "Leurs textes actuels viennent d'un modèle sur un AUTRE produit : ils ne servent qu'à voir le rôle de chaque section.",
+  consignes: "La page est partie vierge : ses textes actuels sont des consignes (élément et longueur) ou un titre qui nomme le rôle de la section. Ils ne servent qu'à voir le rôle de chaque section.",
+  projet: "Leurs textes actuels ont déjà été écrits pour NOTRE produit (copie d'une page du projet) : pars d'eux, garde ce qui est juste, améliore le reste.",
+};
+// Angles (2026-12-18) : seule la landing a un angle ; les autres types puisent dans tous.
+const SANS_ANGLE_EN = "\n- This page type has NO single angle (only landing pages have one). Draw on the whole project: the main avatar and the secondary avatars, every angle in facts.json, the mechanism, the benefits and the objections. A list page (listicle) needs 5 to 7 distinct reasons: each can come from a different angle, avatar, benefit or answered objection.";
 
 // Liste des angles pour la fenêtre (sans IA).
 export async function anglesProjet({ projet }) {
@@ -211,6 +237,8 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
     const faitsComplets = sansNotes({ ...faits, page_settings: contexte });
     const stadeFinal = stade || stadeBrief || "decide it yourself from the facts (default: Problem-aware)";
     const skill = skillPour(format);
+    const origine = await origineDesTextes(page);
+    const sansAngle = !!typeDePage && !declineParAngle(typeDePage);
     const dossier = await dossierDeTravail({
       "facts.json": faitsComplets,
       "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: s.textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined })) })) },
@@ -220,8 +248,8 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
     const ordre = `Use the ${skill} skill (Impact Conversion) to write the copy of a landing page built in the owner's page builder.
 This is a NON-INTERACTIVE run: nobody can answer, so never ask questions and never stop at a checkpoint; treat every phase as approved and go straight to the finished copy.
 - ./facts.json holds the owner's answers to the intake questions (product, buyer, pain, mechanism, offer, proof). Some of it may be in French: use it, but write the page in ${langue || "English"}.
-- ./page.json is the page: its sections in order, each with its texts (id, current_text, role). The current texts come from a template about ANOTHER product: keep only each text's job in the page and its approximate length; never reuse its facts, names, numbers or reviews.
-- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${planPropre ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}${RESERVES}
+- ./page.json is the page: its sections in order, each with its texts (id, current_text, role). ${TEXTES_EN[origine]}
+- Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${sansAngle ? SANS_ANGLE_EN : ""}${planPropre ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}${RESERVES}
 Follow the skill's copy rules fully. Never invent a fact: anything not in facts.json (review counts, ratings, customer quotes, studies, press, experts, numbers, guarantee or shipping terms) becomes a bracketed placeholder such as [REVIEW COUNT] or [CUSTOMER QUOTE ABOUT EDGE RETENTION]. A customer review or quote is copied word for word from facts.json or becomes a placeholder. Keep any HTML tags of a text (<b>, <em>, <br>…). Buttons stay short. Prices, counts and guarantee lengths must match everywhere. Return a text for EVERY id in page.json.
 Your final answer is ONLY this JSON object, nothing before or after it:
 {"items":[{"id":"<id from page.json>","text":"<new text>"}],"stage_used":"Unaware|Problem-aware|Solution-aware","assumptions":["…"],"claims_needing_proof":["…"],"placeholders_to_fill":["…"]}`;
@@ -274,6 +302,8 @@ export async function planifierPage({ page, projet, typeDePage, format, stade, a
   if (!sections.length) throw new Error("Aucune section à planifier.");
   return enFile(async () => {
     const { faits, stade: stadeBrief, recherche } = await faitsDuProjet(projet, typeDePage);
+    const origine = await origineDesTextes(page);
+    const sansAngle = !!typeDePage && !declineParAngle(typeDePage);
     const dossier = await dossierDeTravail({
       ...(recherche && { "research.json": recherche }),
       "facts.json": sansNotes({ ...faits, page_settings: contexte }),
@@ -282,9 +312,9 @@ export async function planifierPage({ page, projet, typeDePage, format, stade, a
     const ordre = `Utilise le skill landing-page-jeffrey-arsh pour préparer la STRATÉGIE d'une page (Étape 2, Blocs 1, 3 et 4, puis le plan section par section de l'Étape 3). Tu n'écris PAS le texte final de la page : un autre outil l'écrira à partir de ton plan.
 Exécution NON INTERACTIVE : personne ne peut répondre. Ne pose aucune question et ne t'arrête à aucun checkpoint. Dans cet atelier, les checkpoints sont déjà faits ailleurs : les 4 questions d'entrée et la recherche sont dans ./facts.json (Fondations du projet ; les champs cités dans not_yet_validated sont des propositions de l'IA, pas encore validées), le mécanisme choisi y est (chosen_mechanism), et le propriétaire relira ton plan avant l'écriture.
 - ./facts.json : produit, acheteur, douleurs, mots de l'acheteur, objections, mécanisme, offre, preuves, angles du projet (angles, chosen_by_owner = choisi par le propriétaire). Ne fais pas le Bloc 2 (pas d'accès au web) : appuie-toi sur research et angles.
-- ./page.json : les sections de la page dans l'ordre. Leurs textes actuels viennent d'un modèle sur un AUTRE produit : ils ne servent qu'à voir le rôle de chaque section.
+- ./page.json : les sections de la page dans l'ordre. ${TEXTES_FR[origine]}
 - Type de page : ${typeDePage || "landing"}. Format : ${format || "long-form"}. Stade de conscience : ${stade || stadeBrief || "à déduire des faits"}.
-- Angle : ${angle ? `celui choisi par le propriétaire : « ${String(angle).slice(0, 300)} »` : "prends l'angle choisi par le propriétaire s'il y en a un (chosen_by_owner), sinon le meilleur des angles du projet pour ce type de page et ce stade, et dis pourquoi"}.${consigne ? `\n- Consigne du propriétaire : ${String(consigne).slice(0, 800)}` : ""}${RESERVES}
+${sansAngle ? "- Angle : AUCUN. Seules les landing pages ont un angle. Laisse angle.title et angle.why vides. Puise dans TOUT le projet : l'avatar principal et les avatars secondaires, tous les angles de facts.json, le mécanisme, les bénéfices et les objections. Un listicle a 5 à 7 raisons distinctes : chacune peut venir d'un angle, d'un avatar, d'un bénéfice ou d'une objection levée ; dans key_message, dis d'où elle vient (ex. « angle : … », « avatar secondaire : … »)." : `- Angle : ${angle ? `celui choisi par le propriétaire : « ${String(angle).slice(0, 300)} »` : "prends l'angle choisi par le propriétaire s'il y en a un (chosen_by_owner), sinon le meilleur des angles du projet pour ce type de page et ce stade, et dis pourquoi"}.`}${consigne ? `\n- Consigne du propriétaire : ${String(consigne).slice(0, 800)}` : ""}${RESERVES}
 N'invente aucun fait : pas d'avis, de chiffre, d'étude, d'expert ni de presse qui ne soit pas dans facts.json. Ce qu'il faudrait prouver va dans proof_needed ou missing. Reprends le mécanisme choisi tel quel s'il existe (tu peux en affiner les mots).
 Écris le plan EN FRANÇAIS (le propriétaire le relit), phrases courtes. Donne un élément de "sections" pour CHAQUE section_id de page.json, dans le même ordre.
 Ta réponse finale est UNIQUEMENT cet objet JSON :
