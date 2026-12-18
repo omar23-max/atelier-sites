@@ -64,7 +64,16 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 // Rien ne sort de la machine : seules les adresses du serveur local répondent.
-await page.route("**/*", (route) => (route.request().url().startsWith(origin) ? route.continue() : route.abort()));
+// « background: rgb(var(--x)); … background-image: … » : Chrome relit la règle sans sa
+// couleur (pied de page Meine Studios blanc, 2026-12-18). Écrite en background-color,
+// elle est gardée. Seulement pour une couleur simple : ni image ni dégradé.
+const fondsLisibles = (css) => css.replace(/([{;]\s*)background(\s*:\s*(?:rgb|rgba|hsl|hsla)?\(?\s*(?:rgb\()?var\((?:[^(){};]|\([^(){};]*\))*\)[^;{}]*)(?=;[^{}]*background-image\s*:)/g, (m, a, b) => (/url\(|gradient/i.test(b) ? m : `${a}background-color${b}`));
+await page.route("**/*", async (route) => {
+  if (!route.request().url().startsWith(origin)) return route.abort();
+  if (route.request().resourceType() !== "stylesheet") return route.continue();
+  const r = await route.fetch();
+  await route.fulfill({ response: r, body: fondsLisibles(await r.text()) });
+});
 
 async function open() {
   await page.goto(origin + "/", { waitUntil: "networkidle" });

@@ -33,8 +33,8 @@ const noSrcset = (html) => html.replace(/\s(srcset|sizes)="[^"]*"/g, "");
 // Images de la médiathèque (/medias/…) : sans serveur, elles n'ont pas d'adresse et
 // sortaient cassées (2026-12-16). Adresse fictive, servie depuis le dossier medias/.
 const MEDIAS = "http://medias.atelier.invalid";
-const avecMedias = (html) => html.replace(/(["'(,\s;])\/medias\//g, `$1${MEDIAS}/medias/`);
-const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml", ".avif": "image/avif", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" };
+const avecMedias = (html) => html.replace(/(["'(,\s;])\/(medias|imports)\//g, `$1${MEDIAS}/$2/`); // imports : images des vidéos, polices (2026-12-18)
+const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml", ".avif": "image/avif", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf" };
 const servirMedias = (page) =>
   page.route(`${MEDIAS}/**`, (route) => {
     let chemin = "";
@@ -44,7 +44,7 @@ const servirMedias = (page) =>
     const type = TYPES[extname(chemin).toLowerCase()];
     const fichier = join(root, chemin);
     if (!type || chemin.includes("..") || !existsSync(fichier)) return route.abort();
-    return route.fulfill({ path: fichier, contentType: type });
+    return route.fulfill({ path: fichier, contentType: type, headers: { "Access-Control-Allow-Origin": "*" } });
   });
 // Avant une capture de page entière (2026-12-17) : les images « lazy » plus bas
 // dans la page sont chargées et attendues (sinon cadres vides), et les barres
