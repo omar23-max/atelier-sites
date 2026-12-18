@@ -190,3 +190,26 @@ function mergeInto(base, local, server, path, conflicts) {
 
 // Faits anciens sans identifiant : un id stable d'après leur position.
 export const withIds = (faits = []) => (faits ?? []).map((f, i) => (f?.id ? f : { ...f, id: `fl${i}` }));
+
+// ---- Ce qui manque pour valider les Fondations (2026-12-18) ----
+// Rangé par écran du menu du projet (produit, recherche, message, angles) : le
+// menu de gauche affiche le nombre en rouge, la barre du bas la liste.
+export function manquesFondations(project) {
+  const f = project?.fondations ?? {};
+  const r = f.reponses ?? {};
+  const m = f.message ?? {};
+  const choix = f.mecanismeChoisi ?? null;
+  const out = { produit: [], recherche: [], message: [], angles: [] };
+  if (!realText(r.role)) out.produit.push("le rôle du produit");
+  if (!realText(r.douleur)) out.produit.push("la douleur du client");
+  if (!(r.genre?.length || realText(r.qui))) out.produit.push("à qui il s'adresse");
+  const sources = Object.entries(r).some(([k, v]) => /^collecte/.test(k) && realText(v)) || Boolean(f.resultats);
+  if (!sources) out.recherche.push("une source de recherche client (avis, Reddit…)");
+  if (!Object.values(r.preuves ?? {}).some((p) => p?.oui)) out.recherche.push("au moins une preuve cochée (une garantie compte)");
+  if (!realText(m.promesse)) out.message.push("la promesse du message central");
+  if (!(realText(m.mecanisme) || choix?.aucun)) out.message.push("le mécanisme du message central");
+  if (!(choix?.id || choix?.aucun)) out.message.push("un mécanisme choisi");
+  if (!(project?.angles ?? []).some((a) => a.choisi)) out.angles.push("au moins un angle retenu");
+  out.total = out.produit.length + out.recherche.length + out.message.length + out.angles.length;
+  return out;
+}

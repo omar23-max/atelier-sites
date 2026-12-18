@@ -6,7 +6,7 @@ import { anglesProgress } from "./Angles.jsx";
 import { TYPES_CONTENU, FICHES, blueprintOf, contenuProgress } from "../engine/page-blueprints.js";
 import { pageTypeById } from "../engine/page-types.js";
 import { figuresIn, unitOf } from "../engine/fidelite.js";
-import { empreinte, merge3, partiesEmpreinte, partiesModifiees, PARTIES_A_RELIRE, realText, same, statutFondations, withIds } from "../engine/fondations-etat.js";
+import { empreinte, manquesFondations, merge3, partiesEmpreinte, partiesModifiees, PARTIES_A_RELIRE, realText, same, statutFondations, withIds } from "../engine/fondations-etat.js";
 import { OffreFiche } from "./OffreFiche.jsx";
 import { controlesFiche } from "../engine/offre-fiche.js";
 import { BriefCampagne, Mecanismes } from "./DecisionsMessage.jsx";
@@ -2280,6 +2280,10 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     onMessage({ text: "Fondations validées. Étape suivante : l'onglet Angles." });
   }
 
+  // Ce qui manque pour valider (2026-12-18) : calculé sur ce qui est à l'écran.
+  const manques = manquesFondations({ ...project, fondations: { ...f, reponses: rep, message: msg, mecanismeChoisi: choix } });
+  const NOMS_ECRANS = { produit: "Dossier produit", recherche: "Clients & preuves", message: "Offre & message", angles: "Angles & campagne" };
+  const listeManques = Object.entries(NOMS_ECRANS).filter(([k]) => manques[k].length).map(([k, nom]) => `${nom} : ${manques[k].join(", ")}`);
   // Barre du bas, aussi sous l'écran Décisions IA (refonte, lot 3).
   const barre = (
   <div className="cat-actions cat-fd__bar">
@@ -2288,7 +2292,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     <span className={`cat-fd__etat${dirty ? " is-dirty" : ""}`} role="status" aria-live="polite">
       {dirty ? "● Modifications non enregistrées" : "✓ Tout est enregistré"}
     </span>
-    <button type="button" className="cat-btn cat-btn--ghost" onClick={() => save()}>
+    <button type="button" className={dirty ? "cat-btn cat-fd__enreg" : "cat-btn cat-btn--ghost"} onClick={() => save()}>
       Enregistrer
     </button>
     <button type="button" className="cat-btn cat-btn--ghost" disabled={busy} onClick={askClaude}>
@@ -2298,10 +2302,14 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         les étapes de base sont prêtes (produit et clients, preuves et offre,
         recherche client, message central), ou pour revalider après une
         modification : pas de validation par erreur en cours de route. */}
-    {((STEPS.slice(0, 3).every((x) => x.ok) && choix?.id && (project.angles ?? []).some((x) => x.choisi)) || statut === "modifiée") && (
-      <button type="button" className="cat-btn" disabled={busy} onClick={validate}>
-        {statut === "modifiée" ? "Valider à nouveau" : statut === "validée" ? "Valider de nouveau" : "Valider les fondations"}
-      </button>
+    {/* 2026-12-18 : toujours visible ; grisé avec la liste de ce qui manque. */}
+    <button type="button" className="cat-btn" disabled={busy || manques.total > 0} onClick={validate} title={manques.total ? `Pour valider, il manque : ${listeManques.join(" ; ")}` : undefined}>
+      {statut === "modifiée" ? "Valider à nouveau" : statut === "validée" ? "Valider de nouveau" : "Valider les fondations"}
+    </button>
+    {manques.total > 0 && statut !== "validée" && (
+      <span className="cat-fd__manques" role="status">
+        Pour valider, il manque {manques.total} chose{manques.total > 1 ? "s" : ""} : {listeManques.join(" ; ")}.
+      </span>
     )}
   </div>
   );

@@ -6974,3 +6974,14 @@ html.atl-skin .cat:has(.rp-shell) .rp-navbutton .rp-count.is-valider, html.atl-s
 
 .rp-relire__ok { margin-left: 6px; padding: 2px 10px; font-size: 13px; }
 .rp-relire > .rp-relire__ok { margin: 8px 0 0; }
+
+/* Fondations visibles (2026-12-18) : état d'enregistrement en couleur, manques en rouge. */
+.cat-fd__etat { padding: 4px 10px; border-radius: 999px; background: #e7f6ec; border: 1px solid #b7e1c4; }
+.cat-fd__etat.is-dirty { color: #b42318; background: #fdecea; border-color: #f4b4ae; }
+.cat-btn.cat-fd__enreg { background: #b42318; border-color: #b42318; color: #fff; }
+.cat-fd__manques { flex-basis: 100%; margin-top: 6px; font: 600 12.5px "Inter", system-ui, sans-serif; color: #b42318; }
+html.atl-skin .cat:has(.rp-shell) .rp-navbutton .rp-count.is-manque { font-style: normal; font-size: 13px; font-weight: 700; color: #c62828; background: #fff; border: 1.5px solid #c62828; border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+html.atl-skin .cat:has(.rp-shell) .rp-fdbadge.is-brouillon { background: #fdecea; color: #b42318; }
+
+/* Fondations visibles : taille */
+.cat .cat-main .cat-fd__etat { font-size: 13.5px; }

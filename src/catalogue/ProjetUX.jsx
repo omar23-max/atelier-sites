@@ -8,6 +8,7 @@ import { cloneElement, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { etatsEtapes } from "./Fondations.jsx";
 import { comptesAValider, lieuDuChamp } from "../engine/lieu-champ.js";
+import { manquesFondations } from "../engine/fondations-etat.js";
 export { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { CoutsPanneau } from "./Couts.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
@@ -67,6 +68,8 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
   const { st } = etatsEtapes(project, pages);
   const nbProposees = (project.fondations?.reponses?.brouillonsAgents ?? []).filter((b) => b.statut === "proposé").length;
   const nbValider = comptesAValider(project);
+  // Ce qui manque pour valider les Fondations (2026-12-18) : chiffre rouge cerclé.
+  const manques = project.fondations?.statut === "validée" ? {} : manquesFondations(project);
   const detailDe = (m) => {
     if (m.id === "decisions") return nbProposees ? `${nbProposees} à relire` : "rien à relire";
     if (m.groupe) return m.groupe.map((id) => st[id]?.[1]).filter(Boolean).join(" · ");
@@ -85,6 +88,7 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
                 <button key={m.id} type="button" className="rp-navbutton" aria-current={ici ? "page" : undefined} onClick={() => onGo(m.id)} title={detail ? `${m.label} : ${detail}` : m.label}>
                   <span>{m.label}</span>
                   {m.id === "decisions" && nbProposees > 0 && <i className="rp-count">{nbProposees}</i>}
+                  {manques[m.id]?.length > 0 && <i className="rp-count is-manque" title={`Pour valider les Fondations, il manque : ${manques[m.id].join(", ")}`}>{manques[m.id].length}</i>}
                   {nbValider[m.id] > 0 && <i className="rp-count is-valider" title={`${nbValider[m.id]} chose(s) à valider sur cette page${m.id === "recherche" && nbValider.avatars ? ` (dont ${nbValider.avatars} avatar(s) à trier)` : ""}`}>{nbValider[m.id]}</i>}
                 </button>
               );
@@ -188,6 +192,7 @@ export function BandeProjet({ project, onBack, onGo }) {
 // Titre de l'écran : fil d'Ariane, nom de l'étape en grand, état des Fondations.
 export function TitreEtape({ project, current }) {
   const fd = project.fondations?.statut ?? "brouillon";
+  const nbManques = fd === "validée" ? 0 : manquesFondations(project).total;
   const court = project.nom?.split(/\s+/)[0] || "Projet";
   return (
     <div className="rp-titre">
@@ -195,7 +200,10 @@ export function TitreEtape({ project, current }) {
         <p className="rp-crumb">{court} / Espace de travail</p>
         <h1>{{ resume: `${court}, du dossier aux pages.`, images: `Médias ${court}`, publication: "Exports HTML" }[current] ?? nomEtape(current)}</h1>
       </div>
-      <span className={`rp-fdbadge is-${fd}`}>Fondations · {fd}</span>
+      <span className={`rp-fdbadge is-${fd}`} title={fd === "validée" ? undefined : "Valide les Fondations depuis la barre du bas de Dossier produit, Clients & preuves, Offre & message ou Angles & campagne."}>
+        Fondations · {fd === "brouillon" ? "non validées" : fd === "modifiée" ? "à revalider" : fd}
+        {nbManques > 0 && ` · ${nbManques} manque${nbManques > 1 ? "nt" : ""}`}
+      </span>
     </div>
   );
 }
