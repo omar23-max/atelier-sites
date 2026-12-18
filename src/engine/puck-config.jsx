@@ -8,6 +8,7 @@ import { ROLES } from "./design.js";
 import { designById } from "./designs.js";
 import { atlCarrousels } from "./carrousel.js";
 import { atlGaleries } from "./galerie.js";
+import { atlAvantApres } from "./avant-apres.js";
 import { ensureFull } from "./sections.js";
 import { MissingSlots, SLOT_CSS } from "./missing-slots.jsx";
 import {
@@ -152,6 +153,7 @@ function Carrousels() {
       frame = 0;
       atlCarrousels(doc);
       atlGaleries(doc); // galeries des blocs d'achat (vignette → image principale)
+      atlAvantApres(doc, true); // curseur avant / après (poignée à glisser)
     }, 50));
     const observer = new win.MutationObserver(run);
     observer.observe(doc.body, { childList: true, subtree: true });

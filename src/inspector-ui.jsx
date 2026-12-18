@@ -448,11 +448,31 @@ export function Inspector({ children }) {
     let doc = null;
     // Puck rend l'aperçu insensible à la souris : on cherche l'élément dont
     // le cadre contient le point cliqué (le plus petit gagne).
+    // Avant / après : les deux images sont superposées, à la taille du bloc. Le clic
+    // choisit celle qu'on voit de ce côté du curseur ; le bloc entier se choisit
+    // avec ← dans le panneau (2026-12-18).
+    const horsAvantApres = (e, x) => {
+      const ba = x.closest(".before-after");
+      const curseur = ba?.querySelector(".before-after__cursor");
+      if (!curseur) return false;
+      if (x === ba || x.matches(".before-after__before-image, .before-after__after-image")) return true;
+      const cote = x.closest(".before-after__before-image, .before-after__after-image");
+      if (!cote || x.closest(".before-after__content-wrapper")) return false;
+      const r = ba.getBoundingClientRect();
+      const part = (parseFloat(curseur.getAttribute("aria-valuenow")) || 0) / 100;
+      const apres = ba.classList.contains("before-after--vertical")
+        ? e.clientY > r.top + r.height * part
+        : doc.defaultView.getComputedStyle(ba).direction === "rtl"
+          ? e.clientX < r.right - r.width * part
+          : e.clientX > r.left + r.width * part;
+      return cote.classList.contains("before-after__after-image") !== apres;
+    };
     const under = (e, sel) => {
       let best = null;
       let area = Infinity;
       for (const x of doc.querySelectorAll(sel)) {
         const r = x.getBoundingClientRect();
+        if (horsAvantApres(e, x)) continue;
         if (!r.width || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue;
         if (r.width * r.height < area) {
           best = x;
@@ -474,7 +494,7 @@ export function Inspector({ children }) {
       const hits = [];
       for (const x of sec.querySelectorAll("[data-atl-slot], [data-atl-group]")) {
         const r = x.getBoundingClientRect();
-        if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) hits.push([r.width * r.height, x]);
+        if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom && !horsAvantApres(e, x)) hits.push([r.width * r.height, x]);
       }
       hits.sort((m, n) => m[0] - n[0]);
       for (const [, x] of hits) {

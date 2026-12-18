@@ -3,6 +3,7 @@ import { renderLiquid } from "./liquid.js";
 import { frameCss, safeAnchor } from "./frame.js";
 import { CARROUSEL_SCRIPT, carrouselAttr, hasCarrouselTrack } from "./carrousel.js";
 import { GALERIE_SCRIPT } from "./galerie.js";
+import { AVANT_APRES_SCRIPT } from "./avant-apres.js";
 import { nearRolesInHtml } from "../../scripts/lib/proche.mjs";
 
 // Partagé par l'atelier (Puck) et les scripts Node (export HTML, comparaison).
@@ -191,8 +192,10 @@ function withSectionFrame(section, props, instanceId, html) {
   // Aussi les blocs d'achat des pages copiées (rangés « article ») : un
   // bouton ou formulaire d'ajout au panier dans le modèle.
   const gal = section.meta?.family === "fiche-produit" || /add[ -]?to[ -]?cart|ajouter au panier|buy now|product-form|add-to-cart/i.test(section.template ?? "");
-  if (!css && !anchor && !car && !gal) return html;
-  return `<div class="${cls}"${anchor ? ` id="${anchor}"` : ""}${car ? ` data-atl-carrousel="${car}"` : ""}${gal ? " data-atl-galerie" : ""}>${html}${css ? `<style>${css}</style>` : ""}${car ? CARROUSEL_SCRIPT : ""}${gal ? GALERIE_SCRIPT : ""}</div>`;
+  // Curseur avant / après (engine/avant-apres.js).
+  const ava = /before-after__cursor/.test(section.template ?? "");
+  if (!css && !anchor && !car && !gal && !ava) return html;
+  return `<div class="${cls}"${anchor ? ` id="${anchor}"` : ""}${car ? ` data-atl-carrousel="${car}"` : ""}${gal ? " data-atl-galerie" : ""}>${html}${css ? `<style>${css}</style>` : ""}${car ? CARROUSEL_SCRIPT : ""}${gal ? GALERIE_SCRIPT : ""}${ava ? AVANT_APRES_SCRIPT : ""}</div>`;
 }
 
 
