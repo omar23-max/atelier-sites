@@ -20,7 +20,31 @@ export function cleAvatar(s) {
   return `av${(h >>> 0).toString(36)}`;
 }
 
-const texteDe = (x) => (typeof x === "string" ? x : [x?.nom ?? x?.titre, x?.detail].filter(Boolean).join(" : "));
+// « Avatar principal : … » écrit par la recherche n'est pas une décision : le préfixe part.
+const sansPrefixe = (t) => String(t ?? "").replace(/^\s*avatar\s+[^\s:]+\s*:\s*/i, "").replace(/^./, (c) => c.toUpperCase());
+const texteDe = (x) => sansPrefixe(typeof x === "string" ? x : [x?.nom ?? x?.titre, x?.detail].filter(Boolean).join(" : "));
+
+// Doublons (2026-12-17) : deux avatars sont le même quand les mots de leur
+// intitulé (avant le premier « . » ou « : ») se recoupent à 60 % ou plus.
+const VIDES = new Set("avec dans pour plus cette personne elle elles qui son ses sans une des les sur par pas tout moins veut cherche travaille entre alterne vite devient comme".split(" "));
+const motsCles = (t) =>
+  new Set(
+    sansPrefixe(t)
+      .split(/[.:]/)[0]
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !VIDES.has(w))
+      .map((w) => w.slice(0, 6)),
+  );
+export function memeAvatar(a, b) {
+  const A = motsCles(a);
+  const B = motsCles(b);
+  if (!A.size || !B.size) return false;
+  const n = [...A].filter((x) => B.has(x)).length;
+  return n >= 2 && n / Math.min(A.size, B.size) >= 0.6;
+}
 
 export const decisionsAvatars = (p) => (Array.isArray(p?.fondations?.reponses?.avatarsListe) ? p.fondations.reponses.avatarsListe.filter((x) => x?.id && x?.texte) : []);
 
@@ -35,6 +59,12 @@ export function candidatsAvatars(p) {
     const id = deja?.id ?? cleAvatar(texte);
     if (vus.has(id)) return;
     vus.add(id);
+    // Même avatar sous un autre nom : rangé avec le premier (« aussi proposé par »).
+    const meme = !deja && out.find((a) => memeAvatar(a.texte, texte) || (a.aussi ?? []).some((v) => memeAvatar(v.texte, texte)));
+    if (meme) {
+      meme.aussi = [...(meme.aussi ?? []), { texte, source }];
+      return;
+    }
     out.push(deja ? { ...deja } : { id, texte, source, statut: "a-trier" });
   };
   for (const d of decisionsAvatars(p)) add(d.texte, d.source, d);

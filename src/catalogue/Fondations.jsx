@@ -1190,7 +1190,11 @@ function AvatarsProjet({ projet, set }) {
           <div key={a.id} className={`cat-av__ligne is-${s}`}>
             <p>{a.texte}</p>
             <div className="cat-av__pied">
-              <span className="cat-muted">{a.source}{a.raison ? ` · écarté : ${a.raison}` : ""}</span>
+              <span className="cat-muted">
+                {a.source}
+                {a.aussi?.length ? ` · aussi proposé par : ${[...new Set(a.aussi.map((v) => v.source))].join(", ")}` : ""}
+                {a.raison ? ` · écarté : ${a.raison}` : ""}
+              </span>
               <span className="cat-av__actions">{boutons(a)}</span>
             </div>
           </div>
@@ -2481,6 +2485,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       {/* Ce que l'IA a trouvé : chaque ligne se valide sur place (2026-12-16). */}
       <section className="cat-panel cat-fd__res">
         <h3>Ce que l'IA a trouvé</h3>
+        {filled(res?.avatars) && <p className="cat-muted">Les profils de clients trouvés sont dans « Les avatars du projet », plus bas : c'est là que tu choisis.</p>}
         <p className="cat-muted cat-fd__aide">La matière trouvée dans les avis et les rapports. Garde ce qui est vrai pour ton produit ; le texte final s'écrit dans « Message central ».</p>
         {!res && <p className="cat-muted">Rien pour l'instant : lance la recherche client ci-dessus.</p>}
         {res &&
@@ -2493,6 +2498,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
             ["angles", "Pistes d'angles"],
             ["notes", "Notes"],
           ].map(([k, l]) => {
+            if (k === "avatars") return null; // dans « Les avatars du projet » (2026-12-17)
             if (!filled(res[k])) return null;
             const lignes = (Array.isArray(res[k]) ? res[k] : [res[k]]).map((x) => (typeof x === "string" ? x : Object.values(x).filter(Boolean).join(" — ")));
             const memes = (b, x) => String(b.ajoute ?? b.texte).trim() === x.trim();
