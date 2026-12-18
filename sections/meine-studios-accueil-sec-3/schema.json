@@ -1,0 +1,172 @@
+{
+  "name": "Problème · Meine Studios",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Page importée, gardée telle quelle. Chaque bloc est un emplacement de la page : modifie son texte, son image ou son lien."
+    },
+    {
+      "type": "header",
+      "content": "Couleurs (suivent le design.md)"
+    },
+    {
+      "type": "color",
+      "id": "role_fond",
+      "label": "Fond de page",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_surface",
+      "label": "Surface (encadrés)",
+      "default": "#f5f5f5"
+    },
+    {
+      "type": "color",
+      "id": "role_fond_sombre",
+      "label": "Fond sombre",
+      "default": "#05402c"
+    },
+    {
+      "type": "color",
+      "id": "role_texte",
+      "label": "Texte",
+      "default": "#050709"
+    },
+    {
+      "type": "color",
+      "id": "role_texte_sur_sombre",
+      "label": "Texte sur fond sombre",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_accent",
+      "label": "Accent (liens)",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton",
+      "label": "Bouton",
+      "default": "#ffffff"
+    },
+    {
+      "type": "color",
+      "id": "role_bouton_texte",
+      "label": "Texte des boutons",
+      "default": "#222222"
+    },
+    {
+      "type": "text",
+      "id": "ordres",
+      "label": "Ordre (réglé par l'atelier en déplaçant les éléments)"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "element",
+      "name": "Élément",
+      "settings": [
+        {
+          "type": "text",
+          "id": "repere",
+          "label": "Repère"
+        },
+        {
+          "type": "text",
+          "id": "slot",
+          "label": "Emplacement (ne pas modifier)"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Texte (ou texte alternatif de l'image)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Image"
+        },
+        {
+          "type": "url",
+          "id": "link",
+          "label": "Lien (boutons et liens)"
+        },
+        {
+          "type": "text",
+          "id": "style",
+          "label": "Style de l'élément (réglé par l'atelier)"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Problème · Meine Studios",
+      "blocks": [
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s112",
+            "repere": "Titre H2 · Your laptop isn’t the problem. But your ",
+            "text": "&nbsp;<strong>Your laptop isn’t the problem. </strong>But your setup is.&nbsp;",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i118",
+            "repere": "Image 800×400",
+            "text": "",
+            "image": "/imports/meine-studios-accueil/assets/1_e8b4df58-927b-43b9-af9c-e9f1b00a1211-1d753551a6.jpg",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s120",
+            "repere": "Paragraphe · Before",
+            "text": "Before",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "i124",
+            "repere": "Image 800×400",
+            "text": "",
+            "image": "/imports/meine-studios-accueil/assets/2_0272f34b-28ee-40f3-934c-4689315753ac-131ea1a1cf.jpg",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s126",
+            "repere": "Paragraphe · AFTER",
+            "text": "AFTER",
+            "image": "",
+            "link": ""
+          }
+        },
+        {
+          "type": "element",
+          "settings": {
+            "slot": "s128",
+            "repere": "Texte · Use the left and right arrow keys to nav",
+            "text": "Use the left and right arrow keys to navigate between before and after photos.",
+            "image": "",
+            "link": ""
+          }
+        }
+      ]
+    }
+  ]
+}
