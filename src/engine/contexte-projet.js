@@ -15,7 +15,7 @@ import { blocRecherche, descriptionDeFiche, dossierPourContexte, fichesDuProjet 
 import { passagesPourOutil } from "./passages-fiche.js";
 import { offreUtile } from "./offre-unique.js";
 import { nonValides } from "./remplissage-auto.js";
-import { avatarsDecides, avatarsPourAgents } from "./avatars-projet.js";
+import { avatarsDecides, avatarsPourAgents, avatarResolu } from "./avatars-projet.js";
 
 const court = (v, n = 1200) => {
   const s = typeof v === "string" ? v : v == null ? "" : JSON.stringify(v);
@@ -83,7 +83,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
     if (realText(v)) client[k] = court(v, 700);
     for (const m of marqueurs(typeof v === "string" ? v : JSON.stringify(v))) aVerifier.push(`${k} ${m}`);
   }
-  const anglesChoisis = (p.angles ?? []).filter((a) => a.choisi).map((a) => ({ titre: a.titre, avatar: a.avatar, douleur: a.douleur, promesse: a.promesse, page: a.pageType, mere: a.mere || undefined }));
+  const anglesChoisis = (p.angles ?? []).filter((a) => a.choisi).map((a) => ({ titre: a.titre, avatar: a.avatar ? avatarResolu(p, a.avatar) : a.avatar, douleur: a.douleur, promesse: a.promesse, page: a.pageType, mere: a.mere || undefined }));
   const recherche = (rep.videosConcurrents ?? []).map((v) => ({ nom: v.nom, analyse: court(v.analyse, 900) }));
   // Mots des clients collés par l'utilisateur (Amazon, Reddit, avis…) : précieux
   // pour la demande et les objections, mais ce sont des observations, pas des preuves.

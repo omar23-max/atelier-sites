@@ -1189,6 +1189,7 @@ export function Inspector({ children }) {
           onHide={multiHide}
           onDelete={multiDelete}
           onStyle={multiStyle}
+          onAi={(sectionId, keys) => setAi({ sectionId, keys, tab: "textes", label: `${keys.length} éléments choisis` })}
         />
       )}
       {!sel && multi.length < 2 && <TreeView
@@ -1739,7 +1740,7 @@ function mergeStyleDiff(target, before = {}, after = {}) {
 
 // Panneau de la sélection multiple : la liste, Masquer, Supprimer, et le
 // panneau de style (celui du premier élément, appliqué à tous).
-function MultiPanel({ entries, onClear, onRemove, onHide, onDelete, onStyle }) {
+function MultiPanel({ entries, onClear, onRemove, onHide, onDelete, onStyle, onAi = null }) {
   if (!entries.length) return null;
   const first = entries[0];
   const kinds = new Set(entries.map((e) => e.kind));
@@ -1761,6 +1762,11 @@ function MultiPanel({ entries, onClear, onRemove, onHide, onDelete, onStyle }) {
           </li>
         ))}
       </ul>
+      {onAi && new Set(entries.map((e) => e.sectionId)).size === 1 && (
+        <button type="button" className="atl-insp__aibtn atl-multi__ai" onClick={() => onAi(first.sectionId, [...new Set(entries.flatMap((e) => e.keys))])} title="Seulement les éléments choisis, pas toute la section">
+          ✨ Retravailler ces {entries.length} éléments avec l'IA
+        </button>
+      )}
       <button type="button" className="atl-multi__hide" onClick={onHide}>
         Masquer / afficher {where}
       </button>

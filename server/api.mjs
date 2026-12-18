@@ -5,7 +5,7 @@ import { loadEnv } from "vite";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
 import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture, captureMobileManquante, rangerRapports, rendreRapports, nouveauProjetPropre } from "./commun.mjs";
 const jsonOut = json;
@@ -209,6 +209,7 @@ export function atelierApi() {
                   projet: p.projet ?? "",
                   importSource: p.importSource ?? "",
                   pageAchat: p.pageAchat ?? "",
+                  modifieLe: (await stat(join(pagesDir, `${n}.json`)).catch(() => null))?.mtime?.toISOString() ?? "",
                 });
               }
               return json(res, 200, details);
@@ -772,7 +773,7 @@ export function atelierApi() {
               // Auditer la page (menu ✨ IA) : grille du skill, gains rapides.
               if (parts[1] === "audit") return json(res, 200, await auditPage({ key: env.OPENAI_API_KEY, page: b.page }));
               // Écriture par Claude avec les skills Impact Conversion (2026-12-10).
-              if (["claude-page", "claude-titres", "claude-banque", "claude-plan", "claude-angles", "claude-images"].includes(parts[1])) {
+              if (["claude-page", "claude-titres", "claude-banque", "claude-plan", "claude-angles", "claude-images", "claude-doublons"].includes(parts[1])) {
                 const ce = await import("./claude-ecriture.mjs");
                 if (!ce.claudePret()) return json(res, 503, { error: "Claude Code ou les skills Impact Conversion ne sont pas installés sur le serveur." });
                 if (parts[1] === "claude-banque") return json(res, 200, await ce.banqueTitres());
@@ -781,6 +782,7 @@ export function atelierApi() {
                 const stop = new AbortController();
                 res.on("close", () => !res.writableFinished && stop.abort());
                 if (parts[1] === "claude-titres") return json(res, 200, await ce.proposerTitres(b, stop.signal));
+                if (parts[1] === "claude-doublons") return json(res, 200, await ce.doublonsAvatars(b, stop.signal));
                 if (parts[1] === "claude-plan") return json(res, 200, await ce.planifierPage(b, stop.signal));
                 if (parts[1] === "claude-images") return json(res, 200, await ce.briefsImages(b, stop.signal));
                 return json(res, 200, await ce.ecrirePage(b, stop.signal));

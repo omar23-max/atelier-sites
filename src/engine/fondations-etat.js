@@ -30,7 +30,7 @@ export const hasMarker = (v) => new RegExp(MARQUEUR.source, "i").test(String(v ?
 // 2026-11-23 (audit FD01) : les analyses de vidéos concurrentes aussi —
 // elles inspirent des angles, elles ne prouvent rien pour notre produit.
 // 2026-11-25 : brouillonsAgents (propositions des agents pas encore acceptées) aussi.
-export const RESEARCH_KEY = /^(collecte|liensRecherche$|sites$|videosConcurrents$|notesAgents$|avatarsListe$|brouillonsAgents$|rapportsAgents$)/;
+export const RESEARCH_KEY = /^(collecte|liensRecherche$|sites$|videosConcurrents$|notesAgents$|avatarsListe$|avatarsChangesLe$|brouillonsAgents$|rapportsAgents$)/;
 export function withoutResearch(reponses = {}) {
   const out = {};
   for (const [k, v] of Object.entries(reponses ?? {})) if (!RESEARCH_KEY.test(k)) out[k] = v;
@@ -105,12 +105,20 @@ export const PARTIES_A_RELIRE = {
   offre: ["Texte de l'offre", "les sections offre des pages"],
   commercial: ["Offre commerciale (prix, packs, garantie)", "la marge (Validation produit) et les sections prix des pages"],
   mecanisme: ["Mécanisme choisi", "les textes des pages et les pubs qui l'expliquent"],
+  avatars: ["Avatars du projet", "les angles, le brief et les pages écrites pour l'ancien avatar (liste dans Pages & textes)"],
+};
+// Avatars changés après la validation (date posée par « Les avatars du projet »).
+const avatarsChanges = (project) => {
+  const q = project?.fondations?.reponses?.avatarsChangesLe;
+  const v = project?.fondations?.valideLe;
+  return Boolean(q && v && String(q) > String(v));
 };
 export function partiesModifiees(project) {
   const avant = project?.fondations?.valideParties;
   if (!avant) return null;
   const now = partiesEmpreinte(project);
-  return Object.keys(now).filter((k) => avant[k] !== now[k]);
+  const l = Object.keys(now).filter((k) => avant[k] !== now[k]);
+  return avatarsChanges(project) ? [...l, "avatars"] : l;
 }
 
 // Statut après une modification : une validation dont le contenu a changé
@@ -129,7 +137,7 @@ export function statutFondations(project) {
     ref = empreinte(project);
     parties = partiesEmpreinte(project);
   }
-  return { ...fd, valideEmpreinte: ref, ...(parties ? { valideParties: parties } : {}), statut: empreinte(project) === ref ? "validée" : "modifiée" };
+  return { ...fd, valideEmpreinte: ref, ...(parties ? { valideParties: parties } : {}), statut: empreinte(project) === ref && !avatarsChanges(project) ? "validée" : "modifiée" };
 }
 
 // ---- Fusion à trois versions ----

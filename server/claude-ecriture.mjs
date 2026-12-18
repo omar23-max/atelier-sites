@@ -406,6 +406,30 @@ Final answer ONLY: {"options":[{"text":"…","subhead":"…","score":0,"why":"�
   }, signal);
 }
 
+// ---- Avatars en double (2026-12-17, avis ChatGPT) ----
+// La comparaison des mots rate « travaille hors de chez elle » = « travailleur hybride ».
+export async function doublonsAvatars({ avatars = [], modele }, signal) {
+  const l = (Array.isArray(avatars) ? avatars : []).filter((a) => a?.id && a?.texte).slice(0, 40).map((a) => ({ id: String(a.id), texte: String(a.texte).slice(0, 500), statut: a.statut ?? "" }));
+  if (l.length < 2) return { groupes: [], cout: null };
+  return enFile(async () => {
+    const dossier = await dossierDeTravail({ "avatars.json": l });
+    const ordre = `NON-INTERACTIVE run: never ask questions, use no skill.
+./avatars.json lists the customer avatars of ONE product project (French). Find the DUPLICATES: two entries describing the same buyer in the same buying situation, even with different words (e.g. "works away from home on a laptop" = "hybrid worker moving between home, café and office"). Different needs, budgets, ages, jobs or situations are NOT duplicates. A broader avatar that only adds one extra case (couple, gift, several laptops) is NOT a duplicate.
+For each pair keep the clearer, more complete one ("garder") and name the other ("doublon"). Prefer to keep an entry whose statut is "principal", then "secondaire".
+Answer in French. Final answer ONLY: {"groupes":[{"garder":"id","doublon":"id","raison":"une phrase"}]} (empty list if none).`;
+    try {
+      const out = await lancer(dossier, ordre, { modele, delai: 4 * 60_000, signal });
+      const r = objet(jsonDe(out.result));
+      const ids = new Set(l.map((a) => a.id));
+      const groupes = (Array.isArray(r.groupes) ? r.groupes : []).filter((g) => ids.has(g?.garder) && ids.has(g?.doublon) && g.garder !== g.doublon).map((g) => ({ garder: g.garder, doublon: g.doublon, raison: String(g.raison ?? "").slice(0, 300) }));
+      console.log(`[claude] doublons d'avatars : ${cout(out).usd} $ (prix catalogue), ${groupes.length} trouvé(s)`);
+      return { groupes, cout: cout(out) };
+    } finally {
+      await rm(dossier, { recursive: true, force: true }).catch(() => {});
+    }
+  }, signal);
+}
+
 // ---- Banque de titres (gratuite : lecture du fichier du skill) ----
 function lireCsv(texte) {
   const lignes = [];

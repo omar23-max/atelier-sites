@@ -338,5 +338,8 @@ export async function preparerEtape(root, projet, etape) {
   const j = await lireJson(join(root, "projets-rapports", projet, "_preparations.json"), []);
   const x = j.find((e) => e.etape === etape && String(e.le) >= debut && !e.enCours);
   if (!x) return { erreur: "Préparation sans résultat enregistré." };
-  return x.erreur ? { erreur: x.erreur } : { n: x.n ?? 0, fichier: x.fichier };
+  if (x.erreur) return { erreur: x.erreur };
+  // Avis ChatGPT (2026-12-17) : une réponse illisible arrête « Tout préparer ».
+  if (x.sansJson) return { erreur: `L'agent « ${ETAPES[etape].titre} » n'a pas rendu de résultat lisible : relance cette étape.`, fichier: x.fichier };
+  return { n: x.n ?? 0, fichier: x.fichier };
 }

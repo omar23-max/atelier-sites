@@ -67,7 +67,14 @@ export function candidatsAvatars(p) {
     }
     out.push(deja ? { ...deja } : { id, texte, source, statut: "a-trier" });
   };
-  for (const d of decisionsAvatars(p)) add(d.texte, d.source, d);
+  // Fusionné (2026-12-17) : même personne qu'un autre avatar ; rangé sous lui.
+  const fusions = decisionsAvatars(p).filter((d) => d.statut === "fusionne");
+  for (const d of fusions) vus.add(d.id);
+  for (const d of decisionsAvatars(p)) if (d.statut !== "fusionne") add(d.texte, d.source, d);
+  for (const d of fusions) {
+    const k = out.find((a) => a.id === d.dans);
+    if (k) k.aussi = [...(k.aussi ?? []), { texte: d.texte, source: `${d.source} (fusionné)` }];
+  }
   const res = f.resultats && typeof f.resultats === "object" ? f.resultats : {};
   for (const a of Array.isArray(res.avatars) ? res.avatars : res.avatars ? [res.avatars] : []) add(texteDe(a), "Recherche client");
   const fiches = [p?.dossier, ...(p?.dossier?.autres ?? [])].filter(Boolean);
@@ -102,6 +109,47 @@ export function avatarsPourAgents(p) {
     ecartes: d.ecartes.length ? d.ecartes.map((x) => (x.raison ? `${x.texte} (écarté : ${x.raison})` : `${x.texte} (écarté)`)) : undefined,
     regle: REGLE_AVATARS,
   };
+}
+
+// Avatar fusionné dans un autre : le texte de l'avatar gardé (sinon le texte tel quel).
+export function avatarResolu(p, texte) {
+  const l = decisionsAvatars(p);
+  const id = cleAvatar(texte);
+  const n = norm(texte);
+  let d = l.find((x) => x.statut === "fusionne" && (x.id === id || norm(x.texte) === n));
+  for (let i = 0; d && i < 5; i++) {
+    const k = l.find((x) => x.id === d.dans);
+    if (!k) break;
+    if (k.statut !== "fusionne") return sansPrefixe(k.texte);
+    d = k;
+  }
+  return texte;
+}
+
+// Doublons repérés sans IA : deux avatars décidés dont l'intitulé se recoupe.
+export function doublonsEvidents(p) {
+  const l = decisionsAvatars(p).filter((x) => x.statut !== "fusionne");
+  const out = [];
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (memeAvatar(l[i].texte, l[j].texte)) out.push({ a: l[i].id, b: l[j].id, raison: "Intitulés presque identiques." });
+  return out;
+}
+
+// Pages à relire (2026-12-17) : écrites avant le dernier changement d'avatars,
+// ou bâties sur un angle dont l'avatar est écarté. pages : [{ info }].
+export function pagesARelire(p, pages = []) {
+  const quand = p?.fondations?.reponses?.avatarsChangesLe;
+  const decides = avatarsDecides(p);
+  const ecarte = (t) => decides && estEcarte(p, avatarResolu(p, t));
+  const out = [];
+  for (const x of pages) {
+    const i = x?.info ?? x ?? {};
+    const angle = (p?.angles ?? []).find((a) => a?.titre && i.profil && norm(a.titre) === norm(i.profil));
+    const raisons = [];
+    if (quand && i.modifieLe && String(i.modifieLe) < String(quand)) raisons.push("écrite avant le dernier changement d'avatars");
+    if (angle?.avatar && ecarte(angle.avatar)) raisons.push(`son angle « ${angle.titre} » vise un avatar écarté`);
+    if (raisons.length) out.push({ name: i.name, nom: i.nom || i.title || i.name, raisons });
+  }
+  return out;
 }
 
 // Un avatar proposé par un agent qui reprend un avatar écarté.

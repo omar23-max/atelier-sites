@@ -122,8 +122,9 @@ export function remplirAuto(pj, { le = new Date().toISOString() } = {}) {
   return { rempli, alternatives };
 }
 
-// Champs du projet qui contiennent ENCORE un texte écrit par l'IA et jamais validé
-// (corrigé ou réécrit par toi = plus compté). 2026-12-12.
+// Champs du projet remplis par l'IA et jamais validés. 2026-12-12.
+// Avis ChatGPT (2026-12-17) : retoucher un texte n'est PAS le valider ; la case
+// reste « à valider » jusqu'au bouton Valider (statut « accepté »).
 export function nonValides(p) {
   const f = p?.fondations ?? {};
   const lieu = { reponses: f.reponses, offre: p?.offre, brief: f.brief, message: f.message, resultats: f.resultats };
@@ -137,6 +138,8 @@ export function nonValides(p) {
     const [zone, k] = b.champ.includes(".") ? b.champ.split(".") : ["reponses", b.champ];
     const v = zone === "message" && k === "objection" ? lieu.message?.objections : lieu[zone]?.[k];
     if (vide(v)) continue;
+    out.add(b.champ);
+    continue;
     const texte = String(b.ajoute ?? b.texte ?? "").trim();
     const actuel = typeof v === "string" ? v : JSON.stringify(v);
     const debut = (k === "objection" ? texte.replace(/^\s*objection\s*:\s*/i, "").split(/\s*(?:→|->)\s*/)[0] : texte).slice(0, 60);

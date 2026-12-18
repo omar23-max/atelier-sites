@@ -127,7 +127,7 @@ check("Place respectée", true, JSON.stringify(passagesPourOutil({ ...dv, infosF
 const sec = choisirSections([{ agent: "A", le: "", texte: `# T\n\n## Sources\nzz\n\n## Clients\n${long(50)}` }, { agent: "B", le: "", texte: `# T2\n\n## Divers\n${long(400)}\n\n## Objections\nOK` }], "recherche", 1000);
 check("Sections utiles des deux rapports, sources et divers omis", [true, true, false, false], [sec.includes("## Clients"), sec.includes("## Objections"), sec.includes("## Sources"), sec.includes("## Divers")]);
 const pjv = { offre: { prix: "49 $" }, fondations: { reponses: { qui: "Dormeurs", douleur: "corrigé par moi", brouillonsAgents: [{ champ: "qui", statut: "prérempli", ajoute: "Dormeurs" }, { champ: "douleur", statut: "prérempli", ajoute: "Texte IA" }, { champ: "offre.prix", statut: "accepté", ajoute: "49 $" }] } } };
-check("Non validé : texte IA intact seulement", ["qui"], nonValides(pjv));
+check("Non validé : retouché = toujours à valider (2026-12-17)", ["qui", "douleur"], nonValides(pjv));
 check("Contexte : signalé à l'IA", true, contexteProjet(pjv).data.aVerifier[0].includes("qui"));
 
 // ---- Lot 2 du 2026-12-12 : le projet suit sa fiche ----

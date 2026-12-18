@@ -3,6 +3,7 @@
 // Produire / Livrer, Vue d'ensemble et Décisions IA. Les écrans eux-mêmes ne
 // changent pas : chaque entrée ouvre l'étape existante (mêmes identifiants
 // ?etape=…). Actif avec le nouvel habillage ; ?v=ancien revient à l'ancien menu.
+import { pagesARelire } from "../engine/avatars-projet.js";
 import { cloneElement, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { etatsEtapes } from "./Fondations.jsx";
@@ -753,6 +754,22 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
             <div>
               <h2>Vos pages, famille par famille.</h2>
               <p className="cat-muted">{pages.length} page(s) dans ce projet. Ouvre une famille pour voir ses pages, puis une page pour relire et corriger ses textes.</p>
+              {(() => {
+                const l = pagesARelire(project, pages);
+                if (!l.length) return null;
+                return (
+                  <div className="cat-av__alerte rp-relire">
+                    Les avatars ont changé : {l.length} page(s) à relire. Rien n'a été réécrit.
+                    <ul>
+                      {l.map((x) => (
+                        <li key={x.name}>
+                          <button type="button" className="cat-link" onClick={() => setOu({ niveau: "page", name: x.name, type: pages.find((p) => p.info.name === x.name)?.info.pageType })}>{x.nom}</button> : {x.raisons.join(" ; ")}.
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
             </div>
             <button type="button" className={ajout ? "cat-btn" : "cat-btn cat-btn--ghost"} onClick={ajouter} aria-expanded={ajout}>
               {ajout ? "Fermer l'ajout" : "Ajouter une page"}

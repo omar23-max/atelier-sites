@@ -18,7 +18,7 @@ import { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { lieuDuChamp } from "../engine/lieu-champ.js";
 import { OU_EST, couvertesOffre } from "../engine/offre-unique.js";
 import { CHOIX_BRIEF_AUTO, aValider, fusionVides, validerSelection } from "../engine/remplissage-auto.js";
-import { candidatsAvatars } from "../engine/avatars-projet.js";
+import { candidatsAvatars, doublonsEvidents } from "../engine/avatars-projet.js";
 
 // Fondations d'un projet (phase 0, une seule fois par produit) : un
 // questionnaire de faits que seul l'utilisateur connaît (surtout des cases),
@@ -1141,9 +1141,38 @@ function BoutonPreparer({ projet, etape, onFini, brouillons = [] }) {
 // ---- Liste unique des avatars (2026-12-17) ----
 // Toutes les propositions d'avatars du projet au même endroit ; l'utilisateur
 // choisit le principal, les secondaires, et écarte les autres avec leur raison.
+const NOM_STATUT_AV = { principal: "principal", secondaire: "secondaire", ecarte: "écarté", "a-trier": "à trier" };
 function AvatarsProjet({ projet, set }) {
   const liste = candidatsAvatars(projet);
   const decisions = projet.fondations?.reponses?.avatarsListe ?? [];
+  // Doublons (2026-12-17) : évidents (mêmes mots) + trouvés par Claude sur demande.
+  const [dbl, setDbl] = useState({ groupes: null, busy: false, err: null, cout: null, ignores: [] });
+  const enregistrer = (l) => {
+    set("avatarsListe", l);
+    set("avatarsChangesLe", new Date().toISOString());
+  };
+  const parId = (id) => liste.find((a) => a.id === id);
+  const fusionner = (garder, doublon) => {
+    let l = decisions.filter((x) => x.id !== doublon.id && x.id !== garder.id);
+    l.push(decisions.find((x) => x.id === garder.id) ?? { id: garder.id, texte: garder.texte, source: garder.source, statut: doublon.statut === "principal" ? "principal" : garder.statut === "a-trier" ? "secondaire" : garder.statut });
+    if (doublon.statut === "principal") l = l.map((x) => (x.id === garder.id ? { ...x, statut: "principal" } : x));
+    l.push({ id: doublon.id, texte: doublon.texte, source: doublon.source, statut: "fusionne", dans: garder.id });
+    enregistrer(l);
+    setDbl((d) => ({ ...d, groupes: (d.groupes ?? []).filter((g) => g.doublon !== doublon.id && g.garder !== doublon.id) }));
+  };
+  const chercherDoublons = async () => {
+    setDbl((d) => ({ ...d, busy: true, err: null }));
+    try {
+      const r = await fetch("/api/ia/claude-doublons", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatars: liste.map((a) => ({ id: a.id, texte: a.texte, statut: a.statut })) }) });
+      const x = await r.json();
+      if (!r.ok) throw new Error(x.error ?? `Erreur ${r.status}`);
+      setDbl((d) => ({ ...d, busy: false, groupes: x.groupes ?? [], cout: x.cout }));
+    } catch (e) {
+      setDbl((d) => ({ ...d, busy: false, err: e.message }));
+    }
+  };
+  const evidents = doublonsEvidents(projet).map((g) => ({ garder: g.a, doublon: g.b, raison: g.raison }));
+  const paires = [...evidents, ...(dbl.groupes ?? [])].filter((g, i, t) => parId(g.garder) && parId(g.doublon) && !dbl.ignores.includes(`${g.garder}|${g.doublon}`) && t.findIndex((h) => [h.garder, h.doublon].sort().join() === [g.garder, g.doublon].sort().join()) === i);
   const maj = (a, statut) => {
     let raison = "";
     if (statut === "ecarte") {
@@ -1154,7 +1183,7 @@ function AvatarsProjet({ projet, set }) {
     let l = decisions.filter((x) => x.id !== a.id);
     if (statut === "principal") l = l.map((x) => (x.statut === "principal" ? { ...x, statut: "secondaire" } : x));
     if (statut !== "a-trier") l.push({ id: a.id, texte: a.texte, source: a.source, statut, ...(raison ? { raison } : {}) });
-    set("avatarsListe", l);
+    enregistrer(l);
   };
   if (!liste.length) return null;
   const groupes = [
@@ -1184,6 +1213,29 @@ function AvatarsProjet({ projet, set }) {
         Une seule liste pour tout le projet. Choisis l'avatar principal, garde 1 ou 2 secondaires et écarte le reste en disant pourquoi. Tous les agents (offre, angles, message, pages, pubs) suivent ce choix et ne proposent plus d'autres avatars.
       </p>
       {sansPrincipal && <p className="cat-av__alerte">Pas encore d'avatar principal : les agents ne savent pas à qui parler en priorité.</p>}
+      <div className="cat-av__doublons">
+        <button type="button" className="cat-btn cat-btn--ghost" disabled={dbl.busy || liste.length < 2} onClick={chercherDoublons} title="Claude compare tous les avatars, même écrits avec d'autres mots (environ 1 minute, sur ton forfait Claude)">
+          {dbl.busy ? "Claude compare les avatars…" : "🔎 Chercher les doublons"}
+        </button>
+        {dbl.err && <span className="cat-av__alerte">{dbl.err}</span>}
+        {dbl.groupes && !paires.length && <span className="cat-muted">Aucun doublon trouvé.{dbl.cout ? ` (${dbl.cout.usd} $ au prix catalogue, sur ton forfait)` : ""}</span>}
+        {paires.map((g) => {
+          const a = parId(g.garder);
+          const b = parId(g.doublon);
+          return (
+            <div key={`${g.garder}|${g.doublon}`} className="cat-av__paire">
+              <p>
+                <strong>Doublon possible :</strong> « {b.texte.slice(0, 140)} » ({NOM_STATUT_AV[b.statut] ?? b.statut}) et « {a.texte.slice(0, 140)} » ({NOM_STATUT_AV[a.statut] ?? a.statut}).{g.raison ? ` ${g.raison}` : ""}
+              </p>
+              <span className="cat-av__actions">
+                <button type="button" className="cat-btn cat-av__btn" onClick={() => fusionner(a, b)}>Garder « {a.texte.slice(0, 40)}… »</button>
+                <button type="button" className="cat-btn cat-btn--ghost cat-av__btn" onClick={() => fusionner(b, a)}>Garder l'autre</button>
+                <button type="button" className="cat-btn cat-btn--ghost cat-av__btn" onClick={() => setDbl((d) => ({ ...d, ignores: [...d.ignores, `${g.garder}|${g.doublon}`] }))}>Pas un doublon</button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
       {groupes.map(([s, titre, aide]) => {
         const g = liste.filter((a) => a.statut === s);
         if (!g.length) return null;
