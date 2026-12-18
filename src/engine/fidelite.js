@@ -14,7 +14,8 @@
 import { familiesOf } from "./page-score.js";
 import { TYPES_CONTENU, blueprintOf, briefFor } from "./page-blueprints.js";
 import { MARQUEUR, realText, withoutResearch } from "./fondations-etat.js";
-import { faitsDeFiche } from "./offre-fiche.js";
+import { faitsDeFiche, resumeFiche } from "./offre-fiche.js";
+import { offreUtile } from "./offre-unique.js";
 
 const plain = (html) =>
   String(html ?? "")
@@ -491,7 +492,10 @@ export function fondationsPourAudit(project, type) {
     .filter(([, p]) => p?.oui)
     .map(([k, p]) => ({ preuve: k, detail: strip(p.detail), manque: /\[MANQUE/.test(p.detail ?? "") }));
   const m = f.message ?? {};
-  const o = project?.offre ?? {};
+  // Une information, une source (2026-12-18) : la fiche d'offre fait foi ; l'ancien
+  // formulaire Offre ne donne plus que ce que la fiche ne couvre pas.
+  const o = offreUtile(project) ?? {};
+  const ficheOffre = resumeFiche(project?.offreFiche);
   const prevu = TYPES_CONTENU.includes(type)
     ? blueprintOf(type)
         .map((s) => ({ section: s.label, contenu: s.champs.map((ch) => strip(f.contenus?.[type]?.[s.key]?.[ch.k])).filter(Boolean).join(" | ").slice(0, 500) }))
@@ -500,7 +504,7 @@ export function fondationsPourAudit(project, type) {
   return {
     messageCentral: { promesse: strip(m.promesse), mecanisme: strip(m.mecanisme), preuves: (m.preuves ?? []).map(strip).filter(Boolean), objections: (m.objections ?? []).filter((x) => x?.objection).map((x) => ({ objection: strip(x.objection), reponse: strip(x.reponse) })) },
     preuvesAutorisees: preuves,
-    offre: { prix: strip(o.prix), packs: strip(o.packs), garantie: strip(o.garantie), bonus: strip(o.bonus), urgence: strip(o.urgence) },
+    offre: { ficheOffre: ficheOffre || undefined, prix: strip(o.prix), packs: strip(o.packs), garantie: strip(o.garantie), bonus: strip(o.bonus), urgence: strip(o.urgence), regle: ficheOffre ? "ficheOffre fait foi pour prix, packs, garantie, livraison et bonus." : undefined },
     interdits: strip(f.resultats?.notes).slice(0, 1500),
     contenuPrevu: prevu,
   };

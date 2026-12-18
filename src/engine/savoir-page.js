@@ -55,12 +55,59 @@ export function morceauxDescriptif(texte) {
   return out;
 }
 
+// Pubs d'un autre produit (2026-12-18) : une recherche par mot-clé ramène aussi des
+// pubs sans rapport (pêche, fleurs, nettoyeur de pinceaux sur Tiltfold). Une pub de la
+// boutique relevée est gardée ; les autres seulement si elles parlent du même produit
+// (un mot du produit en commun avec la fiche, le projet ou les angles de la boutique).
+const MOTS_VIDES = "avec sans pour dans votre notre leurs cette celui celle comme plus moins tres tout tous toute toutes facilement simple simplement rapide rapidement quelques secondes minutes instant instantanement grace enfin fini finie jamais toujours obtenir pouvoir profiter faire avoir etre offre offert offerts reduction remise cadeau cadeaux livraison gratuite stock commande commandez derniere dernieres chance lancement nouveau nouvelle nouvelles nouveaux pret prete maison innovant innovante utiliser utilisation installation besoin chaque partout entier entiere".split(" ");
+function motsUtiles(v) {
+  return String(v ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/)
+    .map((w) => w.replace(/(es|s)$/, ""))
+    .filter((w) => w.length >= 4 && !VIDES.has(w) && !/^\d+$/.test(w));
+}
+const VIDES = new Set(MOTS_VIDES.map((w) => w.replace(/(es|s)$/, "")));
+// Ce que dit le projet du produit, en français comme les angles lus par l'IA :
+// fiche, réponses, angles choisis et angles des pubs de la boutique relevée.
+function vocabulaireProduit(p) {
+  const r = p?.fondations?.reponses ?? {};
+  const textes = [p?.produit, p?.nom, p?.description, r.role, r.usage];
+  for (const d of fichesDuProjet(p?.dossier)) {
+    textes.push(d.produit?.nom, d.resume?.produit, d.resume?.usage, ...(d.resume?.caracteristiques ?? []));
+    const boutique = new Set((d.pubsReleves ?? []).filter((rel) => rel?.mode === "boutique").flatMap((rel) => (rel.pubs ?? []).map((x) => String(x.cle))));
+    for (const a of d.anglesPubs ?? []) if (boutique.has(String(a.cle))) textes.push(a.angle);
+  }
+  for (const a of p?.angles ?? []) if (a?.choisi) textes.push(a.titre);
+  return new Set(textes.flatMap(motsUtiles));
+}
+export function pubsHorsSujet(p) {
+  const vocab = vocabulaireProduit(p);
+  const horsSujet = new Set();
+  if (vocab.size < 5) return horsSujet;
+  const parle = (...t) => t.flatMap(motsUtiles).some((w) => vocab.has(w));
+  for (const d of fichesDuProjet(p?.dossier)) {
+    const pubs = new Map();
+    for (const rel of d.pubsReleves ?? []) for (const x of rel?.pubs ?? []) pubs.set(String(x.cle), { ...x, boutique: rel.mode === "boutique" });
+    for (const a of d.anglesPubs ?? []) {
+      const x = pubs.get(String(a.cle));
+      if (x?.boutique) continue;
+      if (!parle(a.angle)) horsSujet.add(String(a.cle));
+    }
+    for (const y of d.complements?.pubsTiktok ?? []) if (y.angle && !parle(y.angle?.angle ?? y.angle)) horsSujet.add(`tiktok:${y.cle}`);
+  }
+  return horsSujet;
+}
+
 // Angles des pubs concurrentes (Meta et TikTok), sans doublon, à tour de rôle par type d'angle.
 export function anglesConcurrents(p, max = 40) {
   const l = [];
+  const horsSujet = pubsHorsSujet(p);
   for (const d of fichesDuProjet(p?.dossier)) {
-    l.push(...(d.anglesPubs ?? []));
-    for (const y of d.complements?.pubsTiktok ?? []) if (y.angle) l.push(y.angle);
+    l.push(...(d.anglesPubs ?? []).filter((a) => !horsSujet.has(String(a.cle))));
+    for (const y of d.complements?.pubsTiktok ?? []) if (y.angle && !horsSujet.has(`tiktok:${y.cle}`)) l.push(y.angle);
   }
   const vus = new Set();
   const par = new Map();

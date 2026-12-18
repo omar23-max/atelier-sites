@@ -4,6 +4,26 @@
 // onLeave ferme l'espace courant (le Canvas enregistre d'abord le tableau).
 // Depuis le catalogue (page = la page à reprendre) : Studio et Canvas
 // rouvrent la page puis s'ouvrent tout seuls (?ouvrir=studio|canvas).
+import { useEffect, useState } from "react";
+
+// Demandes à Claude en attente (imports compris) : comptées sur l'onglet Catalogue,
+// visibles depuis tous les espaces (2026-12-18).
+function useDemandesEnAttente() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let fini = false;
+    const lire = () =>
+      fetch("/api/requests")
+        .then((r) => (r.ok ? r.json() : []))
+        .then((l) => !fini && setN(Array.isArray(l) ? l.filter((x) => x?.statut !== "traitée").length : 0))
+        .catch(() => {});
+    lire();
+    const t = setInterval(lire, 30000);
+    return () => ((fini = true), clearInterval(t));
+  }, []);
+  return n;
+}
+
 const SPACES = [
   { id: "projets", label: "Projets", title: "Tes projets (Fondations, pages, exports)" },
   { id: "recherche", label: "Recherche produits", title: "Recherche produits : tendances, chasse aux produits gagnants (WinningHunter et Whitelabeler)" },
@@ -16,6 +36,7 @@ const SPACES = [
 
 export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitiale = null, onNoPage = null, hide = [] }) {
   let page = pageInitiale;
+  const demandes = useDemandesEnAttente();
   async function go(id) {
     if (id === current) return;
     // Projets (2026-11-22) : un espace du catalogue, plein écran, sans son menu.
@@ -79,6 +100,11 @@ export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitial
           onClick={() => go(s.id)}
         >
           {s.label}
+          {s.id === "catalogue" && demandes > 0 && (
+            <span className="atl-wswitch__count" title={`${demandes} demande(s) en attente de Claude (Catalogue › Demandes à Claude)`}>
+              {demandes}
+            </span>
+          )}
         </button>
       ))}
     </nav>

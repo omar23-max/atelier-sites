@@ -10,7 +10,7 @@
 //   - la recherche (vidéos concurrentes, collages, sites) est rangée à part,
 //     signalée comme ne prouvant rien pour notre produit.
 import { MARQUEUR, realText, withoutResearch } from "./fondations-etat.js";
-import { packsCalcules } from "./offre-fiche.js";
+import { faitsDeFiche, packsCalcules } from "./offre-fiche.js";
 import { blocRecherche, descriptionDeFiche, dossierPourContexte, fichesDuProjet } from "./dossier-produit.js";
 import { passagesPourOutil } from "./passages-fiche.js";
 import { offreUtile } from "./offre-unique.js";
@@ -121,9 +121,11 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
     : idMeca || undefined;
   const brief = f.brief && typeof f.brief === "object" ? Object.fromEntries(Object.entries(f.brief).filter(([, v]) => realText(typeof v === "string" ? v : JSON.stringify(v))).map(([k, v]) => [k, court(v, 500)])) : undefined;
   // Prix du texte d'offre absents de l'offre commerciale : conflit signalé.
-  if (commerciale?.packs?.length && offreUtile(p)) {
-    const prix = new Set(commerciale.packs.flatMap((k) => [k.prix, k.prixBarre]).filter((x) => x != null).map(Number));
-    const etrangers = [...new Set(montants(typeof p.offre === "string" ? p.offre : JSON.stringify(offreUtile(p))).filter((n) => !prix.has(n)))];
+  // 2026-12-18 : comparé à l'ancien texte BRUT (avant masquage), sinon un vieux prix
+  // caché n'était jamais signalé ; prix unitaires, économies et seuils de la fiche admis.
+  if (commerciale?.packs?.length && p.offre) {
+    const prix = new Set([...commerciale.packs.flatMap((k) => [k.prix, k.prixBarre]), ...faitsDeFiche(p.offreFiche).filter((x) => x.nature === "argent").map((x) => x.valeur)].filter((x) => x != null && x !== "").map((x) => Number(String(x).replace(",", "."))));
+    const etrangers = [...new Set(montants(typeof p.offre === "string" ? p.offre : JSON.stringify(p.offre)).filter((n) => !prix.has(n)))];
     if (etrangers.length) aVerifier.push(`conflit de prix : le texte de l'offre cite ${etrangers.join(", ")} absent(s) de l'offre commerciale (la fiche fait foi)`);
   }
 

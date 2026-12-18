@@ -18,7 +18,7 @@ import { offreUtile } from "../src/engine/offre-unique.js";
 import { nonValides } from "../src/engine/remplissage-auto.js";
 import { CHAMP_EN_ATTENTE, DEBUT_MARQUE } from "../src/engine/fondations-etat.js";
 import { descriptionDeFiche } from "../src/engine/dossier-produit.js";
-import { avatarsDecides, avatarsPourAgents } from "../src/engine/avatars-projet.js";
+import { avatarEcarte, avatarResolu, avatarsDecides, avatarsPourAgents } from "../src/engine/avatars-projet.js";
 
 const CLAUDE = join(homedir(), ".local", "bin", "claude");
 const SKILLS = join(homedir(), ".claude", "skills");
@@ -89,7 +89,8 @@ export const skillPour = (format) => SKILL_PAR_FORMAT[String(format ?? "").toLow
 // Angles du projet (Projet → Angles) : ceux choisis par l'utilisateur d'abord,
 // puis ceux prévus pour ce type de page, puis les autres ; 8 au plus.
 function anglesDe(p, typeDePage) {
-  const tous = (Array.isArray(p.angles) ? p.angles : []).filter((a) => a && typeof a.titre === "string");
+  // 2026-12-18 : un angle non choisi qui vise un avatar écarté ne part plus.
+  const tous = (Array.isArray(p.angles) ? p.angles : []).filter((a) => a && typeof a.titre === "string" && (a.choisi || !avatarEcarte(p, a.avatar)));
   const rang = (a) => (a.choisi ? 0 : 2) + (typeDePage && a.pageType === typeDePage ? 0 : 1);
   return [...tous].sort((a, b) => rang(a) - rang(b)).slice(0, 8);
 }
@@ -174,7 +175,7 @@ async function faitsDuProjet(projet, typeDePage) {
     registered_facts: (fd.faits ?? []).filter((x) => x?.etat === "valide"),
     unconfirmed_facts: (fd.faits ?? []).filter((x) => x && x.etat !== "valide"),
     not_yet_validated: nonValides(p).map(nomFait),
-    angles: anglesDe(p, typeDePage).map((a) => ({ title: a.titre, lens: a.lentille, avatar: a.avatar, pain: a.douleur, promise: a.promesse, page_type: a.pageType, chosen_by_owner: a.choisi || undefined })),
+    angles: anglesDe(p, typeDePage).map((a) => ({ title: a.titre, lens: a.lentille, avatar: avatarEcarte(p, a.avatar) ? "(avatar set aside by the owner: do not target it; use the chosen avatars)" : avatarResolu(p, a.avatar), pain: a.douleur, promise: a.promesse, page_type: a.pageType, chosen_by_owner: a.choisi || undefined })),
     ad_angles: offreUtile(p)?.angles,
     chosen_avatars: avatarsPourAgents(p),
     research: { avatars: avatarsDecides(p) ? undefined : res.avatars, pains: res.douleurs, buyer_words: res.mots, objections: res.objections, promise: res.promesse },

@@ -126,6 +126,18 @@ export function avatarResolu(p, texte) {
   return texte;
 }
 
+// Avatar écarté par l'utilisateur (2026-12-18) : un angle qui le vise ne doit plus
+// partir comme cible active chez l'IA qui écrit.
+export function avatarEcarte(p, texte) {
+  if (!String(texte ?? "").trim()) return false;
+  const vise = avatarResolu(p, texte);
+  const l = decisionsAvatars(p);
+  const id = cleAvatar(vise);
+  const n = norm(vise);
+  const d = l.find((x) => x.id === id || norm(x.texte) === n);
+  return d?.statut === "ecarte";
+}
+
 // Doublons repérés sans IA : deux avatars décidés dont l'intitulé se recoupe.
 export function doublonsEvidents(p) {
   const l = decisionsAvatars(p).filter((x) => x.statut !== "fusionne");
