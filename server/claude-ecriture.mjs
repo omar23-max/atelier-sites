@@ -16,6 +16,7 @@ import { offreUtile } from "../src/engine/offre-unique.js";
 import { nonValides } from "../src/engine/remplissage-auto.js";
 import { CHAMP_EN_ATTENTE, DEBUT_MARQUE } from "../src/engine/fondations-etat.js";
 import { descriptionDeFiche } from "../src/engine/dossier-produit.js";
+import { avatarsDecides, avatarsPourAgents } from "../src/engine/avatars-projet.js";
 
 const CLAUDE = join(homedir(), ".local", "bin", "claude");
 const SKILLS = join(homedir(), ".claude", "skills");
@@ -136,7 +137,8 @@ async function faitsDuProjet(projet, typeDePage) {
     not_yet_validated: nonValides(p).map(nomFait),
     angles: anglesDe(p, typeDePage).map((a) => ({ title: a.titre, lens: a.lentille, avatar: a.avatar, pain: a.douleur, promise: a.promesse, page_type: a.pageType, chosen_by_owner: a.choisi || undefined })),
     ad_angles: offreUtile(p)?.angles,
-    research: { avatars: res.avatars, pains: res.douleurs, buyer_words: res.mots, objections: res.objections, promise: res.promesse },
+    chosen_avatars: avatarsPourAgents(p),
+    research: { avatars: avatarsDecides(p) ? undefined : res.avatars, pains: res.douleurs, buyer_words: res.mots, objections: res.objections, promise: res.promesse },
     prepared_content_for_this_page_type: typeDePage ? fd.contenus?.[typeDePage] : undefined,
   });
   return { faits, stade: stadeDuBrief(fd.brief?.conscience), recherche: savoirPage(p) };

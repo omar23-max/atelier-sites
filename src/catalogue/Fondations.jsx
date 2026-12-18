@@ -18,6 +18,7 @@ import { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { lieuDuChamp } from "../engine/lieu-champ.js";
 import { OU_EST, couvertesOffre } from "../engine/offre-unique.js";
 import { CHOIX_BRIEF_AUTO, aValider, fusionVides, validerSelection } from "../engine/remplissage-auto.js";
+import { candidatsAvatars } from "../engine/avatars-projet.js";
 
 // Fondations d'un projet (phase 0, une seule fois par produit) : un
 // questionnaire de faits que seul l'utilisateur connaît (surtout des cases),
@@ -105,6 +106,7 @@ function nomDuChamp(path) {
   const [zone, key, ...rest] = String(path).split(".");
   if (zone === "reponses") {
     for (const list of Object.values(TEXTES)) for (const [k, l] of list) if (k === key) return l;
+    if (key === "avatarsListe") return "Les avatars du projet";
     if (key === "preuves") return `Preuve : ${rest[0] ?? ""}`.trim();
     return `Questionnaire : ${key}`;
   }
@@ -624,7 +626,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0, garde
 // « Tout préparer » écrit la meilleure option dans chaque case vide (état
 // « prérempli ») ; ici tu coches ce qui te va puis « Valider la sélection »,
 // tu prends une autre option, ou tu retires (jamais si tu as corrigé la case).
-const ETAPES_TOUT = { produit: "Produit", recherche: "Clients", offre: "Offre", mecanisme: "Mécanisme", message: "Message", angles: "Angles", brief: "Brief" };
+const ETAPES_TOUT = { produit: "Produit", recherche: "Clients", offre: "Offre", hormozi: "Hormozi", mecanisme: "Mécanisme", message: "Message", angles: "Angles", brief: "Brief" };
 // Liste rangée par thème, sur toute la largeur (2026-12-16).
 const GROUPES_PRE = [
   ["Produit et client", /^(?!offreFiche)[^.]+$/],
@@ -1077,7 +1079,7 @@ function BoutonPreparer({ projet, etape, onFini, brouillons = [] }) {
   if (!d) return null;
   const E = d.etapes?.[etape];
   // Où vont les propositions de cette étape (2026-11-25) : un clic y remonte.
-  const PREFIXES = { produit: ["role", "usage", "qui", "douleur", "echec"], recherche: ["resultats.", "curiosite", "aggravation", "echec"], offre: ["offre", "offreFiche"], message: ["message.", "resultats.promesse"], brief: ["brief."] };
+  const PREFIXES = { produit: ["role", "usage", "qui", "douleur", "echec"], recherche: ["resultats.", "curiosite", "aggravation", "echec"], offre: ["offre", "offreFiche"], hormozi: ["offre"], message: ["message.", "resultats.promesse"], brief: ["brief."] };
   const voirPropositions = () => {
     const pre = PREFIXES[etape] ?? [];
     const g = [...document.querySelectorAll(".cat-fd__propgrp")].find((x) => pre.some((p) => (x.dataset.champ ?? "").startsWith(p)));
@@ -1102,15 +1104,15 @@ function BoutonPreparer({ projet, etape, onFini, brouillons = [] }) {
   }
   return (
     <div className={`cat-prep${dernier && !dernier.erreur ? " is-fait" : ""}`}>
-      <button type="button" className={`cat-btn${dernier && !dernier.erreur ? " cat-btn--ghost" : ""}`} disabled={Boolean(tourne)} onClick={go} title={`L'agent ${E?.agent} déroule sa méthode avec tout le projet, puis range ses propositions (à trier en haut des Fondations). Environ 0,10 à 0,40 $ ; plus avec la recherche web.`}>
+      <button type="button" className={`cat-btn${dernier && !dernier.erreur ? " cat-btn--ghost" : ""}`} disabled={Boolean(tourne)} onClick={go} title={`L'agent ${E?.agent} déroule sa méthode avec tout le projet, puis range ses propositions (à trier en haut des Fondations). ${etape === "hormozi" ? "Tourne sur Claude avec les skills Hormozi : 3 à 10 minutes, sur ton forfait Claude." : "Environ 0,10 à 0,40 $ ; plus avec la recherche web."}`}>
         {moi ? "⏳ Préparation en cours…" : (d?.derniers ?? []).some((x) => x.etape === etape && !x.erreur) ? "✨ Refaire avec l'IA" : `✨ Préparer avec l'IA : ${E?.titre}`}
       </button>
       {!(dernier && !dernier.erreur) && <span className="cat-muted">avec {E?.agent}</span>}
-      <label className="cat-prep__web" title="L'agent peut chercher sur le web (plus complet, plus cher)">
+      {etape !== "hormozi" && <label className="cat-prep__web" title="L'agent peut chercher sur le web (plus complet, plus cher)">
         <input type="checkbox" checked={web} disabled={Boolean(tourne)} onChange={(e) => setWeb(e.target.checked)} /> recherche web
-      </label>
+      </label>}
       {tourne && !moi && <span className="cat-muted">Une autre préparation tourne ({d.etapes?.[tourne.etape]?.titre}).</span>}
-      {moi && <span className="cat-muted">1 à 3 minutes ; tu peux continuer à écrire.</span>}
+      {moi && <span className="cat-muted">{etape === "hormozi" ? "3 à 10 minutes" : "1 à 3 minutes"} ; tu peux continuer à écrire.</span>}
       {!tourne && dernier && (
         <span className={dernier.erreur ? "rg__err" : "cat-muted"}>
           {dernier.erreur
@@ -1135,9 +1137,83 @@ function BoutonPreparer({ projet, etape, onFini, brouillons = [] }) {
     </div>
   );
 }
+// ---- Liste unique des avatars (2026-12-17) ----
+// Toutes les propositions d'avatars du projet au même endroit ; l'utilisateur
+// choisit le principal, les secondaires, et écarte les autres avec leur raison.
+function AvatarsProjet({ projet, set }) {
+  const liste = candidatsAvatars(projet);
+  const decisions = projet.fondations?.reponses?.avatarsListe ?? [];
+  const maj = (a, statut) => {
+    let raison = "";
+    if (statut === "ecarte") {
+      const r = window.prompt("Pourquoi l'écarter ? (ex. promesse santé interdite, doublon, marché trop petit)", "");
+      if (r === null) return;
+      raison = r.trim();
+    }
+    let l = decisions.filter((x) => x.id !== a.id);
+    if (statut === "principal") l = l.map((x) => (x.statut === "principal" ? { ...x, statut: "secondaire" } : x));
+    if (statut !== "a-trier") l.push({ id: a.id, texte: a.texte, source: a.source, statut, ...(raison ? { raison } : {}) });
+    set("avatarsListe", l);
+  };
+  if (!liste.length) return null;
+  const groupes = [
+    ["principal", "Avatar principal", "Toutes les pages et les pubs parlent d'abord à cette personne."],
+    ["secondaire", "Avatars secondaires", "Pour un angle ou une campagne à part."],
+    ["a-trier", "À trier", "Proposés par la recherche, la fiche produit, les angles ou le brief."],
+    ["ecarte", "Écartés", "Les agents ne les reproposent plus."],
+  ];
+  const boutons = (a) =>
+    [
+      ["principal", "Principal"],
+      ["secondaire", "Secondaire"],
+      ["ecarte", "Écarter"],
+      ["a-trier", "Remettre à trier"],
+    ]
+      .filter(([s]) => s !== a.statut && !(s === "a-trier" && a.statut === "a-trier"))
+      .map(([s, l]) => (
+        <button key={s} type="button" className="cat-btn cat-btn--ghost cat-av__btn" onClick={() => maj(a, s)}>
+          {l}
+        </button>
+      ));
+  const sansPrincipal = !liste.some((a) => a.statut === "principal");
+  return (
+    <section className="cat-panel cat-av">
+      <h3>Les avatars du projet</h3>
+      <p className="cat-muted cat-fd__aide">
+        Une seule liste pour tout le projet. Choisis l'avatar principal, garde 1 ou 2 secondaires et écarte le reste en disant pourquoi. Tous les agents (offre, angles, message, pages, pubs) suivent ce choix et ne proposent plus d'autres avatars.
+      </p>
+      {sansPrincipal && <p className="cat-av__alerte">Pas encore d'avatar principal : les agents ne savent pas à qui parler en priorité.</p>}
+      {groupes.map(([s, titre, aide]) => {
+        const g = liste.filter((a) => a.statut === s);
+        if (!g.length) return null;
+        const corps = g.map((a) => (
+          <div key={a.id} className={`cat-av__ligne is-${s}`}>
+            <p>{a.texte}</p>
+            <div className="cat-av__pied">
+              <span className="cat-muted">{a.source}{a.raison ? ` · écarté : ${a.raison}` : ""}</span>
+              <span className="cat-av__actions">{boutons(a)}</span>
+            </div>
+          </div>
+        ));
+        return s === "ecarte" ? (
+          <details key={s} className="cat-av__groupe">
+            <summary className="cat-fd__res-titre">{titre} ({g.length})</summary>
+            {corps}
+          </details>
+        ) : (
+          <div key={s} className="cat-av__groupe">
+            <h4 className="cat-fd__res-titre">{titre}{s === "a-trier" ? ` (${g.length})` : ""}</h4>
+            <p className="cat-muted">{aide}</p>
+            {corps}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 // ---- Chef de projet IA (coordinateur, premier lot, 2026-11-27) ----
 // Enchaîne les agents « Préparer » par phases et s'arrête à chaque décision.
-const ETAPE_NOM = { produit: "Produit", recherche: "Recherche client", offre: "Offre", mecanisme: "Mécanisme", message: "Message central", angles: "Angles", brief: "Brief" };
+const ETAPE_NOM = { produit: "Produit", recherche: "Recherche client", offre: "Offre", hormozi: "Vérification Hormozi", mecanisme: "Mécanisme", message: "Message central", angles: "Angles", brief: "Brief" };
 function ChefDeProjet({ projet, onFini }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
@@ -2434,6 +2510,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
             );
           })}
       </section>
+      <AvatarsProjet projet={{ ...project, fondations: { ...project.fondations, reponses: rep, brief } }} set={set} />
       </div>
       <div className="cat-fd__og" data-og="avis">
       <section className="cat-panel">
@@ -2493,7 +2570,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       <div className="cat-fd__step" hidden={step !== 2}>
       <div data-og="offre"><CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={2} /></div>
       {/* 3. Offre et message : l'offre chiffrée, puis le mécanisme (facultatif) et le message central. */}
-      <div data-og="offre"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="offre" onFini={recharger} /></div>
+      <div data-og="offre"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="offre" onFini={recharger} /><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="hormozi" onFini={recharger} /></div>
       {/* 5. L'offre : un seul formulaire (OfferTab), avec son propre bouton
           Enregistrer — plus de doublon avec un onglet Offre séparé (2026-11-08). */}
       <section className="cat-panel" data-og="offre">

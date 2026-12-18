@@ -15,6 +15,7 @@ import { blocRecherche, descriptionDeFiche, dossierPourContexte, fichesDuProjet 
 import { passagesPourOutil } from "./passages-fiche.js";
 import { offreUtile } from "./offre-unique.js";
 import { nonValides } from "./remplissage-auto.js";
+import { avatarsDecides, avatarsPourAgents } from "./avatars-projet.js";
 
 const court = (v, n = 1200) => {
   const s = typeof v === "string" ? v : v == null ? "" : JSON.stringify(v);
@@ -105,6 +106,8 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
   const res = f.resultats && typeof f.resultats === "object" ? f.resultats : {};
   const liste = (v, n, max) => (Array.isArray(v) ? v : realText(v) ? [v] : []).map((x) => (typeof x === "string" ? x : x?.texte ?? JSON.stringify(x))).filter((x) => realText(x)).slice(0, n).map((x) => court(x, max));
   const retenue = { avatars: liste(res.avatars, 6, 500), douleurs: liste(res.douleurs, 8, 400), objections: liste(res.objections, 8, 400), motsDesClients: liste(res.mots, 10, 300) };
+  // Liste unique des avatars décidée (2026-12-17) : elle remplace les avatars de la recherche.
+  if (avatarsDecides(p)) retenue.avatars = [];
   for (const k of Object.keys(retenue)) if (!retenue[k].length) delete retenue[k];
   const commerciale = offreCommerciale(p.offreFiche);
   const faitsApprouves = (f.faits ?? []).filter((x) => x && x.etat === "valide").slice(0, 30).map((x) => ({ nature: x.nature, valeur: x.valeur, unite: x.unite || undefined, source: court(x.source, 200) }));
@@ -138,7 +141,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
     ["identite", { projet: p.nom, produit: prod, marque: p.marque?.nom || undefined, description: court(p.description, 900), descriptionStatut: descriptionDeFiche(p) ? "produit REPÉRÉ pendant la recherche, pas encore confirmé chez le fournisseur : dit ce que c'est et à quoi ça sert ; ses chiffres, prix et caractéristiques précises ne sont pas des faits" : undefined, statutFondations: f.statut, verrouille: p.marque?.nom ? "Le nom de marque et le produit sont déjà décidés : ne les renomme pas et ne propose pas d'autre nom, sauf si on te le demande." : undefined }],
     ["campagne", campagne || undefined],
     ["offreCommerciale", commerciale ? { ...commerciale, regle: "Prix, devise, packs, garantie, retours et bonus de référence : à reprendre tels quels. En cas de contradiction avec le texte de l'offre, CETTE fiche fait foi ; signale le conflit." } : undefined],
-    ["decide", { promesseRetenue: realText(f.message?.promesse) ? court(f.message.promesse, 400) : undefined, variantesPromesse: Array.isArray(f.message?.variantes) && f.message.variantes.some((v) => String(v).trim()) ? { liste: f.message.variantes.filter((v) => String(v).trim()).slice(0, 8).map((v) => court(v, 200)), note: "Variantes à tester (accroches de pubs, tests) : jamais présentées comme la promesse officielle du projet." } : undefined, offre: offreTexte ? court(offreTexte, 3000) : undefined, messageCentral: f.message ? court((({ variantes, ...reste }) => reste)(typeof f.message === "object" ? f.message : { texte: f.message }), 1800) : undefined, mecanismeChoisi: mecanisme, anglesChoisis: anglesChoisis.length ? anglesChoisis.slice(0, 6) : undefined }],
+    ["decide", { promesseRetenue: realText(f.message?.promesse) ? court(f.message.promesse, 400) : undefined, variantesPromesse: Array.isArray(f.message?.variantes) && f.message.variantes.some((v) => String(v).trim()) ? { liste: f.message.variantes.filter((v) => String(v).trim()).slice(0, 8).map((v) => court(v, 200)), note: "Variantes à tester (accroches de pubs, tests) : jamais présentées comme la promesse officielle du projet." } : undefined, offre: offreTexte ? court(offreTexte, 3000) : undefined, messageCentral: f.message ? court((({ variantes, ...reste }) => reste)(typeof f.message === "object" ? f.message : { texte: f.message }), 1800) : undefined, avatars: avatarsPourAgents(p), mecanismeChoisi: mecanisme, anglesChoisis: anglesChoisis.length ? anglesChoisis.slice(0, 6) : undefined }],
     ["faitsAutorises", { preuves: pr.ok, faitsApprouves: faitsApprouves.length ? faitsApprouves : undefined, interdits: interdits ? court(interdits, 800) : undefined, regle: "N'utilise que ces preuves et ces faits approuvés (avec leur valeur exacte). Aucun chiffre, avis, étude, certification ou résultat inventé." }],
     // Refonte lot 1 (2026-12-03) : le dossier produit transféré depuis la Recherche
     // (chiffres, coût fournisseur, avis d'agents), en entier au lieu de 700 caractères de note.

@@ -32,6 +32,17 @@ Règles de choix :
 - Action attendue : un seul geste concret, de préférence le pack le plus populaire de l'offre.
 Explique tes choix en quelques lignes (rapport), puis rends le JSON.`;
 
+const METHODE_HORMOZI = `Tu es un expert de la méthode d'Alex Hormozi ($100M Offers). Tu VÉRIFIES l'offre du projet : tu ne la réécris pas de zéro.
+Avant de commencer, charge ces skills (outil Skill) : audit-offer, hormozi-offer, value-perception, pricing-strategy, objection-destroyer, bonus-stack. Applique leur méthode à l'offre du projet.
+Vérifie, dans cet ordre :
+1. L'équation de valeur (résultat rêvé, probabilité perçue, délai, effort) : une note sur 10 pour chacun, ce qui l'affaiblit, et comment la renforcer avec ce que le projet a VRAIMENT.
+2. Le prix et les packs face à la valeur et au marché (Canada ET États-Unis). La marge de chaque pack, après le coût livré, 30 $ US de pub par commande et 3 % de frais, doit rester positive : signale tout pack qui perd de l'argent.
+3. La garantie et l'inversion du risque : tenable, pas plus longue que la fenêtre de retour.
+4. Les bonus : réellement livrables ? Valeur annoncée honnête ? Aucune valeur gonflée.
+5. Les objections de l'avatar principal qui ne sont pas encore traitées, chacune avec sa réponse.
+6. L'urgence ou la rareté : honnête, ou fausse ?
+Règles : l'avatar principal décidé fait foi ; aucune preuve, avis, chiffre ou valeur inventée ; aucune promesse santé ou médicale ; ce que le projet n'a pas encore s'écrit [MANQUE …].`;
+
 const ETAPES = {
   produit: {
     titre: "Dossier produit",
@@ -55,6 +66,15 @@ const ETAPES = {
     schema: `{"propositions":[{"champ":"offre.promesse|offre.cible|offre.prix|offre.packs|offre.garantie|offre.bonus|offre.urgence|offre.angles|offre.objections","texte":"…","source":"…"}],
  "fiche":{"devise":"CAD|USD|EUR|GBP","unite":"…","packs":[{"nom":"…","quantite":1,"offertes":0,"prix":0,"prixBarre":null,"populaire":false}],"garantie":{"duree":30,"unite":"jours|mois","conditions":"…"},"retours":{"duree":30,"unite":"jours|mois","conditions":"…"},"livraison":{"texte":"…","seuilGratuit":null},"bonus":[{"nom":"…","valeur":"…"}],"leviers":{"resultat":{"obstacle":"…","reponse":"…","preuve":"…"},"confiance":{"obstacle":"…","reponse":"…","preuve":"…"},"delai":{"obstacle":"…","reponse":"…","preuve":"…"},"effort":{"obstacle":"…","reponse":"…","preuve":"…"}}}}`,
     consigneSortie: "Déroule tes 7 composantes et propose une offre irrésistible complète : promesse, cible, prix et packs (cohérents avec le coût et les prix du marché si connus), garantie tenable, bonus réellement livrables, urgence honnête, angles de vente (un par ligne), réponses aux objections. Pour chaque champ texte, 1 à 3 options. Remplis aussi la fiche d'offre chiffrée « fiche » avec TA meilleure offre (devise du marché visé, packs avec quantités et prix en nombres, garantie et retours tenables et cohérents : la garantie ne dépasse pas la fenêtre de retour, livraison, bonus, et les 4 leviers de valeur Hormozi). Dans « preuve » des leviers, cite seulement une preuve du projet ; sinon écris [MANQUE].",
+  },
+  hormozi: {
+    titre: "Vérification Hormozi",
+    methode: METHODE_HORMOZI,
+    moteur: "claude",
+    agentNom: "Vérification Hormozi (Claude)",
+    schema: `{"note":{"resultat":0,"confiance":0,"delai":0,"effort":0},"propositions":[{"champ":"offre.promesse|offre.prix|offre.packs|offre.garantie|offre.bonus|offre.urgence|offre.objections","texte":"…","source":"Hormozi"}]}`,
+    consigneSortie: "Commence par ton rapport de vérification : court, concret, en points, avec la note sur 10 de chaque levier. Puis, seulement là où l'offre actuelle peut vraiment être améliorée, une proposition prête à coller dans la case de l'offre (une option par champ).",
+    sourcesLongues: true,
   },
   mecanisme: {
     titre: "Mécanisme",
@@ -83,7 +103,7 @@ const ETAPES = {
     agent: "shopfunnels-master-advertising-copywriter",
     agentNom: "Master Advertising Copywriter",
     schema: `{"angles":[{"titre":"…","lentille":"douleur|désir|identité|mécanisme|preuve|curiosité|cadeau|autre","avatar":"…","douleur":"…","promesse":"…","pageType":"landing|advertorial|listicle|produit|offre"}]}`,
-    consigneSortie: "Propose 5 à 8 angles vraiment différents (avatar, douleur ou désir, promesse, lentille), chacun avec une accroche qui donne envie de lire.",
+    consigneSortie: "Propose 5 à 8 angles vraiment différents (avatar, douleur ou désir, promesse, lentille), chacun avec une accroche qui donne envie de lire. Si le projet a une liste « avatars » décidée, le champ « avatar » de chaque angle reprend mot pour mot l'avatar principal ou un avatar secondaire.",
     anglesPubs: true, // lit les angles des pubs WinningHunter analysées dans la fiche produit (2026-12-09)
   },
 };
@@ -94,6 +114,7 @@ MODE PRÉPARATION AUTOMATIQUE (prime sur ta consigne en cas de conflit)
 - Tu tournes dans l'atelier de l'utilisateur, sans conversation : tu ne poses AUCUNE question et n'attends aucune validation. Tu déroules toute ta méthode d'un coup, avec les informations du projet ci-dessous ; quand il en manque, fais une hypothèse prudente et dis-le.
 - Rédige en français (Québec), en tutoyant, avec toute la richesse et la force de persuasion de ta méthode.
 - ${consigneSortie}
+- Avatars : si le contexte contient « avatars » (liste unique décidée par l'utilisateur), elle fait foi. Travaille pour l'avatar principal, ne propose aucun autre avatar et ne reprends jamais un avatar écarté.
 - N'invente jamais de preuve, d'avis, de chiffre, de certification ou de résultat pour le produit de l'utilisateur ; une observation sur un concurrent n'est pas une preuve pour lui.
 - Commence par ton travail complet, en Markdown (il est gardé comme rapport et relu par l'utilisateur).
 - Termine par un bloc \`\`\`json contenant exactement : ${schema}`;
@@ -164,7 +185,7 @@ async function lancer(root, projet, etape, web) {
     await writeFile(journal, JSON.stringify(j0.slice(0, 50), null, 1));
     const { loadEnv } = await import("vite");
     const env = loadEnv("development", root, "");
-    if (!env.OPENAI_API_KEY) throw new Error("Clé OpenAI absente (OPENAI_API_KEY).");
+    if (!E.moteur && !env.OPENAI_API_KEY) throw new Error("Clé OpenAI absente (OPENAI_API_KEY).");
     const p = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
     const { contexteProjet } = await import("../src/engine/contexte-projet.js");
     let base = E.methode ?? "";
@@ -177,22 +198,34 @@ async function lancer(root, projet, etape, web) {
     // Angles et message : les pubs décortiquées par Claude (scripts, leviers, accroches) suffisent.
     const sources = E.sourcesLongues ? await sourcesProduit(root, projet, etape === "mecanisme" ? "mecanisme" : "recherche") : ["angles", "message"].includes(etape) ? await sourcesProduit(root, projet, "pubs").catch(() => "") : "";
     const pubsVues = E.anglesPubs ? await anglesPubsProjet(root, projet).catch(() => "") : "";
-    const input = `${contexteProjet(p, { limite: 18000, outil: etape }).texte}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}${pubsVues ? `
+    const input = `${contexteProjet(p, { limite: E.moteur ? 40000 : 18000, outil: etape === "hormozi" ? "offre" : etape }).texte}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}${pubsVues ? `
 
 ---
 ANGLES OBSERVÉS DANS LES PUBS CONCURRENTES (pubs actives relevées par WinningHunter, angle et accroche interprétés par Gemini ; une pub qui tourne depuis longtemps est un indice, pas une preuve, et rien ne prouve que ces angles marchent pour notre produit). Inspire-toi des angles qui durent, trouve aussi des angles que les concurrents n'utilisent pas, ne recopie aucune accroche mot pour mot :
 ${pubsVues}` : ""}`;
-    const tools = [];
-    if (web) tools.push({ type: "web_search" });
-    const res = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, instructions, input, ...(tools.length ? { tools } : {}) }),
-      signal: AbortSignal.timeout(10 * 60 * 1000),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`OpenAI (${res.status}) : ${String(body.error?.message ?? "erreur").slice(0, 300)}`);
-    const texte = (body.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []).map((x) => x.text ?? "").join("");
+    let texte = "";
+    let body = {};
+    let dollars;
+    if (E.moteur === "claude") {
+      // Vérification Hormozi (2026-12-17) : Claude sur le serveur, avec les skills Hormozi.
+      const cl = await import("./claude-ecriture.mjs");
+      const d = await cl.dossierDeTravail({ "projet.md": input });
+      const out = await cl.enFile(() => cl.lancer(d, `${instructions}\n\nLe projet complet est dans ./projet.md : lis-le en entier avant de commencer.`, { delai: 15 * 60_000 }));
+      texte = String(out.result ?? "");
+      dollars = Math.round((out.total_cost_usd ?? 0) * 100) / 100;
+    } else {
+      const tools = [];
+      if (web) tools.push({ type: "web_search" });
+      const res = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: MODEL, instructions, input, ...(tools.length ? { tools } : {}) }),
+        signal: AbortSignal.timeout(10 * 60 * 1000),
+      });
+      body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(`OpenAI (${res.status}) : ${String(body.error?.message ?? "erreur").slice(0, 300)}`);
+      texte = (body.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []).map((x) => x.text ?? "").join("");
+    }
     if (!texte.trim()) throw new Error("Réponse vide de l'IA.");
     // Bloc JSON final ; le reste est le rapport.
     const bloc = [...texte.matchAll(/```json\s*([\s\S]*?)```/g)].pop();
@@ -207,7 +240,7 @@ ${pubsVues}` : ""}`;
     // Réponse brute gardée telle quelle (propositions comprises), pour retraiter sans repayer.
     await writeFile(join(dir, `${le.slice(0, 19).replace(/:/g, "-")}-${etape}.brut.txt`), texte, "utf8");
     const fichier = `${le.slice(0, 19).replace(/:/g, "-")}-${etape}.md`;
-    await writeFile(join(dir, fichier), `# ${E.titre} — préparé par ${E.agentNom}\n\nRapport complet, ${le.slice(0, 10)} · ChatGPT${web ? " · recherche web" : ""}\nPropositions : à trier dans les Fondations. Observations et hypothèses de l'IA, pas des preuves.\n\n---\n\n${rapport}\n`, "utf8");
+    await writeFile(join(dir, fichier), `# ${E.titre} — préparé par ${E.agentNom}\n\nRapport complet, ${le.slice(0, 10)} · ${E.moteur === "claude" ? "Claude" : "ChatGPT"}${web ? " · recherche web" : ""}\nPropositions : à trier dans les Fondations. Observations et hypothèses de l'IA, pas des preuves.\n\n---\n\n${rapport}\n`, "utf8");
     // Rangement : propositions en brouillon ; pistes et angles ajoutés non choisis.
     const { ajouterBrouillons } = await import("./brouillons.mjs");
     const { muterProjet } = await import("./commun.mjs");
@@ -228,7 +261,10 @@ ${pubsVues}` : ""}`;
       ].filter(Boolean).join("\n");
       n += await ajouterBrouillons(projet, [{ champ: "offreFiche", texte: resume, valeur: f, agent: E.agentNom, source: "Est" }], origine);
     }
-    if (Array.isArray(data.propositions)) n += await ajouterBrouillons(projet, data.propositions.filter((x) => x && typeof x === "object" && x.texte).map((x) => ({ ...x, agent: E.agentNom, source: sourceDe(String(x.source ?? "")) })), origine);
+    // Avatars déjà décidés (2026-12-17) : plus de nouveaux avatars proposés.
+    const { avatarsDecides } = await import("../src/engine/avatars-projet.js");
+    const avDecides = Boolean(avatarsDecides(p));
+    if (Array.isArray(data.propositions)) n += await ajouterBrouillons(projet, data.propositions.filter((x) => x && typeof x === "object" && x.texte && !(avDecides && x.champ === "resultats.avatars")).map((x) => ({ ...x, agent: E.agentNom, source: sourceDe(String(x.source ?? "")) })), origine);
     await muterProjet(projet, (pj) => {
       pj.fondations = pj.fondations ?? {};
       if (Array.isArray(data.mecanismes)) {
@@ -255,7 +291,7 @@ ${pubsVues}` : ""}`;
     });
     const u = body.usage ?? {};
     const j = (await lireJson(journal, [])).filter((x) => !(x.le === le && x.enCours));
-    j.unshift({ etape, le, n, fichier, tokens: { entree: u.input_tokens ?? 0, sortie: u.output_tokens ?? 0 }, web: Boolean(web), sansJson: !lu });
+    j.unshift({ etape, le, n, fichier, ...(E.moteur ? { dollars, moteur: E.moteur } : { tokens: { entree: u.input_tokens ?? 0, sortie: u.output_tokens ?? 0 } }), web: Boolean(web), sansJson: !lu });
     await writeFile(journal, JSON.stringify(j.slice(0, 50), null, 1));
   } catch (e) {
     const j = (await lireJson(journal, [])).filter((x) => !(x.le === le && x.enCours));

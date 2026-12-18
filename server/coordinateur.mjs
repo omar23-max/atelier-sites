@@ -12,14 +12,14 @@ import { controlesFiche } from "../src/engine/offre-fiche.js";
 
 export const PHASES = [
   { id: "client", titre: "Produit et recherche client", etapes: ["produit", "recherche"], prefixes: ["role", "usage", "qui", "douleur", "echec", "resultats.", "curiosite", "aggravation", "collecte"], arret: "Trie les propositions (produit, douleurs, mots des clients, objections) : ajoute ce qui est juste, rejette le reste." },
-  { id: "offre", titre: "Offre et mécanisme", etapes: ["offre", "mecanisme"], prefixes: ["offre", "offreFiche"], arret: "Vérifie la fiche d'offre (prix, packs, garantie), trie les propositions, puis choisis une piste de mécanisme ou « Pas de mécanisme pour ce produit »." },
+  { id: "offre", titre: "Offre et mécanisme", etapes: ["offre", "hormozi", "mecanisme"], prefixes: ["offre", "offreFiche"], arret: "Vérifie la fiche d'offre (prix, packs, garantie), trie les propositions, puis choisis une piste de mécanisme ou « Pas de mécanisme pour ce produit »." },
   { id: "discours", titre: "Message, angles et brief", etapes: ["message", "angles", "brief"], prefixes: ["message.", "brief."], arret: "Trie les propositions du message et du brief, puis coche les angles à tester." },
 ];
 // « Tout préparer » (refonte des projets, 2026-12-03) : les 7 passes à la suite,
 // sans arrêt ; après chaque passe, la meilleure option va dans chaque case VIDE
 // (état « prérempli », à valider : src/engine/remplissage-auto.js). Le mécanisme
 // et les angles ne sont jamais choisis à la place de l'utilisateur.
-export const TOUT = { id: "tout", titre: "Tout préparer", etapes: ["produit", "recherche", "offre", "mecanisme", "message", "angles", "brief"], arret: "Tout est prérempli : relis les cases « à valider », choisis une piste de mécanisme et coche les angles à tester." };
+export const TOUT = { id: "tout", titre: "Tout préparer", etapes: ["produit", "recherche", "offre", "hormozi", "mecanisme", "message", "angles", "brief"], arret: "Tout est prérempli : relis les cases « à valider », choisis une piste de mécanisme et coche les angles à tester." };
 const COUT_ETAPE = 0.35; // estimation prudente par préparation (sans recherche web)
 const actifs = new Set(); // projets dont une phase tourne dans CE serveur
 // Audit F10 (2026-11-30) : projet réservé dès la réception de la demande,
