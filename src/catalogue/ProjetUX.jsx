@@ -763,10 +763,16 @@ export function EspacePages({ project, pages, allPages = [], onGo, onChanged, on
                     <ul>
                       {l.map((x) => (
                         <li key={x.name}>
-                          <button type="button" className="cat-link" onClick={() => setOu({ niveau: "page", name: x.name, type: pages.find((p) => p.info.name === x.name)?.info.pageType })}>{x.nom}</button> : {x.raisons.join(" ; ")}.
+                          <button type="button" className="cat-link" onClick={() => setOu({ niveau: "page", name: x.name, type: pages.find((p) => p.info.name === x.name)?.info.pageType })}>{x.nom}</button> : {x.raisons.join(" ; ")}.{" "}
+                          <button type="button" className="cat-btn cat-btn--ghost rp-relire__ok" onClick={() => onSave?.({ pagesRelues: { ...(project.pagesRelues ?? {}), [x.name]: new Date().toISOString() } })}>Relue</button>
                         </li>
                       ))}
                     </ul>
+                    {l.length > 1 && (
+                      <button type="button" className="cat-btn rp-relire__ok" onClick={() => window.confirm(`Marquer les ${l.length} pages comme relues ?`) && onSave?.({ pagesRelues: { ...(project.pagesRelues ?? {}), ...Object.fromEntries(l.map((x) => [x.name, new Date().toISOString()])) } })}>
+                        Tout est relu
+                      </button>
+                    )}
                   </div>
                 );
               })()}

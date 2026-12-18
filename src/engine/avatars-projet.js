@@ -144,6 +144,9 @@ export function pagesARelire(p, pages = []) {
   for (const x of pages) {
     const i = x?.info ?? x ?? {};
     const angle = (p?.angles ?? []).find((a) => a?.titre && i.profil && norm(a.titre) === norm(i.profil));
+    // Relue par l'utilisateur après le dernier changement : plus signalée.
+    const relue = p?.pagesRelues?.[i.name];
+    if (relue && (!quand || String(relue) >= String(quand))) continue;
     const raisons = [];
     if (quand && i.modifieLe && String(i.modifieLe) < String(quand)) raisons.push("écrite avant le dernier changement d'avatars");
     if (angle?.avatar && ecarte(angle.avatar)) raisons.push(`son angle « ${angle.titre} » vise un avatar écarté`);
