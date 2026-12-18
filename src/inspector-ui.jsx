@@ -2544,6 +2544,15 @@ function AiDialog({ target, item, onClose, onApply, root, onRebuild, onAdapt, on
   const doTexts = tab === "textes";
   // Titres par Claude : le texte choisi, ou le titre principal de la section.
   const titreCible = texts.length === 1 ? texts[0] : texts.find((t) => /h1|h2|titre|title|heading/i.test(t.role ?? "")) ?? null;
+  // Sous-titre lié au titre (2026-12-17) : Claude propose les deux ensemble, un clic pose les deux.
+  const sousTitre = useMemo(() => {
+    if (!titreCible) return null;
+    const ok = (t) => t && t.id !== titreCible.id && !/bouton|button|cta|lien|link/i.test(t.role ?? "") && plain(t.text).length >= 25 && plain(t.text).length <= 400;
+    if (texts.length === 2) return texts.find((t) => t.id !== titreCible.id && ok(t)) ?? null;
+    const tous = aiTargets(item, null).texts;
+    const i = tous.findIndex((t) => t.id === titreCible.id);
+    return i >= 0 && ok(tous[i + 1]) ? tous[i + 1] : null;
+  }, [item, titreCible?.id, texts.length]);
   const doImages = tab === "images";
   const [designRef, setDesignRef] = useState(target.reference ?? null);
   const [refs, setRefs] = useState(() => {
@@ -2707,7 +2716,7 @@ ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.p
             />
           </label>
           {tab === "textes" && titreCible && (
-            <ClaudeTitres texte={titreCible} root={root} busy={state?.busy} onPick={(t) => (onApply({ [titreCible.id]: { text: t } }), setState({ done: true }), setTimeout(onClose, 700))} />
+            <ClaudeTitres texte={titreCible} sousTitre={sousTitre} root={root} busy={state?.busy} onPick={(t, sub) => (onApply({ [titreCible.id]: { text: t }, ...(sub && sousTitre ? { [sousTitre.id]: { text: sub } } : {}) }), setState({ done: true }), setTimeout(onClose, 700))} />
           )}
           <div className="atl-aidlg__chips">
             {(QUICK[tab] ?? QUICK.textes).map((q) => (
@@ -4897,7 +4906,7 @@ function ClaudePlan({ plan, rows }) {
 // Titres par Claude (skill headline-writer) pour UN texte choisi, et la banque
 // de titres Impact Conversion (gratuite : lecture du fichier du skill).
 let banqueCache = null;
-function ClaudeTitres({ texte, root, busy, onPick }) {
+function ClaudeTitres({ texte, sousTitre = null, root, busy, onPick }) {
   const [state, setState] = useState(null);
   const [banque, setBanque] = useState(null);
   const [filtre, setFiltre] = useState("hero:Problem-aware");
@@ -4907,7 +4916,7 @@ function ClaudeTitres({ texte, root, busy, onPick }) {
       const res = await fetch("/api/ia/claude-titres", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ page: pageName, projet: root.projet ?? "", typeDePage: root.pageType ?? "", langue: langueClaude(root), texte: plain(texte.text), role: texte.role ?? "", contexte: { brand: root.marque ?? "", product: root.produit ?? "", product_notes: String(root.infos ?? "").slice(0, 4000) } }),
+        body: JSON.stringify({ page: pageName, projet: root.projet ?? "", typeDePage: root.pageType ?? "", langue: langueClaude(root), texte: plain(texte.text), role: texte.role ?? "", sousTitre: sousTitre ? plain(sousTitre.text) : "", contexte: { brand: root.marque ?? "", product: root.produit ?? "", product_notes: String(root.infos ?? "").slice(0, 4000) } }),
       });
       const body = await iaJson(res);
       setState({ options: body.options ?? [], cout: body.cout });
@@ -4944,9 +4953,9 @@ function ClaudeTitres({ texte, root, busy, onPick }) {
         <ul className="atl-ctitres__opts">
           {state.options.map((o, i) => (
             <li key={i}>
-              <button type="button" onClick={() => onPick(o.text)} title="Mettre ce titre dans la page">
+              <button type="button" onClick={() => onPick(o.text, o.subhead)} title={sousTitre && o.subhead ? "Mettre ce titre et son sous-titre dans la page" : "Mettre ce titre dans la page"}>
                 <b>{o.text}</b>
-                {o.subhead && <span>{o.subhead}</span>}
+                {o.subhead && <span>{sousTitre ? "Sous-titre : " : ""}{o.subhead}</span>}
                 <small>
                   {o.score != null ? `Score ${o.score} · ` : ""}
                   {o.why}
@@ -4954,6 +4963,7 @@ function ClaudeTitres({ texte, root, busy, onPick }) {
               </button>
             </li>
           ))}
+          {sousTitre && <li className="atl-claude__cout">Un clic remplace le titre et le sous-titre « {plain(sousTitre.text).slice(0, 60)}{plain(sousTitre.text).length > 60 ? "…" : ""} ».</li>}
           {state.cout && <li className="atl-claude__cout">{state.cout.usd} $ au prix catalogue (pris sur ton forfait)</li>}
         </ul>
       )}

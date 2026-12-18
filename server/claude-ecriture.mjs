@@ -385,13 +385,13 @@ Your final answer is ONLY this JSON object: {"items":[{"key":"<key from images.j
 }
 
 // ---- Titres : 5 options notées pour un texte (skill headline-writer) ----
-export async function proposerTitres({ projet, typeDePage, stade, langue, texte, role, contexte = {}, modele }, signal) {
+export async function proposerTitres({ projet, typeDePage, stade, langue, texte, role, sousTitre = "", contexte = {}, modele }, signal) {
   return enFile(async () => {
     const { faits, stade: stadeBrief, recherche } = await faitsDuProjet(projet, typeDePage);
     const dossier = await dossierDeTravail({ "facts.json": sansNotes({ ...faits, page_settings: contexte }), ...(recherche && { "research.json": recherche }) });
     const ordre = `Use the headline-writer skill (Impact Conversion). NON-INTERACTIVE run: never ask questions.
 ./facts.json holds everything known about the product, buyer and proof.
-Write 5 options for this ${role || "headline"} of a ${typeDePage || "landing"} page. The current text comes from a template about ANOTHER product (keep only its job and length): "${String(texte ?? "").slice(0, 400)}".
+Write 5 options for this ${role || "headline"} of a ${typeDePage || "landing"} page. Current text (it may come from a template about ANOTHER product: keep only its job and length): "${String(texte ?? "").slice(0, 400)}".${sousTitre ? ` The headline has a linked subheadline that will be replaced by your "subhead": "${String(sousTitre).slice(0, 400)}". Every option MUST include a subhead that completes its own headline (same job and about the same length as the current subheadline), never repeating it.` : ""}
 Awareness stage: ${stade || stadeBrief || "decide from the facts"}. Write in ${langue || "English"}. Never invent facts: use [PLACEHOLDERS]. Score each option as the skill says.${RESERVES}
 Final answer ONLY: {"options":[{"text":"…","subhead":"…","score":0,"why":"…"}]}`;
     try {
