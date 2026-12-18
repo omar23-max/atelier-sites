@@ -660,7 +660,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage, 
   }
   async function creer(tpl) {
     const angle = choisis.find((a) => a.id === angleId) ?? null;
-    if (!confirm(variante ? `Créer la Variante ${numVariante} « ${typeLabel} » à partir de « ${tpl.nom} » ? La page part vide (structure et design du template, sans ses textes ni ses images) ; l'original reste visible à côté dans l'éditeur. L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.` : `Créer la page mère « ${typeLabel} » à partir de « ${tpl.nom} »${angle ? ` (angle principal : « ${angle.titre} »)` : ""} ? L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.`)) return;
+    if (!confirm(variante ? `Créer la Variante ${numVariante} « ${typeLabel} » à partir de « ${tpl.nom} » ? La page part vide (structure et design du template, sans ses textes ni ses images) ; l'original reste visible à côté dans l'éditeur. L'éditeur s'ouvrira ensuite sur « Écrire la page » : rien n'est écrit sans ton clic.` : `Créer la page mère « ${typeLabel} » à partir de « ${tpl.nom} »${angle ? ` (angle principal : « ${angle.titre} »)` : ""} ? L'éditeur s'ouvrira ensuite sur « Écrire la page » : rien n'est écrit sans ton clic.`)) return;
     setBusy(tpl.id);
     try {
       const name = uniquePageName(pageNameFor(project.id, type, variante ? `variante-${numVariante}` : "mere"), allPages);
@@ -676,7 +676,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage, 
         const angles = (project.angles ?? []).map((a) => (a.id === angleId ? { ...a, mere: true, choisi: true, page: name, pageType: type } : a));
         await onSave({ meresParType: { ...(project.meresParType ?? {}), [type]: name }, angles }, true);
       }
-      location.href = `/?page=${encodeURIComponent(name)}&remplir=fondations`;
+      location.href = `/?page=${encodeURIComponent(name)}&remplir=claude`;
     } catch (e) {
       onMessage({ error: true, text: e.message });
       setBusy(null);
@@ -690,13 +690,13 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage, 
       {mereExiste ? (
         <p>
           Ta page mère « {typeLabel} » existe déjà : <a href={`/?page=${encodeURIComponent(mere)}`}>l'ouvrir</a> ·{" "}
-          <a href={`/?page=${encodeURIComponent(mere)}&remplir=fondations`}>la remplir depuis les Fondations</a>.
+          <a href={`/?page=${encodeURIComponent(mere)}&remplir=claude`}>l'écrire avec « Écrire la page »</a>.
         </p>
       ) : (
         <>
           <p className="cat-muted">
             {typeFamille ? "Type de cette famille" : fd.brief?.typePage ? "Type de page de ton brief" : "Type de page"} : <b>{typeLabel}</b>. L'atelier classe les templates de ce type selon les {type ? `${plan.length} ` : ""}sections que tes Fondations prévoient pour lui, tu choisis, puis la page est créée et l'éditeur
-            s'ouvre sur « Remplir depuis les Fondations » (les avis clients ne sont jamais écrits par l'IA, un chiffre absent des Fondations est remplacé par une consigne).
+            s'ouvre sur « Écrire la page » (Claude prépare le plan, tu le relis, puis il écrit ; un chiffre ou une preuve absents des Fondations sont remplacés par une consigne).
           </p>
           {!fondationsOk && <p className="cat-flash">Valide d'abord tes Fondations : la page reprend leur contenu.</p>}
           {!typeFamille && !fd.brief?.typePage && (
@@ -1014,7 +1014,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
                     <a className="cat-btn cat-btn--ghost" href={`/?page=${info.name}`}>
                       Ouvrir
                     </a>
-                    <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}&remplir=claude`} title="Ouvre la page avec « Écrire avec Claude » déjà ouvert">
+                    <a className="cat-btn cat-btn--ghost" href={`/?page=${encodeURIComponent(info.name)}&remplir=claude`} title="Ouvre la page avec « Écrire la page » déjà ouvert">
                       ✍️ Claude
                     </a>
                     <button
@@ -1545,16 +1545,16 @@ function EditedTextsTab({ pages }) {
                 </a>
                 {" · "}
                 <a className="cat-link" href={`/?page=${encodeURIComponent(info.name)}&remplir=claude`}>
-                  ✍️ Écrire avec Claude
+                  ✍️ Écrire la page
                 </a>
               </span>
             </div>
             {originData && (
               <p className={left ? "cat-texts__note is-todo" : "cat-texts__note is-done"}>
                 {left === all.length
-                  ? "Pas encore réécrite : tous les textes sont encore ceux du template, qui parle d'un autre produit. Pour les remplacer : « ✍️ Écrire avec Claude » ci-dessus, ou ✨ IA → Textes → « Remplir depuis les Fondations »."
+                  ? "Pas encore réécrite : tous les textes sont encore ceux du template, qui parle d'un autre produit. Pour les remplacer : « ✍️ Écrire la page » ci-dessus."
                   : left
-                    ? `${all.length - left} texte(s) réécrit(s), ${left} encore ceux du template (un autre produit) : à remplacer avec ✨ IA → Textes → « Remplir depuis les Fondations ».`
+                    ? `${all.length - left} texte(s) réécrit(s), ${left} encore ceux du template (un autre produit) : à remplacer avec ✨ IA → « Écrire la page ».`
                     : "Tous les textes ont été réécrits."}
               </p>
             )}

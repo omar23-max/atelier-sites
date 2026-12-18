@@ -6,6 +6,7 @@
 // (--allowedTools Read,Grep,Glob) : il n'écrit rien sur le serveur, la page
 // reçoit des propositions que l'utilisateur coche avant d'appliquer.
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -118,13 +119,25 @@ const TEXTES_FR = {
 // Angles (2026-12-18) : seule la landing a un angle ; les autres types puisent dans tous.
 const SANS_ANGLE_EN = "\n- This page type has NO single angle (only landing pages have one). Draw on the whole project: the main avatar and the secondary avatars, every angle in facts.json, the mechanism, the benefits and the objections. A list page (listicle) needs 5 to 7 distinct reasons: each can come from a different angle, avatar, benefit or answered objection.";
 
+// Empreinte de ce que l'IA sait du projet (2026-12-18) : un plan fait avant un
+// changement des Fondations, de l'offre ou des angles est signalé « à refaire ».
+const empreinteFaits = (p) => createHash("sha1").update(JSON.stringify([p.produit, p.description, p.marque, p.fondations, p.offreFiche, p.offre, p.angles, p.dossier])).digest("hex").slice(0, 12);
+async function empreinteDuProjet(projet) {
+  if (!NAME.test(projet ?? "")) return "";
+  try {
+    return empreinteFaits(JSON.parse(await readFile(join(projectsDir, `${projet}.json`), "utf8")));
+  } catch {
+    return "";
+  }
+}
+
 // Liste des angles pour la fenêtre (sans IA).
 export async function anglesProjet({ projet }) {
   if (!NAME.test(projet ?? "")) return { angles: [], savoir: [] };
   const f = join(projectsDir, `${projet}.json`);
   if (!existsSync(f)) return { angles: [], savoir: [] };
   const p = JSON.parse(await readFile(f, "utf8"));
-  return { savoir: etatSavoir(p), angles: anglesDe(p, null).map((a) => ({ id: a.id ?? a.titre, titre: a.titre, lentille: a.lentille ?? "", pageType: a.pageType ?? "", choisi: !!a.choisi })) };
+  return { empreinte: empreinteFaits(p), savoir: etatSavoir(p), angles: anglesDe(p, null).map((a) => ({ id: a.id ?? a.titre, titre: a.titre, lentille: a.lentille ?? "", pageType: a.pageType ?? "", choisi: !!a.choisi })) };
 }
 
 // Noms des champs du projet dans facts.json (pour dire lesquels ne sont pas validés).
@@ -325,7 +338,7 @@ Ta réponse finale est UNIQUEMENT cet objet JSON :
       const plan = normaliserPlan(r, sections.map((x) => x.id), stade || stadeBrief || "");
       if (!plan.sections.length) throw new Error("Plan de Claude sans sections reconnues.");
       console.log(`[claude] plan ${page} : ${plan.sections.length}/${sections.length} sections, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
-      return { plan, cout: cout(out) };
+      return { plan, cout: cout(out), empreinte: await empreinteDuProjet(projet) };
     } finally {
       await rm(dossier, { recursive: true, force: true }).catch(() => {});
     }

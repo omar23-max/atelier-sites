@@ -237,7 +237,7 @@ function FoundationsCheck({ data }) {
       {!f.aCarte ? (
         <p className="atl-score__note">Ce type de page n'a pas de carte dans les Fondations.</p>
       ) : !f.carteRemplie ? (
-        <p className="atl-score__note">La carte de ce type de page est vide dans les Fondations du projet (partie 9) : remplis-la, puis ✨ IA → Remplir depuis les Fondations.</p>
+        <p className="atl-score__note">La carte de ce type de page est vide dans les Fondations du projet (partie 9) : remplis-la, puis ✨ IA → Écrire la page.</p>
       ) : (
         <p className="atl-score__note">
           {f.couverture.avecContenu} section(s) sur {f.couverture.total} ont un contenu prévu dans les Fondations.

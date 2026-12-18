@@ -291,7 +291,7 @@ if (["fondations", "claude"].includes(OUTIL_ARRIVEE)) {
   let essais = 0;
   const t = setInterval(() => {
     if (document.querySelector(".atl-aidlg") || ++essais > 20) return clearInterval(t);
-    if (essais > 2) window.dispatchEvent(new CustomEvent("atl-ai-page", { detail: OUTIL_ARRIVEE }));
+    if (essais > 2) window.dispatchEvent(new CustomEvent("atl-ai-page", { detail: OUTIL_ARRIVEE === "fondations" ? "claude" : OUTIL_ARRIVEE }));
   }, 1000);
 }
 export function Inspector({ children }) {
@@ -2626,6 +2626,7 @@ function AiDialog({ target, item, onClose, onApply, root, onRebuild, onAdapt, on
     if (tab === "design") return design("redessiner");
     if (!prompt.trim() && !(doImages && vides.length && !images.length)) return setState({ error: "Écris ce que tu veux changer." });
     setState({ busy: true, step: "" });
+    let propTextes = null;
     try {
       if (doTexts && texts.length) {
         setState({ busy: true, step: `Textes : ${texts.length} en cours…` });
@@ -2636,7 +2637,8 @@ function AiDialog({ target, item, onClose, onApply, root, onRebuild, onAdapt, on
 ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.produit ?? "", profil: root.profil ?? "", infosProduit: String(root.infos ?? "").slice(0, 8000), typeDePage: root.pageType ?? "" }, references: refs }),
         });
         const body = await iaJson(res);
-        onApply(Object.fromEntries(body.items.map((x) => [x.id, { text: x.text }])));
+        // Lot 5 (2026-12-18) : proposé avant d'entrer dans la page (avant/après à cocher).
+        propTextes = body.items.filter((x) => texts.some((t) => t.id === x.id)).map((x) => ({ id: x.id, avant: texts.find((t) => t.id === x.id)?.text ?? "", apres: x.text, ok: true }));
       }
       if (doImages && images.length) {
         for (const [i, img] of images.entries()) {
@@ -2664,8 +2666,11 @@ ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.p
           onApply({ [v.key]: { image: body.url } });
         }
       }
-      setState({ done: true });
-      setTimeout(onClose, 700);
+      if (propTextes?.length) setState({ textes: propTextes });
+      else {
+        setState({ done: true });
+        setTimeout(onClose, 700);
+      }
     } catch (e) {
       setState({ error: e.message });
     }
@@ -2794,6 +2799,46 @@ ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.p
                   +
                   <input type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
                 </label>
+              </div>
+            </div>
+          )}
+          {state?.textes && (
+            <div className="atl-prop">
+              <p className="atl-prop__title">
+                Propositions : {state.textes.length} texte(s) · <b>rien n'est encore dans la page</b>
+              </p>
+              <ul className="atl-prop__list">
+                {state.textes.map((c, k) => (
+                  <li key={c.id} className={c.ok ? "" : "is-off"}>
+                    <div className="atl-prop__head">
+                      <label>
+                        <input type="checkbox" checked={c.ok} onChange={() => setState((s) => ({ ...s, textes: s.textes.map((x, j) => (j === k ? { ...x, ok: !x.ok } : x)) }))} />
+                        <b>Texte {k + 1}</b>
+                      </label>
+                    </div>
+                    <div className="atl-prop__diff">
+                      <del>{plain(c.avant) || "(vide)"}</del>
+                      <ins>{plain(c.apres)}</ins>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="atl-prop__actions">
+                <button
+                  type="button"
+                  className="atl-aibox__go"
+                  disabled={!state.textes.some((c) => c.ok)}
+                  onClick={() => {
+                    onApply(Object.fromEntries(state.textes.filter((c) => c.ok).map((c) => [c.id, { text: c.apres }])));
+                    setState({ done: true });
+                    setTimeout(onClose, 700);
+                  }}
+                >
+                  Appliquer {state.textes.filter((c) => c.ok).length} texte(s)
+                </button>
+                <button type="button" className="atl-prop__reject" onClick={() => setState(null)}>
+                  Tout rejeter
+                </button>
               </div>
             </div>
           )}
@@ -4168,7 +4213,7 @@ function PageAiDialog({ tool, content, root, onApplyMany, onRoot, onAdaptAll, on
     if (pending && !confirm("Fermer sans appliquer les propositions ? Elles seront perdues.")) return;
     close();
   };
-  const titles = { reecrire: "✍️ Réécrire pour mon produit", traduire: "🌐 Traduire la page", adapter: "🎨 Adapter toute la page à son style", auditer: "🔍 Auditer la page", decliner: "🎯 Décliner pour cet angle", fondations: "📐 Remplir depuis les Fondations", claude: "✍️ Écrire avec Claude" };
+  const titles = { reecrire: "✍️ Réécrire pour mon produit", traduire: "🌐 Traduire la page", adapter: "🎨 Adapter toute la page à son style", auditer: "🔍 Auditer la page", decliner: "🎯 Décliner pour cet angle", fondations: "📐 Remplir depuis les Fondations", claude: "✍️ Écrire la page" };
   return createPortal(
     <div className="atl-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && !state?.busy && onClose()}>
       <div className="atl-modal__panel atl-aidlg">
@@ -4544,7 +4589,27 @@ function ClaudeWritePage({ content, root, onApply }) {
   const [angle, setAngle] = useState("");
   // Angle : seulement pour la landing (2026-12-18) ; les autres types puisent dans tous les angles.
   const parAngle = declineParAngle(root.pageType || "landing");
-  const [plan, setPlan] = useState(null);
+  // Plan gardé par page (lot 5, 2026-12-18) : il survit à la fermeture de la fenêtre ;
+  // empreinte = état des Fondations, de l'offre et des angles quand il a été fait.
+  const [plan, setPlan] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`atl-claude-plan-${pageName}`) ?? "null");
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (plan) localStorage.setItem(`atl-claude-plan-${pageName}`, JSON.stringify(plan));
+      else localStorage.removeItem(`atl-claude-plan-${pageName}`);
+    } catch {}
+  }, [plan]);
+  const [empreinte, setEmpreinte] = useState("");
+  // Contrôles de « Remplir depuis les Fondations » (lot 4) : chiffres et preuves connus du projet.
+  const [infoProjet, setInfoProjet] = useState(null);
+  useEffect(() => {
+    pageRole(pageName, root).then(setInfoProjet).catch(() => {});
+  }, [root.projet]);
   const [imgs, setImgs] = useState(null); // étape 3 : briefs d'images par Claude
   const cadres = useMemo(() => originalPhotoTargets(content), [content]);
   useEffect(() => {
@@ -4554,6 +4619,7 @@ function ClaudeWritePage({ content, root, onApply }) {
       .then((b) => {
         setAngles(Array.isArray(b.angles) ? b.angles : []);
         setSavoir(Array.isArray(b.savoir) ? b.savoir : []);
+        setEmpreinte(b.empreinte ?? "");
       })
       .catch(() => {});
   }, [root.projet]);
@@ -4564,7 +4630,8 @@ function ClaudeWritePage({ content, root, onApply }) {
   const total = chosen.reduce((n, r) => n + r.texts.length, 0);
   // Réglages du plan : s'ils changent après coup, le plan n'est plus valable.
   const cleDuPlan = JSON.stringify([format, stade, angle, consigne.trim(), chosen.map((r) => r.item.props.id)]);
-  const planPerime = !!plan && plan.cle !== cleDuPlan;
+  const planFondations = !!plan && !!empreinte && !!plan.empreinte && plan.empreinte !== empreinte;
+  const planPerime = !!plan && (plan.cle !== cleDuPlan || planFondations);
   const toggle = (id) => setOff((s) => {
     const n = new Set(s);
     if (n.has(id)) n.delete(id);
@@ -4598,7 +4665,7 @@ function ClaudeWritePage({ content, root, onApply }) {
         }),
       });
       const body = await iaJson(res);
-      setPlan({ ...body.plan, cout: body.cout, cle: cleDuPlan });
+      setPlan({ ...body.plan, cout: body.cout, cle: cleDuPlan, empreinte: body.empreinte ?? "", le: new Date().toISOString() });
       setState(null);
     } catch (e) {
       setState({ error: e.message });
@@ -4653,7 +4720,7 @@ function ClaudeWritePage({ content, root, onApply }) {
         nom: r.label,
         textes: r.texts.map((t, k) => {
           const id = `t${ref.size}`;
-          ref.set(id, { sec: r.item.props.id, tid: t.id });
+          ref.set(id, { sec: r.item.props.id, tid: t.id, nom: r.label, texte: t.text });
           return { id, texte: t.text, role: avis(t) ? "customer review: verbatim from facts.json or a placeholder" : t.role || undefined };
         }),
       };
@@ -4677,13 +4744,30 @@ function ClaudeWritePage({ content, root, onApply }) {
         }),
       });
       const body = await iaJson(res);
+      // Lot 4 (2026-12-18) : garde-fous de « Remplir depuis les Fondations » : un chiffre
+      // qui engage ou une preuve forte absents du projet ne passent pas, quoi qu'ait écrit Claude.
+      const known = infoProjet?.project ? knownNumbers(infoProjet.project, root) : null;
+      const claims = infoProjet?.project ? knownClaims(infoProjet.project, root) : null;
+      const bloques = [];
+      const recus = new Set();
       const parSection = {};
       for (const x of Array.isArray(body.items) ? body.items : []) {
         const r = ref.get(x.id);
-        if (r) (parSection[r.sec] ??= {})[r.tid] = { text: x.text };
+        if (!r) continue;
+        recus.add(x.id);
+        let text = x.text;
+        const figure = known && hasUnknownFigure(text, known);
+        const claim = !figure && claims && hasUnknownClaim(text, claims);
+        if (figure || claim) {
+          bloques.push(`${r.nom} : ${plain(text).slice(0, 200)}`);
+          text = figure ? "[À compléter : chiffre absent des Fondations]" : "[À compléter : preuve absente des Fondations]";
+        }
+        (parSection[r.sec] ??= {})[r.tid] = { text };
       }
       for (const [sec, vals] of Object.entries(parSection)) onApply(sec, vals);
-      setState({ done: body });
+      // Lot 5 : les textes que Claude n'a pas rendus restent tels quels ; on les montre.
+      const sautes = [...ref].filter(([id]) => !recus.has(id)).map(([, r]) => `${r.nom} : ${plain(r.texte).slice(0, 90) || "(vide)"}`);
+      setState({ done: { ...body, bloques, sautes } });
     } catch (e) {
       setState({ error: e.message });
     }
@@ -4691,7 +4775,7 @@ function ClaudeWritePage({ content, root, onApply }) {
   const d = state?.done;
   return (
     <div className="atl-aibox atl-claude">
-      <p className="atl-aibox__title">✍️ Écrire avec Claude</p>
+      <p className="atl-aibox__title">✍️ Écrire la page</p>
       <p className="atl-aibox__hint">
         En deux temps, à partir des Fondations, de l'offre, des angles du projet et de la fiche « Ma marque et mon produit ». 1. Claude prépare le plan avec la méthode Jeffrey + Arsh ({parAngle ? "angle, " : ""}mécanisme, croyances, rôle de chaque section) : tu le relis. 2. Claude écrit les textes avec la méthode Impact Conversion en suivant ce plan. Un fait qui manque devient un trou à remplir comme [REVIEW COUNT] : rien n'est inventé.
       </p>
@@ -4766,7 +4850,7 @@ function ClaudeWritePage({ content, root, onApply }) {
         {plan ? "Refaire le plan" : "1. Préparer le plan (Jeffrey + Arsh)"}
       </button>
       {plan && <ClaudePlan plan={plan} rows={rows} />}
-      {planPerime && <p className="atl-topbar__error">Tu as changé les sections, le format, le stade, l'angle ou la consigne depuis ce plan : refais le plan avant d'écrire.</p>}
+      {planPerime && <p className="atl-topbar__error">{planFondations ? "Les Fondations, l'offre ou les angles du projet ont changé depuis ce plan : refais le plan avant d'écrire." : "Tu as changé les sections, le format, le stade, l'angle ou la consigne depuis ce plan : refais le plan avant d'écrire."}</p>}
       {plan && (
         <button type="button" className="atl-aibox__go" disabled={state?.busy || !total || planPerime} onClick={() => run(true)}>
           {state?.busy ? "Claude travaille…" : `2. Écrire ${total} textes avec ce plan (Impact Conversion)`}
@@ -4812,6 +4896,8 @@ function ClaudeWritePage({ content, root, onApply }) {
             Durée {d.cout?.duree_s ?? "?"} s · {d.cout?.usd ?? "?"} $ au prix catalogue (pris sur ton forfait) · {d.cout?.modele}
           </p>
           {[
+            ["Bloqués : chiffre ou preuve absents du projet (ce que Claude avait écrit)", d.bloques],
+            ["Sautés par Claude : restés tels quels", d.sautes],
             ["Trous à remplir", d.aRemplir],
             ["Affirmations qui demandent une preuve", d.aProuver],
             ["Ce que Claude a supposé", d.hypotheses],

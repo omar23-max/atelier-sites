@@ -35,8 +35,9 @@ function numberOf(token) {
 const NUMBER = /\d+(?:[\s  .,]\d+)*/g;
 // Ce qui fait d'un nombre un engagement : monnaie, pourcentage, durée, quantité
 // d'avis ou de clients, dose, note sur 5.
-const UNIT_AFTER = /^[\s-]?(%|\$|€|£|\+|k\b|x\b|mg\b|g\b|ml\b|\/ ?5|★|⭐|(excellent|out of|sur 5|rated|rating|great|trustpilot|jours?|days?|semaines?|weeks?|mois|months?|ans|years?|heures?|hours?|minutes?|avis|reviews?|ratings?|étoiles?|stars?|clients?|customers?|personnes|people|users?|utilisateurs?|gélules?|capsules?|flacons?|bottles?|commandes?|orders?|vendus?|sold|études?|studies|brevets?|patents?)\b)/i;
-const UNIT_BEFORE = /(\$|€|£|-|save|économisez|only|seulement|just)\s?$/i;
+const UNIT_AFTER = /^[\s-]?(%|\$|€|£|\+|k\b|x\b|mg\b|g\b|ml\b|\/ ?5|★|⭐|(excellent|out of|sur 5|rated|rating|great|trustpilot|jours?|days?|semaines?|weeks?|mois|months?|ans|years?|heures?|hours?|minutes?|avis|reviews?|ratings?|étoiles?|stars?|clients?|customers?|personnes|people|users?|utilisateurs?|gélules?|capsules?|flacons?|bottles?|commandes?|orders?|vendus?|sold|études?|studies|brevets?|patents?|buyers?|acheteurs?|acheteuses?|owners?|shoppers?|families|familles|happy|satisfied|satisfaits?|heureux|5-star|five-star)\b)/i;
+// 2026-12-18 : « Rated 4.9 », « Over 12,000 », « plus de 5 000 », « trusted by 3,000 ».
+const UNIT_BEFORE = /(\$|€|£|-|save|économisez|only|seulement|just|rated|noté|notée|over|plus de|more than|trusted by|loved by|adopté par)\s?$/i;
 
 // Nature d'un chiffre d'après ce qui l'entoure (audit T1, 2026-11-17) : un
 // prix de 30 $ n'autorise pas une « garantie de 30 jours ». null = inconnue.
