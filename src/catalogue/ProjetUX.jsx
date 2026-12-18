@@ -84,7 +84,7 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
                 <button key={m.id} type="button" className="rp-navbutton" aria-current={ici ? "page" : undefined} onClick={() => onGo(m.id)} title={detail ? `${m.label} : ${detail}` : m.label}>
                   <span>{m.label}</span>
                   {m.id === "decisions" && nbProposees > 0 && <i className="rp-count">{nbProposees}</i>}
-                  {nbValider[m.id] > 0 && <i className="rp-count is-valider" title={`${nbValider[m.id]} texte(s) de l'IA à valider sur cette page`}>{nbValider[m.id]}</i>}
+                  {nbValider[m.id] > 0 && <i className="rp-count is-valider" title={`${nbValider[m.id]} chose(s) à valider sur cette page${m.id === "recherche" && nbValider.avatars ? ` (dont ${nbValider.avatars} avatar(s) à trier)` : ""}`}>{nbValider[m.id]}</i>}
                 </button>
               );
             })}
@@ -398,7 +398,7 @@ export function OngletsFd({ liste, actif, onChange, page = "", project = null })
       {liste.map(([id, label]) => (
         <button key={id} type="button" role="tab" aria-selected={actif === id} className={actif === id ? "is-active" : ""} onClick={() => onChange(id)}>
           {label}
-          {nb[`${page}/${id}`] > 0 && <i className="rp-count" title={`${nb[`${page}/${id}`]} texte(s) de l'IA à valider`}>{nb[`${page}/${id}`]}</i>}
+          {nb[`${page}/${id}`] > 0 && <i className="rp-count" title={`${nb[`${page}/${id}`]} chose(s) à valider${page === "recherche" && id === "resultats" && nb.avatars ? ` (dont ${nb.avatars} avatar(s) à trier)` : ""}`}>{nb[`${page}/${id}`]}</i>}
         </button>
       ))}
     </div>

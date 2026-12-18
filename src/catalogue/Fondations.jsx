@@ -1807,7 +1807,7 @@ function PropositionsAgents({ rep, set, offre = {}, setOffre = null, msg = null,
 // la maquette retenue) : les trois encadrés de l'IA restent montés mais repliés ;
 // un bouton ouvre celui qu'on veut, les champs remontent en haut de l'écran.
 const etapeDeChampFd = (champ) => lieuDuChamp(champ).etape;
-function BarreIA({ nbPropositions = 0, chef, propositions, page, onOnglet }) {
+function BarreIA({ nbPropositions = 0, chef, propositions, page, onOnglet, avatarsATrier = 0 }) {
   const { pre } = useContext(IAContexte);
   const ici = pre.filter((b) => lieuDuChamp(b.champ).page === page);
   // « Aller au suivant » : ouvre le bon onglet et montre la case, l'une après l'autre.
@@ -1848,8 +1848,13 @@ function BarreIA({ nbPropositions = 0, chef, propositions, page, onOnglet }) {
             <button type="button" className="cat-btn" onClick={suivant}>
               {ici.length === 1 ? "1 texte à valider : y aller" : `${ici.length} textes à valider : aller au suivant`}
             </button>
-          ) : (
+          ) : avatarsATrier > 0 ? null : (
             <span className="rp-barre-ia__ok">✓ Aucun texte à valider sur cette page</span>
+          )}
+          {avatarsATrier > 0 && (
+            <button type="button" className="cat-btn" onClick={() => { onOnglet?.("resultats"); setTimeout(() => document.querySelector(".cat-av")?.scrollIntoView({ block: "start", behavior: "smooth" }), 150); }}>
+              {avatarsATrier === 1 ? "1 avatar à trier : y aller" : `${avatarsATrier} avatars à trier : y aller`}
+            </button>
           )}
           {ouvert === "chef" ? (
             <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setOuvert(null)}>
@@ -2297,6 +2302,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
           nbPropositions={(rep.brouillonsAgents ?? []).filter((b) => b.statut === "proposé" && (step == null || etapeDeChampFd(b.champ) === step)).length}
           chef={<ChefDeProjet projet={project.id} onFini={recharger} />}
           page={["produit", "recherche", "message", "angles"][step]}
+          avatarsATrier={step === 1 ? candidatsAvatars({ ...project, fondations: { ...project.fondations, reponses: rep, brief } }).filter((a) => a.statut === "a-trier").length : 0}
           onOnglet={onOnglet}
           propositions={<PropositionsAgents rep={rep} set={set} offre={offre} setOffre={setOffre} msg={msg} setMsg={setMsg} fiche={fiche} setFiche={setFiche} brief={brief} setBrief={setBrief} projet={project.id} rafraichir={recharger} step={step} />}
         />

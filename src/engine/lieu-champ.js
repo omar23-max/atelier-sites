@@ -2,6 +2,7 @@
 // la page, et numéro d'étape des Fondations. Une seule table pour le menu, les
 // onglets, Décisions IA et les compteurs « à valider ».
 import { aValider } from "./remplissage-auto.js";
+import { candidatsAvatars } from "./avatars-projet.js";
 
 const ETAPE = { produit: 0, recherche: 1, message: 2, angles: 3 };
 export function lieuDuChamp(champ = "") {
@@ -28,6 +29,13 @@ export function comptesAValider(project) {
     out.total++;
     out[page] = (out[page] ?? 0) + 1;
     out[`${page}/${onglet}`] = (out[`${page}/${onglet}`] ?? 0) + 1;
+  }
+  // Avatars encore à trier (2026-12-17) : comptés sur Clients & preuves → Ce que l'IA a trouvé.
+  const av = project ? candidatsAvatars(project).filter((a) => a.statut === "a-trier").length : 0;
+  if (av) {
+    out.avatars = av;
+    out.recherche = (out.recherche ?? 0) + av;
+    out["recherche/resultats"] = (out["recherche/resultats"] ?? 0) + av;
   }
   return out;
 }
