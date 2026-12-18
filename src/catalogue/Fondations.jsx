@@ -2928,13 +2928,18 @@ export function etatsEtapes(project, pages) {
     angles: [ang.chosen ? "done" : "todo", ang.chosen ? `${ang.chosen} choisi(s)` : "à choisir"],
     textes: ["none", "d'origine et corrigés"],
     contenus: [nbTypes ? "done" : "todo", `${nbTypes} type(s) de page`],
-    pages: [pagesDone ? "done" : pages.length ? "doing" : "todo", pages.length ? `${pages.length} page(s) · ${audites} ≥ 80` : "aucune"],
+    pages: [pagesDone ? "done" : pages.length ? "doing" : "todo", pages.length ? `${pages.length} page(s) · ${audites} sur ${pages.length} avec un Page Score d'au moins 80/100` : "aucune"],
     publication: [pages.length && exported >= pages.length ? "done" : exported ? "doing" : "todo", `${exported} / ${pages.length} exportée(s)`],
   };
   {
     const ok = (k) => st[k]?.[0] === "done";
-    const v = project.validation?.verdict;
-    st.produit = [ok("produit") && v ? "done" : ok("produit") || v ? "doing" : "todo", `${st.produit[1]} · ${v ? st.validation[1] : "verdict à faire"}`];
+    // Verdict : celui de l'ancienne étape Validation, sinon celui des agents de
+    // Recherche produits gardé dans le dossier (Product Validator d'abord).
+    const verdicts = project.dossier?.verdicts ?? [];
+    const verdictDossier = verdicts.find((x) => /validator/i.test(x.agent ?? "")) ?? verdicts[0];
+    const v = project.validation?.verdict || verdictDossier?.verdict;
+    const libV = project.validation?.verdict ? `verdict ${st.validation[1]}` : verdictDossier ? `verdict des agents : ${verdictDossier.verdict}${verdictDossier.score != null ? ` · ${verdictDossier.score}/10` : ""}` : "pas encore de verdict des agents";
+    st.produit = [ok("produit") && v ? "done" : ok("produit") || v ? "doing" : "todo", `${st.produit[1]} · ${libV}`];
     st.recherche = [ok("recherche") && nbPreuves ? "done" : ok("recherche") || nbPreuves ? "doing" : "todo", `${st.recherche[1]} · ${nbPreuves} preuve(s)`];
     st.message = [ok("message") && ok("preuves") ? "done" : ok("message") || project.offreFiche ? "doing" : "todo", `${st.preuves[1].replace(/^\d+ preuve\(s\) · /, "")} · message ${ok("message") ? "rempli" : "à faire"}`];
     const b = f.brief ?? {};
