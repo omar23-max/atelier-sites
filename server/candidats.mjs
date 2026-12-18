@@ -323,8 +323,9 @@ export async function listerCandidats(root) {
           verdict: p.verdict ?? "à surveiller",
           sources: [source],
           mesures: mesuresDe(r, p, ligne),
-          boutique: ligne?.boutique ?? (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(p.id ?? "")) ? String(p.id) : null),
-          lien: ligne?.lien ?? null,
+          // Radar (2026-12-17) : sans ligne, la boutique de l annonceur qui dépense le plus.
+          boutique: ligne?.boutique ?? (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(p.id ?? "")) ? String(p.id) : p.concurrents?.sites?.[0]?.domaine ?? null),
+          lien: ligne?.lien ?? p.concurrents?.sites?.[0]?.lien ?? null,
           pourquoi: p.pourquoi ?? "",
           produitConcret: p.produitConcret ?? "",
           angle: p.angle ?? "",

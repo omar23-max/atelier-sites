@@ -185,7 +185,16 @@ async function radar(env, opts, etape) {
       t.images = imagesDe(...ads.slice(0, 4));
       const marques = [...new Set(ads.map((a) => a.pageName ?? a.page_name ?? a.pagename ?? a.brand).filter(Boolean))];
       // Audit F10 : un ÉCHANTILLON (une recherche), pas un recensement du marché.
-      t.concurrents = { nombre: marques.length, noms: marques.slice(0, 10), pubs: ads.length, echantillon: { requete: t.sujet.toLowerCase(), pays: NOM_PAYS[pays], tri: "dépense publicitaire", le: new Date().toISOString().slice(0, 10) } };
+      // Sites des annonceurs (2026-12-17) : la page où mène leur pub, le plus dépensier d'abord.
+      const sites = [];
+      for (const a of ads) {
+        const lien = a.product_url || a.link || a.urlStore || "";
+        const dom = domaine(lien || a.urlStore) || a.shopify_shopifydomain; // vrai domaine, pas le .myshopify
+        if (!dom || sites.some((x) => x.domaine === dom)) continue;
+        sites.push({ nom: a.pageName ?? a.page_name ?? a.brand ?? dom, domaine: dom, lien: lien || `https://${dom}` });
+        if (sites.length >= 10) break;
+      }
+      t.concurrents = { nombre: marques.length, noms: marques.slice(0, 10), sites, pubs: ads.length, echantillon: { requete: t.sujet.toLowerCase(), pays: NOM_PAYS[pays], tri: "dépense publicitaire", le: new Date().toISOString().slice(0, 10) } };
     } catch (e) {
       t.concurrents = { nombre: null, erreur: e.message };
     }

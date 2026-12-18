@@ -1254,6 +1254,17 @@ function RadarResultat({ r, consigne, slug, fichier, vise = null, fiches }) {
                 {p.angle && <p><b>Angle :</b> {p.angle}</p>}
                 {p.sousTendances?.length > 0 && <p><b>Sous-tendances :</b> {p.sousTendances.join(", ")}</p>}
                 {p.concurrents?.noms?.length > 0 && <p><b>Annonceurs vus :</b> {p.concurrents.noms.join(", ")}</p>}
+                {p.concurrents?.sites?.length > 0 && (
+                  <p>
+                    <b>Leurs sites :</b>{" "}
+                    {p.concurrents.sites.map((s, i) => (
+                      <span key={s.domaine}>
+                        {i ? " · " : ""}
+                        <a href={s.lien} target="_blank" rel="noreferrer noopener" title={s.nom}>{s.domaine}</a>
+                      </span>
+                    ))}
+                  </p>
+                )}
                 {p.risques?.length > 0 && <p><b>Risques :</b> {p.risques.join(" · ")}</p>}
                 {p.prochaineEtape && <p><b>Ensuite :</b> {p.prochaineEtape}</p>}
                 <EnvoyerPiste slug={slug} fichier={fichier} id={p.id ?? p.sujet} />

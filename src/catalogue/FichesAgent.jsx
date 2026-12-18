@@ -58,7 +58,9 @@ export function entreesAgent(r) {
       ["Courbe", p.courbe === "exponentielle" ? "accélère" : p.courbe],
       ["Annonceurs vus", p.concurrents?.nombre],
     ].filter(([, v]) => v != null && v !== "");
-  const seules = pistes.filter((p) => !prises.has(p)).map((p) => ({ cle: `p-${p.id ?? p.sujet}`, p, nom: p.sujet, accroche: "", texte: "", marque: "", images: p.images ?? [], image: p.images?.[0] ?? "", boutique: /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(p.id ?? "")) ? String(p.id) : "", lien: "", verdict: p.verdict ?? "à surveiller", mesures: chiffres(p) }));
+  // Radar : la boutique de l'annonceur qui dépense le plus (2026-12-17).
+  const site1 = (p) => p.concurrents?.sites?.[0] ?? null;
+  const seules = pistes.filter((p) => !prises.has(p)).map((p) => ({ cle: `p-${p.id ?? p.sujet}`, p, nom: p.sujet, accroche: "", texte: "", marque: site1(p)?.nom ?? "", images: p.images ?? [], image: p.images?.[0] ?? "", boutique: /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(p.id ?? "")) ? String(p.id) : site1(p)?.domaine ?? "", lien: site1(p)?.lien ?? "", verdict: p.verdict ?? "à surveiller", mesures: chiffres(p) }));
   const autres = (r.autresProduits ?? []).map((t) => ({ cle: `a-${t.sujet}`, p: null, nom: t.sujet, accroche: "", texte: "", marque: "", images: [], image: "", boutique: "", lien: "", verdict: "à analyser", mesures: chiffres(t) }));
   return { cartes: [...lignes, ...seules], autres };
 }

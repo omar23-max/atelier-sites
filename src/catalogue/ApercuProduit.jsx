@@ -102,6 +102,11 @@ export function ApercuProduit({ e, supprime = false, occupe = false, onFermer, o
                   La lire en français ↗
                 </a>
               )}
+              {(p?.concurrents?.sites ?? []).slice(e.lien ? 1 : 0, 6).map((s) => (
+                <a key={s.domaine} href={s.lien} target="_blank" rel="noreferrer noopener" title={`Annonceur vu : ${s.nom}`}>
+                  {s.domaine} ↗
+                </a>
+              ))}
               <a href={`https://www.google.com/search?q=${q}`} target="_blank" rel="noreferrer noopener">
                 Chercher sur Google ↗
               </a>
