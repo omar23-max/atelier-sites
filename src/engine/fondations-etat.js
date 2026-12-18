@@ -199,17 +199,22 @@ export function manquesFondations(project) {
   const r = f.reponses ?? {};
   const m = f.message ?? {};
   const choix = f.mecanismeChoisi ?? null;
-  const out = { produit: [], recherche: [], message: [], angles: [] };
-  if (!realText(r.role)) out.produit.push("le rôle du produit");
-  if (!realText(r.douleur)) out.produit.push("la douleur du client");
-  if (!(r.genre?.length || realText(r.qui))) out.produit.push("à qui il s'adresse");
+  // Sous-onglets (2026-12-18) : out.onglets["recherche/preuves"] = 1, etc.
+  const out = { produit: [], recherche: [], message: [], angles: [], onglets: {} };
+  const manque = (page, onglet, texte) => {
+    out[page].push(texte);
+    out.onglets[`${page}/${onglet}`] = (out.onglets[`${page}/${onglet}`] ?? 0) + 1;
+  };
+  if (!realText(r.role)) manque("produit", "produit", "le rôle du produit");
+  if (!(r.genre?.length || realText(r.qui))) manque("recherche", "client", "à qui il s'adresse");
+  if (!realText(r.douleur)) manque("recherche", "probleme", "la douleur du client");
   const sources = Object.entries(r).some(([k, v]) => /^collecte/.test(k) && realText(v)) || Boolean(f.resultats);
-  if (!sources) out.recherche.push("une source de recherche client (avis, Reddit…)");
-  if (!Object.values(r.preuves ?? {}).some((p) => p?.oui)) out.recherche.push("au moins une preuve cochée (une garantie compte)");
-  if (!realText(m.promesse)) out.message.push("la promesse du message central");
-  if (!(realText(m.mecanisme) || choix?.aucun)) out.message.push("le mécanisme du message central");
-  if (!(choix?.id || choix?.aucun)) out.message.push("un mécanisme choisi");
-  if (!(project?.angles ?? []).some((a) => a.choisi)) out.angles.push("au moins un angle retenu");
+  if (!sources) manque("recherche", "avis", "une source de recherche client (avis, Reddit…)");
+  if (!Object.values(r.preuves ?? {}).some((p) => p?.oui)) manque("recherche", "preuves", "au moins une preuve cochée (une garantie compte)");
+  if (!(choix?.id || choix?.aucun)) manque("message", "mecanismes", "un mécanisme choisi");
+  if (!realText(m.promesse)) manque("message", "message", "la promesse du message central");
+  if (!(realText(m.mecanisme) || choix?.aucun)) manque("message", "message", "le mécanisme du message central");
+  if (!(project?.angles ?? []).some((a) => a.choisi)) manque("angles", "angles", "au moins un angle retenu");
   out.total = out.produit.length + out.recherche.length + out.message.length + out.angles.length;
   return out;
 }

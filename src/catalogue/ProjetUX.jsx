@@ -402,11 +402,13 @@ export function VueEnsemble({ project, pages, onGo }) {
 // qui est tapé reste là d'un onglet à l'autre.
 export function OngletsFd({ liste, actif, onChange, page = "", project = null }) {
   const nb = comptesAValider(project);
+  const mq = project && project.fondations?.statut !== "validée" ? manquesFondations(project).onglets : {};
   return (
     <div className="rp-sousonglets" role="tablist">
       {liste.map(([id, label]) => (
         <button key={id} type="button" role="tab" aria-selected={actif === id} className={actif === id ? "is-active" : ""} onClick={() => onChange(id)}>
           {label}
+          {mq[`${page}/${id}`] > 0 && <i className="rp-count is-manque" title="Manque pour valider les Fondations">{mq[`${page}/${id}`]}</i>}
           {nb[`${page}/${id}`] > 0 && <i className="rp-count" title={`${nb[`${page}/${id}`]} chose(s) à valider${page === "recherche" && id === "resultats" && nb.avatars ? ` (dont ${nb.avatars} avatar(s) à trier)` : ""}`}>{nb[`${page}/${id}`]}</i>}
         </button>
       ))}
