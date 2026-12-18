@@ -107,6 +107,7 @@ function nomDuChamp(path) {
   if (zone === "reponses") {
     for (const list of Object.values(TEXTES)) for (const [k, l] of list) if (k === key) return l;
     if (key === "avatarsListe") return "Les avatars du projet";
+    if (key === "interdits") return "Affirmations interdites";
     if (key === "preuves") return `Preuve : ${rest[0] ?? ""}`.trim();
     return `Questionnaire : ${key}`;
   }
@@ -2556,6 +2557,11 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
             </div>
           ))}
         </div>
+      </section>
+      <section className="cat-panel cat-interdits">
+        <h3>Affirmations interdites</h3>
+        <p className="cat-muted cat-fd__aide">Ce que les pages et les pubs ne doivent jamais dire, pour tout le projet, quel que soit le mécanisme. Tous les agents le lisent, y compris Claude quand il écrit les pages. Une idée par ligne ; tu peux ajouter ce qu'on a le droit de dire à la place.</p>
+        <Champ label="Ne jamais écrire" placeholder={"Ex. : « corrige la posture », « soulage les douleurs au cou », « refroidit l'ordinateur ».\nÀ la place : « ton écran est plus haut, tu n'es plus penché sur la table »."} rows={5} value={rep.interdits} onChange={(v) => set("interdits", v)} />
       </section>
 
 <section className="cat-panel">

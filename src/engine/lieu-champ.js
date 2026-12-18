@@ -17,7 +17,7 @@ export function lieuDuChamp(champ = "") {
   if (/^(qui|genre|ages|pays)$/.test(k)) return l("recherche", "client");
   if (/^(douleur|echec|essaye|curiosite|aggravation)$/.test(k)) return l("recherche", "probleme");
   if (/^(collecte|liensRecherche)/.test(k)) return l("recherche", "avis");
-  if (/^preuves/.test(k)) return l("recherche", "preuves");
+  if (/^(preuves|interdits)/.test(k)) return l("recherche", "preuves");
   if (k === "sites") return l("produit", "concurrents");
   return l("produit", "produit");
 }
