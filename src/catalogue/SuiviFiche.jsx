@@ -12,13 +12,63 @@ const appel = async (corps) => {
 export const suivreFiche = (projet, reponse = {}) => appel({ action: "suivreFiche", projet, ...reponse });
 export const fichePrincipale = (projet, sid) => appel({ action: "fichePrincipale", projet, sid });
 
+// Résumé du produit mis en forme (2026-12-18) : le texte arrive en une ligne
+// (« Phrase. Phrase.. Caractéristiques : a · b. Avatars : X (détail) · Y »).
+const TITRES_RESUME = ["Caractéristiques", "Avatars", "Concurrents", "Usage"];
+function blocsResume(t) {
+  const parts = String(t ?? "").split(new RegExp(`\\.+\\s+(?=(?:${TITRES_RESUME.join("|")}) : )`));
+  return parts.flatMap((x, i) => {
+    const m = x.match(new RegExp(`^(${TITRES_RESUME.join("|")}) : ([\\s\\S]*)$`));
+    if (!m) {
+      // Description : phrases rangées par sujet, dans l'ordre (« Elle sert… » / « Elle vise… »).
+      const phrases = x.replace(/\.{2,}/g, ".").split(/(?<=\.)\s+(?=[A-ZÀ-Ý])/).map((ph) => (/[.!?]$/.test(ph) ? ph : `${ph}.`));
+      const sujet = (ph) => (/^(Elle|Il) sert\b/.test(ph) ? "À quoi il sert" : /^(Elle|Il) vise\b/.test(ph) ? "Pour qui" : i === 0 ? "Le produit" : null);
+      const blocs = [];
+      for (const ph of phrases) {
+        const t = sujet(ph);
+        if (blocs.length && blocs.at(-1).titre === t) blocs.at(-1).phrases.push(ph);
+        else blocs.push({ titre: t, phrases: [ph] });
+      }
+      return blocs.map((b) => ({ ...b, phrases: [b.phrases.join(" ")] }));
+    }
+    const items = m[2].replace(/\.+$/, "").split(" · ").map((y) => y.trim()).filter(Boolean);
+    return { titre: m[1], items: m[1] === "Usage" ? null : items, phrases: m[1] === "Usage" ? [m[2]] : null };
+  });
+}
+function TexteResume({ texte }) {
+  return (
+    <div className="sf-resume">
+      {blocsResume(texte).map((b, i) => (
+        <div key={i} className="sf-resume__bloc">
+          {b.titre && <h4>{b.titre}</h4>}
+          {b.phrases && b.phrases.map((ph, j) => <p key={j}>{ph}</p>)}
+          {b.items && (
+            <ul>
+              {b.items.map((it, j) => {
+                const a = it.match(/^([^(]{2,80}) \(([\s\S]+)\)$/);
+                return <li key={j}>{a ? <><b>{a[1]}</b> : {a[2]}</> : it}</li>;
+              })}
+            </ul>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Point({ p, busy, onPrendre, onGarder }) {
   const retrait = p.type === "retrait";
   return (
     <li className="sf-point">
       <div className="sf-point__texte">
         <b>{p.libelle}</b>
-        {p.type === "change" && p.details.length === 0 && (
+        {p.type === "change" && p.details.length === 0 && /^Résumé/.test(p.libelle ?? "") && (
+          <div className="sf-diff sf-diff--resume">
+            <section><em>Dans le projet</em><TexteResume texte={p.avant} /></section>
+            <section><em>Dans la fiche</em><TexteResume texte={p.apres} /></section>
+          </div>
+        )}
+        {p.type === "change" && p.details.length === 0 && !/^Résumé/.test(p.libelle ?? "") && (
           <span className="sf-diff">
             <span><em>Dans le projet</em> {p.avant}</span>
             <span><em>Dans la fiche</em> {p.apres}</span>
