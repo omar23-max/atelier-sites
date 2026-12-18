@@ -70,6 +70,28 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
   const nbValider = comptesAValider(project);
   // Ce qui manque pour valider les Fondations (2026-12-18) : chiffre rouge cerclé.
   const manques = project.fondations?.statut === "validée" ? {} : manquesFondations(project);
+  // Fiche produit d'origine (2026-12-18) : lien en un clic + ce qui attend d'être refait dessus.
+  const ficheSid = project.dossier?.produit?.sauvegarde ?? null;
+  const ficheCid = project.dossier?.produit?.candidat ?? null;
+  const [ficheMaj, setFicheMaj] = useState([]);
+  useEffect(() => {
+    if (!ficheSid && !ficheCid) return;
+    const q = new URLSearchParams({ ...(ficheCid ? { cid: ficheCid } : {}), ...(ficheSid ? { sid: ficheSid } : {}) });
+    let fini = false;
+    fetch(`/api/candidats/maj?${q}`)
+      .then((r) => r.json())
+      .then((d) => !fini && setFicheMaj((d.etapes ?? []).filter((e) => e.coche)))
+      .catch(() => {});
+    return () => {
+      fini = true;
+    };
+  }, [ficheSid, ficheCid]);
+  const lienFiche = ficheSid ? (
+    <a className="rp-navbutton rp-navfiche" href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(ficheSid)}`} target="_blank" rel="noopener noreferrer" title={ficheMaj.length ? `Fiche produit : à refaire, ${ficheMaj.map((e) => `${e.titre} (${e.pourquoi})`).join(" ; ")}. Bouton « Mettre à jour » de la fiche.` : "Ouvrir la fiche produit (nouvel onglet)"}>
+      <span>Fiche produit ↗</span>
+      {ficheMaj.length > 0 && <i className="rp-count is-valider">{ficheMaj.length}</i>}
+    </a>
+  ) : null;
   const detailDe = (m) => {
     if (m.id === "decisions") return nbProposees ? `${nbProposees} à relire` : "rien à relire";
     if (m.groupe) return m.groupe.map((id) => st[id]?.[1]).filter(Boolean).join(" · ");
@@ -81,6 +103,7 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
         {UX_NAV.map(([titre, items]) => (
           <div key={titre} className="rp-navgroup">
             <p className="rp-navgroup__titre">{titre}</p>
+            {titre === "Préparer" && lienFiche}
             {items.map((m) => {
               const ici = m.groupe ? m.groupe.includes(current) : current === m.id;
               const detail = detailDe(m);
