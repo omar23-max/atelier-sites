@@ -974,7 +974,8 @@ const scopeSel = (sel, scope) =>
     .map((s) => {
       s = s.trim();
       const head = pageHead(s);
-      if (head) return `.${scope}${s.slice(head.length)}`;
+      // Même classe sur un bloc de la section (bandeau .color-scheme) : aussi le bloc.
+      if (head) return `.${scope}${s.slice(head.length)}${/^(html|body)/.test(head) ? "" : `, .${scope} ${s}`}`;
       if (/^(html|:root|body)\b/.test(s)) return s.replace(/^(html\s*body|html|:root|body)/, `.${scope}`);
       return `.${scope} ${s}`;
     })
