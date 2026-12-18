@@ -12,7 +12,9 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
-import { BandeProjet, EspacePages, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, skinActif } from "./ProjetUX.jsx";
+import { BandeProjet, EspacePages, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, numerosVariantes, skinActif } from "./ProjetUX.jsx";
+// Numéro de la prochaine variante d'un type sans page mère (2026-12-17).
+const prochaineVariante = (pages, project, type) => Math.max(0, ...numerosVariantes(pages, project, type).values()) + 1;
 import { MargeTab, PublicitesTab, ValidationTab } from "./Validation.jsx";
 import { AnglesTab } from "./Angles.jsx";
 import { SourcePicker } from "./SourcePicker.jsx";
@@ -534,16 +536,19 @@ const PILOTES_LS = (type) => `atl-pilotes-${type}`;
 const STADES_IC = ["Unaware", "Problem-aware", "Solution-aware"];
 const STADE_DU_BRIEF = { inconscient: "Unaware", probleme: "Problem-aware", solution: "Solution-aware", produit: "Solution-aware", pret: "Solution-aware" };
 const STADE_FR = { Unaware: "inconscient du problème", "Problem-aware": "conscient du problème", "Solution-aware": "conscient des solutions" };
-function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }) {
+function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage, typeFamille = null }) {
   const fd = project.fondations ?? {};
   // Brief vide (2026-12-12) : le type et la langue se choisissent ici, plus de « listicle » ni de français d'office.
   const [typeChoisi, setTypeChoisi] = useState("");
   const [langueChoisie, setLangueChoisie] = useState("");
-  const type = fd.brief?.typePage || typeChoisi;
+  const type = typeFamille || fd.brief?.typePage || typeChoisi;
+  // Landing seulement : page mère + pages d'angle. Ailleurs : une nouvelle variante.
+  const variante = Boolean(type) && !declineParAngle(type);
+  const numVariante = variante ? prochaineVariante(pages, project, type) : null;
   const langue = ["fr", "en"].includes(fd.brief?.langue) ? fd.brief.langue : langueChoisie;
   const typeLabel = type ? pageTypeById[type]?.label ?? type : "à choisir";
   const mere = project.meresParType?.[type];
-  const mereExiste = mere && pages.some((p) => p.info.name === mere);
+  const mereExiste = !variante && mere && pages.some((p) => p.info.name === mere);
   const choisis = (project.angles ?? []).filter((a) => a.choisi);
   const [angleId, setAngleId] = useState(() => (choisis.find((a) => a.mere) ?? choisis[0])?.id ?? "");
   const [classement, setClassement] = useState(null); // [{ tpl, couverture, manque, pilote }]
@@ -655,11 +660,11 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
   }
   async function creer(tpl) {
     const angle = choisis.find((a) => a.id === angleId) ?? null;
-    if (!confirm(`Créer la page mère « ${typeLabel} » à partir de « ${tpl.nom} »${angle ? ` (angle principal : « ${angle.titre} »)` : ""} ? L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.`)) return;
+    if (!confirm(variante ? `Créer la Variante ${numVariante} « ${typeLabel} » à partir de « ${tpl.nom} » ? L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.` : `Créer la page mère « ${typeLabel} » à partir de « ${tpl.nom} »${angle ? ` (angle principal : « ${angle.titre} »)` : ""} ? L'éditeur s'ouvrira ensuite sur « Remplir depuis les Fondations » : rien n'est écrit sans ton clic.`)) return;
     setBusy(tpl.id);
     try {
-      const name = uniquePageName(pageNameFor(project.id, type, "mere"), allPages);
-      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: "Tous les angles", source: tpl.page, pageAchat: "", origine: { type: "template", source: tpl.page } }, allPages);
+      const name = uniquePageName(pageNameFor(project.id, type, variante ? `variante-${numVariante}` : "mere"), allPages);
+      await createPage({ name, projet: project.id, produit: project.produit || project.nom, pageType: type, profil: variante ? `Variante ${numVariante}` : "Tous les angles", source: tpl.page, pageAchat: "", origine: { type: "template", source: tpl.page } }, allPages);
       // Langue du brief (sinon la page reste en anglais, langue par défaut des templates).
       const lu = await fetch(`/api/pages/${encodeURIComponent(name)}`);
       if (lu.ok) {
@@ -667,8 +672,10 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
         pg.root = { ...(pg.root ?? {}), props: { ...(pg.root?.props ?? {}), langue } };
         await fetch(`/api/pages/${encodeURIComponent(name)}`, { method: "PUT", headers: { "Content-Type": "application/json", ...(lu.headers.get("ETag") ? { "If-Match": lu.headers.get("ETag") } : {}) }, body: JSON.stringify(pg) });
       }
-      const angles = (project.angles ?? []).map((a) => (a.id === angleId ? { ...a, mere: true, choisi: true, page: name, pageType: type } : a));
-      await onSave({ meresParType: { ...(project.meresParType ?? {}), [type]: name }, angles }, true);
+      if (!variante) {
+        const angles = (project.angles ?? []).map((a) => (a.id === angleId ? { ...a, mere: true, choisi: true, page: name, pageType: type } : a));
+        await onSave({ meresParType: { ...(project.meresParType ?? {}), [type]: name }, angles }, true);
+      }
       location.href = `/?page=${encodeURIComponent(name)}&remplir=fondations`;
     } catch (e) {
       onMessage({ error: true, text: e.message });
@@ -678,7 +685,8 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
   const liste = classement ? (tous ? classement : classement.slice(0, 3)) : [];
   return (
     <section className="cat-panel cat-mereauto">
-      <h3>✨ Créer la page mère automatiquement</h3>
+      <h3>{variante ? `✨ Créer la Variante ${numVariante} automatiquement` : "✨ Créer la page mère automatiquement"}</h3>
+      {variante && <p className="cat-muted">Pas de page mère pour ce type : chaque page est une variante, qui sert tous les angles. Choisis un template, la variante est créée puis remplie depuis tes Fondations.</p>}
       {mereExiste ? (
         <p>
           Ta page mère « {typeLabel} » existe déjà : <a href={`/?page=${encodeURIComponent(mere)}`}>l'ouvrir</a> ·{" "}
@@ -687,11 +695,11 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
       ) : (
         <>
           <p className="cat-muted">
-            {fd.brief?.typePage ? "Type de page de ton brief" : "Type de page"} : <b>{typeLabel}</b>. L'atelier classe les templates de ce type selon les {type ? `${plan.length} ` : ""}sections que tes Fondations prévoient pour lui, tu choisis, puis la page est créée et l'éditeur
+            {typeFamille ? "Type de cette famille" : fd.brief?.typePage ? "Type de page de ton brief" : "Type de page"} : <b>{typeLabel}</b>. L'atelier classe les templates de ce type selon les {type ? `${plan.length} ` : ""}sections que tes Fondations prévoient pour lui, tu choisis, puis la page est créée et l'éditeur
             s'ouvre sur « Remplir depuis les Fondations » (les avis clients ne sont jamais écrits par l'IA, un chiffre absent des Fondations est remplacé par une consigne).
           </p>
           {!fondationsOk && <p className="cat-flash">Valide d'abord tes Fondations : la page reprend leur contenu.</p>}
-          {!fd.brief?.typePage && (
+          {!typeFamille && !fd.brief?.typePage && (
             <label className="cat-field">
               <span>Type de page (ton brief ne le dit pas encore)</span>
               <select value={typeChoisi} onChange={(e) => choisirType(e.target.value)}>
@@ -714,7 +722,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
               </select>
             </label>
           )}
-          {choisis.length > 0 && (
+          {!variante && choisis.length > 0 && (
             <label className="cat-field">
               <span>Angle principal de la page mère</span>
               <select value={angleId} onChange={(e) => setAngleId(e.target.value)}>
@@ -774,7 +782,7 @@ function PageMereAuto({ project, pages, allPages, templates, onSave, onMessage }
                   {manque.length > 0 && <small className="cat-muted">Manque : {manque.slice(0, 4).join(", ")}{manque.length > 4 ? "…" : ""}</small>}
                   <span className="cat-mereauto__btns">
                     <button type="button" className="cat-btn" disabled={Boolean(busy) || !langue} title={langue ? undefined : "Choisis d'abord la langue de la page"} onClick={() => creer(tpl)}>
-                      {busy === tpl.id ? "Création…" : "Créer la page mère"}
+                      {busy === tpl.id ? "Création…" : variante ? `Créer la Variante ${numVariante}` : "Créer la page mère"}
                     </button>
                     <button type="button" className="cat-link" title="Un template pilote passe toujours en tête du classement" onClick={() => basculerPilote(tpl.id)}>
                       {pilotes.includes(tpl.id) ? "★ pilote" : "☆ en faire un pilote"}
@@ -872,7 +880,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
   const parAngle = declineParAngle(form.pageType);
   useEffect(() => {
     const first = freeAngles[0]?.id;
-    if (!parAngle) return setForm((f) => ({ ...f, role: "mere" }));
+    if (!parAngle) return setForm((f) => ({ ...f, role: "variante" }));
     setForm((f) => ({ ...f, role: hasMother ? (first ?? "") : first ? `mere:${first}` : "mere" }));
   }, [form.pageType, hasMother, freeAngles[0]?.id, parAngle]);
 
@@ -880,7 +888,9 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
     const mereRole = mereRoleOf(form.role);
     // page mère : pour l'angle choisi dans la liste (mere:<id>)
     const angle = angles.find((a) => a.id === (mereRole ? form.role.slice(5) : form.role));
-    const profil = !parAngle && mereRole ? "Tous les angles" : angle ? angle.titre : mereRole ? "" : form.profil.trim();
+    const estVariante = !parAngle && form.role === "variante";
+    const numV = estVariante ? prochaineVariante(pages, project, form.pageType) : null;
+    const profil = estVariante ? `Variante ${numV}` : !parAngle && mereRole ? "Tous les angles" : angle ? angle.titre : mereRole ? "" : form.profil.trim();
     const fromUrl = form.depuis === "lien";
     const blank = form.depuis === "vide";
     if (!parAngle && angle && !mereRole) return onMessage({ error: true, text: "Ce type de page ne se décline pas par angle : une seule page sert tous les angles." });
@@ -916,7 +926,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
       else if (linked) await onSave({ angles: linked }, true);
       setForm({ ...form, profil: "", source: "", url: "" });
       const label = pageTypeById[form.pageType]?.label ?? form.pageType;
-      onMessage({ text: fromUrl ? `Page « ${label} » créée ; demande d'import envoyée pour ${form.url.trim()}.` : blank ? `Page vide « ${label} » ajoutée au projet.` : mereRole ? `Page mère « ${label} » ajoutée au projet${angle ? ` (angle « ${angle.titre} »)` : ""}.` : `Page ajoutée au projet${profil ? ` pour l'angle « ${profil} »` : ""}${source && source === motherOf(form.pageType) ? " (copie de la page mère)" : ""}.` });
+      onMessage({ text: estVariante && !fromUrl ? `Variante ${numV} « ${label} » ajoutée au projet.` : fromUrl ? `Page « ${label} » créée ; demande d'import envoyée pour ${form.url.trim()}.` : blank ? `Page vide « ${label} » ajoutée au projet.` : mereRole ? `Page mère « ${label} » ajoutée au projet${angle ? ` (angle « ${angle.titre} »)` : ""}.` : `Page ajoutée au projet${profil ? ` pour l'angle « ${profil} »` : ""}${source && source === motherOf(form.pageType) ? " (copie de la page mère)" : ""}.` });
       onChanged();
     } catch (e) {
       onMessage({ error: true, text: e.message });
@@ -927,7 +937,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
 
   return (
     <>
-      <PageMereAuto project={project} pages={pages} allPages={allPages} templates={templates} onSave={onSave} onMessage={onMessage} />
+      <PageMereAuto key={`mereauto-${typeInitial ?? ""}`} project={project} pages={pages} allPages={allPages} templates={templates} onSave={onSave} onMessage={onMessage} typeFamille={typeInitial} />
       <Repli actif={compact} titre="Origine des pages (pour la changer)">
       <p className="cat-muted cat-pages__intro">
         Une page peut partir de trois origines : <b>un template</b> (ou une de tes pages, recopiée), <b>un lien</b> (la page d'un site,
@@ -953,7 +963,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
               <summary>
                 <span className="cat-typecard__title">{g.label}</span>
                 <span className="cat-typecard__count">{g.items.length} page{g.items.length > 1 ? "s" : ""}</span>
-                <span className="cat-typecard__mere">{mother ? (declineParAngle(g.id) ? `★ Mère : ${mother.detail}` : `★ Page unique · tous les angles`) : declineParAngle(g.id) ? "Pas de page mère" : "Pas encore de page"}{angles ? ` · ${angles} angle${angles > 1 ? "s" : ""}` : ""}</span>
+                <span className="cat-typecard__mere">{declineParAngle(g.id) ? (mother ? `★ Mère : ${mother.detail}` : "Pas de page mère") : g.items.length ? `${g.items.length} variante${g.items.length > 1 ? "s" : ""}` : "Pas encore de page"}{angles ? ` · ${angles} angle${angles > 1 ? "s" : ""}` : ""}</span>
               </summary>
         <table className="cat-table">
           <thead className="cat-typecard__head">
@@ -1066,18 +1076,16 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
             </select>
           </label>
           <label className="cat-field">
-            <span>Page mère ou angle</span>
+            <span>{parAngle ? "Page mère ou angle" : "Variante"}</span>
             {!parAngle ? (
               <>
-                <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                  <option value="mere">{hasMother ? "★ Page unique · tous les angles (remplace l'actuelle)" : "★ Page unique · tous les angles"}</option>
-                  <option value="">Autre (sans angle)</option>
+                <select value="variante" disabled>
+                  <option value="variante">Nouvelle variante · Variante {prochaineVariante(pages, project, form.pageType)}</option>
                 </select>
-                {form.role === "" && <input value={form.profil} onChange={(e) => setForm({ ...form, profil: e.target.value })} placeholder="Profil client (facultatif)" />}
                 <small className="cat-muted">
                   {form.pageType === "listicle"
-                    ? "Un listicle ne se décline pas par angle : une seule page, où chaque angle choisi devient une raison."
-                    : "Ce type de page ne se décline pas par angle : une seule page, qui sert tous les angles."}
+                    ? "Pas de page mère pour un listicle : chaque page est une variante, où chaque angle choisi devient une raison."
+                    : "Pas de page mère pour ce type : chaque page est une variante, qui sert tous les angles."}
                 </small>
               </>
             ) : (
@@ -1126,7 +1134,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
                 </label>
               ))}
             </div>
-            {form.depuis === "page" && isAngleRole && !form.source && hasMother && <small className="cat-muted">Par défaut : copie de la page mère de ce type.</small>}
+            {form.depuis === "page" && isAngleRole && !form.source && hasMother && <small className="cat-muted">{parAngle ? "Par défaut : copie de la page mère de ce type." : "Par défaut : copie de la première variante."}</small>}
             {form.depuis === "page" && (
               <label className="cat-use__vierge">
                 <input type="checkbox" checked={form.vierge} onChange={(e) => setForm({ ...form, vierge: e.target.checked })} />
