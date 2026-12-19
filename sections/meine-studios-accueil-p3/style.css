@@ -299,3 +299,8 @@
 .atl-meine-studios-accueil-p3 [data-atl-car="track"] > * > * { scroll-snap-align: start; }
 .atl-meine-studios-accueil-p3 [data-atl-h] { display: none !important; }
 .atl-meine-studios-accueil-p3 [data-atl-href] { cursor: pointer; }
+/* curseur clair, lisible sur une photo claire ou sombre (2026-12-18) */
+.atl-meine-studios-accueil-p3 .before-after__cursor { filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.45)); }
+.atl-meine-studios-accueil-p3 .before-after__cursor::before { background: #fff; }
+.atl-meine-studios-accueil-p3 .before-after__cursor svg rect { fill: #fff; }
+.atl-meine-studios-accueil-p3 .before-after__cursor svg path { stroke: #1c1c1c; stroke-width: 1.5; }
