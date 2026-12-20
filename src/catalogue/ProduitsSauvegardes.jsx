@@ -180,7 +180,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   // Dossiers de « Produits à lancer » (2026-12-20) : chaque fiche dans un seul dossier, ou aucun.
   // Une fiche passée en projet reste dans « Produits passés en projet » ; son dossier la montre
   // en plus, en bas, avec l'étiquette « en projet » (2026-12-20).
-  const enProjetL = (liste ?? []).filter((x) => x.projet && !x.ecarte);
+  const enProjetL = wl ? [] : (toutes ?? []).filter((x) => x.projet && !x.ecarte);
   const groupes = [...new Set([...actifs, ...enProjetL].map((x) => x.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const [groupe, setGroupe] = useState("tous");
   const dansGroupe = (x) => groupe === "tous" || (groupe === "" ? !x.groupe : x.groupe === groupe);
