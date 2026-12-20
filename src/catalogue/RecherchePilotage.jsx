@@ -39,6 +39,7 @@ function useTableau() {
         extraites: relire?.extraites ?? 0,
         validations: Array.isArray(valid) ? valid : [],
         recherches: cand?.enCours ?? [],
+        groupes: [...new Set(sauves.filter((x) => !x.ecarte).map((x) => x.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")),
       });
     };
     charger();
@@ -228,6 +229,18 @@ export function PassesEnProjet({ onDiscuter = null, agentsChat = [], onGrille = 
     setOuvert(id);
   };
   const ordre = useOrdre("projets", ["recent", "ancien", "nom", "perso"], "recent", t?.ordres);
+  // Ranger la fiche dans un dossier de « Produits à lancer » : elle reste ici, le dossier la montre en plus.
+  const [grp, setGrp] = useState({});
+  const ranger1 = async (x, g) => {
+    if (g === "__nouveau") {
+      g = (window.prompt("Nom du nouveau dossier (ex. Boutique Tiltfold) :") ?? "").trim();
+      if (!g) return;
+    }
+    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "modifierSauve", sid: x.id, groupe: g }) }).then((q) => q.json()).catch(() => null);
+    if (!r || r.erreur) return window.alert(`Le dossier n'a pas été enregistré${r?.erreur ? ` : ${r.erreur}` : ""}.`);
+    setGrp((m) => ({ ...m, [x.id]: g }));
+  };
+  const tousGroupes = [...new Set([...(t?.groupes ?? []), ...Object.values(grp).filter(Boolean)])].sort((a, b) => a.localeCompare(b, "fr"));
   const trier = (l, choix) => {
     const le = (x) => Date.parse(x.envoi?.le ?? x.le ?? "") || 0;
     const r = [...l].sort(choix === "nom" ? (a, b) => a.nom.localeCompare(b.nom, "fr") : choix === "ancien" ? (a, b) => le(a) - le(b) : (a, b) => le(b) - le(a));
@@ -266,6 +279,15 @@ export function PassesEnProjet({ onDiscuter = null, agentsChat = [], onGrille = 
                   <a className="psf-btn" href={`/recherche.html?agent=__grille&produit=${encodeURIComponent(x.id)}`}>Voir la fiche</a>
                 ) : (
                   <button type="button" className="psf-btn" onClick={() => ouvrir(x.id)}>Voir la fiche</button>
+                )}
+                {!x.case && (
+                  <select className="rpi__dossier" value={grp[x.id] ?? x.groupe ?? ""} onChange={(e) => ranger1(x, e.target.value)} aria-label={`Dossier de « ${x.nom} »`} title="Dossier de « Produits à lancer » où la fiche apparaît aussi">
+                    <option value="">{(grp[x.id] ?? x.groupe) ? "Sortir du dossier" : "Ranger dans un dossier…"}</option>
+                    {tousGroupes.map((g) => (
+                      <option key={g} value={g}>📁 {g}</option>
+                    ))}
+                    <option value="__nouveau">+ Nouveau dossier…</option>
+                  </select>
                 )}
                 <a className="psf-btn is-primaire" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`}>Ouvrir le projet</a>
                 {t.projets.length > 1 && <MettreEnPremier nom={x.nom} faire={() => ordre.placer(trier(t.projets, ordre.premier), x.id)} />}

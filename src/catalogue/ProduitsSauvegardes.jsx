@@ -178,9 +178,13 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   const actifs = (liste ?? []).filter((x) => !x.ecarte && !x.projet);
   const enProjet = (liste ?? []).filter((x) => x.projet && !x.ecarte).length;
   // Dossiers de « Produits à lancer » (2026-12-20) : chaque fiche dans un seul dossier, ou aucun.
-  const groupes = [...new Set(actifs.map((x) => x.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  // Une fiche passée en projet reste dans « Produits passés en projet » ; son dossier la montre
+  // en plus, en bas, avec l'étiquette « en projet » (2026-12-20).
+  const enProjetL = (liste ?? []).filter((x) => x.projet && !x.ecarte);
+  const groupes = [...new Set([...actifs, ...enProjetL].map((x) => x.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const [groupe, setGroupe] = useState("tous");
   const dansGroupe = (x) => groupe === "tous" || (groupe === "" ? !x.groupe : x.groupe === groupe);
+  const projetsDuDossier = groupe && groupe !== "tous" ? enProjetL.filter((x) => x.groupe === groupe) : [];
   const nb = (f) => actifs.filter((x) => dansGroupe(x) && (f === "tous" || provenance({ sauve: x })[0] === f)).length;
   const triBrut = actifs.filter((x) => dansGroupe(x) && (filtre === "tous" || provenance({ sauve: x })[0] === filtre));
   async function rangerCoches(g) {
@@ -239,7 +243,7 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           <span className="cat-muted">Dossiers :</span>
           {[["tous", "Tous"], ...groupes.map((g) => [g, `📁 ${g}`]), ["", "Sans dossier"]].map(([g, l]) => (
             <button key={g || "_sans"} type="button" className={groupe === g ? "is-on" : ""} onClick={() => (setGroupe(g), setCoches(new Set()))}>
-              {l} <small>{actifs.filter((x) => (g === "tous" ? true : g === "" ? !x.groupe : x.groupe === g)).length}</small>
+              {l} <small>{actifs.filter((x) => (g === "tous" ? true : g === "" ? !x.groupe : x.groupe === g)).length + (g && g !== "tous" ? enProjetL.filter((x) => x.groupe === g).length : 0)}</small>
             </button>
           ))}
         </div>
@@ -300,6 +304,22 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
           {vus.map((x) => (
             <Carte key={x.id} x={x} wl={wl} validation={validations[x.source?.candidat]} onChange={charger} coche={coches.has(x.id)} onCocher={() => cocher(x.id)} onOuvrir={() => setOuvert(x.id)} onPremier={() => ordre.placer(toutVu(), x.id)} glisser={ordre.glisser(toutVu(), x.id)} />
           ))}
+        </div>
+      )}
+      {!wl && projetsDuDossier.length > 0 && (
+        <div className="ps__dossier-projets">
+          <h3>Aussi dans ce dossier, déjà passés en projet</h3>
+          <ul>
+            {projetsDuDossier.map((x) => (
+              <li key={x.id}>
+                <span className="ps__dp-img">{x.image ? <img src={x.image} alt="" loading="lazy" /> : "📦"}</span>
+                <b>{x.nom}</b>
+                <span className="ps__dp-tag">en projet</span>
+                <button type="button" className="cat-btn cat-btn--ghost" onClick={() => setOuvert(x.id)}>Voir la fiche</button>
+                <a className="cat-btn" href={`/catalogue.html#projet-${encodeURIComponent(x.projet)}`}>Ouvrir le projet</a>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {fiche && (
