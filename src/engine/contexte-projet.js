@@ -14,6 +14,7 @@ import { faitsDeFiche, packsCalcules } from "./offre-fiche.js";
 import { blocRecherche, descriptionDeFiche, dossierPourContexte, fichesDuProjet } from "./dossier-produit.js";
 import { passagesPourOutil } from "./passages-fiche.js";
 import { avisEntiers, blocsEntiers, morceauxDescriptif } from "./savoir-page.js";
+import { produitConfirme } from "./questions-fournisseur.js";
 import { offreUtile } from "./offre-unique.js";
 import { nonValides } from "./remplissage-auto.js";
 import { avatarsDecides, avatarsPourAgents, avatarResolu } from "./avatars-projet.js";
@@ -155,6 +156,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
     ["campagne", campagne || undefined],
     ["offreCommerciale", commerciale ? { ...commerciale, regle: "Prix, devise, packs, garantie, retours et bonus de référence : à reprendre tels quels. En cas de contradiction avec le texte de l'offre, CETTE fiche fait foi ; signale le conflit." } : undefined],
     ["decide", { promesseRetenue: realText(f.message?.promesse) ? court(f.message.promesse, 400) : undefined, variantesPromesse: Array.isArray(f.message?.variantes) && f.message.variantes.some((v) => String(v).trim()) ? { liste: f.message.variantes.filter((v) => String(v).trim()).slice(0, 8).map((v) => court(v, 200)), note: "Variantes à tester (accroches de pubs, tests) : jamais présentées comme la promesse officielle du projet." } : undefined, offre: offreTexte ? court(offreTexte, 3000) : undefined, messageCentral: f.message ? court((({ variantes, ...reste }) => reste)(typeof f.message === "object" ? f.message : { texte: f.message }), 1800) : undefined, avatars: avatarsPourAgents(p), mecanismeChoisi: mecanisme, anglesChoisis: anglesChoisis.length ? anglesChoisis.slice(0, 6) : undefined }],
+    ["vraiProduit", (() => { const l = produitConfirme(fichesDuProjet(p.dossier)); return l.length ? { reponses: l, regle: "Réponses du fournisseur ou essai de l'échantillon, écrites par l'utilisateur : elles décrivent le VRAI produit vendu et passent avant la recherche sur les concurrents. À reprendre telles quelles, sans les étendre. Ce qui est marqué interne sert à calculer, jamais à écrire au client." } : undefined; })()],
     ["faitsAutorises", { preuves: pr.ok, faitsApprouves: faitsApprouves.length ? faitsApprouves : undefined, interdits: interdits ? court(interdits, 800) : undefined, regle: "N'utilise que ces preuves et ces faits approuvés (avec leur valeur exacte). Aucun chiffre, avis, étude, certification ou résultat inventé." }],
     // Refonte lot 1 (2026-12-03) : le dossier produit transféré depuis la Recherche
     // (chiffres, coût fournisseur, avis d'agents), en entier au lieu de 700 caractères de note.

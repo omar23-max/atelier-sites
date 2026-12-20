@@ -29,6 +29,8 @@ import { InfosFiche } from "./InfosFiche.jsx";
 import { Fournisseurs } from "./Fournisseurs.jsx";
 import { NouvellesInfos } from "./NouvellesInfos.jsx";
 import { FOURNISSEURS, liensFournisseurs } from "../engine/fournisseurs.js";
+import { QUESTIONS, lireReponses } from "../engine/questions-fournisseur.js";
+import { QuestionsFournisseur } from "./QuestionsFournisseur.jsx";
 
 const PROVENANCES = { moi: "Proposés par toi", whitelabeler: "Proposés par Whitelabeler", agents: "Trouvés par les agents" };
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
@@ -1381,6 +1383,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   // mesure), et ce qu'on consulte. La fiche s'ouvre toujours sur « Décision ».
   const parties = [
     ["produit", "Produit"],
+    ["questions", "Fournisseur", `${lireReponses(x).length}/${QUESTIONS.length}`],
     ["collages", "Amazon et Reddit", (cand?.collages?.length ?? 0) + (cand?.imagesAmazon?.length ?? 0)],
     ["avis", "Avis des agents", nbs.avis],
     ["decision", "Décision"],
@@ -1751,6 +1754,17 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} fente={fenteTiktok} />
               </Partie>
             )}
+
+            <Partie cle="questions" titre="À demander au fournisseur" intro="Ce que la recherche ne peut pas savoir sur ton vrai produit. Tes réponses vont aux agents et dans le projet ; l'IA les fait passer avant ce qu'elle a lu chez les concurrents." {...P}>
+              <QuestionsFournisseur
+                x={x}
+                enregistrer={async (cle, texte) => {
+                  const ok = await enregistrer({ action: "reponseFournisseur", ...(grille ? { id: grille.c.id } : { sid: x.id }), cle, texte });
+                  if (ok) onChange();
+                  return ok;
+                }}
+              />
+            </Partie>
 
             <Partie cle="clients" titre="Clients" intro="Qui achète, ce qui les dérange et ce qu'ils veulent : tout ce que la fiche sait des acheteurs." {...P}>
               <ClientsFiche cid={cand?.id} sid={grille ? null : x.id} avatars={(x.resume ?? cand?.resume)?.avatars ?? []} version={`${partie}-${versionFichiers}-${versionAvis}-${versionMaj}`} allerInfos={() => aller("infos")} />

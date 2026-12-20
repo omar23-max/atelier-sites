@@ -525,6 +525,19 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp-fourn__case small:not(:empty) { padding-top: 4px; }
 .fp-fourn__case small.is-erreur { color: #b42318; }
 
+/* À demander au fournisseur (2026-12-20) */
+.fp-q section { margin-top: 26px; }
+.fp-q__case { display: grid; grid-template-columns: 260px minmax(0, 1fr); column-gap: 24px; padding: 14px 0; border-top: 1px solid var(--trait); }
+.fp-q__case label { font-size: 15px; font-weight: 600; color: var(--encre); }
+.fp-q__case label small { display: block; margin-top: 3px; font-size: 13.5px; font-weight: 400; line-height: 1.45; color: var(--doux); }
+.fp-q__case textarea { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cfd3dc; border-radius: 8px; background: #fff; font: inherit; line-height: 1.5; color: var(--encre); resize: vertical; }
+.fp-q__case div > small { display: block; min-height: 18px; padding-top: 4px; font-size: 13px; color: var(--doux); }
+.fp-q__case small.is-erreur { color: #b42318; }
+.fp-q__envoi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 14px; color: var(--doux); font-size: 14px; }
+.fp-q__envoi details { flex-basis: 100%; }
+.fp-q__envoi summary { cursor: pointer; }
+.fp-q__envoi pre { margin: 8px 0 0; padding: 14px 16px; border-radius: 8px; background: #f4f5f9; font: inherit; line-height: 1.55; color: var(--encre); white-space: pre-wrap; }
+
 /* Nouvelles infos pour les agents (2026-12-20) */
 .ni { padding: 0 0 26px; margin: 0 0 26px; border-bottom: 1px solid var(--trait); }
 .fp .ni h3 { margin-top: 10px; }

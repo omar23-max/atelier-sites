@@ -18,7 +18,8 @@ import { etatSavoir, savoirPage } from "../src/engine/savoir-page.js";
 import { offreUtile } from "../src/engine/offre-unique.js";
 import { nonValides } from "../src/engine/remplissage-auto.js";
 import { CHAMP_EN_ATTENTE, DEBUT_MARQUE } from "../src/engine/fondations-etat.js";
-import { descriptionDeFiche } from "../src/engine/dossier-produit.js";
+import { descriptionDeFiche, fichesDuProjet } from "../src/engine/dossier-produit.js";
+import { produitConfirme } from "../src/engine/questions-fournisseur.js";
 import { avatarEcarte, avatarResolu, avatarsDecides, avatarsPourAgents } from "../src/engine/avatars-projet.js";
 
 const CLAUDE = join(homedir(), ".local", "bin", "claude");
@@ -174,6 +175,7 @@ async function faitsDuProjet(projet, typeDePage) {
     buyer: { who: r.qui, ages: r.ages, usage: r.usage, pain: r.douleur, what_failed_before: r.echec, curiosity: r.curiosite, what_makes_it_worse: r.aggravation },
     proof_available: Object.fromEntries(Object.entries(r.preuves ?? {}).filter(([, v]) => v && (typeof v !== "object" ? realText(v) : v.oui && realText(v.detail)))),
     proof_not_detailed: Object.entries(r.preuves ?? {}).filter(([, v]) => v === true || (v?.oui && !realText(v.detail))).map(([k]) => `${k}: checked by the owner without any detail, NOT usable as proof (for the guarantee, use offer_sheet only)`),
+    confirmed_product: (() => { const l = produitConfirme(fichesDuProjet(p.dossier), { publiques: true }); return l.length ? { rule: "Typed by the owner: what the supplier confirmed about the REAL product sold, or what the owner saw when testing the sample. These may be stated as facts, exactly as written, never extended or rounded up. They replace anything the competitor research says on the same point. A weakness found in the test is never advertised, but never write the opposite of it.", answers: l } : undefined; })(),
     forbidden_claims: r.interdits,
     registered_facts: (fd.faits ?? []).filter((x) => x?.etat === "valide"),
     unconfirmed_facts: (fd.faits ?? []).filter((x) => x && x.etat !== "valide"),

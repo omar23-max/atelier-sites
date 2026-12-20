@@ -24,7 +24,8 @@ const avis = (a) => `${a.verdict}${a.score != null ? ` ${a.score}/10` : ""}${a.r
 const LISTES = {
   infos: {
     cles: [(i) => (/^prixV/.test(i.cle) ? "prix" : i.cle === "chiffre" ? `chiffre|${norm(i.libelle)}` : i.cle)],
-    sens: (i) => `${i.cle}|${norm(valeur(i))}`,
+    // Tes réponses du fournisseur suivent toutes seules : c'est toi qui les écris dans la fiche.
+    sens: (i) => (/^fourn-/.test(i.cle) ? i.cle : `${i.cle}|${norm(valeur(i))}`),
     nom: (i) => i.libelle,
     texte: (i) => `${valeur(i)}${unite(i)}`,
     seul: true,

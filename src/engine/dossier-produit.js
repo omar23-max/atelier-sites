@@ -14,6 +14,7 @@
 //     (ce que l'utilisateur a effacé ou corrigé n'est jamais remis).
 
 import { FOURNISSEURS, liensFournisseurs, texteInfos } from "./fournisseurs.js";
+import { estReponse, lireReponses } from "./questions-fournisseur.js";
 import { estRetire } from "../catalogue/concurrents.js";
 
 const txt = (v, n = 600) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -91,6 +92,7 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   const notes = [x.notes, c?.notes].map((n) => String(n ?? "").trim()).filter(Boolean).filter((n, i, l) => !l.some((m, j) => j !== i && m.includes(n) && (m !== n || j < i)));
   if (notes.length) ajoute("notes", "Tes notes", txt(notes.join("\n"), 3000), "decision", "Moi");
   if (x.infosAgents?.length) ajoute("infosAjoutees", "Infos ajoutées par toi", txt(texteInfos(x), 4000), "decision", "Moi");
+  for (const r of lireReponses(x)) ajoute(`fourn-${r.cle}`, r.nom, r.texte, "observation", r.qui === "toi" ? "Ton essai" : "Fournisseur, écrit par toi", r.le);
   // Chiffres relevés (le prix et Teemdrop sont déjà rangés au-dessus).
   for (const m of x.mesures ?? []) {
     if (!Array.isArray(m) || !m[0]) continue;
@@ -150,7 +152,7 @@ export function blocRecherche(d) {
   if (!d) return "";
   const l = [`Fiche produit « ${d.produit.nom} » (${d.origine.agent}, relevés du ${String(d.origine.sauvegardeLe ?? "").slice(0, 10)} : observations et estimations, pas des preuves de ton produit)`];
   for (const i of d.infos) {
-    if (["notes", "lienFournisseur", "lienCj", "lienAlibaba", "pageConcurrent"].includes(i.cle)) continue;
+    if (["notes", "lienFournisseur", "lienCj", "lienAlibaba", "pageConcurrent"].includes(i.cle) || estReponse(i)) continue;
     const val = typeof i.valeur === "object" ? i.valeur.texte : i.valeur;
     l.push(`- ${i.libelle} : ${val}${i.cle === "coutFournisseur" || i.cle === "coutLivre" ? " $" : i.cle === "margeEstimee" ? " %" : ""} [${i.nature}]`);
   }
@@ -338,7 +340,7 @@ export function ceQuilManque(p) {
 // Version courte du dossier pour le contexte des agents (contexte-projet.js).
 export function dossierPourContexte(d, max = 2500) {
   if (!d) return undefined;
-  const infos = d.infos.filter((i) => i.cle !== "notes").map((i) => `${i.libelle} : ${typeof i.valeur === "object" ? i.valeur.texte : i.valeur} [${i.nature}, ${i.source}, ${String(i.le ?? "").slice(0, 10)}]`);
+  const infos = d.infos.filter((i) => i.cle !== "notes" && !estReponse(i)).map((i) => `${i.libelle} : ${typeof i.valeur === "object" ? i.valeur.texte : i.valeur} [${i.nature}, ${i.source}, ${String(i.le ?? "").slice(0, 10)}]`);
   const verdicts = d.verdicts.map((a) => `${a.agent} : ${a.verdict}${a.score != null ? ` ${a.score}/10` : ""}${a.resume ? ` — ${a.resume}` : ""}`);
   const out = { produitRepere: d.produit.nom, marche: d.marche || undefined, infos, avisAgents: verdicts.length ? verdicts : undefined, regle: "Dossier produit transféré depuis la Recherche : relevés et estimations à leur date, avis d'agents = suggestions. Aucun n'est validé par l'utilisateur ; un prix vu chez un concurrent n'est PAS le prix de vente du projet. Ne les présente jamais comme des preuves." };
   if (d.autres?.length) out.autresFiches = d.autres.slice(0, 4).map((y) => ({ produitRepere: y.produit?.nom, infos: (y.infos ?? []).filter((i) => /^(prixV|cout)/.test(i.cle)).map((i) => `${i.libelle} : ${typeof i.valeur === "object" ? i.valeur.texte : i.valeur}`) }));

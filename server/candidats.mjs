@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { memeProduit } from "../src/catalogue/doublon.js";
+import { poserReponse, texteReponses } from "../src/engine/questions-fournisseur.js";
 import { lireLien, liensFournisseurs, poserFournisseurs, texteFournisseurs, texteInfos } from "../src/engine/fournisseurs.js";
 
 // ---- Miniatures des cellules sans image (2026-11-26) ----
@@ -383,6 +384,7 @@ export async function listerCandidats(root) {
     const fiche = etat.sauvegardes.find((y) => y.source?.candidat === c.id);
     out.fournisseurs = liensFournisseurs(fiche ?? e);
     out.infosAgents = (fiche ?? e).infosAgents ?? [];
+    out.reponsesFournisseur = (fiche ?? e).reponsesFournisseur ?? null;
     out.notesFiche = fiche?.notes && !String(c.notes ?? "").includes(fiche.notes) ? fiche.notes : ""; // notes écrites après la création de la case
     // Pas d'image (tes produits) : la première image Amazon sert de vignette.
     if (!out.image && out.imagesAmazon.length) out.image = out.imagesAmazon[0].url;
@@ -611,6 +613,7 @@ export async function ficheCandidat(root, id) {
     c.notes ? `Ce que l'utilisateur sait : ${c.notes}` : "",
     c.notesFiche ? `Notes de l'utilisateur sur la fiche : ${c.notesFiche}` : "",
     c.infosAgents?.length ? `INFOS AJOUTÉES PAR L'UTILISATEUR (datées, la plus récente en dernier ; à taguer [Moi]). Elles passent avant tes hypothèses et tes anciennes réponses. Si l'une contredit un relevé, signale-le :\n${texteInfos(c)}` : "",
+    texteReponses(c) ? `RÉPONSES SUR LE VRAI PRODUIT (écrites par l'utilisateur, données par son fournisseur ou son essai ; à taguer [Moi]). Elles passent avant les pages des concurrents et tes hypothèses :\n${texteReponses(c)}` : "",
     texteFournisseurs(c) ? `Liens fournisseurs choisis par l'utilisateur : ${texteFournisseurs(c)}. Pars de ces pages pour le coût et la livraison ; si l'une ne s'ouvre pas, dis-le et n'invente aucun prix.` : "",
     c.mesures?.length ? (c.id.startsWith("m-") ? `Repères donnés par l'utilisateur (pas des relevés, à taguer [Moi]) : ${c.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}` : `Mesures relevées (WinningHunter, échantillon, à cette date) : ${c.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}`) : "",
     c.produitConcret ? `Produit (interprétation IA) : ${c.produitConcret}` : "",
@@ -1056,12 +1059,14 @@ function fournisseursVersFiche(e, item) {
   const s = e.etats[item.source?.candidat];
   if (s?.fournisseurs) poserFournisseurs(item, s.fournisseurs, true), delete s.fournisseurs;
   if (s?.infosAgents) (item.infosAgents = s.infosAgents), delete s.infosAgents;
+  if (s?.reponsesFournisseur) (item.reponsesFournisseur = s.reponsesFournisseur), delete s.reponsesFournisseur;
 }
 function fournisseursVersCase(e, x, cid) {
   const l = liensFournisseurs(x);
   if (!/^[pm]-/.test(cid ?? "")) return;
   if (Object.keys(l).length) poserFournisseurs((e.etats[cid] ??= {}), l);
   if (x?.infosAgents?.length) (e.etats[cid] ??= {}).infosAgents = x.infosAgents;
+  if (x?.reponsesFournisseur) (e.etats[cid] ??= {}).reponsesFournisseur = x.reponsesFournisseur;
 }
 
 async function routeInterne(req, res, parts, { root, readBody, json }) {
@@ -1456,13 +1461,16 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   }
   // Liens Teemdrop, CJ Dropshipping et Alibaba (2026-12-20) : seules les cases reçues changent.
   // Infos ajoutées pour les agents (« infosAgents ») : même endroit, une ligne ajoutée ou retirée.
-  if (b.action === "fournisseurs" || b.action === "infosAgents") {
+  // Réponses du fournisseur (« reponseFournisseur ») : une question à la fois, vide = retirée.
+  if (b.action === "fournisseurs" || b.action === "infosAgents" || b.action === "reponseFournisseur") {
     const { liens, erreur } = lireLiens(b.liens);
     if (erreur) return json(res, 400, { error: erreur });
     const info = String(b.ajouter ?? "").replace(/\r/g, "").trim().slice(0, 3000);
     if (b.action === "infosAgents" && !info && !b.retirer) return json(res, 400, { error: "Écris d'abord tes nouvelles infos." });
+    if (b.action === "reponseFournisseur" && (typeof b.texte !== "string" || !poserReponse({}, b.cle, b.texte))) return json(res, 400, { error: "Question inconnue." });
     let infos = null;
     const poser = (cible, sauve) => {
+      if (b.action === "reponseFournisseur") return poserReponse(cible, b.cle, b.texte);
       if (b.action === "fournisseurs") return poserFournisseurs(cible, liens, sauve);
       infos = (cible.infosAgents ?? []).filter((i) => i.id !== b.retirer);
       if (info) infos.push({ id: `i-${Date.now().toString(36)}`, texte: info, le: new Date().toISOString() });
@@ -1476,7 +1484,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       if (x) return poser(x, true), true;
       if (!c) return false;
       // Piste d'un agent : sa copie la garde dans la grille, comme pour les autres actions.
-      const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, fournisseurs, infosAgents, notesFiche, ...reste } = c;
+      const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, fournisseurs, infosAgents, reponsesFournisseur, notesFiche, ...reste } = c;
       e.etats[id] = { ...(e.etats[id] ?? {}), ...(id.startsWith("p-") ? { copie: { ...reste, verdict: verdictTrouve ?? reste.verdict } } : {}) };
       poser(e.etats[id], false);
       return true;

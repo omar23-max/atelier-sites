@@ -2,6 +2,7 @@
 // en lecture depuis le dossier produit (rien n'est recopié). Clé « page/onglet » de onglets-fd.js.
 // « recherche/avatars » est dessiné dans la liste des avatars ; « angles/angles » par AnglesRecherche.
 import { fichesDuProjet } from "./dossier-produit.js";
+import { estReponse, questionDe } from "./questions-fournisseur.js";
 
 export const LIEUX = {
   "produit/produit": { sous: ["Caractéristiques", "Fonctionnement", "Limites et compatibilité", "Vraies variantes", "Autres infos retenues", "Conditions", "Infos manquantes", "Verdicts des agents", "Risques"], volets: [] },
@@ -27,14 +28,16 @@ const ligne = (i) => ({ texte: i.texte, extrait: i.extrait ?? "", aVerifier: Boo
 export function trouveIci(projet, lieu) {
   const infos = new Map();
   const volets = new Map(LIEUX[lieu].volets.map((v) => [v, []]));
+  const REPONSES = "Réponses du fournisseur et ton essai";
   for (const d of fichesDuProjet(projet?.dossier)) {
+    for (const i of d.infos ?? []) if (estReponse(i) && questionDe(i)?.lieu === lieu) infos.set(REPONSES, [...(infos.get(REPONSES) ?? []), { texte: `${i.libelle} : ${i.valeur}`, extrait: "", aVerifier: false, source: i.source }]);
     for (const i of d.infosFiche ?? []) {
       if (!i.texte || i.autreProduit || lieuInfo(i) !== lieu) continue;
       infos.set(i.sous, [...(infos.get(i.sous) ?? []), ligne(i)]);
     }
     for (const p of d.complements?.passages ?? []) for (const v of volets.keys()) if (p[v]) volets.get(v).push({ agent: p.agent, le: p.le, fichier: p.fichier, ancien: p.ancien, texte: p[v] });
   }
-  const rang = (s) => (LIEUX[lieu].sous.indexOf(s) + 100) % 100;
+  const rang = (s) => s === REPONSES ? -1 : (LIEUX[lieu].sous.indexOf(s) + 100) % 100;
   const li = [...infos].map(([sous, l]) => ({ sous, l })).sort((a, b) => rang(a.sous) - rang(b.sous));
   const lv = [...volets].filter(([, l]) => l.length).map(([cle, l]) => ({ cle, nom: NOMS_VOLETS[cle], l: l.sort((a, b) => (a.ancien ? 1 : 0) - (b.ancien ? 1 : 0)) }));
   return { infos: li, volets: lv, nb: li.reduce((n, x) => n + x.l.length, 0) + lv.reduce((n, x) => n + x.l.length, 0) };
