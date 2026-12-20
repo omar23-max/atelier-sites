@@ -1,4 +1,5 @@
-import { DEVISES, LEVIERS, controlesFiche, packsCalcules, packsDepuisTexte } from "../engine/offre-fiche.js";
+import { useEffect, useState } from "react";
+import { DEVISES, LEVIERS, MOMENTS_OPTION, controlesFiche, packsCalcules, packsDepuisTexte } from "../engine/offre-fiche.js";
 
 // Fiche d'offre structurée (audit ChatGPT F09, 2026-11-18) : les données
 // commerciales de l'offre, avec calculs et contrôles. Les champs de texte de
@@ -14,6 +15,19 @@ export function OffreFiche({ value, onChange, texteOffre }) {
   const setPack = (i, patch) => up({ packs: packs.map((p, j) => (j === i ? { ...p, ...patch } : patch.populaire ? { ...p, populaire: false } : p)) });
   const bonus = fiche.bonus ?? [];
   const setBonus = (i, patch) => up({ bonus: bonus.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
+  const options = fiche.options ?? [];
+  const setOption = (i, patch) => up({ options: options.map((o, j) => (j === i ? { ...o, ...patch } : o)) });
+  // Fiches de « Produits à lancer » : l'option garde son fournisseur et son coût dans SA fiche.
+  const [fiches, setFiches] = useState(null);
+  useEffect(() => {
+    fetch("/api/candidats")
+      .then((r) => r.json())
+      .then((d) => {
+        const cands = new Map((d.candidats ?? []).map((c) => [c.id, c]));
+        setFiches((d.sauvegardes ?? []).filter((x) => !x.ecarte && !x.projet).map((x) => ({ ...x, cand: cands.get(x.source?.candidat) })));
+      })
+      .catch(() => setFiches([]));
+  }, []);
   const leviers = fiche.leviers ?? {};
   const setLevier = (k, patch) => up({ leviers: { ...leviers, [k]: { ...leviers[k], ...patch } } });
   const controles = controlesFiche(fiche);
@@ -166,6 +180,47 @@ export function OffreFiche({ value, onChange, texteOffre }) {
       ))}
       <button type="button" className="cat-btn cat-btn--ghost" onClick={() => up({ bonus: [...bonus, { id: nid("b"), nom: "", valeur: "", livre: false }] })}>
         + Ajouter un bonus
+      </button>
+
+      <span className="cat-fd__label">Options payantes</span>
+      <p className="cat-muted">Un produit vendu en plus (pas offert). Son fournisseur et son coût restent dans sa fiche de « Produits à lancer » : ici, seulement le prix et le moment où on le propose.</p>
+      {options.map((o, i) => {
+        const f = (fiches ?? []).find((y) => y.id === o.sid);
+        const cout = f?.cand?.cout || "";
+        return (
+          <div key={o.id ?? i} className={`cat-fiche__row cat-fiche__option ${niveauDe(`option-${i}`)}`} data-cible={`offre-option-${i}`}>
+            <select value={o.sid ?? ""} onChange={(e) => { const y = (fiches ?? []).find((z) => z.id === e.target.value); setOption(i, { sid: e.target.value, ...(y && !o.nom ? { nom: y.nom } : {}) }); }} aria-label={`Fiche de l'option ${i + 1}`}>
+              <option value="">Choisir sa fiche…</option>
+              {(fiches ?? []).map((y) => (
+                <option key={y.id} value={y.id}>
+                  {y.groupe ? `📁 ${y.groupe} · ` : ""}
+                  {y.nom}
+                </option>
+              ))}
+            </select>
+            <input className="cat-fiche__grow" value={o.nom ?? ""} onChange={(e) => setOption(i, { nom: e.target.value })} placeholder="Nom sur la page, ex. Carte traceur" aria-label={`Nom de l'option ${i + 1}`} />
+            <input inputMode="decimal" value={o.prix ?? ""} onChange={(e) => setOption(i, { prix: e.target.value })} placeholder={`prix ${dev}`} aria-label={`Prix de l'option ${i + 1}`} />
+            <select value={o.moment ?? "paiement"} onChange={(e) => setOption(i, { moment: e.target.value })} aria-label={`Moment où l'option ${i + 1} est proposée`}>
+              {MOMENTS_OPTION.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <small className="cat-muted">{f ? (cout ? `Coût (sa fiche) : ${cout}` : "Coût pas encore dans sa fiche") : ""}</small>
+            {f && (
+              <a className="cat-link" href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(f.id)}`} target="_blank" rel="noreferrer">
+                Ouvrir sa fiche
+              </a>
+            )}
+            <button type="button" className="cat-link" onClick={() => up({ options: options.filter((_, j) => j !== i) })} aria-label={`Supprimer l'option ${i + 1}`}>
+              ×
+            </button>
+          </div>
+        );
+      })}
+      <button type="button" className="cat-btn cat-btn--ghost" onClick={() => up({ options: [...options, { id: nid("o"), sid: "", nom: "", prix: "", moment: "paiement" }] })}>
+        + Ajouter une option payante
       </button>
 
       <span className="cat-fd__label">Les 4 leviers de valeur (Hormozi) — une aide à la conception, pas un calcul</span>

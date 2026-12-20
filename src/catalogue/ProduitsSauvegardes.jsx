@@ -177,8 +177,24 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
   // s'ouvre toujours ici par son adresse (?fiche=).
   const actifs = (liste ?? []).filter((x) => !x.ecarte && !x.projet);
   const enProjet = (liste ?? []).filter((x) => x.projet && !x.ecarte).length;
-  const nb = (f) => actifs.filter((x) => f === "tous" || provenance({ sauve: x })[0] === f).length;
-  const triBrut = actifs.filter((x) => filtre === "tous" || provenance({ sauve: x })[0] === filtre);
+  // Dossiers de « Produits à lancer » (2026-12-20) : chaque fiche dans un seul dossier, ou aucun.
+  const groupes = [...new Set(actifs.map((x) => x.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  const [groupe, setGroupe] = useState("tous");
+  const dansGroupe = (x) => groupe === "tous" || (groupe === "" ? !x.groupe : x.groupe === groupe);
+  const nb = (f) => actifs.filter((x) => dansGroupe(x) && (f === "tous" || provenance({ sauve: x })[0] === f)).length;
+  const triBrut = actifs.filter((x) => dansGroupe(x) && (filtre === "tous" || provenance({ sauve: x })[0] === filtre));
+  async function rangerCoches(g) {
+    if (g === "__nouveau") {
+      g = (window.prompt("Nom du nouveau dossier (ex. Boutique Tiltfold) :") ?? "").trim();
+      if (!g) return;
+    }
+    setOccupe(true);
+    for (const sid of coches) await post({ action: "modifierSauve", sid, groupe: g });
+    setCoches(new Set());
+    setOccupe(false);
+    await charger();
+    if (g) setGroupe(g);
+  }
   const trier = (l, choix) => {
     const recent = (a, b) => dateProduit(b) - dateProduit(a) || (b.score ?? 0) - (a.score ?? 0);
     const par = { ancien: (a, b) => dateProduit(a) - dateProduit(b), nom: (a, b) => a.nom.localeCompare(b.nom, "fr") }[choix] ?? ((a, b) => Number(provenance({ sauve: b })[0] === choix) - Number(provenance({ sauve: a })[0] === choix));
@@ -218,6 +234,16 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
         {enProjet > 0 && <span className="cat-muted">{enProjet} autre{enProjet > 1 ? "s" : ""} dans « Produits passés en projet »</span>}
         <ChoixPremier o={ordre} />
       </div>
+      {!wl && (groupes.length > 0 || coches.size > 0) && (
+        <div className="ps__filtres ps__dossiers" role="group" aria-label="Dossiers">
+          <span className="cat-muted">Dossiers :</span>
+          {[["tous", "Tous"], ...groupes.map((g) => [g, `📁 ${g}`]), ["", "Sans dossier"]].map(([g, l]) => (
+            <button key={g || "_sans"} type="button" className={groupe === g ? "is-on" : ""} onClick={() => (setGroupe(g), setCoches(new Set()))}>
+              {l} <small>{actifs.filter((x) => (g === "tous" ? true : g === "" ? !x.groupe : x.groupe === g)).length}</small>
+            </button>
+          ))}
+        </div>
+      )}
       {vus.length > 0 && (
         <div className={`ps__lot${coches.size ? " is-actif" : ""}`}>
           <button type="button" className="cat-linkbtn" onClick={() => setCoches(coches.size === vus.length ? new Set() : new Set(vus.map((x) => x.id)))}>
@@ -236,6 +262,18 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
                 <button type="button" className="cat-btn cat-btn--ghost" disabled={occupe} onClick={remettreCoches} title="Les produits cochés retournent dans « Produits en attente de validation »">
                   Renvoyer en attente
                 </button>
+              )}
+              {!wl && (
+                <select className="ps__ranger" disabled={occupe} value="" onChange={(e) => e.target.value !== "__titre" && rangerCoches(e.target.value)} aria-label="Ranger les produits cochés dans un dossier">
+                  <option value="__titre">Ranger dans un dossier…</option>
+                  {groupes.map((g) => (
+                    <option key={g} value={g}>
+                      📁 {g}
+                    </option>
+                  ))}
+                  <option value="__nouveau">+ Nouveau dossier…</option>
+                  {(liste ?? []).some((y) => coches.has(y.id) && y.groupe) && <option value="">Sortir du dossier</option>}
+                </select>
               )}
               {wl && (
                 <button type="button" className="cat-btn" disabled={occupe} onClick={versLancer} title="Les produits cochés passent dans « Produits à lancer »">

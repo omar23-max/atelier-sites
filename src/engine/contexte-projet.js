@@ -62,9 +62,11 @@ function offreCommerciale(fiche) {
     retours: fiche.retours?.duree ? fiche.retours : undefined,
     livraison: fiche.livraison?.texte || fiche.livraison?.seuilGratuit ? fiche.livraison : undefined,
     bonusLivres: (fiche.bonus ?? []).filter((b) => b?.livre).map((b) => ({ nom: b.nom, valeur: b.valeur })),
+    optionsPayantes: (fiche.options ?? []).filter((o) => o?.nom && String(o.prix ?? "").trim()).slice(0, 6).map((o) => ({ nom: o.nom, prix: o.prix, moment: o.moment || undefined })),
     rarete: fiche.rarete?.active ? fiche.rarete.condition : undefined,
   };
   if (!o.bonusLivres.length) delete o.bonusLivres;
+  if (!o.optionsPayantes.length) delete o.optionsPayantes;
   return Object.values(o).some((v) => v !== undefined && !(Array.isArray(v) && !v.length)) ? o : undefined;
 }
 const montants = (t) => [...String(t ?? "").matchAll(/(\d+(?:[.,]\d{1,2})?)\s*(?:\$|€|usd|cad|eur)/gi)].map((m) => Number(m[1].replace(",", ".")));

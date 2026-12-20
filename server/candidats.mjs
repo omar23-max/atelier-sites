@@ -1503,6 +1503,12 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         // Passer d'un dossier à l'autre (à valider → à lancer) et relier au produit de la grille.
         if (b.dossier === "lancer") delete x.dossier;
         if (b.dossier === "whitelabeler") x.dossier = "whitelabeler";
+        // Dossier choisi dans « Produits à lancer » (2026-12-20) : un rangement, pas un lien.
+        if (typeof b.groupe === "string") {
+          const g = court(b.groupe.trim(), 60);
+          if (g) x.groupe = g;
+          else delete x.groupe;
+        }
         if (typeof b.candidat === "string" && /^[pm]-[a-z0-9-]{1,90}$/.test(b.candidat)) x.source = { ...(x.source ?? {}), candidat: b.candidat };
         if (typeof b.image === "string" && b.image) x.image = court(b.image, 600);
         // Écarter (2026-12-02) : rangé dans « Écartés » du dossier, et dans la grille s'il en vient.

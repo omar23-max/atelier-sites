@@ -12,6 +12,8 @@
 //   garantie: { duree, unite: "jours" | "mois", conditions },
 //   retours: { duree, unite, conditions }, livraison: { texte, seuilGratuit },
 //   bonus: [{ id, nom, valeur, livre }],
+//   options: [{ id, sid, nom, prix, moment }],  // options payantes (2026-12-20) : sid = fiche du produit
+//     dans « Produits à lancer », qui garde son fournisseur et son coût (une seule source).
 //   leviers: { resultat|confiance|delai|effort: { obstacle, reponse, preuve } },
 //   rarete: { active, condition },
 // }
@@ -21,6 +23,11 @@ export const DEVISES = [
   ["CAD", "$ CA"],
   ["EUR", "€"],
   ["GBP", "£"],
+];
+export const MOMENTS_OPTION = [
+  ["page", "sur la page de vente"],
+  ["paiement", "juste avant le paiement"],
+  ["apres", "juste après l'achat"],
 ];
 export const LEVIERS = [
   ["resultat", "Résultat rêvé", "Ce que le client veut vraiment obtenir"],
@@ -87,6 +94,13 @@ export function controlesFiche(fiche) {
   if (g != null && r != null && jours(r, fiche.retours?.unite) < jours(g, fiche.garantie?.unite))
     out.push({ niveau: "erreur", cible: "garantie", texte: `La garantie (${g} ${fiche.garantie?.unite ?? "jours"}) dépasse la fenêtre de retour (${r} ${fiche.retours?.unite ?? "jours"}) : l'une contredit l'autre.` });
   if (String(fiche.garantie?.conditions ?? "").trim() && g == null) out.push({ niveau: "attention", cible: "garantie", texte: "Garantie décrite sans durée." });
+  for (const [oi, o] of (fiche.options ?? []).entries()) {
+    const nom = o.nom || `Option ${oi + 1}`;
+    if (impossible(o.prix)) out.push({ niveau: "erreur", cible: `option-${oi}`, texte: `${nom} : prix impossible (${o.prix}).` });
+    else if (pos(o.prix) == null) out.push({ niveau: "erreur", cible: `option-${oi}`, texte: `${nom} : prix manquant.` });
+    if (!o.nom) out.push({ niveau: "erreur", cible: `option-${oi}`, texte: `Option ${oi + 1} : nom manquant.` });
+    if (!o.sid) out.push({ niveau: "attention", cible: `option-${oi}`, texte: `${nom} : relie-la à sa fiche produit (fournisseur et coût).` });
+  }
   for (const [bi, b] of (fiche.bonus ?? []).entries()) if (b.nom && !b.livre) out.push({ niveau: "attention", cible: `bonus-${bi}`, texte: `Bonus « ${b.nom} » pas encore livrable : il ne doit pas être annoncé sur les pages.` });
   if (fiche.rarete?.active && !String(fiche.rarete?.condition ?? "").trim()) out.push({ niveau: "erreur", cible: "rarete", texte: "Urgence / rareté activée sans vraie condition : à documenter, sinon à retirer." });
   return out;
@@ -114,6 +128,7 @@ export function faitsDeFiche(fiche) {
   if (r != null) out.push({ nature: "duree", valeur: String(r), unite: fiche.retours?.unite ?? "jours" });
   const s = pos(fiche.livraison?.seuilGratuit);
   if (s != null) out.push({ nature: "argent", valeur: String(s), unite: dev });
+  for (const o of fiche.options ?? []) if (o?.nom && pos(o.prix) != null) out.push({ nature: "argent", valeur: String(pos(o.prix)), unite: dev });
   return out;
 }
 
@@ -129,6 +144,8 @@ export function resumeFiche(fiche) {
   if (fiche.livraison?.texte) lignes.push(`Livraison : ${fiche.livraison.texte}`);
   const bonus = (fiche.bonus ?? []).filter((b) => b.nom && b.livre).map((b) => b.nom);
   if (bonus.length) lignes.push(`Bonus réellement livrés : ${bonus.join(", ")}`);
+  const opts = (fiche.options ?? []).filter((o) => o?.nom && pos(o.prix) != null).map((o) => `${o.nom} à ${pos(o.prix)} ${dev}${MOMENTS_OPTION.find(([k]) => k === o.moment) ? ` (${MOMENTS_OPTION.find(([k]) => k === o.moment)[1]})` : ""}`);
+  if (opts.length) lignes.push(`Options payantes, en plus du produit : ${opts.join(" ; ")}`);
   if (fiche.rarete?.active && fiche.rarete?.condition) lignes.push(`Rareté (vraie condition) : ${fiche.rarete.condition}`);
   return lignes.join("\n");
 }
