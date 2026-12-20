@@ -26,6 +26,7 @@ import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./Or
 import { CoutsPanneau } from "./Couts.jsx";
 import { InfosFiche } from "./InfosFiche.jsx";
 import { Fournisseurs } from "./Fournisseurs.jsx";
+import { NouvellesInfos } from "./NouvellesInfos.jsx";
 import { FOURNISSEURS, liensFournisseurs } from "../engine/fournisseurs.js";
 
 const PROVENANCES = { moi: "Proposés par toi", whitelabeler: "Proposés par Whitelabeler", agents: "Trouvés par les agents" };
@@ -325,8 +326,9 @@ export function messageAgent(slug, x) {
     "shopfunnels-winning-hunter-assistant-v-1": `À partir de ce produit : ${p}.${marche} Montre-moi les annonceurs et les boutiques qui le vendent, leurs meilleures pubs, et des produits proches qui gagnent en ce moment.`,
   };
   // Cet agent cherche des annonceurs et des pubs, il ne juge pas la marge.
-  if (slug === "shopfunnels-winning-hunter-assistant-v-1") return m[slug];
-  return (m[slug] ?? `Analyse ce produit pour moi : ${p}.${marche}${teem} Dis-moi s'il vaut la peine d'être lancé.`) + REGLE_MARGE;
+  const infos = x.infosAgents?.length ? `\n\nJ'ai ajouté des infos sur ce produit (« INFOS AJOUTÉES PAR L'UTILISATEUR » dans sa fiche). Tiens-en compte. Si tu l'as déjà analysé, commence par dire ce qu'elles changent à ton avis, puis refais l'analyse complète avec un nouveau score et un nouveau verdict.` : "";
+  if (slug === "shopfunnels-winning-hunter-assistant-v-1") return m[slug] + infos;
+  return (m[slug] ?? `Analyse ce produit pour moi : ${p}.${marche}${teem} Dis-moi s'il vaut la peine d'être lancé.`) + infos + REGLE_MARGE;
 }
 
 export const venuDeWhitelabeler = (x) => /whitelabeler/i.test(x.source?.agent ?? "") || typeof x.score === "number" || Boolean(x.teemdropInfo);
@@ -949,7 +951,8 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
         .catch(() => {});
     lire();
     const t = setInterval(lire, enCours ? 5000 : 30000);
-    return () => ((fini = true), clearInterval(t));
+    window.addEventListener("atl-validation", lire); // lancé depuis un autre endroit de la fiche
+    return () => ((fini = true), clearInterval(t), window.removeEventListener("atl-validation", lire));
   }, [cand, enCours]);
   useEffect(() => {
     if (nbFaits) onFini?.();
@@ -968,21 +971,25 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
   const n = coches.size;
   const euros = (v) => v.toLocaleString("fr-CA", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $ US`;
-  async function lancer() {
+  async function lancer({ produit = x, slugs = null } = {}) {
+    const choisis = new Set(slugs ?? coches);
+    const n = choisis.size;
+    const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $ US`;
     setErr(null);
     if (!n) return setErr("Coche au moins un agent.");
     if (!window.confirm(`Lancer la validation de « ${x.nom} » par ${n} agent(s), l'un après l'autre ?\nCoût estimé : environ ${cout} (ChatGPT + crédits WinningHunter).`)) return;
     setBusy(true);
     const id = await assurerCandidat();
     if (!id) return setBusy(false);
-    const agents = agentsChat.filter((a) => coches.has(a.slug)).map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, x) }));
+    const agents = agentsChat.filter((a) => choisis.has(a.slug)).map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, produit) }));
     const r = await fetch("/api/agents/validation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: id, marche: "CA+US", agents }) })
       .then((y) => y.json())
       .catch(() => ({ error: "Échec" }));
     setBusy(false);
     if (r.error) return setErr(r.error);
     setEtat(r);
-    setOuvert(false);
+    window.dispatchEvent(new Event("atl-validation"));
+    setOuvert?.(false);
     onFini?.();
   }
   return { cand, etat, err, busy, enCours, dejaFaite, coches, cocher, n, cout, lancer, nbFaits };
@@ -1295,6 +1302,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     }
     return id;
   }
+  const relance = useLancement({ x, agentsChat, assurerCandidat, candidat: grille ? grille.c.id : null, onFini: () => (onChange(), setVersionFichiers((v) => v + 1)) });
   async function validerAvec() {
     const id = await assurerCandidat();
     if (id) onDiscuter(agent, { id, nom: x.nom }, messageAgent(agent, x));
@@ -1664,6 +1672,21 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             </Partie>
 
             <Partie cle="avis" titre="Avis des agents" intro="Le résumé de Claude, puis une ligne par analyse, la plus récente d'abord. Les produits déconseillés sont à la fin." {...P}>
+              <NouvellesInfos
+                x={x}
+                idBrouillon={x.id}
+                agents={agentsUtiles ? agentsChat : []}
+                nomCourt={nomCourt}
+                coutAgent={COUT_AGENT}
+                dejaVenus={new Set([...(cand?.analyses ?? []).map((a) => a.slug), ...(relance.etat?.agents ?? []).filter((a) => a.statut === "fait").map((a) => a.slug)])}
+                lancement={relance}
+                enregistrer={async (corps) => {
+                  let r = null;
+                  const ok = await enregistrer(async () => (r = await post({ ...corps, ...(grille ? { id: grille.c.id } : { sid: x.id }) })));
+                  return ok ? r : null;
+                }}
+                onChange={onChange}
+              />
               <AvisEtVariantes
                 key={`avis-${versionFichiers}`}
                 partie="avis"

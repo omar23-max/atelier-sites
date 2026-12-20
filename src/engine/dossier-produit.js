@@ -13,7 +13,7 @@
 //   - le pré-remplissage ne touche que les cases VIDES, une seule fois par valeur
 //     (ce que l'utilisateur a effacé ou corrigé n'est jamais remis).
 
-import { FOURNISSEURS, liensFournisseurs } from "./fournisseurs.js";
+import { FOURNISSEURS, liensFournisseurs, texteInfos } from "./fournisseurs.js";
 import { estRetire } from "../catalogue/concurrents.js";
 
 const txt = (v, n = 600) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -89,6 +89,7 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   if (x.lien) ajoute("pageConcurrent", "Page du produit repéré", x.lien, "observation");
   if (x.boutique) ajoute("boutique", "Boutique repérée", x.boutique, "observation");
   if (x.notes) ajoute("notes", "Tes notes", txt(x.notes, 3000), "decision", "Moi");
+  if (x.infosAgents?.length) ajoute("infosAjoutees", "Infos ajoutées par toi", txt(texteInfos(x), 4000), "decision", "Moi");
   // Chiffres relevés (le prix et Teemdrop sont déjà rangés au-dessus).
   for (const m of x.mesures ?? []) {
     if (!Array.isArray(m) || !m[0]) continue;

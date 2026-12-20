@@ -691,7 +691,7 @@ export function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvri
       </PleinePage>
     );
   const prix = c.prix || (c.mesures ?? []).find(([k]) => /^prix/i.test(k))?.[1] || "";
-  const x = { id: c.id, nom: c.nom, image: c.image, lien: c.lien, boutique: c.boutique, prix, mesures: c.mesures ?? [], verdict: c.verdict, ecarte: ecarte(c), le: c.le, sources: [], resume: c.resume, fournisseurs: c.fournisseurs };
+  const x = { id: c.id, nom: c.nom, image: c.image, lien: c.lien, boutique: c.boutique, prix, mesures: c.mesures ?? [], verdict: c.verdict, ecarte: ecarte(c), le: c.le, sources: [], resume: c.resume, fournisseurs: c.fournisseurs, infosAgents: c.infosAgents };
   const origineTexte =
     origine && moi && !c.agent ? (
       <>

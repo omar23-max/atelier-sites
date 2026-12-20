@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { memeProduit } from "../src/catalogue/doublon.js";
-import { lireLien, liensFournisseurs, poserFournisseurs, texteFournisseurs } from "../src/engine/fournisseurs.js";
+import { lireLien, liensFournisseurs, poserFournisseurs, texteFournisseurs, texteInfos } from "../src/engine/fournisseurs.js";
 
 // ---- Miniatures des cellules sans image (2026-11-26) ----
 // Cache : agents/omar-winninghunter/_miniatures.json { adresse: "/medias/…" | "" }.
@@ -380,7 +380,10 @@ export async function listerCandidats(root) {
     const out = { ...c, resume: c.resume ?? e.resume, concurrentsRetires: c.concurrentsRetires ?? e.concurrentsRetires, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])], pagesSites: [...(c.pagesSites ?? []), ...(e.pagesSites ?? [])] };
     if (!out.image && e.image) out.image = e.image;
     // Liens fournisseurs (2026-12-20) : ceux de la fiche sauvegardée, sinon ceux de la case.
-    out.fournisseurs = liensFournisseurs(etat.sauvegardes.find((y) => y.source?.candidat === c.id) ?? e);
+    const fiche = etat.sauvegardes.find((y) => y.source?.candidat === c.id);
+    out.fournisseurs = liensFournisseurs(fiche ?? e);
+    out.infosAgents = (fiche ?? e).infosAgents ?? [];
+    out.notesFiche = fiche?.notes && !String(c.notes ?? "").includes(fiche.notes) ? fiche.notes : ""; // notes écrites après la création de la case
     // Pas d'image (tes produits) : la première image Amazon sert de vignette.
     if (!out.image && out.imagesAmazon.length) out.image = out.imagesAmazon[0].url;
     out.nbRapports = nbRapports[c.id] ?? 0;
@@ -606,6 +609,8 @@ export async function ficheCandidat(root, id) {
     c.lien ? `Lien : ${c.lien}` : "",
     c.boutique ? `Boutique repérée : ${c.boutique}` : "",
     c.notes ? `Ce que l'utilisateur sait : ${c.notes}` : "",
+    c.notesFiche ? `Notes de l'utilisateur sur la fiche : ${c.notesFiche}` : "",
+    c.infosAgents?.length ? `INFOS AJOUTÉES PAR L'UTILISATEUR (datées, la plus récente en dernier ; à taguer [Moi]). Elles passent avant tes hypothèses et tes anciennes réponses. Si l'une contredit un relevé, signale-le :\n${texteInfos(c)}` : "",
     texteFournisseurs(c) ? `Liens fournisseurs choisis par l'utilisateur : ${texteFournisseurs(c)}. Pars de ces pages pour le coût et la livraison ; si l'une ne s'ouvre pas, dis-le et n'invente aucun prix.` : "",
     c.mesures?.length ? (c.id.startsWith("m-") ? `Repères donnés par l'utilisateur (pas des relevés, à taguer [Moi]) : ${c.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}` : `Mesures relevées (WinningHunter, échantillon, à cette date) : ${c.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}`) : "",
     c.produitConcret ? `Produit (interprétation IA) : ${c.produitConcret}` : "",
@@ -741,6 +746,7 @@ function noteFiche(x, { d, cGrille, anglesPubs, infosFiche, pubsReleves, fichier
     x.verdict ? `Verdict : ${x.verdict}` : "",
     x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}${x.teemdrop ? ` (${x.teemdrop})` : ""}` : "",
     texteFournisseurs(x) ? `Liens fournisseurs : ${texteFournisseurs(x)}` : "",
+    texteInfos(x) ? `Infos ajoutées par toi :\n${texteInfos(x)}` : "",
     x.notes ? `Tes notes : ${x.notes}` : "",
     x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
     d?.resume ? `\nRésumé du produit repéré :\n${[d.resume.produit, d.resume.usage && `Usage : ${d.resume.usage}`, d.resume.caracteristiques.length && `Caractéristiques (du produit repéré, à confirmer pour le tien) :\n${d.resume.caracteristiques.map((y) => `- ${y}`).join("\n")}`, d.resume.avatars?.length && `Avatars proposés (à valider) :\n${d.resume.avatars.map((y) => `- ${y.nom}${y.detail ? ` : ${y.detail}` : ""}`).join("\n")}`, d.resume.concurrents.length && `Concurrents : ${d.resume.concurrents.map((y) => `${y.nom}${y.site ? ` (${y.site})` : ""}`).join(", ")}`].filter(Boolean).join("\n")}` : "",
@@ -1032,13 +1038,14 @@ function lireLiens(recus) {
 }
 function fournisseursVersFiche(e, item) {
   const s = e.etats[item.source?.candidat];
-  if (!s?.fournisseurs) return;
-  poserFournisseurs(item, s.fournisseurs, true);
-  delete s.fournisseurs;
+  if (s?.fournisseurs) poserFournisseurs(item, s.fournisseurs, true), delete s.fournisseurs;
+  if (s?.infosAgents) (item.infosAgents = s.infosAgents), delete s.infosAgents;
 }
 function fournisseursVersCase(e, x, cid) {
   const l = liensFournisseurs(x);
-  if (/^[pm]-/.test(cid ?? "") && Object.keys(l).length) poserFournisseurs((e.etats[cid] ??= {}), l);
+  if (!/^[pm]-/.test(cid ?? "")) return;
+  if (Object.keys(l).length) poserFournisseurs((e.etats[cid] ??= {}), l);
+  if (x?.infosAgents?.length) (e.etats[cid] ??= {}).infosAgents = x.infosAgents;
 }
 
 async function routeInterne(req, res, parts, { root, readBody, json }) {
@@ -1432,21 +1439,33 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     return json(res, 200, { ok: true });
   }
   // Liens Teemdrop, CJ Dropshipping et Alibaba (2026-12-20) : seules les cases reçues changent.
-  if (b.action === "fournisseurs") {
+  // Infos ajoutées pour les agents (« infosAgents ») : même endroit, une ligne ajoutée ou retirée.
+  if (b.action === "fournisseurs" || b.action === "infosAgents") {
     const { liens, erreur } = lireLiens(b.liens);
     if (erreur) return json(res, 400, { error: erreur });
+    const info = String(b.ajouter ?? "").replace(/\r/g, "").trim().slice(0, 3000);
+    if (b.action === "infosAgents" && !info && !b.retirer) return json(res, 400, { error: "Écris d'abord tes nouvelles infos." });
+    let infos = null;
+    const poser = (cible, sauve) => {
+      if (b.action === "fournisseurs") return poserFournisseurs(cible, liens, sauve);
+      infos = (cible.infosAgents ?? []).filter((i) => i.id !== b.retirer);
+      if (info) infos.push({ id: `i-${Date.now().toString(36)}`, texte: info, le: new Date().toISOString() });
+      if (infos.length > 30) infos = infos.slice(-30);
+      if (infos.length) cible.infosAgents = infos;
+      else delete cible.infosAgents;
+    };
     const c = b.sid || !/^[pm]-[a-z0-9-]{1,90}$/.test(id) ? null : (await listerCandidats(root)).find((y) => y.id === id);
     const ok = await muter(root, (e) => {
       const x = e.sauvegardes.find((y) => (b.sid ? y.id === b.sid : c && y.source?.candidat === id));
-      if (x) return poserFournisseurs(x, liens, true), true;
+      if (x) return poser(x, true), true;
       if (!c) return false;
       // Piste d'un agent : sa copie la garde dans la grille, comme pour les autres actions.
-      const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, fournisseurs, ...reste } = c;
+      const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, fournisseurs, infosAgents, notesFiche, ...reste } = c;
       e.etats[id] = { ...(e.etats[id] ?? {}), ...(id.startsWith("p-") ? { copie: { ...reste, verdict: verdictTrouve ?? reste.verdict } } : {}) };
-      poserFournisseurs(e.etats[id], liens);
+      poser(e.etats[id], false);
       return true;
     });
-    return ok ? json(res, 200, { ok: true }) : json(res, 404, { error: "Produit introuvable." });
+    return ok ? json(res, 200, { ok: true, ...(infos ? { infos } : {}) }) : json(res, 404, { error: "Produit introuvable." });
   }
   if (b.action === "modifierSauve") {
     await muter(root, (e) => {

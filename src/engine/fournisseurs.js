@@ -11,6 +11,8 @@ export const texteFournisseurs = (x) => {
   const l = liensFournisseurs(x);
   return FOURNISSEURS.filter((f) => l[f.cle]).map((f) => `${f.nom} ${l[f.cle]}`).join(" ; ");
 };
+// Infos ajoutées par l'utilisateur après l'analyse des agents : une ligne datée par ajout.
+export const texteInfos = (x) => (x?.infosAgents ?? []).map((i) => `- (${String(i.le ?? "").slice(0, 10)}) ${i.texte}`).join("\n");
 // Adresse nettoyée, ou la raison du refus. Vide = le lien est retiré.
 export function lireLien(cle, brut) {
   let t = String(brut ?? "").trim();
