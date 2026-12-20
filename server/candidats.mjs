@@ -1491,6 +1491,22 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     });
     return ok ? json(res, 200, { ok: true, ...(infos ? { infos } : {}) }) : json(res, 404, { error: "Produit introuvable." });
   }
+  // Image choisie sur l'ordinateur pour une fiche de « Produits à lancer » (2026-12-20) :
+  // la fiche et sa case de la grille montrent la même image.
+  if (b.action === "imageSauve") {
+    if (typeof b.sid !== "string" || typeof b.imageData !== "string") return json(res, 400, { error: "Image manquante." });
+    const image = await imageTeleversee(root, b.sid.replace(/[^a-z0-9-]/gi, "").slice(0, 60) || "s", b.imageData);
+    if (!image) return json(res, 400, { error: "Image illisible : choisis un fichier JPG, PNG ou WebP." });
+    const ok = await muter(root, (e) => {
+      const x = e.sauvegardes.find((y) => y.id === b.sid);
+      if (!x) return false;
+      x.image = image;
+      const m = e.mes.find((y) => y.id === x.source?.candidat);
+      if (m) m.image = image;
+      return true;
+    });
+    return ok ? json(res, 200, { ok: true, image }) : json(res, 404, { error: "Fiche introuvable." });
+  }
   if (b.action === "modifierSauve") {
     await muter(root, (e) => {
       const x = e.sauvegardes.find((y) => y.id === b.sid);

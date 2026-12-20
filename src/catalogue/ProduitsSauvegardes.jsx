@@ -1467,11 +1467,40 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const ouvrirConv = cand && onDiscuter ? (slug) => onDiscuter(slug, { id: cand.id, nom: x.nom }) : null;
   const projetLie = (grille ? grille.c.lance : x.projet) || null;
   const idMedias = grille ? grille.c.id : x.id;
+  // Image depuis l'ordinateur (2026-12-20) : réduite à 1200 px, puis envoyée.
+  const [envoiImage, setEnvoiImage] = useState(false);
+  async function choisirImage(file) {
+    if (!file) return;
+    setEnvoiImage(true);
+    try {
+      const im = await createImageBitmap(file);
+      const k = Math.min(1, 1200 / Math.max(im.width, im.height));
+      const cv = Object.assign(document.createElement("canvas"), { width: Math.round(im.width * k), height: Math.round(im.height * k) });
+      const c2 = cv.getContext("2d");
+      c2.fillStyle = "#fff";
+      c2.fillRect(0, 0, cv.width, cv.height);
+      c2.drawImage(im, 0, 0, cv.width, cv.height);
+      const r = await post({ action: "imageSauve", sid: x.id, imageData: cv.toDataURL("image/jpeg", 0.88) });
+      if (r.error) window.alert(r.error);
+      else onChange?.();
+    } catch {
+      window.alert("Cette image n'a pas pu être lue : choisis un fichier JPG, PNG ou WebP.");
+    }
+    setEnvoiImage(false);
+  }
   return createPortal(
     <div className="ps-fiche">
       <div className="fp" role="dialog" aria-modal="true" aria-label={`Fiche « ${x.nom} »`} ref={panneau} tabIndex={-1}>
         <header className="fp-tete" ref={tete}>
-          <span className="fp-img">{x.image ? <img src={x.image} alt="" /> : null}</span>
+          {!grille && /^s-/.test(x.id ?? "") ? (
+            <label className={`fp-img fp-img--choix${envoiImage ? " is-envoi" : ""}`} title={x.image ? "Changer l'image (depuis ton ordinateur)" : "Ajouter une image (depuis ton ordinateur)"}>
+              {x.image ? <img src={x.image} alt="" /> : <span className="fp-img__plus">+ Image</span>}
+              <span className="fp-img__changer">{envoiImage ? "Envoi…" : x.image ? "Changer" : "Ajouter"}</span>
+              <input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={envoiImage} onChange={(ev) => (choisirImage(ev.target.files?.[0]), (ev.target.value = ""))} />
+            </label>
+          ) : (
+            <span className="fp-img">{x.image ? <img src={x.image} alt="" /> : null}</span>
+          )}
           <div className="fp-id">
             <h1>{x.nom}</h1>
             <p>

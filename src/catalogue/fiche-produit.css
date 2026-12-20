@@ -25,6 +25,10 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 
 /* En-tête collé */
 .fp-tete { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--trait); display: flex; align-items: center; gap: 16px; padding: 12px 24px; }
+.fp-img--choix { position: relative; cursor: pointer; display: grid; place-items: center; border: 1px dashed #c9c4b8; }
+.fp-img--choix .fp-img__plus { font-size: 11px; color: #7a7366; text-align: center; }
+.fp-img--choix .fp-img__changer { position: absolute; inset: auto 0 0 0; background: rgba(18,35,63,.78); color: #fff; font-size: 10px; text-align: center; padding: 1px 0; opacity: 0; transition: opacity .15s; }
+.fp-img--choix:hover .fp-img__changer, .fp-img--choix.is-envoi .fp-img__changer { opacity: 1; }
 .fp-img { width: 52px; height: 52px; border-radius: 10px; overflow: hidden; background: var(--fond); flex: none; }
 .fp-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fp-id { flex: 1; min-width: 0; }
