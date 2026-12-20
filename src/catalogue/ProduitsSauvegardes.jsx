@@ -16,6 +16,7 @@ import { Decision, Documents, Icone, Menu, MenuParties, Partie, toutTelecharger 
 import { pretPourProjet } from "../engine/remplissage-auto.js";
 import "./fiche-produit.css";
 import { AnglesFiche, ParAgents, PassagesAngles, useAngles } from "./AnglesFiche.jsx";
+import { ClientsFiche, IdeesAngles } from "./AvisClasses.jsx";
 import { DecortiquerClaude } from "./DecortiquerClaude.jsx";
 // Mesures reprises dans le Résumé (2026-12-11).
 const MESURES_RESUME = new Set(["Niche", "Repéré par Whitelabeler"]);
@@ -1386,6 +1387,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     ["idees", "Produits cités", variantes.length],
     ["concurrents", "Concurrents", nbs.concurrents],
     ...(estVariante ? [] : [["pubs", "Pubs", nbs.pubs]]),
+    ["clients", "Clients"],
     ["angles", "Angles"],
     ["images", "Images et fichiers", (nbs.images ?? 0) + (nbs.docs ?? 0)],
     ["infos", "Informations classées"],
@@ -1750,6 +1752,11 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               </Partie>
             )}
 
+            <Partie cle="clients" titre="Clients" intro="Qui achète, ce qui les dérange et ce qu'ils veulent : tout ce que la fiche sait des acheteurs." {...P}>
+              <ClientsFiche cid={cand?.id} sid={grille ? null : x.id} avatars={(x.resume ?? cand?.resume)?.avatars ?? []} version={`${partie}-${versionFichiers}-${versionAvis}-${versionMaj}`} allerInfos={() => aller("infos")} />
+              <ParAgents sorte="clients" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
+            </Partie>
+
             <Partie cle="angles" titre="Angles" {...P}>
                 <AnglesFiche
                   docs={anglesDocs}
@@ -1758,6 +1765,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                   setFente={estVariante ? null : setFente}
                   setFenteTiktok={setFenteTiktok}
                   allerPubs={() => aller("pubs")}
+                  idees={<IdeesAngles cid={cand?.id} sid={grille ? null : x.id} version={`${partie}-${versionFichiers}-${versionAvis}-${cand?.collages?.length ?? 0}`} aller={() => aller("collages")} />}
                   outils={(d) => (
                     <>
                       <a className="fp-lien" href={`/api/candidats/rapport/${d.candidat}/${encodeURIComponent(d.fichier)}?telecharger`}>

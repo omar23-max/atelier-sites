@@ -2,6 +2,7 @@ import { useState } from "react";
 import { PAGE_TYPES, pageTypeById } from "../engine/page-types.js";
 import { slug } from "../projects.js";
 import { MessageRecap, normalizeMessage } from "./Fondations.jsx";
+import { AnglesRecherche } from "./AnglesRecherche.jsx";
 
 // Étape ② Angles d'un projet : les pistes d'angles des Fondations deviennent
 // des cartes (avatar, douleur, promesse). On y CHOISIT seulement les angles à
@@ -107,8 +108,22 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
     setAngles([...angles, { id: `angle-${Date.now()}`, titre: `Nouvel angle ${n}`, lentille: "", avatar: "", douleur: "", promesse: "", pageType: "landing", choisi: true, mere: false, page: null }]);
   }
 
+  // Angle pris dans la recherche : ajouté à la liste, non coché, enregistré tout de suite.
+  const trouves = (
+    <AnglesRecherche
+      project={project}
+      angles={angles}
+      onAjouter={(a) => {
+        const l = [...angles, { id: `angle-${Date.now()}`, titre: "", lentille: "", avatar: "", douleur: "", promesse: "", pageType: "landing", choisi: false, mere: false, page: null, ...a }];
+        setAngles(l);
+        setSelId(l.at(-1).id);
+        save(l);
+      }}
+    />
+  );
   if (!angles.length)
     return (
+      <>
       <div className="cat-empty">
         Pas encore d'angles : valide d'abord les Fondations (Claude y propose 8 à 10 pistes), ou ajoute un angle à la main.
         <div className="cat-actions">
@@ -117,6 +132,8 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
           </button>
         </div>
       </div>
+      {trouves}
+      </>
     );
 
   return (
@@ -343,6 +360,7 @@ export function AnglesTab({ project, pages, onSave, onMessage, onGo }) {
           Enregistrer les angles
         </button>
       </div>
+      {trouves}
     </div>
   );
 }

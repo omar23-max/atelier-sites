@@ -95,10 +95,17 @@ function Rubriques({ texte }) {
 const SORTES = {
   angles: {
     titre: "Proposés par les agents",
-    volets: VOLETS,
+    volets: VOLETS.filter(([k]) => k !== "avatar"), // la personne visée : partie « Clients »
     lire: passagesAgent,
     note: "Des suggestions recopiées mot pour mot de leurs comptes rendus, pas des résultats mesurés.",
     vide: "Rien pour le moment : lance des agents sur ce produit, leurs angles viendront ici.",
+  },
+  clients: {
+    titre: "Vus par les agents",
+    volets: VOLETS.filter(([k]) => k === "avatar"),
+    lire: passagesAgent,
+    note: "Recopié mot pour mot de leurs comptes rendus.",
+    vide: "Rien pour le moment : lance des agents sur ce produit, ce qu'ils disent des acheteurs viendra ici.",
   },
   places: {
     titre: "Ce que disent les agents de leurs trouvailles sur Amazon et Reddit",
@@ -179,7 +186,7 @@ export function ParAgents({ sorte, docs, analyses = RIEN, nom }) {
 }
 
 // outils(d) : liens du document (télécharger, retirer) ; pied(d) : sous le texte ; children : « Décortiquer avec Claude ».
-export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTiktok, allerPubs, outils, pied, children }) {
+export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTiktok, allerPubs, outils, pied, idees = null, children }) {
   const entiers = docs.filter((d) => d.entier);
   const surTiktok = entiers.filter((d) => /tik\s?tok/i.test(titreDoc(d, nom)));
   // Pubs d'une marque décortiquées (server/decortiquer.mjs) : surtout Facebook et Instagram.
@@ -229,6 +236,7 @@ export function AnglesFiche({ docs, analyses = RIEN, nom, setFente, setFenteTikt
         <div ref={setFenteTiktok} />
         {surTiktok.map((d) => recherche(d, true))}
       </section>
+      {idees}
       <ParAgents sorte="angles" docs={docs} analyses={analyses} nom={nom} />
       {entiers.filter((d) => !surTiktok.includes(d) && !surMeta.includes(d)).map((d) => recherche(d))}
       {children}

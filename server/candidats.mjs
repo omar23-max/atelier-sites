@@ -718,6 +718,21 @@ async function lireFiche(root, x) {
   } catch {
     echecs.push("Pubs TikTok non reprises.");
   }
+  // Ce que les agents écrivent, mot pour mot, rangé par sujet (2026-12-20) : angles, personne visée, offre,
+  // concurrence, Amazon et Reddit… comme dans la fiche.
+  complements.passages = [];
+  try {
+    const { passagesAgent, passagesConcurrence, passagesPlaces } = await import("../src/catalogue/passages-agents.js");
+    const { autreProduit } = await import("../src/engine/passages-fiche.js");
+    for (const r of rapports) {
+      if (autreProduit(r.fichier, x)) continue;
+      const t = await readFile(join(dossierRapports(root, r.id), r.fichier), "utf8");
+      const sujets = Object.entries({ ...passagesAgent(t), ...passagesConcurrence(t), ...passagesPlaces(t) }).filter(([, l]) => l.length).map(([k, l]) => [k, l.map((m) => m.texte).join("\n\n").slice(0, 60000)]);
+      if (sujets.length) complements.passages.push({ agent: court(r.agent, 80), le: r.le, fichier: r.fichier, ...(rapports.some((y) => y.agent === r.agent && String(y.le) > String(r.le)) ? { ancien: true } : {}), ...Object.fromEntries(sujets) });
+    }
+  } catch {
+    echecs.push("Passages des agents illisibles : non repris.");
+  }
   if (d) d.complements = complements;
   const { hacher } = await import("../src/engine/suivi-fiche.js");
   if (d) d.collagesTextes = (cGrille?.collages ?? []).map((y) => ({ cle: `collage:${hacher(`${y.source}|${y.type}|${y.texte}`)}`, source: y.source, type: y.type, texte: y.texte }));

@@ -39,6 +39,8 @@ export function infoTransferee(i, produit = {}) {
     sujet: horsSujet ? autres[0] : generique ? "" : entite,
     ...(horsSujet ? { autreProduit: true } : {}),
     docs,
+    // Idée d'angle : la phrase du client ou du site part avec elle (2026-12-20).
+    ...(i.sous === "Angles proposés" && i.sources?.[0]?.extraits?.[0] ? { extrait: c(i.sources[0].extraits[0].replace(/^#\d+ /, ""), 300) } : {}),
     ...(i.id ? { iid: c(i.id, 60) } : {}),
   };
 }
@@ -55,13 +57,13 @@ const PRUDENCE = ["Affirmations à éviter", "Conformité (Meta, Canada/US)"];
 // Sous-rubriques lues par chaque outil, les plus utiles d'abord.
 export const BESOINS = {
   produit: ["Fonctionnement", "Caractéristiques", "Limites et compatibilité", "Conditions", "Infos manquantes", "Vraies variantes", ...CLIENTS],
-  recherche: [...CLIENTS, "Concurrents directs", "Substituts", "Demande et tendance", "Angles proposés"],
+  recherche: [...CLIENTS, "Avatars", "Concurrents directs", "Substituts", "Demande et tendance", "Pays", "Angles proposés"],
   offre: ["Offre proposée et bundle", "Offres observées", "Prix conseillé", "Prix observés", "Marge et coûts", "CPA et AOV", "Accessoires et consommables", "Livraison, retours, SAV", "Fournisseur et coût", "Conditions"],
   mecanisme: ["Fonctionnement", "Caractéristiques", "Limites et compatibilité", "Frustrations", "Substituts", ...PRUDENCE, "Risques"],
   message: ["Positionnement", ...CLIENTS, "Angles proposés", "Concurrents directs", ...PRUDENCE, "Angles à éviter"],
   angles: ["Angles proposés", "Angles à éviter", "Angles observés (pubs)", ...CLIENTS, ...PRUDENCE],
-  brief: ["Structure de page / funnel", "Première pub", "Plan de lancement", "Angles proposés", "Positionnement", "Conditions"],
-  pub: ["Première pub", "Angles proposés", "Angles observés (pubs)", "Angles à éviter", "Frustrations", "Objections", ...PRUDENCE],
+  brief: ["Structure de page / funnel", "Première pub", "Plan de lancement", "Angles proposés", "Positionnement", "Conditions", "KPI et règles d'arrêt"],
+  pub: ["Première pub", "Angles proposés", "Angles observés (pubs)", "Angles à éviter", "Prompts prêts", "Frustrations", "Objections", ...PRUDENCE],
   marque: ["Positionnement", "Concurrents directs", "Résultat recherché", "Frustrations"],
   page: [...CLIENTS, "Positionnement", "Structure de page / funnel", "Angles proposés", "Angles à éviter", ...PRUDENCE],
   general: ["Conditions", "Infos manquantes", "Risques", "Positionnement", "Frustrations", "Prix observés", "Concurrents directs", ...PRUDENCE],

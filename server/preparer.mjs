@@ -197,8 +197,28 @@ async function lancer(root, projet, etape, web) {
     const instructions = base + PREPARATION(E.schema, E.consigneSortie);
     // Angles et message : les pubs décortiquées par Claude (scripts, leviers, accroches) suffisent.
     const sources = E.sourcesLongues ? await sourcesProduit(root, projet, etape === "mecanisme" ? "mecanisme" : "recherche") : ["angles", "message"].includes(etape) ? await sourcesProduit(root, projet, "pubs").catch(() => "") : "";
+    // Idées des avis, des sites et des agents (2026-12-20) : données à part, jamais coupées par le contexte.
+    const ideesRecherche = ["angles", "message"].includes(etape) ? (await import("../src/engine/angles-recherche.js")).anglesRechercheTexte(p, etape === "angles" ? 16000 : 6000) : "";
+    const { passagesTexte } = await import("../src/engine/recherche-lieux.js");
+    const offresAgents = ["offre", "message"].includes(etape) ? passagesTexte(p, ["offre"], etape === "offre" ? 9000 : 5000) : "";
+    const outil = etape === "hormozi" ? "offre" : etape;
+    const contexte = contexteProjet(p, { limite: E.moteur ? 40000 : 18000, outil });
+    // Contexte déjà plein : les informations classées de la fiche partent quand même, à part.
+    const fiche = contexte.data.ficheRecherche ? null : (await import("../src/engine/passages-fiche.js")).passagesPourOutil(p.dossier, outil, 7000);
     const pubsVues = E.anglesPubs ? await anglesPubsProjet(root, projet).catch(() => "") : "";
-    const input = `${contexteProjet(p, { limite: E.moteur ? 40000 : 18000, outil: etape === "hormozi" ? "offre" : etape }).texte}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}${pubsVues ? `
+    const input = `${contexte.texte}${fiche ? `
+
+---
+INFORMATIONS CLASSÉES DE LA FICHE PRODUIT
+${JSON.stringify(fiche, null, 1)}` : ""}${offresAgents ? `
+
+---
+POSITIONNEMENT ET OFFRE PROPOSÉS PAR LES AGENTS (des avis, pas des décisions ; les choix de l'utilisateur passent avant)
+${offresAgents}` : ""}${sources ? `\n\n---\nSOURCES DE RECHERCHE (avis collés par l'utilisateur, rapports des agents de la Recherche : observations, pas des preuves)\n${sources}` : ""}${ideesRecherche ? `
+
+---
+IDÉES D'ANGLES TROUVÉES DANS LA RECHERCHE DE L'UTILISATEUR (avis de clients sur des produits semblables, sites, agents : des idées à trier, pas des faits ni des preuves sur notre produit). Examine chacune, garde les plus fortes, regroupe celles qui disent la même chose :
+${ideesRecherche}` : ""}${pubsVues ? `
 
 ---
 ANGLES OBSERVÉS DANS LES PUBS CONCURRENTES (pubs actives relevées par WinningHunter, angle et accroche interprétés par Gemini ; une pub qui tourne depuis longtemps est un indice, pas une preuve, et rien ne prouve que ces angles marchent pour notre produit). Inspire-toi des angles qui durent, trouve aussi des angles que les concurrents n'utilisent pas, ne recopie aucune accroche mot pour mot :

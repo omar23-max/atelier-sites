@@ -18,7 +18,9 @@ import { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { lieuDuChamp } from "../engine/lieu-champ.js";
 import { OU_EST, couvertesOffre } from "../engine/offre-unique.js";
 import { CHOIX_BRIEF_AUTO, aValider, fusionVides, validerSelection } from "../engine/remplissage-auto.js";
-import { candidatsAvatars, doublonsEvidents } from "../engine/avatars-projet.js";
+import { candidatsAvatars, cleAvatar, doublonsEvidents, memeAvatar } from "../engine/avatars-projet.js";
+import { trouveIci } from "../engine/recherche-lieux.js";
+import { Groupes } from "./RechercheLieu.jsx";
 
 // Fondations d'un projet (phase 0, une seule fois par produit) : un
 // questionnaire de faits que seul l'utilisateur connaît (surtout des cases),
@@ -1185,7 +1187,11 @@ function AvatarsProjet({ projet, set }) {
     if (statut !== "a-trier") l.push({ id: a.id, texte: a.texte, source: a.source, statut, ...(raison ? { raison } : {}) });
     enregistrer(l);
   };
-  if (!liste.length) return null;
+  // Avatars cités dans la recherche (2026-12-20) : en lecture ; « Ajouter » le met dans « À trier ».
+  const cites = trouveIci(projet, "recherche/avatars");
+  const dejaLa = (t) => liste.some((a) => a.id === cleAvatar(t) || memeAvatar(a.texte, t) || (a.aussi ?? []).some((v) => memeAvatar(v.texte, t)));
+  const ajouter = (x) => set("avatarsListe", [...decisions, { id: cleAvatar(x.texte), texte: x.texte, source: `Fiche produit (${x.source.split(" · ")[0]})`, statut: "a-trier" }]);
+  if (!liste.length && !cites.nb) return null;
   const groupes = [
     ["principal", "Avatar principal", "Toutes les pages et les pubs parlent d'abord à cette personne."],
     ["secondaire", "Avatars secondaires", "Pour un angle ou une campagne à part."],
@@ -1265,6 +1271,13 @@ function AvatarsProjet({ projet, set }) {
           </div>
         );
       })}
+      {cites.nb > 0 && (
+        <details className="cat-av__groupe ar ar--dans">
+          <summary className="cat-fd__res-titre">Avatars cités dans ta recherche ({cites.nb})</summary>
+          <p className="cat-muted">Ce que les avis, les sites et les agents disent des acheteurs, dans la fiche produit. Ils ne comptent pas comme avatars tant que tu ne les ajoutes pas.</p>
+          <Groupes r={cites} ouvert bouton={(x) => (dejaLa(x.texte) ? <span className="ar__fait">✓ Dans ta liste</span> : <button type="button" className="cat-link" onClick={() => ajouter(x)}>Ajouter à trier</button>)} />
+        </details>
+      )}
     </section>
   );
 }

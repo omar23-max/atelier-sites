@@ -177,6 +177,116 @@ const GROUPES = {
   descriptif: ["Ce que dit la description", [["Caractéristiques", "Caractéristiques"], ["Fonctionnement", "Comment ça marche"], ["Limites et compatibilité", "Limites et compatibilité"], ["Positionnement", "Promesses du vendeur"], ["Offres observées", "Offre"], ["Prix observés", "Prix"], ["Affirmations à éviter", "Promesses à ne pas reprendre sans preuve"]]],
 };
 
+// Partie « Clients » (2026-12-20) : tout ce que la fiche sait des acheteurs, au même endroit. Le résumé,
+// puis les informations classées (avis, sites, comptes rendus) ; les passages des agents suivent.
+const SUR_CLIENTS = ["Avatars", "Frustrations", "Résultat recherché", "Objections", "Verbatims clients", "Avis rapportés"];
+export function ClientsFiche({ cid, sid, version, avatars = [], allerInfos }) {
+  const [d, setD] = useState(null);
+  const q = new URLSearchParams(Object.entries({ cid, sid }).filter(([, v]) => v)).toString();
+  useEffect(() => {
+    if (!q) return;
+    let fini = false;
+    fetch(`/api/candidats/infos?${q}`).then((r) => (r.ok ? r.json() : null)).then((x) => !fini && setD(x)).catch(() => {});
+    return () => ((fini = true), undefined);
+  }, [q, version]);
+  const infos = (d?.infos ?? []).filter((x) => x.rubrique === "Clients et problème" && !x.ecartee);
+  const groupes = [...new Set([...SUR_CLIENTS, ...infos.map((x) => x.sous)])].map((s) => [s, infos.filter((x) => x.sous === s)]).filter(([, g]) => g.length);
+  const aLire = (d?.documents ?? []).filter((x) => x.etat !== "traité").length;
+  return (
+    <>
+      {avatars.length > 0 && (
+        <section className="fp-doc fp-idees">
+          <h3>Avatars du résumé</h3>
+          <ul className="fp-classes__liste">
+            {avatars.map((a, i) => (
+              <li key={i}>
+                <p><b>{a.nom}</b>{a.detail ? ` : ${a.detail}` : ""}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="fp-doc fp-idees">
+        <h3>Relevé dans les avis, les sites et les comptes rendus</h3>
+        {!groupes.length && <p className="fp-doc__info fp-doux">Rien de classé sur les acheteurs pour le moment.</p>}
+        {aLire > 0 && (
+          <p className="fp-doc__info fp-doux">
+            {aLire} document{aLire > 1 ? "s" : ""} pas encore classé{aLire > 1 ? "s" : ""} :{" "}
+            <button type="button" className="fp-lien" onClick={allerInfos}>
+              voir Informations classées
+            </button>
+            .
+          </p>
+        )}
+        {groupes.map(([s, g]) => (
+          <details key={s} className="fp-volet" open={s === "Avatars"}>
+            <summary>
+              <Icone nom="droite" />
+              {s} <span className="fp-doux">{g.length}</span>
+            </summary>
+            <ul className="fp-classes__liste">
+              {g.map((x) => (
+                <li key={x.id}>
+                  <p>
+                    {x.texte} <span className="fp-doux">({x.sources[0]?.titre ?? x.origine})</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </section>
+    </>
+  );
+}
+
+// Les mêmes idées d'angles dans la partie « Angles » (2026-12-20) : même source, rien n'est recopié.
+export function IdeesAngles({ cid, sid, version, aller }) {
+  const [d, setD] = useState(null);
+  const q = new URLSearchParams(Object.entries({ cid, sid }).filter(([, v]) => v)).toString();
+  useEffect(() => {
+    if (!q) return;
+    let fini = false;
+    fetch(`/api/candidats/infos?${q}`).then((r) => (r.ok ? r.json() : null)).then((x) => !fini && setD(x)).catch(() => {});
+    return () => ((fini = true), undefined);
+  }, [q, version]);
+  if (!d) return null;
+  const docs = new Map(d.documents.filter((x) => x.type === "collage").map((x) => [x.cle, x]));
+  const l = d.infos.filter((x) => x.sous === "Angles proposés" && !x.ecartee).map((x) => ({ x, doc: docs.get(x.sources.find((s) => docs.has(s.doc))?.doc) })).filter((y) => y.doc);
+  if (!l.length) return null;
+  const groupes = [["Des avis", l.filter((y) => (y.doc.genre ?? "avis") === "avis")], ["Des sites", l.filter((y) => y.doc.genre === "site")], ["De la description", l.filter((y) => y.doc.genre === "descriptif")]].filter(([, g]) => g.length);
+  return (
+    <section className="fp-doc fp-idees">
+      <h3>Tirés des avis et des sites</h3>
+      <p className="fp-doc__info fp-doux">
+        Idées classées par l'IA, avec la phrase d'origine. Les mêmes que dans{" "}
+        <button type="button" className="fp-lien" onClick={aller}>
+          Amazon et Reddit
+        </button>
+        .
+      </p>
+      {groupes.map(([t, g]) => (
+        <details key={t} className="fp-volet" open>
+          <summary>
+            <Icone nom="droite" />
+            {t} <span className="fp-doux">{g.length}</span>
+          </summary>
+          <ul className="fp-classes__liste">
+            {g.map(({ x }) => (
+              <li key={x.id}>
+                <p>{x.texte}</p>
+                {(x.sources[0].extraits ?? []).map((e, j) => (
+                  <q key={j}>{e.replace(/^#\d+ /, "")}</q>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </section>
+  );
+}
+
 export function AvisClasses({ cid, sid, version, lancer }) {
   const [d, setD] = useState(null);
   const [tour, setTour] = useState(0);

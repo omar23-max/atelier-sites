@@ -12,6 +12,8 @@ import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
+import { RechercheLieu } from "./RechercheLieu.jsx";
+import { LIEUX } from "../engine/recherche-lieux.js";
 import { BandeProjet, EspacePages, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, numerosVariantes, skinActif } from "./ProjetUX.jsx";
 // Numéro de la prochaine variante d'un type sans page mère (2026-12-17).
 const prochaineVariante = (pages, project, type) => Math.max(0, ...numerosVariantes(pages, project, type).values()) + 1;
@@ -570,6 +572,8 @@ export function ProjectDetail({ id, onBack, onMessage }) {
       {false && <ValidationTab key={project.id} project={project} pages={pages} onSave={saveProjectPatch} onMessage={onMessage} />}
       {currentTab === "publicites" && <PublicitesTab key={project.id} project={project} pages={pages} />}
       {currentTab === "angles" && <div data-og="angles"><AnglesTab key={project.id} project={project} pages={pages} allPages={allPages} templates={templates} onSave={saveProjectPatch} onChanged={load} onMessage={onMessage} onGo={setTab} /></div>}
+      {/* Ce que la fiche produit a trouvé sur le sujet de l'onglet (2026-12-20). */}
+      {Object.keys(LIEUX).filter((k) => k.startsWith(`${currentTab}/`) && !["recherche/avatars", "angles/angles"].includes(k)).map((k) => <div key={k} data-og={k.split("/")[1]}><RechercheLieu project={project} lieu={k} /></div>)}
       {currentTab === "pages" && (ux ? <EspacePages project={project} pages={pages} allPages={allPages} onGo={setTab} onChanged={load} onSave={saveProjectPatch} onMessage={onMessage} gestion={<PagesTab compact project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />} /> : <PagesTab project={project} pages={pages} allPages={allPages} templates={templates} onChanged={load} onMessage={onMessage} onSave={saveProjectPatch} />)}
       {currentTab === "images" && <MediathequeProjet key={project.id} project={project} origine={[...new Set(pages.flatMap(({ data }) => originalPhotoTargets(data?.content ?? []).map((t) => t.source)))]} />}
       {currentTab === "images" && (
