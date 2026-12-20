@@ -558,7 +558,7 @@ Avoid wording that trips safety filters: no children, no medical or body claims,
       const extra = k ? { GEMINI_API_KEY: k, REA_VLM_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/", REA_VLM_API_KEY: k, REA_VLM_MODEL: "gemini-3.5-flash", REA_GEMINI_MODEL: "gemini-3.5-flash" } : {};
       const args = ["-n", "10", REA, "decompose", join(root, normalize(s.video)), "-o", out, "--lang", "en", ...(k ? ["--vlm"] : [])];
       const code = await new Promise((done) => {
-        const p = spawn("nice", args, { env: { ...process.env, ...extra }, stdio: ["ignore", "pipe", "pipe"] });
+        const p = spawn("nice", args, { env: { ...process.env, ...extra, PYTHONPATH: [join(root, "scripts", "ipv4"), process.env.PYTHONPATH].filter(Boolean).join(":") }, stdio: ["ignore", "pipe", "pipe"] });
         const keep = (d) => {
           log.push(String(d));
           if (log.length > 400) log.splice(0, 100);

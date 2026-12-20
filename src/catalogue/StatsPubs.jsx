@@ -498,6 +498,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       const x = await fetch(`/api/candidats/pubs/${entree.id}/angles`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cles: sansAngle.map((p) => p.cle) }) }).then((q) => q.json());
       if (x.error) throw new Error(x.error);
       const n = Object.keys(x.angles ?? {}).length;
+      if (!n && x.erreurs?.length) throw new Error(`aucune pub n'a pu être lue. Gemini a répondu : « ${x.erreurs[0].erreur} »`);
       setMsgAngle(`✓ ${n} angle${n > 1 ? "s" : ""} proposé${n > 1 ? "s" : ""} par l'IA${x.erreurs?.length ? ` · ${x.erreurs.length} pub(s) non analysée(s) : ${x.erreurs[0].erreur}` : ""}.`);
       await charger();
     } catch (e) {

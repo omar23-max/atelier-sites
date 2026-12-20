@@ -141,6 +141,7 @@ export function PubsTiktok({ id, aussi = null, version = 0, domaine = "", nom = 
           faites += Object.keys(r.angles).length;
           ko.push(...r.erreurs);
         }
+      if (!faites && ko.length) throw new Error(`Gemini a répondu : « ${ko[0].erreur} »`);
       setMsgAngle(`✓ ${faites} angle${faites > 1 ? "s" : ""} trouvé${faites > 1 ? "s" : ""}.${ko.length ? ` ${ko.length} pub${ko.length > 1 ? "s" : ""} non analysée${ko.length > 1 ? "s" : ""} : ${ko[0].erreur}` : ""}`);
     } catch (e) {
       setMsgAngle(`⚠ Arrêté après ${faites} pub${faites > 1 ? "s" : ""} : ${e.message || "la demande n'a pas abouti"}`);

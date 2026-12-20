@@ -7,6 +7,7 @@
 //   sudo systemctl restart atelier        après un changement dans server/
 //
 // Le mode développement reste possible : npx vite --host 127.0.0.1.
+import "./ipv4.mjs";
 import http from "node:http";
 import { EventEmitter } from "node:events";
 import { createReadStream, existsSync, watch } from "node:fs";
