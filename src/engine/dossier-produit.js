@@ -13,6 +13,7 @@
 //   - le pré-remplissage ne touche que les cases VIDES, une seule fois par valeur
 //     (ce que l'utilisateur a effacé ou corrigé n'est jamais remis).
 
+import { FOURNISSEURS, liensFournisseurs } from "./fournisseurs.js";
 import { estRetire } from "../catalogue/concurrents.js";
 
 const txt = (v, n = 600) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -83,7 +84,8 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   // Ton coût d'achat, écrit dans la fiche (2026-12-16) : passe avant les estimations des agents.
   const coutSaisi = txt(x.cout || c?.cout, 60);
   if (coutSaisi) ajoute("coutAchat", "Ton coût d'achat (écrit par toi)", coutSaisi, "decision", "Moi");
-  if (x.teemdrop) ajoute("lienFournisseur", "Lien fournisseur", x.teemdrop, "observation", "Teemdrop");
+  const liens = liensFournisseurs(x);
+  for (const f of FOURNISSEURS) if (liens[f.cle]) ajoute(f.info, f.cle === "teemdrop" ? "Lien fournisseur" : `Lien ${f.nom}`, liens[f.cle], "observation", f.nom);
   if (x.lien) ajoute("pageConcurrent", "Page du produit repéré", x.lien, "observation");
   if (x.boutique) ajoute("boutique", "Boutique repérée", x.boutique, "observation");
   if (x.notes) ajoute("notes", "Tes notes", txt(x.notes, 3000), "decision", "Moi");
@@ -145,7 +147,7 @@ export function blocRecherche(d) {
   if (!d) return "";
   const l = [`Fiche produit « ${d.produit.nom} » (${d.origine.agent}, relevés du ${String(d.origine.sauvegardeLe ?? "").slice(0, 10)} : observations et estimations, pas des preuves de ton produit)`];
   for (const i of d.infos) {
-    if (["notes", "lienFournisseur", "pageConcurrent"].includes(i.cle)) continue;
+    if (["notes", "lienFournisseur", "lienCj", "lienAlibaba", "pageConcurrent"].includes(i.cle)) continue;
     const val = typeof i.valeur === "object" ? i.valeur.texte : i.valeur;
     l.push(`- ${i.libelle} : ${val}${i.cle === "coutFournisseur" || i.cle === "coutLivre" ? " $" : i.cle === "margeEstimee" ? " %" : ""} [${i.nature}]`);
   }
@@ -178,12 +180,13 @@ export function preRemplissage(d, reponses = {}, deposes = []) {
     return true;
   };
   if (!d) return { patch, rempli, complete, conflits, deposes: nouveaux };
-  // Lien de TON produit ou du fournisseur (pas un concurrent) : le lien Teemdrop.
-  const fournisseur = d.infos.find((i) => i.cle === "lienFournisseur")?.valeur;
+  // Lien de TON produit ou du fournisseur (pas un concurrent) : Teemdrop, sinon CJ, sinon Alibaba.
+  const duFournisseur = FOURNISSEURS.map((f) => d.infos.find((i) => i.cle === f.info)?.valeur).filter(Boolean);
+  const fournisseur = duFournisseur[0];
   if (fournisseur) {
     if (vide(reponses.lien) && !champsTouches.has("lien")) {
       if (depose("lien", fournisseur)) (patch.lien = fournisseur), rempli.push("lien");
-    } else if (String(reponses.lien).trim() !== fournisseur && !deja.has(`lien|${fournisseur.slice(0, 300)}`)) conflits.push({ cle: "lien", texte: `Le lien de ton produit (${txt(reponses.lien, 80)}) n'est pas celui du fournisseur Teemdrop de la fiche : rien n'a été changé.` });
+    } else if (!duFournisseur.includes(String(reponses.lien).trim()) && !deja.has(`lien|${fournisseur.slice(0, 300)}`)) conflits.push({ cle: "lien", texte: `Le lien de ton produit (${txt(reponses.lien, 80)}) n'est pas celui d'un fournisseur de la fiche : rien n'a été changé.` });
   }
   // Concurrents : la page repérée (un lien par ligne, ajouté s'il manque).
   const conc = d.infos.find((i) => i.cle === "pageConcurrent")?.valeur;

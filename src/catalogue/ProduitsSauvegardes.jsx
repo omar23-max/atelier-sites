@@ -25,6 +25,8 @@ import { PanneauLot, SuiviLot } from "./ValidationLot.jsx";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { InfosFiche } from "./InfosFiche.jsx";
+import { Fournisseurs } from "./Fournisseurs.jsx";
+import { FOURNISSEURS, liensFournisseurs } from "../engine/fournisseurs.js";
 
 const PROVENANCES = { moi: "Proposés par toi", whitelabeler: "Proposés par Whitelabeler", agents: "Trouvés par les agents" };
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
@@ -990,7 +992,7 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
 // en bas de l'écran tant que le travail tourne, ou s'il s'est arrêté.
 const ETAT_AGENT = { "en attente": "en attente", "en cours": "en cours", fait: "terminé", erreur: "erreur", interrompu: "interrompu" };
 const bandesFermees = new Set(); // garde la fermeture quand on rouvre la fiche
-function LancerAgents({ ouvert, setOuvert, voirAvis, children, ...p }) {
+function LancerAgents({ ouvert, setOuvert, voirAvis, voirFournisseurs, children, ...p }) {
   const { x, agentsChat, onDiscuter } = p;
   const { cand, etat, err, busy, enCours, coches, cocher, n, cout, lancer, nbFaits } = useLancement({ ...p, setOuvert });
   const [, redessiner] = useState(0);
@@ -1033,6 +1035,12 @@ function LancerAgents({ ouvert, setOuvert, voirAvis, children, ...p }) {
             <>
               <p>
                 <b>Lancer des agents</b>
+              </p>
+              <p className="fp-petit">
+                {FOURNISSEURS.some((f) => liensFournisseurs(x)[f.cle]) ? `Liens fournisseurs joints : ${FOURNISSEURS.filter((f) => liensFournisseurs(x)[f.cle]).map((f) => f.nom).join(", ")}.` : "Aucun lien fournisseur : les agents devront estimer le coût."}{" "}
+                <button type="button" className="fp-lien" onClick={voirFournisseurs}>
+                  {FOURNISSEURS.some((f) => liensFournisseurs(x)[f.cle]) ? "Modifier" : "Ajouter un lien"}
+                </button>
               </p>
               {agentsChat.map((a) => (
                 <label key={a.slug} title={a.accroche || undefined}>
@@ -1473,6 +1481,13 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 ouvert={menu === "agents"}
                 setOuvert={(v) => setMenu(v ? "agents" : null)}
                 voirAvis={() => aller("avis")}
+                voirFournisseurs={() => {
+                  aller("produit");
+                  setTimeout(() => {
+                    document.getElementById("fp-fournisseurs")?.scrollIntoView({ block: "center" });
+                    document.getElementById("fp-fourn-teemdrop")?.focus({ preventScroll: true });
+                  }, 80);
+                }}
               >
                 <div className="fp-seul">
                   <label htmlFor="fp-agent">Discuter avec un agent</label>
@@ -1549,9 +1564,17 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 </>
               )}
               {grille?.infos}
-              {x.teemdrop && (
+              <Fournisseurs
+                x={x}
+                enregistrer={async (liens) => {
+                  const ok = await enregistrer({ action: "fournisseurs", ...(grille ? { id: grille.c.id } : { sid: x.id }), liens });
+                  if (ok) onChange();
+                  return ok;
+                }}
+              />
+              {x.teemdropInfo && (
                 <>
-                  <h3>Fournisseur</h3>
+                  <h4>Prix relevés sur Teemdrop</h4>
                   {teem?.nom && <p>{teem.nom}</p>}
                   {teem ? (
                     <dl className="fp-tableau">
@@ -1571,13 +1594,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                       )}
                     </dl>
                   ) : (
-                    <p>{x.teemdropInfo || "Produit disponible sur Teemdrop."}</p>
+                    <p>{x.teemdropInfo}</p>
                   )}
-                  <p>
-                    <a className="fp-btn" href={x.teemdrop} target="_blank" rel="noreferrer noopener">
-                      Ouvrir sur Teemdrop
-                    </a>
-                  </p>
                 </>
               )}
               {(!grille || x.recherche) && (

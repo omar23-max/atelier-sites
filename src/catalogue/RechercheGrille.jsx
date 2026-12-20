@@ -10,12 +10,13 @@ import { PanneauLot, SuiviLot } from "./ValidationLot.jsx";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
 import { MAX_FICHIER, marquerEtoiles } from "./fichier-avis.js";
 import { AvisClasses, ImporterFichier, SitesAmazon } from "./AvisClasses.jsx";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { CoutsPanneau } from "./Couts.jsx";
 import { StatsPubs, domaineDe } from "./StatsPubs.jsx";
 import { PubsTiktok } from "./PubsTiktok.jsx";
 import { ImagesSite } from "./ImagesSite.jsx";
+import { FOURNISSEURS } from "../engine/fournisseurs.js";
 
 const ORDRE = { "feu vert": 0, "à analyser": 1, "à surveiller": 2, "écarté": 3 };
 const LACUNES = {
@@ -571,7 +572,7 @@ export function Verdict({ v }) {
 }
 
 function FormProduit({ c = null, onFini }) {
-  const [f, setF] = useState({ nom: c?.nom ?? "", lien: c?.lien ?? "", prix: c?.prix ?? "", cout: c?.cout ?? "", notes: c?.notes ?? "" });
+  const [f, setF] = useState({ nom: c?.nom ?? "", lien: c?.lien ?? "", prix: c?.prix ?? "", cout: c?.cout ?? "", notes: c?.notes ?? "", ...Object.fromEntries(FOURNISSEURS.map((y) => [y.cle, c?.fournisseurs?.[y.cle] ?? ""])) });
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   // Image de la miniature (2026-12-02) : choisie par l'utilisateur, réduite à 800 px ici.
@@ -618,7 +619,7 @@ function FormProduit({ c = null, onFini }) {
   async function ok() {
     if (!f.nom.trim()) return setErr("Donne au moins un nom au produit.");
     setBusy(true);
-    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: c ? "modifier" : "ajouter", id: c?.id, ...f, ...(image ? { imageData: image } : {}), ...(sansImage && !image ? { retirerImage: true } : {}) }) }).catch(() => null);
+    const r = await fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: c ? "modifier" : "ajouter", id: c?.id, ...f, fournisseurs: Object.fromEntries(FOURNISSEURS.map((y) => [y.cle, f[y.cle]])), ...(image ? { imageData: image } : {}), ...(sansImage && !image ? { retirerImage: true } : {}) }) }).catch(() => null);
     const b = await r?.json().catch(() => ({}));
     setBusy(false);
     if (!r?.ok) return setErr(b?.error ?? "Échec de l'enregistrement.");
@@ -631,9 +632,10 @@ function FormProduit({ c = null, onFini }) {
       <p className="cat-muted">Un nom suffit. Le reste aide les agents à l'analyser ; tu pourras compléter plus tard.</p>
       <div className="rg__form">
         {champ("nom", "Nom du produit", "Diapason 432 Hz")}
-        {champ("lien", "Lien fournisseur, Amazon ou boutique", "https://")}
+        {champ("lien", "Page où il se vend (Amazon ou boutique)", "https://")}
         {champ("prix", "Prix de vente visé", "79 $")}
         {champ("cout", "Coût d'achat", "14 $")}
+        {FOURNISSEURS.map((y) => <Fragment key={y.cle}>{champ(y.cle, `Lien ${y.nom}`, y.exemple)}</Fragment>)}
         {champ("notes", "Ce que tu sais déjà", "Pour qui, à quoi il sert, pourquoi il te plaît", true)}
         <div className="rg__f rg__f--long rg__image">
           Image du produit (elle apparaîtra sur la miniature)
@@ -689,7 +691,7 @@ export function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvri
       </PleinePage>
     );
   const prix = c.prix || (c.mesures ?? []).find(([k]) => /^prix/i.test(k))?.[1] || "";
-  const x = { id: c.id, nom: c.nom, image: c.image, lien: c.lien, boutique: c.boutique, prix, mesures: c.mesures ?? [], verdict: c.verdict, ecarte: ecarte(c), le: c.le, sources: [], resume: c.resume };
+  const x = { id: c.id, nom: c.nom, image: c.image, lien: c.lien, boutique: c.boutique, prix, mesures: c.mesures ?? [], verdict: c.verdict, ecarte: ecarte(c), le: c.le, sources: [], resume: c.resume, fournisseurs: c.fournisseurs };
   const origineTexte =
     origine && moi && !c.agent ? (
       <>

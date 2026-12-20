@@ -9,6 +9,7 @@
 // texte est celui de l'agent, [MANQUE] compris) ; le mécanisme et les angles ne
 // sont jamais choisis à la place de l'utilisateur.
 
+import { liensFournisseurs } from "./fournisseurs.js";
 import { champCouvert } from "./offre-unique.js";
 
 export const CHOIX_BRIEF_AUTO = { conscience: ["inconscient", "probleme", "solution", "produit", "pret"], trafic: ["pub-froide", "recherche", "retargeting", "email", "boutique", "influence"], typePage: ["advertorial", "listicle", "comparatif", "landing", "offre", "produit", "accueil"], langue: ["fr", "en"] };
@@ -161,7 +162,8 @@ export function validerSelection(brouillons, ids, le = new Date().toISOString())
 export function pretPourProjet(x, c = null, v = null) {
   const l = [];
   const p = (cle, ok, texte, action = null) => l.push({ cle, ok: Boolean(ok), texte, action });
-  p("cout", x?.teemdropInfo || x?.teemdrop, x?.teemdropInfo ? "Coût fournisseur connu" : "Coût fournisseur inconnu (pas de fiche Teemdrop)", "fournisseur");
+  const fourn = Object.keys(liensFournisseurs(x)).length;
+  p("cout", x?.teemdropInfo || fourn, x?.teemdropInfo ? "Coût fournisseur connu" : fourn ? "Lien fournisseur présent, coût à relever" : "Aucun lien fournisseur (Teemdrop, CJ ou Alibaba)", "fournisseur");
   p("prix", x?.prix, x?.prix ? `Prix vu : ${x.prix}` : "Aucun prix vu chez un concurrent");
   const nbAvis = (c?.analyses ?? []).filter((a) => a.verdict).length;
   p("agents", nbAvis || v?.statut === "terminée", nbAvis ? `${nbAvis} avis d'agents` : "Pas encore validé par les agents", c ? "valider" : null);

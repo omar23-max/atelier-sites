@@ -515,3 +515,12 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .ra__blocs .is-large { grid-column: 1 / -1; }
 .fp .ra__blocs h4 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
 .fp .ra__blocs ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 15px; line-height: 1.5; }
+
+/* Cases des fournisseurs (2026-12-20) */
+.fp-fourn__case { display: grid; grid-template-columns: 150px minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 6px 0; }
+.fp-fourn__case label { font-size: 14.5px; font-weight: 600; color: var(--encre); }
+.fp-fourn__case > span { display: flex; gap: 8px; align-items: center; }
+.fp-fourn__case input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #cfd3dc; border-radius: 8px; background: #fff; font: inherit; color: var(--encre); }
+.fp-fourn__case small { grid-column: 2; font-size: 13px; color: var(--doux); }
+.fp-fourn__case small:not(:empty) { padding-top: 4px; }
+.fp-fourn__case small.is-erreur { color: #b42318; }

@@ -4,6 +4,7 @@
 //   GET  /api/candidats/synthese/<id>             → { resume, etat, erreur, nb, nouveaux, retires }
 //   POST /api/candidats { action: "synthese", id } → le refaire maintenant
 // Fichier : agents/rapports/<id>/resume-claude.json
+import { texteFournisseurs } from "../src/engine/fournisseurs.js";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ async function identites(root, id) {
   const s = (e.sauvegardes ?? []).find((x) => x.id === id) ?? (e.sauvegardes ?? []).find((x) => x.source?.candidat === id);
   const cid = s?.source?.candidat ?? (id.startsWith("s-") ? null : id);
   const c = (e.mes ?? []).find((x) => x.id === cid) ?? e.etats?.[cid]?.copie;
-  return { cle: cid ?? id, ids: [...new Set([cid, s?.id, id].filter((x) => ID.test(x ?? "")))], produit: { nom: s?.nom ?? c?.nom ?? id, lien: s?.lien || c?.lien || "", prix: s?.prix || c?.prix || "", cout: c?.cout || "", notes: String(s?.notes || c?.notes || "").slice(0, 1500) } };
+  return { cle: cid ?? id, ids: [...new Set([cid, s?.id, id].filter((x) => ID.test(x ?? "")))], produit: { nom: s?.nom ?? c?.nom ?? id, lien: s?.lien || c?.lien || "", prix: s?.prix || c?.prix || "", cout: c?.cout || "", notes: String(s?.notes || c?.notes || "").slice(0, 1500), fournisseurs: texteFournisseurs(s ?? e.etats?.[cid]) } };
 }
 async function comptesRendus(root, ids) {
   const l = [];

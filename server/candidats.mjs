@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { memeProduit } from "../src/catalogue/doublon.js";
+import { lireLien, liensFournisseurs, poserFournisseurs, texteFournisseurs } from "../src/engine/fournisseurs.js";
 
 // ---- Miniatures des cellules sans image (2026-11-26) ----
 // Cache : agents/omar-winninghunter/_miniatures.json { adresse: "/medias/…" | "" }.
@@ -378,6 +379,8 @@ export async function listerCandidats(root) {
     const e = etat.etats[c.id] ?? {};
     const out = { ...c, resume: c.resume ?? e.resume, concurrentsRetires: c.concurrentsRetires ?? e.concurrentsRetires, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])], pagesSites: [...(c.pagesSites ?? []), ...(e.pagesSites ?? [])] };
     if (!out.image && e.image) out.image = e.image;
+    // Liens fournisseurs (2026-12-20) : ceux de la fiche sauvegardée, sinon ceux de la case.
+    out.fournisseurs = liensFournisseurs(etat.sauvegardes.find((y) => y.source?.candidat === c.id) ?? e);
     // Pas d'image (tes produits) : la première image Amazon sert de vignette.
     if (!out.image && out.imagesAmazon.length) out.image = out.imagesAmazon[0].url;
     out.nbRapports = nbRapports[c.id] ?? 0;
@@ -603,6 +606,7 @@ export async function ficheCandidat(root, id) {
     c.lien ? `Lien : ${c.lien}` : "",
     c.boutique ? `Boutique repérée : ${c.boutique}` : "",
     c.notes ? `Ce que l'utilisateur sait : ${c.notes}` : "",
+    texteFournisseurs(c) ? `Liens fournisseurs choisis par l'utilisateur : ${texteFournisseurs(c)}. Pars de ces pages pour le coût et la livraison ; si l'une ne s'ouvre pas, dis-le et n'invente aucun prix.` : "",
     c.mesures?.length ? (c.id.startsWith("m-") ? `Repères donnés par l'utilisateur (pas des relevés, à taguer [Moi]) : ${c.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}` : `Mesures relevées (WinningHunter, échantillon, à cette date) : ${c.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}`) : "",
     c.produitConcret ? `Produit (interprétation IA) : ${c.produitConcret}` : "",
     c.pourquoi ? `Pourquoi (IA) : ${c.pourquoi}` : "",
@@ -736,6 +740,7 @@ function noteFiche(x, { d, cGrille, anglesPubs, infosFiche, pubsReleves, fichier
     x.prix ? `${d?.infos?.some((i) => i.cle === "prixVise") ? "Prix visé" : "Prix vu"} : ${x.prix}` : "",
     x.verdict ? `Verdict : ${x.verdict}` : "",
     x.teemdropInfo ? `Teemdrop : ${x.teemdropInfo}${x.teemdrop ? ` (${x.teemdrop})` : ""}` : "",
+    texteFournisseurs(x) ? `Liens fournisseurs : ${texteFournisseurs(x)}` : "",
     x.notes ? `Tes notes : ${x.notes}` : "",
     x.mesures?.length ? `Chiffres : ${x.mesures.map(([k, v]) => `${k} ${v}`).join(" · ")}.` : "",
     d?.resume ? `\nRésumé du produit repéré :\n${[d.resume.produit, d.resume.usage && `Usage : ${d.resume.usage}`, d.resume.caracteristiques.length && `Caractéristiques (du produit repéré, à confirmer pour le tien) :\n${d.resume.caracteristiques.map((y) => `- ${y}`).join("\n")}`, d.resume.avatars?.length && `Avatars proposés (à valider) :\n${d.resume.avatars.map((y) => `- ${y.nom}${y.detail ? ` : ${y.detail}` : ""}`).join("\n")}`, d.resume.concurrents.length && `Concurrents : ${d.resume.concurrents.map((y) => `${y.nom}${y.site ? ` (${y.site})` : ""}`).join(", ")}`].filter(Boolean).join("\n")}` : "",
@@ -1014,6 +1019,28 @@ export async function candidatsRoute(req, res, parts, ctx) {
   }
 }
 
+// Liens fournisseurs : un seul endroit à la fois. Ils suivent le produit de sa case à sa fiche, et retour.
+function lireLiens(recus) {
+  const liens = {};
+  for (const cle of ["teemdrop", "cj", "alibaba"]) {
+    if (typeof recus?.[cle] !== "string") continue;
+    const r = lireLien(cle, recus[cle]);
+    if (r.erreur) return { liens: {}, erreur: r.erreur };
+    liens[cle] = r.lien;
+  }
+  return { liens };
+}
+function fournisseursVersFiche(e, item) {
+  const s = e.etats[item.source?.candidat];
+  if (!s?.fournisseurs) return;
+  poserFournisseurs(item, s.fournisseurs, true);
+  delete s.fournisseurs;
+}
+function fournisseursVersCase(e, x, cid) {
+  const l = liensFournisseurs(x);
+  if (/^[pm]-/.test(cid ?? "") && Object.keys(l).length) poserFournisseurs((e.etats[cid] ??= {}), l);
+}
+
 async function routeInterne(req, res, parts, { root, readBody, json }) {
   // Statistiques des pubs d un produit et pubs à modeler (2026-12-08) : server/pubs-produit.mjs.
   if (parts[1] === "pubs") {
@@ -1143,6 +1170,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     const r = await muter(root, (e) => {
       const deja = e.sauvegardes.find((x) => (item.source.candidat && x.source?.candidat === item.source.candidat) || (norm(x.nom) === norm(item.nom) && (x.boutique || "") === (item.boutique || "")));
       if (deja) return { deja: true, id: deja.id };
+      fournisseursVersFiche(e, item);
       e.sauvegardes.unshift(item);
       return { id: item.id };
     });
@@ -1181,6 +1209,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     }
     await muter(root, (e) => {
       e.mes.unshift(item);
+      fournisseursVersCase(e, x, nid);
       e.sauvegardes = e.sauvegardes.filter((y) => y.id !== x.id);
     });
     return json(res, 200, { ok: true, id: nid });
@@ -1228,6 +1257,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     await muter(root, (e) => {
       const x = e.sauvegardes.find((y) => y.id === b.sid);
       const cid = b.partout ? x?.source?.candidat || "" : "";
+      if (!b.partout) for (const y of e.sauvegardes) if (y.id === b.sid || (b.candidat && y.source?.candidat === b.candidat)) fournisseursVersCase(e, y, y.source?.candidat);
       e.sauvegardes = e.sauvegardes.filter((y) => y.id !== b.sid && (!b.candidat || y.source?.candidat !== b.candidat) && (!cid || y.source?.candidat !== cid));
       // Ligne d'un résultat d'agent (2026-12-14) : supprimée ici, elle ne revient pas dans la liste de l'agent
       // (même repère que FichesAgent.jsx).
@@ -1401,6 +1431,23 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     await ecrire;
     return json(res, 200, { ok: true });
   }
+  // Liens Teemdrop, CJ Dropshipping et Alibaba (2026-12-20) : seules les cases reçues changent.
+  if (b.action === "fournisseurs") {
+    const { liens, erreur } = lireLiens(b.liens);
+    if (erreur) return json(res, 400, { error: erreur });
+    const c = b.sid || !/^[pm]-[a-z0-9-]{1,90}$/.test(id) ? null : (await listerCandidats(root)).find((y) => y.id === id);
+    const ok = await muter(root, (e) => {
+      const x = e.sauvegardes.find((y) => (b.sid ? y.id === b.sid : c && y.source?.candidat === id));
+      if (x) return poserFournisseurs(x, liens, true), true;
+      if (!c) return false;
+      // Piste d'un agent : sa copie la garde dans la grille, comme pour les autres actions.
+      const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, fournisseurs, ...reste } = c;
+      e.etats[id] = { ...(e.etats[id] ?? {}), ...(id.startsWith("p-") ? { copie: { ...reste, verdict: verdictTrouve ?? reste.verdict } } : {}) };
+      poserFournisseurs(e.etats[id], liens);
+      return true;
+    });
+    return ok ? json(res, 200, { ok: true }) : json(res, 404, { error: "Produit introuvable." });
+  }
   if (b.action === "modifierSauve") {
     await muter(root, (e) => {
       const x = e.sauvegardes.find((y) => y.id === b.sid);
@@ -1432,9 +1479,14 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
     // pourFiche : case créée par l'atelier pour une fiche qui existe déjà (discussion avec un agent).
     const deja = b.pourFiche ? null : await chercherDeja(root, f);
     if (deja) return json(res, 200, { ok: true, ...deja });
+    const { liens, erreur } = lireLiens(b.fournisseurs);
+    if (erreur) return json(res, 400, { error: erreur });
     const nid = `m-${Date.now().toString(36)}`;
     const image = await imageTeleversee(root, nid, b.imageData);
-    await muter(root, (e) => e.mes.unshift({ id: nid, ...f, ...(image ? { image } : {}), le: new Date().toISOString(), ajouts: [] }));
+    await muter(root, (e) => {
+      e.mes.unshift({ id: nid, ...f, ...(image ? { image } : {}), le: new Date().toISOString(), ajouts: [] });
+      if (Object.values(liens).some(Boolean)) poserFournisseurs((e.etats[nid] ??= {}), liens);
+    });
     return json(res, 200, { ok: true, id: nid });
   }
   if (b.action === "ajouterProduits") {
@@ -1517,6 +1569,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   if (b.action === "modifier") {
     const f = champs(b);
     if (!f.nom) return json(res, 400, { error: "Le nom ne peut pas être vide." });
+    const { liens, erreur } = lireLiens(b.fournisseurs);
+    if (erreur) return json(res, 400, { error: erreur });
     const image = b.imageData ? await imageTeleversee(root, id || "m", b.imageData) : null;
     const ok = await muter(root, (e) => {
       const m = e.mes.find((x) => x.id === id);
@@ -1524,6 +1578,8 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       Object.assign(m, f);
       if (image) m.image = image;
       else if (b.retirerImage) delete m.image;
+      const fiche = e.sauvegardes.find((y) => y.source?.candidat === id);
+      if (Object.keys(liens).length) poserFournisseurs(fiche ?? (e.etats[id] ??= {}), liens, Boolean(fiche));
       return true;
     });
     return ok ? json(res, 200, { ok: true }) : json(res, 404, { error: "Produit introuvable." });
@@ -1869,6 +1925,7 @@ ${aTrier.map((v, i) => `${i + 1}. ${v.nom}${v.notes ? ` — ${v.notes}` : ""}`).
         source: { type: "grille", agent: c.moi ? "Mes produits" : court(c.sources?.[0]?.titre, 90), candidat: c.id },
         le: new Date().toISOString(),
       };
+      fournisseursVersFiche(e, item);
       e.sauvegardes.unshift(item);
       return { id: item.id };
     });
