@@ -132,7 +132,9 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       .then((e) => {
         setEtat(e);
         setVue((v) => {
-          const choix = v ?? e.releve?.mode ?? (domaineDe(lien) ? "boutique" : "mot-cle");
+          // La boutique du produit passe avant une recherche plus récente sur d'autres marques (2026-12-20).
+          const sienne = (e.releves?.boutiques ?? []).some((b) => b.releve.domaine === domaineDe(lien) && b.releve.pubs?.length);
+          const choix = v ?? (sienne ? "boutique" : null) ?? e.releve?.mode ?? (domaineDe(lien) ? "boutique" : "mot-cle");
           setDomaine((d) => d || valeurPour(choix, e, ""));
           return choix;
         });
@@ -156,6 +158,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
   function changerVue(mode) {
     if (mode === vue) return;
     setVue(mode);
+    setMsgAngle(null);
     setDomaine(valeurPour(mode));
     setCoches([]);
     setToutes(false);
@@ -164,6 +167,7 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
 
   function voirBoutique(d) {
     setVue("boutique");
+    setMsgAngle(null);
     setBoutique(d);
     setDomaine(d);
     setCoches([]);
@@ -499,7 +503,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
       if (x.error) throw new Error(x.error);
       const n = Object.keys(x.angles ?? {}).length;
       if (!n && x.erreurs?.length) throw new Error(`aucune pub n'a pu être lue. Gemini a répondu : « ${x.erreurs[0].erreur} »`);
-      setMsgAngle(`✓ ${n} angle${n > 1 ? "s" : ""} proposé${n > 1 ? "s" : ""} par l'IA${x.erreurs?.length ? ` · ${x.erreurs.length} pub(s) non analysée(s) : ${x.erreurs[0].erreur}` : ""}.`);
+      const differents = new Set(Object.values(x.angles).map((g) => g.type)).size;
+      setMsgAngle(`✓ ${n} pub${n > 1 ? "s" : ""} analysée${n > 1 ? "s" : ""}, ${differents} angle${differents > 1 ? "s" : ""} différent${differents > 1 ? "s" : ""}${x.erreurs?.length ? ` · ${x.erreurs.length} pub(s) non analysée(s) : ${x.erreurs[0].erreur}` : ""}.`);
       await charger();
     } catch (e) {
       setMsgAngle(`Analyse impossible : ${e.message}`);
@@ -517,6 +522,21 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         <span className="sp-muted">Angles proposés par l'IA (Gemini Flash) d'après le texte et l'image de chaque pub.</span>
       )}
       {msgAngle && <span className="sp-msg">{msgAngle}</span>}
+    </div>
+  );
+  // Relevés qu'on peut lire dans « Angles » (2026-12-20) : chaque boutique, puis la recherche toutes marques.
+  const rech = etat.releves?.["mot-cle"]?.releve;
+  const lisibles = [
+    ...boutiques.filter((b) => b.releve.pubs?.length).map(({ releve: b }) => ({ cle: b.domaine, lab: b.domaine, n: b.pubs.length, on: !motCle && b.domaine === r.domaine, voir: () => voirBoutique(b.domaine) })),
+    ...(rech?.pubs?.length ? [{ cle: "mot-cle", lab: "Autres marques", titre: `Recherche « ${rech.motCle} »`, n: rech.pubs.length, on: motCle, voir: () => changerVue("mot-cle") }] : []),
+  ];
+  const choixReleve = lisibles.length > 1 && (
+    <div className="sp-formats sp-choixreleve" role="group" aria-label="Pubs à lire">
+      {lisibles.map((x) => (
+        <button key={x.cle} type="button" className={x.on ? "is-on" : ""} aria-pressed={x.on} title={x.titre} disabled={occupe} onClick={x.voir}>
+          {x.lab} ({x.n})
+        </button>
+      ))}
     </div>
   );
   const angleDe = (p) => {
@@ -699,7 +719,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
         {(() => {
           const bloc = (
         <div className={fente ? "sp sp-angles-fiche" : "sp-carte sp-carte--angles"}>
-          {fente ? <p className="sp-muted">{motCle ? `D'après la recherche « ${r.motCle} »${choisies.length ? ` (${choisies.join(", ")})` : ", toutes marques"}` : `D'après les pubs de ${r.domaine}`}, relevé du {jourCourt(r.le)} (pour en changer : partie « Pubs »)</p> : <h4>Angles qui marchent le mieux</h4>}
+          {fente && choixReleve}
+          {fente ? <p className="sp-muted">{motCle ? `D'après la recherche « ${r.motCle} »${choisies.length ? ` (${choisies.join(", ")})` : ", toutes marques"}` : `D'après les pubs de ${r.domaine}`}, relevé du {jourCourt(r.le)}{lisibles.length > 1 ? "" : " (pour en changer : partie « Pubs »)"}</p> : <h4>Angles qui marchent le mieux</h4>}
           {vues.some((p) => angles[p.cle]?.type) ? (
             <ResumeAngles pubs={vues} angles={angles} />
           ) : (
@@ -833,6 +854,8 @@ export function StatsPubs({ id, aussi = null, lien = "", nom = "", mesures = [],
 // Angles qui marchent le mieux (2026-12-08) : seulement quand l'IA a analysé les pubs.
 // « Marcher » = durée de diffusion (une pub qui dure 90 jours ou plus est en général
 // rentable) : chiffres tirés des relevés WinningHunter, angles proposés par l'IA.
+// Pubs au même texte = une seule idée copiée (2026-12-20). WinningHunter en donne les 400 premiers caractères.
+const cleTexte = (p) => lettres(p.texte) || lettres(p.titre) || p.cle;
 function ResumeAngles({ pubs, angles }) {
   const vues = new Map();
   for (const p of pubs) {
@@ -853,7 +876,7 @@ function ResumeAngles({ pubs, angles }) {
       .map((g) => {
         const jours = g.pubs.map((p) => p.jours ?? 0);
         const meilleure = [...g.pubs].sort((x, y) => (y.jours ?? 0) - (x.jours ?? 0))[0];
-        return { ...g, n: g.pubs.length, longues: jours.filter((j) => j >= 90).length, moyenne: Math.round(jours.reduce((a, b) => a + b, 0) / jours.length), meilleure };
+        return { ...g, n: g.pubs.length, textes: new Set(g.pubs.map(cleTexte)).size, longues: jours.filter((j) => j >= 90).length, moyenne: Math.round(jours.reduce((a, b) => a + b, 0) / jours.length), meilleure };
       })
       .sort((x, y) => y.longues - x.longues || y.moyenne - x.moyenne || y.n - x.n);
   };
@@ -862,8 +885,13 @@ function ResumeAngles({ pubs, angles }) {
   return (
     <div className="sp-angles-mieux">
       <p className="sp-muted">
-        Le trait marque 90 jours. Une longue diffusion est un bon signe, mais la rentabilité n'est pas mesurée. Durées relevées par WinningHunter ; l'angle de chaque pub est une proposition de l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""} sur {pubs.length}.
+        Le trait marque 90 jours. Une longue diffusion est un bon signe, mais la rentabilité n'est pas mesurée. Durées relevées par WinningHunter ; l'angle de chaque pub est une proposition de l'IA. {vues.size} pub{vues.size > 1 ? "s" : ""} analysée{vues.size > 1 ? "s" : ""} sur {new Set(pubs.map((p) => p.cle)).size}.
       </p>
+      {(() => {
+        const l = [...vues.values()];
+        const t = new Set(l.map(cleTexte)).size;
+        return t <= l.length / 2 ? <p className="sp-copies">Ces {l.length} pubs n'utilisent que {t} texte{t > 1 ? "s" : ""} différent{t > 1 ? "s" : ""} : beaucoup sont des copies. Un angle répété ici n'est pas forcément un angle qui marche.</p> : null;
+      })()}
       {blocs.map(([lab, l]) => (
         <div key={lab}>
           <h4>{lab}</h4>
@@ -872,6 +900,7 @@ function ResumeAngles({ pubs, angles }) {
               <tr>
                 <th>Angle</th>
                 <th className="fp-n">Pubs</th>
+                <th className="fp-n" title="Pubs comptées une seule fois quand leur texte est le même">Textes différents</th>
                 <th className="fp-n">90 j ou plus</th>
                 <th>Durée moyenne</th>
                 <th>Accroche la plus durable</th>
@@ -884,6 +913,7 @@ function ResumeAngles({ pubs, angles }) {
                     <b>{g.type}</b>
                   </td>
                   <td className="fp-n">{g.n}</td>
+                  <td className="fp-n">{g.textes}</td>
                   <td className="fp-n">{g.longues}</td>
                   <td className="fp-duree">
                     <span className="fp-barre">
