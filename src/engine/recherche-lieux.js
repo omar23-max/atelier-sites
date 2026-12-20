@@ -22,7 +22,7 @@ const PAR_RUBRIQUE = { "Clients et problème": "recherche/resultats", "Marché e
 const PLACE = new Map(Object.entries(LIEUX).flatMap(([k, l]) => l.sous.map((s) => [s, k])));
 export const lieuInfo = (i) => PLACE.get(i.sous) ?? PAR_RUBRIQUE[i.rubrique] ?? "produit/produit";
 
-const ligne = (i) => ({ texte: i.texte, extrait: i.extrait ?? "", source: [i.docs?.[0]?.titre || i.origine, i.sujet && `sur : ${i.sujet}`].filter(Boolean).join(" · ") });
+const ligne = (i) => ({ texte: i.texte, extrait: i.extrait ?? "", aVerifier: Boolean(i.aVerifier), source: [i.docs?.[0]?.titre || i.origine, i.sujet && `sur : ${i.sujet}`].filter(Boolean).join(" · ") });
 // { infos: [{ sous, l }], volets: [{ cle, nom, l: [{ agent, le, fichier, ancien, texte }] }], nb }
 export function trouveIci(projet, lieu) {
   const infos = new Map();

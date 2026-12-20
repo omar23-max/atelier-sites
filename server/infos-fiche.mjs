@@ -219,7 +219,7 @@ ${doc.texte.slice(0, 40000)}`;
 Rubriques et sous-rubriques (utilise exactement ces noms) :
 - Marché et alternatives : Demande et tendance (recherches, évolution, saison) · Concurrents directs (une info par produit comparé : nom, note, nombre d'évaluations, ventes, rang, avec la date du relevé) · Prix observés
 - Clients et problème : Frustrations (plaintes rapportées) · Résultat recherché (ce que les acheteurs aiment) · Avatars (qui achète)
-- Produit et mécanisme : Limites et compatibilité
+- Produit et mécanisme : Caractéristiques (ce qu'est le produit, matière, taille, variantes) · Fonctionnement · Limites et compatibilité (seulement une vraie limite)
 - Angles et brief créatif : Angles proposés (2 à 4 idées tirées des plaintes ou de la demande, sans promesse absolue que la page contredit ; nature "suggestion")
 Règles :
 - Classe la page même si elle parle d'un autre produit que celui de la fiche : l'utilisateur l'a choisie comme point de comparaison. Mets alors le nom de ce produit dans « entite ».

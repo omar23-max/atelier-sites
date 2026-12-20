@@ -47,6 +47,7 @@ CONSIGNES DE L'ATELIER (prioritaires sur ce qui précède)
 - Une seule réponse, sans question : le produit, l'offre, la marque et les preuves sont dans le contexte du projet ci-dessous.
 - Tu ne génères pas l'image toi-même : tu écris le prompt (en anglais) pour Nano Banana, qui recevra l'image source éventuelle (#1) puis les images de référence du produit et de la marque.
 - CONTRÔLE DES PROMESSES : sur l'image finale, aucun chiffre, note, nombre d'avis, étude, certification, promesse médicale ou « cliniquement prouvé » qui ne figure pas dans les « preuves » du projet. Une promesse de la pub d'origine est REMPLACÉE par la preuve équivalente du projet si elle existe, sinon reformulée en bénéfice sans chiffre, sinon retirée. Liste chaque remplacement.
+- Aucune promesse de santé, même avec une preuve : jamais guérir, soigner, soulager, corriger ou prévenir une douleur ou une maladie. La position ergonomique, le confort et l'usage peuvent être dits.
 - Avant / après et UGC : ce sont des visuels de démonstration, jamais présentés comme de vrais clients ou de vrais résultats.
 - Garde la force de l'idée (composition, accroche, contraste) : on remplace les promesses, on ne vide pas la pub.
 - Réponds UNIQUEMENT avec un objet JSON valide :
@@ -126,7 +127,7 @@ async function produire(root, projet, file, pub) {
     const propre = join(dir, "consignes-propres", `${mode.agent}.txt`);
     const orig = join(dir, "consignes", `${mode.agent}.txt`);
     const consigne = existsSync(propre) ? await readFile(propre, "utf8") : existsSync(orig) ? await readFile(orig, "utf8") : "";
-    const instructions = consigne + (mode.kind === "video" ? VIDEO_ADAPTER : ADAPTER) + "\n\n---\n" + contexteProjet(p, { limite: 12000, outil: "pub" }).texte;
+    const instructions = consigne + (mode.kind === "video" ? VIDEO_ADAPTER : ADAPTER) + "\n\n---\n" + contexteProjet(p, { limite: 30000, outil: "pub" }).texte;
     const content = [{ type: "input_text", text: [`Mode : ${mode.label}.`, pub.source ? "Image jointe = la pub d'origine (#1) à adapter à notre produit." : "Pas d'image d'origine : crée la pub à partir du projet.", pub.refs?.length ? `${pub.refs.length} image(s) de référence du produit / de la marque seront jointes à Nano Banana.` : "", pub.format ? `Format voulu : ${pub.format}.` : "", mode.kind === "video" && pub.duree ? `Durée voulue : ${pub.duree} s.` : "", pub.consigne ? `Demande de l'utilisateur : ${pub.consigne}` : "", pub.depuisTexte ? `\nCONVERSATION : l'utilisateur a discuté avec toi (même méthode d'agent). Voici ta réponse qu'il veut transformer en image. Reprends fidèlement CETTE proposition (si plusieurs options sont décrites : celle que l'utilisateur désigne dans sa demande, sinon la première) et rends-la dans le format JSON demandé, sans changer l'idée ni ajouter de promesse :\n"""\n${pub.depuisTexte}\n"""` : "", pub.note && pub.planPrecedent ? `\nCORRECTION DEMANDÉE : voici ta proposition précédente :\n${JSON.stringify(pub.planPrecedent)}\nL'utilisateur demande : « ${pub.note} ». Refais la proposition en appliquant cette demande ; garde ce qu'elle ne touche pas. Mêmes règles de promesses.` : ""].filter(Boolean).join("\n") }];
     if (pub.source) {
       const d = await imageData(root, pub.source);
@@ -216,7 +217,7 @@ export async function promptParAgent({ root, env, slug, base, source, projet }) 
   try {
     if (projet) {
       const { contexteProjet } = await import("../src/engine/contexte-projet.js");
-      contexte = contexteProjet(JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8")), { limite: 8000, outil: "pub" }).texte;
+      contexte = contexteProjet(JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8")), { limite: 24000, outil: "pub" }).texte;
     }
   } catch {}
   // Consigne entière (audit F16, 2026-11-25 : la plus longue fait ~41 000 caractères).

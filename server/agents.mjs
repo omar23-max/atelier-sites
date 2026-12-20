@@ -280,7 +280,7 @@ async function projectContext(root, projet) {
   }
   // Lot 2 (2026-11-23) : contexte unique (src/engine/contexte-projet.js).
   const { contexteProjet } = await import("../src/engine/contexte-projet.js");
-  return `\n---\n${contexteProjet(p, { limite: 18000 }).texte}`;
+  return `\n---\n${contexteProjet(p, { limite: 30000 }).texte}`;
 }
 
 async function imageInput(root, url) {

@@ -13,6 +13,7 @@ import { MARQUEUR, realText, withoutResearch } from "./fondations-etat.js";
 import { faitsDeFiche, packsCalcules } from "./offre-fiche.js";
 import { blocRecherche, descriptionDeFiche, dossierPourContexte, fichesDuProjet } from "./dossier-produit.js";
 import { passagesPourOutil } from "./passages-fiche.js";
+import { avisEntiers, blocsEntiers, morceauxDescriptif } from "./savoir-page.js";
 import { offreUtile } from "./offre-unique.js";
 import { nonValides } from "./remplissage-auto.js";
 import { avatarsDecides, avatarsPourAgents, avatarResolu } from "./avatars-projet.js";
@@ -69,7 +70,7 @@ const montants = (t) => [...String(t ?? "").matchAll(/(\d+(?:[.,]\d{1,2})?)\s*(?
 
 // `outil` (2026-12-12) : produit, recherche, offre, mecanisme, message, angles, brief, pub,
 // marque, general → passages de la fiche choisis pour lui, dans la place qui RESTE seulement.
-export function contexteProjet(p, { campagne = null, limite = 16000, outil = "general" } = {}) {
+export function contexteProjet(p, { campagne = null, limite = 16000, outil = "general", ficheAPart = false, sansCollages = false } = {}) {
   if (!p) return { data: null, texte: "" };
   const f = p.fondations ?? {};
   const rep = f.reponses ?? {};
@@ -88,7 +89,17 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
   // Mots des clients collés par l'utilisateur (Amazon, Reddit, avis…) : précieux
   // pour la demande et les objections, mais ce sont des observations, pas des preuves.
   // 2026-11-25 : 6 000 caractères pour Amazon et Reddit (les avis collés s'ajoutent à la fin).
-  const collectes = Object.fromEntries(Object.entries(rep).filter(([k, v]) => /^collecte/.test(k) && realText(v)).map(([k, v]) => [k, court(v, /^collecte(Amazon|AmazonContenu|Reddit)$/.test(k) ? 6000 : 2500)]));
+  // Des avis entiers, jamais coupés ; sansCollages : ceux de la fiche sont donnés ailleurs (2026-12-20).
+  const deLaFiche = sansCollages ? fichesDuProjet(p.dossier).flatMap((d) => d.collagesTextes ?? []).map((c) => c.texte).filter(Boolean) : [];
+  const collecte = (k, v, n) => {
+    let s = String(v);
+    for (const c of deLaFiche) s = s.replace(c, "");
+    s = s.replace(/Descriptif produit \([^)\n]*\) :\s*(?=\n\s*\n|$)/g, "").trim();
+    if (!s) return "";
+    if (k === "collecteAmazonContenu") return blocsEntiers(morceauxDescriptif(s), n / 3).join("\n\n");
+    return /^collecte(Amazon|Reddit)$/.test(k) ? blocsEntiers(avisEntiers(s), n).join("\n\n") : court(s, 2500);
+  };
+  const collectes = Object.fromEntries(Object.entries(rep).filter(([k, v]) => /^collecte/.test(k) && realText(v)).map(([k, v]) => [k, collecte(k, v, 6000)]).filter(([, v]) => v));
   // La fiche envoyée est donnée plus bas, choisie pour l'outil : pas de deuxième copie ici.
   const surFiche = p.dossier?.version >= 2;
   if (surFiche && collectes.collecteAutres) {
@@ -159,6 +170,13 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
   const data = Object.fromEntries(rubriques);
   let json = JSON.stringify(data, null, 1);
   const retirees = [];
+  // La recherche classée pour cette étape passe avant les textes bruts (2026-12-20).
+  const suivie = p.dossier?.version >= 2 && !ficheAPart;
+  const bruts = data.recherche?.motsDesClients;
+  if (suivie && bruts && json.length + 5400 > limite) {
+    for (const k of ["collecteAmazonContenu", "collecteAmazon", "collecteReddit"]) if (bruts[k]) bruts[k] = collecte(k, rep[k], 1800);
+    json = JSON.stringify(data, null, 1);
+  }
   // Correctif 2026-12-03 : la cible client (qui, usage, douleur…) n'est plus la
   // 2e rubrique retirée. Elle est d'abord raccourcie (250 caractères par réponse),
   // et retirée en tout dernier : un agent qui écrit doit savoir à qui il parle.
@@ -182,7 +200,7 @@ export function contexteProjet(p, { campagne = null, limite = 16000, outil = "ge
     json = JSON.stringify(data, null, 1);
   }
   const place = Math.min(7000, limite - json.length - 400);
-  const fiche = !retirees.length && place > 1200 ? passagesPourOutil(p.dossier, outil, place) : undefined;
+  const fiche = !ficheAPart && retirees.every((x) => x === "recherche") && place > 1200 ? passagesPourOutil(p.dossier, outil, place, { sansAvatars: avatarsDecides(p) }) : undefined;
   if (fiche) {
     data.ficheRecherche = fiche;
     json = JSON.stringify(data, null, 1);

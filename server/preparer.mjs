@@ -116,6 +116,7 @@ MODE PRÉPARATION AUTOMATIQUE (prime sur ta consigne en cas de conflit)
 - ${consigneSortie}
 - Avatars : si le contexte contient « avatars » (liste unique décidée par l'utilisateur), elle fait foi. Travaille pour l'avatar principal, ne propose aucun autre avatar et ne reprends jamais un avatar écarté.
 - N'invente jamais de preuve, d'avis, de chiffre, de certification ou de résultat pour le produit de l'utilisateur ; une observation sur un concurrent n'est pas une preuve pour lui.
+- Aucune promesse de santé, même avec une preuve ou si un concurrent la fait : jamais guérir, soigner, soulager, corriger ou prévenir une douleur ou une maladie. Dire l'usage et le confort est permis (position ergonomique, écran plus haut, se tenir plus droit) ; s'il y a un point ergonomique vrai, mets-le en valeur.
 - Commence par ton travail complet, en Markdown (il est gardé comme rapport et relu par l'utilisateur).
 - Termine par un bloc \`\`\`json contenant exactement : ${schema}`;
 
@@ -134,7 +135,9 @@ async function anglesPubsProjet(root, projet) {
   const ids = (await listerCandidats(root)).filter((x) => x.lance === projet).map((x) => x.id);
   for (const s of (await etatGrille(root)).sauvegardes ?? []) if (s.projet === projet) ids.push(s.id, s.source?.candidat);
   const { anglesPubsTexte } = await import("./pubs-produit.mjs");
-  return anglesPubsTexte(root, ids.filter(Boolean));
+  const { pubsHorsSujet } = await import("../src/engine/savoir-page.js");
+  const pj = await lireJson(join(root, "projets", `${projet}.json`), {});
+  return anglesPubsTexte(root, ids.filter(Boolean), pubsHorsSujet(pj));
 }
 
 // Sources longues (recherche client, mécanisme) : rapports complets du produit lancé + avis collés.
@@ -202,9 +205,10 @@ async function lancer(root, projet, etape, web) {
     const { passagesTexte } = await import("../src/engine/recherche-lieux.js");
     const offresAgents = ["offre", "message"].includes(etape) ? passagesTexte(p, ["offre"], etape === "offre" ? 9000 : 5000) : "";
     const outil = etape === "hormozi" ? "offre" : etape;
-    const contexte = contexteProjet(p, { limite: E.moteur ? 40000 : 18000, outil });
-    // Contexte déjà plein : les informations classées de la fiche partent quand même, à part.
-    const fiche = contexte.data.ficheRecherche ? null : (await import("../src/engine/passages-fiche.js")).passagesPourOutil(p.dossier, outil, 7000);
+    const listeDecidee = (await import("../src/engine/avatars-projet.js")).avatarsDecides(p);
+    const contexte = contexteProjet(p, { limite: E.moteur ? 40000 : 30000, outil, ficheAPart: true, sansCollages: Boolean(E.sourcesLongues && p.dossier?.version >= 2) });
+    // Les informations classées de la fiche ont toujours leur place, à part (2026-12-20).
+    const fiche = (await import("../src/engine/passages-fiche.js")).passagesPourOutil(p.dossier, outil, 16000, { sansAvatars: listeDecidee });
     const pubsVues = E.anglesPubs ? await anglesPubsProjet(root, projet).catch(() => "") : "";
     const input = `${contexte.texte}${fiche ? `
 

@@ -6,6 +6,7 @@ import { realText } from "./fondations-etat.js";
 import { fichesDuProjet } from "./dossier-produit.js";
 import { passagesPourOutil } from "./passages-fiche.js";
 import { nonValides } from "./remplissage-auto.js";
+import { avatarsDecides } from "./avatars-projet.js";
 
 const t = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
@@ -34,7 +35,14 @@ const BRUIT = /^(verified purchase|achat vérifié|report|signaler.*|helpful|uti
 export const DATE_AVIS = /^(reviewed in |évalué (au|aux|en|dans) |commenté (au|aux|en) )/i;
 export function avisEntiers(texte) {
   // Fichier importé : un avis par ligne « #12 5/5 … », sans ligne vide entre eux.
-  const paras = String(texte ?? "").replace(/\n(?=#\d+ )/g, "\n\n").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  // Avis collés à la suite (2026-12-20) : une 2e date dans le même bloc ouvre un nouvel avis, avec son titre.
+  const separes = String(texte ?? "").replace(/^(Report|Signaler)[ \t]{3,}(?=\S)/gm, "$1\n ").split(/(\n\s*\n)/).map((b) => {
+    const l = b.split("\n");
+    const dates = l.map((x, i) => (DATE_AVIS.test(x.trim()) ? i : -1)).filter((i) => i >= 0);
+    for (const i of dates.slice(1).reverse()) l.splice(/^\s+\S/.test(l[i - 1]) ? i - 1 : i, 0, "");
+    return l.join("\n");
+  }).join("");
+  const paras = separes.replace(/\n(?=#\d+ )/g, "\n\n").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   const out = [];
   for (const p of paras) {
     const debut = /^#\d+ /.test(p) || p.split("\n").slice(0, 4).some((l) => DATE_AVIS.test(l.trim()));
@@ -131,7 +139,7 @@ export function savoirPage(p, { place = 46000 } = {}) {
   const r = collectes(p);
   const part = (x) => Math.round(place * x);
   const out = {};
-  const fiche = passagesPourOutil(p.dossier, "page", part(0.45));
+  const fiche = passagesPourOutil(p.dossier, "page", part(0.45), { sansAvatars: avatarsDecides(p) });
   if (fiche) out.product_sheet = fiche;
   // Projet d'avant le suivi de la fiche : sa note et sa recherche collée, au lieu de rien.
   else {

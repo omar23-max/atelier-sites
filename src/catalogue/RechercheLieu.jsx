@@ -14,6 +14,7 @@ export function ListeInfos({ l, bouton = null }) {
             <p>{x.texte}</p>
             {x.extrait && <q>{x.extrait}</q>}
             {x.source && <small>{x.source}</small>}
+            {x.aVerifier && <small className="ar__verif">Chiffre à vérifier dans la phrase d'origine</small>}
           </div>
           {bouton?.(x)}
         </li>

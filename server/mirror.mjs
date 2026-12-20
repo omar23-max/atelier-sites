@@ -866,7 +866,7 @@ function speechSegments(d) {
 async function contexteMirror(projet) {
   try {
     const { contexteProjet } = await import("../src/engine/contexte-projet.js");
-    const t = contexteProjet(projet, { limite: 9000, outil: "pub" }).texte;
+    const t = contexteProjet(projet, { limite: 24000, outil: "pub" }).texte;
     return t ? `\n\nFULL PROJECT CONTEXT (French; use it, never contradict it; "aVerifier" items are unknown, not facts; "recherche" is competitor research and proves nothing for this product):\n${t}` : "";
   } catch {
     return "";

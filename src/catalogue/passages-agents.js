@@ -9,8 +9,8 @@ export const VOLETS = [
 ];
 // Dans l'ordre : le premier qui correspond gagne.
 const REGLES = [
-  ["eviter", /évit(er|erais)|pièges?|meta peut (punir|rejeter|bloquer)|meta safe|anxiog|promesses? .*(trop|de sommeil)|attention .*promesse|allégations|claims|^(ne )?pas copier|^ne (pas |lance pas une? )(copi|clone)/i],
-  ["prompts", /prompts?|(?<!\p{L})ugc(?!\p{L})|(créas?|créatives?)( meta)? à (tester|produire)|test pub recommandé/iu],
+  ["eviter", /évit(er|erais)|pièges?|meta peut (punir|rejeter|bloquer)|meta safe|anxiog|promesses? .*(trop|de sommeil)|attention .*promesse|allégations|claims|^(à )?(ne )?pas copier|^ne (pas |lance pas une? )(copi|clone)/i],
+  ["prompts", /prompts?|^scripts? (gagnant|de pub|à tourner)|(?<!\p{L})ugc(?!\p{L})|(créas?|créatives?)( meta)? à (tester|produire)|test pub recommandé/iu],
   ["avatar", /avatars?|douleurs?|problème client|persona|client (cible|idéal)|bénéfice central|pourquoi la solution/i],
   ["offre", /^(positionnement|offre|bundles? (conseillé|obligatoire))|sous-catégorie|bénéfice secondaire|^ce que je lancerais|^option (recommandée|très intéressante|à garder)/i],
   ["angles", /(?<!\p{L})(angles?|accroches?|hooks?)(?!\p{L})|recette (dominante|qui revient|publicitaire à tester)|convergence créative|conclusion créative/iu],

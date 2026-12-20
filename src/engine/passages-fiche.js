@@ -39,8 +39,9 @@ export function infoTransferee(i, produit = {}) {
     sujet: horsSujet ? autres[0] : generique ? "" : entite,
     ...(horsSujet ? { autreProduit: true } : {}),
     docs,
-    // Idée d'angle : la phrase du client ou du site part avec elle (2026-12-20).
-    ...(i.sous === "Angles proposés" && i.sources?.[0]?.extraits?.[0] ? { extrait: c(i.sources[0].extraits[0].replace(/^#\d+ /, ""), 300) } : {}),
+    // La phrase d'origine et la réserve sur un chiffre partent avec l'information (2026-12-20).
+    ...(i.chiffreAVerifier ? { aVerifier: true } : {}),
+    ...(i.sources?.[0]?.extraits?.[0] ? { extrait: c(i.sources[0].extraits[0].replace(/^#\d+ /, ""), 300) } : {}),
     ...(i.id ? { iid: c(i.id, 60) } : {}),
   };
 }
@@ -72,10 +73,11 @@ const OFFRES = new Set(["offre", "produit", "general"]);
 const REGLE = "Recherche sur des concurrents et avis d'agents, pas des faits sur le produit de l'utilisateur : les caractéristiques sont celles du produit repéré, à confirmer chez le fournisseur. À utiliser pour comprendre le marché et le client ; ne jamais les écrire comme preuves, chiffres ou promesses du produit.";
 
 // Version courte et choisie de la fiche pour un outil. `place` : caractères au plus.
-export function passagesPourOutil(dossier, outil = "general", place = 6000) {
+// `sansAvatars` : la liste du projet est décidée, celle de la recherche ne revient pas.
+export function passagesPourOutil(dossier, outil = "general", place = 6000, { sansAvatars = false } = {}) {
   if (!dossier || !(dossier.version >= 2)) return undefined;
   const d = avecAutresFiches(dossier);
-  const voulu = BESOINS[outil] ?? BESOINS.general;
+  const voulu = (BESOINS[outil] ?? BESOINS.general).filter((s) => !(sansAvatars && s === "Avatars"));
   const out = { regle: REGLE };
   const taille = () => JSON.stringify(out, null, 1).length;
   const essaie = (cle, valeur) => {
@@ -85,7 +87,7 @@ export function passagesPourOutil(dossier, outil = "general", place = 6000) {
   };
   const r = d.resume;
   const notes = d.infos?.find((i) => i.cle === "notes")?.valeur;
-  essaie("produitRepere", r ? { ...(r.valide === false ? { statut: "proposé par l'IA, pas encore validé par l'utilisateur" } : {}), description: r.produit || undefined, usage: r.usage || undefined, caracteristiques: r.caracteristiques?.length ? r.caracteristiques : undefined, avatars: r.avatars?.length ? r.avatars.map((a) => `${a.nom}${a.detail ? ` : ${a.detail}` : ""}`) : undefined } : undefined);
+  essaie("produitRepere", r ? { ...(r.valide === false ? { statut: "proposé par l'IA, pas encore validé par l'utilisateur" } : {}), description: r.produit || undefined, usage: r.usage || undefined, caracteristiques: r.caracteristiques?.length ? r.caracteristiques : undefined, avatars: r.avatars?.length && !sansAvatars ? r.avatars.map((a) => `${a.nom}${a.detail ? ` : ${a.detail}` : ""}`) : undefined } : undefined);
   if (notes) essaie("notesDeLUtilisateur", String(notes).slice(0, 900));
   essaie("concurrents", (r?.concurrents ?? []).map((c) => c.nom).filter(Boolean));
   if (OFFRES.has(outil)) essaie("offresCitees", (d.variantes ?? []).filter((v) => v.type === "offre").slice(0, 8).map((v) => `${v.nom}${v.notes ? ` : ${v.notes}` : ""}`));
@@ -98,7 +100,7 @@ export function passagesPourOutil(dossier, outil = "general", place = 6000) {
     for (const l of piles) {
       const i = l[tour];
       if (!i) continue;
-      const ligne = `${i.texte}${i.sujet ? ` (sur : ${i.sujet})` : ""} [${i.nature || "relevé"}${i.docs?.[0]?.le ? `, ${String(i.docs[0].le).slice(0, 10)}` : ""}]`;
+      const ligne = `${i.texte}${i.sujet ? ` (sur : ${i.sujet})` : ""} [${i.nature || "relevé"}${i.docs?.[0]?.le ? `, ${String(i.docs[0].le).slice(0, 10)}` : ""}${i.aVerifier ? ", chiffre à vérifier" : ""}]`;
       const cout = JSON.stringify(ligne).length + 6 + (pris.has(i.sous) ? 0 : i.sous.length + 14);
       if (cout > reste) continue;
       reste -= cout;

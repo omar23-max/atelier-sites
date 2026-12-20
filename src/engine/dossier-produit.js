@@ -88,7 +88,8 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   for (const f of FOURNISSEURS) if (liens[f.cle]) ajoute(f.info, f.cle === "teemdrop" ? "Lien fournisseur" : `Lien ${f.nom}`, liens[f.cle], "observation", f.nom);
   if (x.lien) ajoute("pageConcurrent", "Page du produit repéré", x.lien, "observation");
   if (x.boutique) ajoute("boutique", "Boutique repérée", x.boutique, "observation");
-  if (x.notes) ajoute("notes", "Tes notes", txt(x.notes, 3000), "decision", "Moi");
+  const notes = [x.notes, c?.notes].map((n) => String(n ?? "").trim()).filter(Boolean).filter((n, i, l) => !l.some((m, j) => j !== i && m.includes(n) && (m !== n || j < i)));
+  if (notes.length) ajoute("notes", "Tes notes", txt(notes.join("\n"), 3000), "decision", "Moi");
   if (x.infosAgents?.length) ajoute("infosAjoutees", "Infos ajoutées par toi", txt(texteInfos(x), 4000), "decision", "Moi");
   // Chiffres relevés (le prix et Teemdrop sont déjà rangés au-dessus).
   for (const m of x.mesures ?? []) {
@@ -105,7 +106,8 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   const ajouts = (c?.ajouts ?? []).filter((a) => a?.texte).map((a) => ({ rubrique: txt(a.rubrique || "Autre", 60), texte: txt(a.texte, 600), source: txt(a.source, 20), agent: txt(a.agent, 90), le: a.le || null }));
   const retires = x.concurrentsRetires ?? []; // concurrents que tu as retirés de la fiche
   // Variantes suggérées par les agents (2026-12-10) : elles se perdaient au transfert.
-  const variantes = (c?.variantes ?? []).filter((a) => a?.nom && !(a.type === "concurrent" && estRetire(retires, { nom: a.nom }))).map((a) => ({ nom: txt(a.nom, 160), type: txt(a.type, 30), notes: txt(a.notes, 600), lien: a.lien || "", agent: txt(a.agent, 90), le: a.le || null, marche: a.marche || null }));
+  const analysesRetirees = new Set((c?.avisRetires ?? []).map((a) => `${a.agent}|${a.le}`));
+  const variantes = (c?.variantes ?? []).filter((a) => a?.nom && !analysesRetirees.has(`${a.agent}|${a.le}`) && !(a.type === "concurrent" && estRetire(retires, { nom: a.nom }))).map((a) => ({ nom: txt(a.nom, 160), type: txt(a.type, 30), notes: txt(a.notes, 600), lien: a.lien || "", agent: txt(a.agent, 90), le: a.le || null, marche: a.marche || null }));
   const marche = v?.marche || verdicts.find((a) => a.marche)?.marche || null;
   // Résumé de la fiche (2026-12-12) : décrit le produit REPÉRÉ, pas encore le tien.
   const r = x.resume ?? c?.resume ?? null;
@@ -115,7 +117,7 @@ export function dossierDepuisFiche({ sauvegarde: x, candidat: c = null, validati
   return {
     version: 2,
     resume,
-    produit: { nom: txt(x.nom, 140), lien: x.lien || "", boutique: x.boutique || domaine(x.lien), image: x.image || "", sauvegarde: x.id, candidat: x.source?.candidat || null },
+    produit: { nom: txt(x.nom, 140), lien: x.lien || "", boutique: x.boutique || domaine(x.lien), image: x.image || c?.image || "", sauvegarde: x.id, candidat: x.source?.candidat || null },
     origine: { agent: origine, sauvegardeLe: le },
     marche,
     infos,

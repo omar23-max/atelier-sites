@@ -899,7 +899,7 @@ export async function tiktokPourProjet(root, ids) {
   return out;
 }
 
-export async function anglesPubsTexte(root, ids) {
+export async function anglesPubsTexte(root, ids, horsSujet = new Set()) {
   const lignes = [];
   const tiktok = []; // après les pubs Meta, qui ont une durée de diffusion mesurée
   for (const id of [...new Set(ids)].filter((x) => ID.test(x ?? ""))) {
@@ -909,6 +909,7 @@ export async function anglesPubsTexte(root, ids) {
     }
     const angles = await lireAngles(root, id);
     for (const c of await pubsEcartees(root, id)) delete angles[c];
+    for (const c of horsSujet) delete angles[c]; // pub d'un autre produit, ramenée par la recherche
     if (!Object.keys(angles).length) continue;
     const jours = new Map();
     const d = dossier(root, id);

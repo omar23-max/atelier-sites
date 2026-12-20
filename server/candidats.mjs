@@ -377,7 +377,7 @@ export async function listerCandidats(root) {
   if (existsSync(dr)) for (const d of await readdir(dr)) nbRapports[d] = (await readdir(join(dr, d)).catch(() => [])).filter((x) => FICHIER_RAPPORT.test(x)).length;
   const tous = [...mes, ...agents].filter((c) => !etat.etats[c.id]?.supprime).map((c) => {
     const e = etat.etats[c.id] ?? {};
-    const out = { ...c, resume: c.resume ?? e.resume, concurrentsRetires: c.concurrentsRetires ?? e.concurrentsRetires, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])], pagesSites: [...(c.pagesSites ?? []), ...(e.pagesSites ?? [])] };
+    const out = { ...c, resume: c.resume ?? e.resume, concurrentsRetires: c.concurrentsRetires ?? e.concurrentsRetires, statut: e.statut ?? null, ajouts: [...(c.ajouts ?? []), ...(e.ajouts ?? [])], lance: c.lance ?? e.lance ?? null, avisRetires: [...(c.avisRetires ?? []), ...(e.avisRetires ?? [])], variantes: [...(c.variantes ?? []), ...(e.variantes ?? [])], collages: [...(c.collages ?? []), ...(e.collages ?? [])], imagesAmazon: [...(c.imagesAmazon ?? []), ...(e.imagesAmazon ?? [])], pagesSites: [...(c.pagesSites ?? []), ...(e.pagesSites ?? [])] };
     if (!out.image && e.image) out.image = e.image;
     // Liens fournisseurs (2026-12-20) : ceux de la fiche sauvegardée, sinon ceux de la case.
     const fiche = etat.sauvegardes.find((y) => y.source?.candidat === c.id);
@@ -786,6 +786,7 @@ async function copierFiche(root, projet, x, lu, sauf = new Set()) {
   const { muterProjet, fetchPublic } = await import("./commun.mjs");
   const { hacher } = await import("../src/engine/suivi-fiche.js");
   const { cGrille } = lu;
+  if (!x.image && cGrille?.image) x = { ...x, image: cGrille.image }; // vignette de la case (2026-12-20)
   const echecs = [];
   const copies = [];
   const ajouts = {};
