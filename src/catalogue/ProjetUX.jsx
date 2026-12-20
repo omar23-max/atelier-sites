@@ -61,6 +61,44 @@ function Fenetre({ titre, onClose, children }) {
   );
 }
 
+// Ce qui manque sur la fiche, en toutes lettres sous « Fiche produit » (2026-12-20). Chaque ligne mène au bon endroit.
+const PARTIE_FICHE = { variantes: "idees", angles: "angles", resume: "produit", infos: "infos" };
+function ManqueFiche({ sid, lignes, facultatif, ancien, onGo }) {
+  if (!lignes.length && !facultatif.length && !ancien) return null;
+  const ligne = (e) => (
+    <li key={e.cle}>
+      <a href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(sid)}&partie=${PARTIE_FICHE[e.cle] ?? "produit"}`} target="_blank" rel="noopener noreferrer">
+        <b>{e.titre}</b> {e.pourquoi}
+      </a>
+    </li>
+  );
+  return (
+    <div className="rp-manque">
+      {(lignes.length > 0 || ancien) && (
+        <>
+          <p>À faire</p>
+          <ul>
+            {lignes.map(ligne)}
+            {ancien && (
+              <li>
+                <button type="button" onClick={() => onGo("produit")}>
+                  <b>Reprendre la fiche</b> ce projet ne reçoit pas encore ses nouveautés
+                </button>
+              </li>
+            )}
+          </ul>
+        </>
+      )}
+      {facultatif.length > 0 && (
+        <>
+          <p>Facultatif</p>
+          <ul>{facultatif.map(ligne)}</ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 // Menu à gauche, comme le modèle : titres de rubrique en majuscules, en gras
 // soulignés, liens resserrés, compteur sur Décisions IA. L'état de chaque
 // étape reste dans l'infobulle (et dans la Vue d'ensemble).
@@ -73,24 +111,36 @@ export function ProjetMenuUX({ project, pages, current, onGo }) {
   // Fiche produit d'origine (2026-12-18) : lien en un clic + ce qui attend d'être refait dessus.
   const ficheSid = project.dossier?.produit?.sauvegarde ?? null;
   const ficheCid = project.dossier?.produit?.candidat ?? null;
-  const [ficheMaj, setFicheMaj] = useState([]);
+  const [ficheEtat, setFicheEtat] = useState({ maj: [], facultatif: [] });
+  const ficheAncienne = Boolean(project.dossier) && !(project.dossier.version >= 2);
+  const ficheMaj = ficheEtat.maj;
+  const nbFiche = ficheMaj.length + (ficheAncienne ? 1 : 0);
   useEffect(() => {
     if (!ficheSid && !ficheCid) return;
     const q = new URLSearchParams({ ...(ficheCid ? { cid: ficheCid } : {}), ...(ficheSid ? { sid: ficheSid } : {}) });
     let fini = false;
-    fetch(`/api/candidats/maj?${q}`)
-      .then((r) => r.json())
-      .then((d) => !fini && setFicheMaj((d.etapes ?? []).filter((e) => e.coche)))
-      .catch(() => {});
+    const lire = () =>
+      fetch(`/api/candidats/maj?${q}`)
+        .then((r) => r.json())
+        .then((d) => !fini && d.etapes && setFicheEtat({ maj: [...d.etapes.filter((e) => e.coche), ...(d.aRelire ?? [])], facultatif: d.etapes.filter((e) => !e.coche) }))
+        .catch(() => {});
+    lire();
+    // Relu quand tu reviens de la fiche, ouverte dans un autre onglet : plus de chiffre périmé.
+    const retour = () => document.visibilityState === "visible" && lire();
+    document.addEventListener("visibilitychange", retour);
     return () => {
       fini = true;
+      document.removeEventListener("visibilitychange", retour);
     };
   }, [ficheSid, ficheCid]);
   const lienFiche = ficheSid ? (
-    <a className="rp-navbutton rp-navfiche" href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(ficheSid)}`} target="_blank" rel="noopener noreferrer" title={ficheMaj.length ? `Fiche produit : à refaire, ${ficheMaj.map((e) => `${e.titre} (${e.pourquoi})`).join(" ; ")}. Bouton « Mettre à jour » de la fiche.` : "Ouvrir la fiche produit (nouvel onglet)"}>
+    <>
+    <a className="rp-navbutton rp-navfiche" href={`/recherche.html?agent=__sauves&fiche=${encodeURIComponent(ficheSid)}`} target="_blank" rel="noopener noreferrer" title="Ouvrir la fiche produit (nouvel onglet)">
       <span>Fiche produit ↗</span>
-      {ficheMaj.length > 0 && <i className="rp-count is-valider">{ficheMaj.length}</i>}
+      {nbFiche > 0 && <i className="rp-count is-valider">{nbFiche}</i>}
     </a>
+    <ManqueFiche sid={ficheSid} lignes={ficheMaj} facultatif={ficheEtat.facultatif} ancien={ficheAncienne} onGo={onGo} />
+    </>
   ) : null;
   const detailDe = (m) => {
     if (m.id === "decisions") return nbProposees ? `${nbProposees} à relire` : "rien à relire";

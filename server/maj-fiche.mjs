@@ -78,5 +78,9 @@ export async function majRoute(req, res, { root, json }) {
     if (perdues || !inf.synthese?.length)
       etapes.push({ cle: "infos", titre: "Synthèse des informations", pourquoi: perdues ? `${s1(perdues, "ligne")} ${perdues > 1 ? "s'appuient" : "s'appuie"} sur un document retiré ou changé ; tu la reliras` : "pas encore rédigée ; tu la reliras", cout: inf.estimationSynthese ?? null, coche: Boolean(perdues), synthese: true, lire: false });
   }
-  return json(res, 200, { etapes });
+  // Déjà fait par l'IA, mais qui attend ton accord (2026-12-20).
+  const aRelire = [];
+  if (r && r.valide === false && !etapes.some((e) => e.cle === "resume")) aRelire.push({ cle: "resume", titre: "Résumé du produit", pourquoi: "à relire et à valider" });
+  if (inf?.proposition?.changements?.length) aRelire.push({ cle: "infos", titre: "Synthèse des informations", pourquoi: "à relire et à valider" });
+  return json(res, 200, { etapes, aRelire });
 }

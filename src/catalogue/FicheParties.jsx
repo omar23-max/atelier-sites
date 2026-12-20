@@ -227,18 +227,8 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
               <Passages liste={alertes} nomRapport={nomRapport} />
             </>
           )}
-          <h3 id="fp-inconnues">Ce qu'on ne sait pas encore</h3>
-          {manque.length > 0 ? (
-            <ul className="fp-manque">
-              {manque.map((m) => (
-                <li key={m.texte}>
-                  {m.texte} {m.action && <button type="button" className="fp-lien" onClick={m.faire}>{m.action}</button>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="fp-doux">Rien de manquant parmi les points suivis par la fiche.</p>
-          )}
+          {/* Les points manquants sont dans la colonne de droite, avec leurs actions (2026-12-20). */}
+          {inconnues.length > 0 && <h3>Ce que les agents ne savent pas encore</h3>}
           <Passages liste={inconnues} nomRapport={nomRapport} />
         </div>
         <aside className="fp-cote">
@@ -265,8 +255,16 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
           {manque.length > 0 && (
             <p>
               <b>{manque.length > 1 ? `${manque.length} points manquent.` : "1 point manque."}</b>{" "}
-              <button type="button" className="fp-lien" onClick={() => document.getElementById("fp-inconnues")?.scrollIntoView({ block: "center" })}>Voir {manque.length > 1 ? "lesquels" : "lequel"}</button>
             </p>
+          )}
+          {manque.length > 0 && (
+            <ul className="fp-manque">
+              {manque.map((m) => (
+                <li key={m.texte}>
+                  {m.texte} {m.action && <button type="button" className="fp-lien" onClick={m.faire}>{m.action}</button>}
+                </li>
+              ))}
+            </ul>
           )}
         </aside>
       </div>
