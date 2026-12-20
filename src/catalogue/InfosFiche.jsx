@@ -216,7 +216,7 @@ function Passage({ data, sid, parId, setProjetP, charger, onAllerFiche, onSource
           Projet :{" "}
           <select value={p.projet ?? ""} onChange={(ev) => setProjetP(ev.target.value)}>
             <option value="">— choisir —</option>
-            {projets.map((x) => (
+            {projets.filter((x) => !x.archiveLe || x.id === (p.projet || p.projetLie)).map((x) => (
               <option key={x.id} value={x.id}>{x.nom ?? x.id}{x.id === p.projetLie ? " (lié à cette fiche)" : ""}</option>
             ))}
           </select>

@@ -7,7 +7,7 @@ import { familiesOf, scorePage } from "../engine/page-score.js";
 import { blueprintOf, briefPourSection } from "../engine/page-blueprints.js";
 import { originalPhotoTargets } from "../engine/photos.js";
 import { pageTexts, estTexteVisible } from "../engine/texts.js";
-import { changePageOrigin, confirmDelete, createPage, empreinte, getPage, listMedias, listPages, listProjects, listTemplates, pageNameFor, renameProductInPages, renommerPage, saveProject, trashItem, uniquePageName } from "../projects.js";
+import { archiverProjet, changePageOrigin, confirmDelete, createPage, empreinte, getPage, listMedias, listPages, listProjects, listTemplates, pageNameFor, renameProductInPages, renommerPage, saveProject, trashItem, uniquePageName } from "../projects.js";
 import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages-ui.jsx";
 import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
@@ -50,6 +50,19 @@ async function deleteProject(project, pages, onDone, onMessage) {
   }
 }
 
+// Archiver un projet (2026-12-19) : il quitte la liste et les menus, rien n'est supprimé ;
+// « Remettre en cours » le ramène tel quel.
+async function basculerArchive(project, archiver, onDone, onMessage) {
+  try {
+    await archiverProjet(project.id, archiver);
+    onMessage({ text: archiver ? `Projet « ${project.nom} » archivé. Tu le retrouves en bas de la page Projets.` : `Projet « ${project.nom} » remis en cours.` });
+    onDone();
+  } catch (e) {
+    onMessage({ error: true, text: e.message });
+  }
+}
+const dateArchive = (d) => new Date(d).toLocaleDateString("fr-CA", { dateStyle: "long" });
+
 // ---- Liste des projets ----
 export function ProjectsView({ onOpen, onMessage }) {
   const [projects, setProjects] = useState(null);
@@ -63,6 +76,8 @@ export function ProjectsView({ onOpen, onMessage }) {
     listTemplates().then(setTemplates).catch(() => {});
   };
   useEffect(load, []);
+  const actifs = (projects ?? []).filter((p) => !p.archiveLe);
+  const archives = (projects ?? []).filter((p) => p.archiveLe).sort((a, b) => b.archiveLe.localeCompare(a.archiveLe));
 
   return (
     <>
@@ -82,7 +97,7 @@ export function ProjectsView({ onOpen, onMessage }) {
         <div className="cat-empty">Aucun projet pour l'instant. Crée le premier avec « + Nouveau projet ».</div>
       ) : (
         <div className="cat-grid">
-          {projects.map((p) => {
+          {actifs.map((p) => {
             const own = pages.filter((x) => x.projet === p.id);
             return (
               <article key={p.id} className="cat-card cat-project" onClick={() => onOpen(p.id)}>
@@ -117,6 +132,17 @@ export function ProjectsView({ onOpen, onMessage }) {
                 <div className="cat-card__actions">
                   <button
                     type="button"
+                    className="cat-btn cat-btn--ghost"
+                    title="Ranger ce projet de côté : rien n'est supprimé, tu le remets en cours quand tu veux"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      basculerArchive(p, true, load, onMessage);
+                    }}
+                  >
+                    Archiver
+                  </button>
+                  <button
+                    type="button"
                     className="cat-btn cat-btn--danger"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -138,6 +164,33 @@ export function ProjectsView({ onOpen, onMessage }) {
             <small>un produit ou une gamme</small>
           </button>
         </div>
+      )}
+      {archives.length > 0 && (
+        <section className="cat-archives" aria-labelledby="cat-archives-titre">
+          <h2 id="cat-archives-titre">Projets archivés ({archives.length})</h2>
+          <p className="cat-muted">Rangés de côté avec toutes leurs pages, images et Fondations. Remets-les en cours quand tu veux.</p>
+          <ul>
+            {archives.map((p) => {
+              const n = pages.filter((x) => x.projet === p.id).length;
+              return (
+                <li key={p.id}>
+                  <div>
+                    <b>{p.nom}</b>
+                    <small className="cat-muted">
+                      {n} page{n > 1 ? "s" : ""} · archivé le {dateArchive(p.archiveLe)}
+                    </small>
+                  </div>
+                  <button type="button" className="cat-btn cat-btn--ghost" onClick={() => onOpen(p.id)}>
+                    Consulter
+                  </button>
+                  <button type="button" className="cat-btn" onClick={() => basculerArchive(p, false, load, onMessage)}>
+                    Remettre en cours
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       {creating && (
         <NewProjectDialog
@@ -417,6 +470,11 @@ export function ProjectDetail({ id, onBack, onMessage }) {
             onMessage({ text: `Projet renommé « ${nom} »${n ? ` — ${n} page(s) mise(s) à jour` : ""}.` });
           }}
         />
+        {!project.archiveLe && (
+          <button type="button" className="cat-btn cat-btn--ghost" title="Ranger ce projet de côté : rien n'est supprimé" onClick={() => basculerArchive(project, true, onBack, onMessage)}>
+            Archiver le projet
+          </button>
+        )}
         <button
           type="button"
           className="cat-btn cat-btn--danger"
@@ -450,6 +508,14 @@ export function ProjectDetail({ id, onBack, onMessage }) {
   );
   return (
     <>
+      {project.archiveLe && (
+        <div className="cat-archive-bandeau" role="status">
+          <span>Ce projet est archivé depuis le {dateArchive(project.archiveLe)}.</span>
+          <button type="button" className="cat-btn" onClick={() => basculerArchive(project, false, load, onMessage)}>
+            Remettre en cours
+          </button>
+        </div>
+      )}
       {ux ? <BandeProjet project={project} onBack={onBack} onGo={setTab} /> : enteteProjet}
       {/* En-tête des Fondations (explication, statut, dépense) : au-dessus du menu (2026-12-04). */}
       {/* Refonte, lot 2 (2026-12-07) : menu à gauche Piloter / Préparer / Produire / Livrer

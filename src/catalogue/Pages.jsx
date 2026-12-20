@@ -98,7 +98,8 @@ export function PagesView({ onOpenProject, onMessage }) {
         (!filter.type || info.pageType === filter.type) &&
         (!q || [info.name, info.title, info.profil, info.produit].join(" ").toLowerCase().includes(q)),
     );
-    const order = projects.map((p) => p.id);
+    // Un projet archivé ne montre ses pages que si on le choisit dans le filtre.
+    const order = projects.filter((p) => !p.archiveLe || p.id === filter.projet).map((p) => p.id);
     return order
       .map((id) => ({
         id,
@@ -122,7 +123,7 @@ export function PagesView({ onOpenProject, onMessage }) {
             <option value="">Tous</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.nom}
+                {p.nom}{p.archiveLe ? " (archivé)" : ""}
               </option>
             ))}
           </select>

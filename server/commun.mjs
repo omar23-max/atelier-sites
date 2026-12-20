@@ -263,6 +263,22 @@ export async function noterOuverture(id) {
     await writeAtomic(ouvertsFile, JSON.stringify(d, null, 1) + "\n");
   });
 }
+// Projets archivés (2026-12-19) : { id: date }, à part du projet, qui n'est jamais réécrit.
+const archivesFile = join(projectsDir, "_archives.json");
+export async function datesArchive() {
+  if (!existsSync(archivesFile)) return {};
+  return JSON.parse(await readFile(archivesFile, "utf8"));
+}
+export async function archiverProjet(id, archiver) {
+  return lockFile(archivesFile, async () => {
+    const d = await datesArchive();
+    if (archiver) d[id] ??= new Date().toISOString();
+    else if (d[id]) delete d[id];
+    else return null;
+    await writeAtomic(archivesFile, JSON.stringify(d, null, 1) + "\n");
+    return d[id] ?? null;
+  });
+}
 export async function datesOuverture() {
   try {
     return JSON.parse(await readFile(ouvertsFile, "utf8"));

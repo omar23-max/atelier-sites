@@ -561,7 +561,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
           Projet
           <select value={projet} onChange={(e) => setProjet(e.target.value)}>
             <option value="">Aucun (sans contexte)</option>
-            {projets.map((p) => (
+            {projets.filter((p) => !p.archiveLe || p.id === (projet)).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nom}
               </option>
@@ -1599,7 +1599,7 @@ function EnvoyerPiste({ slug, fichier, id }) {
     <div className="om-envoi om-envoi--form">
       <select value={choix} onChange={(e) => setChoix(e.target.value)}>
         <option value="">Choisis un projet…</option>
-        {(projets ?? []).map((p) => (
+        {(projets ?? []).filter((p) => !p.archiveLe || p.id === (choix)).map((p) => (
           <option key={p.id} value={p.id}>{p.nom ?? p.id}</option>
         ))}
         <option value="__nouveau">+ Nouveau projet</option>

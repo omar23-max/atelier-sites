@@ -850,7 +850,7 @@ function EnvoyerProjet({ x, onFait, compact = false, direct = false, onFermer = 
       )}
       <select value={choix} onChange={(e) => setChoix(e.target.value)} aria-label="Projet">
         <option value="">+ Nouveau projet</option>
-        {projets.map((p) => (
+        {projets.filter((p) => !p.archiveLe).map((p) => (
           <option key={p.id} value={p.id}>
             {p.nom}
           </option>

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
-import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture, captureMobileManquante, rangerRapports, rendreRapports, nouveauProjetPropre } from "./commun.mjs";
+import { root, pagesDir, sectionsDir, trashDir, requestsDir, projectsDir, importsDir, mediasDir, NAME, TRASH_NAME, stamp, readBody, thumbTimers, refreshPageThumb, json, supabaseClient, mediaPlace, pageRev, pageWriters, lockFile, writeAtomic, muterProjet, noterOuverture, datesOuverture, datesArchive, archiverProjet, captureMobileManquante, rangerRapports, rendreRapports, nouveauProjetPropre } from "./commun.mjs";
 const jsonOut = json;
 import { empreinte, statutFondations } from "../src/engine/fondations-etat.js";
 // Compteur de coûts (lot 1, 2026-11-25) : chaque appel payant est noté et imputé.
@@ -454,6 +454,7 @@ export function atelierApi() {
               if (!(await moveToBin(kind, id, when))) return json(res, 404, { error: "Élément introuvable." });
               const moved = [`${kind}/${id}`];
               if (kind === "projets") await rangerRapports(root, id, when);
+              if (kind === "projets") await archiverProjet(id, false).catch(() => {}); // un futur projet du même nom ne naît pas archivé
               if (kind === "projets" && existsSync(pagesDir)) {
                 for (const f of (await readdir(pagesDir)).filter((x) => x.endsWith(".json"))) {
                   const p = JSON.parse(await readFile(join(pagesDir, f), "utf8"));
@@ -503,9 +504,12 @@ export function atelierApi() {
               const files = existsSync(projectsDir) ? await readdir(projectsDir) : [];
               const out = [];
               const ouverts = await datesOuverture();
+              const archives = await datesArchive().catch(() => ({}));
               for (const f of files.filter((x) => x.endsWith(".json") && !x.startsWith("_")).sort()) {
                 const pj = JSON.parse(await readFile(join(projectsDir, f), "utf8"));
                 if (ouverts[pj.id]) pj.ouvertLe = ouverts[pj.id];
+                delete pj.archiveLe;
+                if (archives[pj.id]) pj.archiveLe = archives[pj.id];
                 out.push(pj);
               }
               return json(res, 200, out);
@@ -522,6 +526,13 @@ export function atelierApi() {
                 p.publication[page] = { ...(p.publication[page] ?? {}), [canal]: { le: new Date().toISOString(), ...rest } };
               });
               return json(res, 200, { ok: true });
+            }
+            // Archiver ({ archiver: true }) ou remettre en cours ({ archiver: false }).
+            if (parts[2] === "archive" && req.method === "POST") {
+              if (!existsSync(file)) return json(res, 404, { error: "Projet introuvable." });
+              const { archiver } = await readBody(req);
+              if (typeof archiver !== "boolean") return json(res, 400, { error: "Demande d'archivage invalide." });
+              return json(res, 200, { ok: true, archiveLe: await archiverProjet(parts[1], archiver) });
             }
             // Projet ouvert dans l'atelier : date utilisée pour « les 5 derniers ouverts ».
             if (parts[2] === "opened" && req.method === "POST") {
@@ -550,6 +561,7 @@ export function atelierApi() {
               // Fondations validées dont les faits, l'offre ou le message ont
               // changé → « modifiée » (audit F04), quel que soit l'écrivain.
               const next = { ...data, id: parts[1] };
+              delete next.archiveLe; // gardé à part (_archives.json)
               if (next.fondations && ["validée", "modifiée"].includes(next.fondations.statut) && !next.fondations.valideEmpreinte && existsSync(file)) {
                 // Validées autrefois sans empreinte : la version enregistrée sert de référence.
                 const before = JSON.parse(await readFile(file, "utf8"));

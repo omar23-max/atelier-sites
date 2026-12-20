@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sections } from "../engine/sections.js";
 import { PAGE_TYPES, pageTypeById } from "../engine/page-types.js";
-import { NAME, confirmDelete, createPage, listPages, listProjects, listTemplates, mirrorIntoPage, pageNameFor, saveProject, slug, trashItem } from "../projects.js";
+import { NAME, confirmDelete, createPage, listPages, listProjects, listTemplates, mirrorIntoPage, pageNameFor, projetsActifs, saveProject, slug, trashItem } from "../projects.js";
 import { PagePreview, SourceLink } from "./hover.jsx";
 import { OriginBar, originLabel, templateOf, useOrigins } from "./origins.jsx";
 
@@ -334,7 +334,7 @@ function UseTemplate({ template, onClose, onMessage }) {
               <span>Dans quel projet ?</span>
               <select value={projet} onChange={(e) => setProjet(e.target.value)} autoFocus>
                 {projects.length > 0 && <option value="">— Choisir le projet —</option>}
-                {projects.map((p) => (
+                {projetsActifs(projects, projet).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nom}
                     {p.produit ? ` · ${p.produit}` : ""}

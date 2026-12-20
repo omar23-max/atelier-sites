@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PAGE_TYPES, pageTypeById } from "./engine/page-types.js";
-import { confirmDelete, createPage, listProjects, listTemplates, pageNameFor, renommerPage, saveProject, slug, trashItem, uniquePageName, NAME } from "./projects.js";
+import { confirmDelete, createPage, listProjects, listTemplates, pageNameFor, projetsActifs, renommerPage, saveProject, slug, trashItem, uniquePageName, NAME } from "./projects.js";
 import { designById } from "./engine/designs.js";
 import { applyDesignToPage } from "./catalogue/Designs.jsx";
 
@@ -39,7 +39,7 @@ export function ProjectSelect({ current, pages, projects, compact = false }) {
   const inProject = projects.some((p) => p.id === currentGroup);
   // Les 5 derniers projets ouverts (le projet en cours en tête) ; les autres
   // sont dans le catalogue (« Autre projet… »).
-  const recent = [...projects].sort((a, b) => String(b.ouvertLe ?? b.creeLe).localeCompare(String(a.ouvertLe ?? a.creeLe)));
+  const recent = projetsActifs(projects, currentGroup).sort((a, b) => String(b.ouvertLe ?? b.creeLe).localeCompare(String(a.ouvertLe ?? a.creeLe)));
   const shown = recent.slice(0, 5);
   const open_ = recent.find((p) => p.id === currentGroup);
   if (open_ && !shown.includes(open_)) shown.unshift(open_);
@@ -491,7 +491,7 @@ function NewPageDialog({ pages, projects, templates, onClose }) {
           <span>Projet (obligatoire)</span>
           <select value={projet} onChange={(e) => setProjet(e.target.value)} className={!projet ? "is-missing" : ""}>
             <option value="">— Choisir le projet —</option>
-            {projects.map((p) => (
+            {projetsActifs(projects, projet).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.nom}
               </option>
@@ -1060,7 +1060,7 @@ export function OrphanBanner({ pageName, info, projects, getData }) {
       <span>Une page appartient toujours à un projet :</span>
       <select value={choice} onChange={(e) => setChoice(e.target.value)}>
         <option value="">— Choisir le projet —</option>
-        {projects.map((p) => (
+        {projetsActifs(projects, choice).map((p) => (
           <option key={p.id} value={p.id}>
             {p.nom}
           </option>
@@ -1087,7 +1087,7 @@ export function ProjectsMenu({ current, pages, projects }) {
   useEffect(() => {
     if (inProject) fetch(`/api/projects/${currentGroup}/opened`, { method: "POST" }).catch(() => {});
   }, [currentGroup, inProject]);
-  const sorted = useMemo(() => [...projects].sort((a, b) => String(b.ouvertLe ?? b.creeLe).localeCompare(String(a.ouvertLe ?? a.creeLe))), [projects]);
+  const sorted = useMemo(() => projetsActifs(projects, currentGroup).sort((a, b) => String(b.ouvertLe ?? b.creeLe).localeCompare(String(a.ouvertLe ?? a.creeLe))), [projects, currentGroup]);
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState(null);
   const [pos, setPos] = useState(null);

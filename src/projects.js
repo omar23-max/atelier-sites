@@ -51,6 +51,10 @@ export async function renommerPage(name, actuel = "") {
   return nom;
 }
 export const listProjects = () => api("GET", "/api/projects");
+// Archiver (true) ou remettre en cours (false) : rien n'est supprimé ni déplacé.
+export const archiverProjet = (id, archiver) => api("POST", `/api/projects/${id}/archive`, { archiver });
+// Projets proposés dans les listes : sans les archivés, sauf celui déjà choisi.
+export const projetsActifs = (projets, garder = null) => (projets ?? []).filter((p) => !p.archiveLe || p.id === garder);
 // Templates rangés par score de vente, du plus haut au plus faible (2026-11-09) :
 // partout où on les liste (catalogue, « Partir de… », nouveau projet).
 const scoreOf = (t) => (typeof t?.propositions?.score === "number" ? t.propositions.score : -1);

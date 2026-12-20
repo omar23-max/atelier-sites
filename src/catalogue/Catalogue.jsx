@@ -530,7 +530,7 @@ export default function Catalogue() {
       .then(([p, pg, t]) =>
         (setTplScores(t.map((x) => [x.id, templateScore(x)]).sort((a, b) => b[0].length - a[0].length)),
         setCounts({
-          projets: p.length,
+          projets: p.filter((x) => !x.archiveLe).length,
           pages: pg.filter((p) => p.projet).length,
           templates: t.length,
           ic: t.filter((tp) => tp.ic).length,
