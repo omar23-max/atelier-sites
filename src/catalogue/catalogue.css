@@ -7069,7 +7069,7 @@ html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__thumb::-webkit-scrollbar 
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__thumb.is-clickable { cursor: zoom-in !important; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__body { gap: 5px; padding: 14px 16px 0; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line { align-items: flex-start; gap: 3px 10px; }
-html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__title { flex: 1 1 0; display: -webkit-box; -webkit-line-clamp: 2; overflow: hidden; color: #292c25; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__title { flex: 1 1 0; display: -webkit-box; -webkit-line-clamp: 3; overflow: hidden; color: #292c25; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__note { flex: none; padding: 1px 8px; border-radius: 6px; background: #fff3d9; color: #805112; font-size: 12px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__note.is-ok { background: #eaf3ed; color: #276248; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__meta { font-size: 13px; color: #5b5f55; }
@@ -7106,3 +7106,13 @@ html.atl-skin .cat.cat.cat.cat.cat .cat-nav .cat-nav__search { width: calc(100% 
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__body:last-child { padding-bottom: 16px; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__title.is-clickable { cursor: pointer; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__title.is-clickable:hover { color: #a94c31; }
+
+/* == Titre pleine largeur, 2026-12-23 : la note de vente passe à droite du site. == */
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__title { flex: 1 0 100%; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__meta { flex: 1 1 0; min-width: 0; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__note { order: 3; }
+
+/* == Site d origine dans l aperçu, 2026-12-23 == */
+.cat-pv .cat-pv__site { flex: none; align-self: center; max-width: 260px; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a94c31; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.cat-pv .cat-pv__site:hover { color: #7a3421; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__meta { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }

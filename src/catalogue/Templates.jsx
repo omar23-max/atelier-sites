@@ -156,6 +156,27 @@ export const nicheLabel = (n) => {
   return NICHES[s] ?? s;
 };
 
+// Titre de la carte (2026-12-23) : sans ce que la carte dit déjà dessous (type de
+// page, « - Whitelabeler ») ni la marque répétée. Le nom complet reste dans l'info-bulle.
+const lettres = (x) => String(x ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+const cardTitle = (t) => {
+  const nom = shortTitle(t)
+    .replace(/\s+-\s+Whitelabeler$/i, "")
+    .replace(/\s+—\s+(?:page )?(?:produit|offre|accueil|collection|landing|listicle|advertorial)$/i, "");
+  const m = /^(.+?)\s+—\s+(?:Page [^(]+?|Landing[^(]*?|Listicle|Advertorial[^(]*?|Page)\s*\((.+)\)\s*$/.exec(nom);
+  if (!m) return nom;
+  const marque = lettres(m[1]);
+  // « Produit – Marque » : la marque est déjà devant.
+  let reste = m[2].replace(/[\s–—|·-]+$/, "").trim();
+  const fin = /^(.+?)\s+[–—|·-]\s+([^–—|·]+)$/.exec(reste);
+  if (fin && lettres(fin[2]) && (marque.includes(lettres(fin[2])) || lettres(fin[2]).includes(marque))) reste = fin[1].trim();
+  const r = lettres(reste);
+  if (!r || r === marque || /^(listicle|homepage|advertorial)$/.test(r)) return m[1];
+  return r.startsWith(marque) ? reste : `${m[1]} — ${reste}`;
+};
+// Un mot du pack Impact Conversion (stade, format) n'est montré que si le titre ou le type ne le dit pas déjà.
+const pasDeja = (mot, t, type) => mot && !lettres(shortTitle(t)).includes(lettres(mot)) && !lettres(type?.label).includes(lettres(mot)) && mot;
+
 // Détails d'une carte en une ligne de texte (2026-12-23), à la place des pastilles.
 export function CarteInfos({ items }) {
   return (
@@ -220,7 +241,7 @@ function TemplateCard({ template, onDelete, onMessage, onPreview }) {
         {/* Titre et note de vente, puis le site, puis les détails en texte. */}
         <span className="cat-tpl__line">
           <strong className="cat-tpl__title is-clickable" title={template.nom} onClick={() => (template.page || template.vignette) && setPreview()}>
-            {shortTitle(template)}
+            {cardTitle(template)}
           </strong>
           {props && (
             <span className={`cat-tpl__note${props.score >= 80 ? " is-ok" : ""}`} title={props.manquantes.map((m) => `${m.section} (${m.ou}, +${m.gain} pts) : ${m.pourquoi}`).join("\n") || "Toutes les sections conseillées sont là"}>
@@ -241,8 +262,8 @@ function TemplateCard({ template, onDelete, onMessage, onPreview }) {
           items={[
             type && <b>{type.label}</b>,
             // Stade de conscience : déjà dans le titre des modèles Impact Conversion, pas répété.
-            template.ic?.stage && !shortTitle(template).toLowerCase().includes(template.ic.stage.toLowerCase()) && template.ic.stage,
-            template.ic?.format,
+            pasDeja(template.ic?.stage, template, type),
+            pasDeja(template.ic?.format, template, type),
             template.ic ? template.ic.niche : niche,
             extracted > 0 && `${extracted} section${extracted > 1 ? "s" : ""}`,
             `${originLabel(originOf(template.id))}${template.ic ? ` ${String(template.ic.num).padStart(2, "0")}` : ""}`,
@@ -528,6 +549,13 @@ function IcFilters({ templates, value, onChange }) {
 // suivant (flèches du clavier aussi), supprimer, nouvelle page dans un projet,
 // remplacer la page ouverte ; les sections se prennent en survolant la page.
 function TemplatePreview({ template, position, onPrev, onNext, onClose, onUse, onDelete, onMessage }) {
+  const site = (() => {
+    try {
+      return new URL(template.url).hostname.replace(/^www\./, "");
+    } catch {
+      return null;
+    }
+  })();
   const canReplace = currentPage && template.page && currentPage !== template.page;
   useEffect(() => {
     const onKey = (e) => {
@@ -550,6 +578,12 @@ function TemplatePreview({ template, position, onPrev, onNext, onClose, onUse, o
         </button>
       </div>
       <div className="cat-pv__actions">
+        {/* Site d'origine (2026-12-23), à côté des actions. */}
+        {site && (
+          <a className="cat-pv__site" href={template.url} target="_blank" rel="noreferrer noopener" title={`Ouvrir le site d'origine : ${template.url}`}>
+            {site} ↗
+          </a>
+        )}
         <button type="button" className="cat-pv__btn is-danger" onClick={onDelete}>
           Supprimer
         </button>
