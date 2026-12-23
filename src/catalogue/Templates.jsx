@@ -237,11 +237,11 @@ function TemplateCard({ template, onDelete, onMessage, onPreview }) {
             )}
           </span>
         </span>
-        {/* Stade de conscience (modèles Impact Conversion) : gardé en anglais, une couleur par stade. */}
-        {template.ic?.stage && <span className={`cat-tpl__stage is-${template.ic.stage.toLowerCase()}`}>{template.ic.stage}</span>}
         <CarteInfos
           items={[
             type && <b>{type.label}</b>,
+            // Stade de conscience : déjà dans le titre des modèles Impact Conversion, pas répété.
+            template.ic?.stage && !shortTitle(template).toLowerCase().includes(template.ic.stage.toLowerCase()) && template.ic.stage,
             template.ic?.format,
             template.ic ? template.ic.niche : niche,
             extracted > 0 && `${extracted} section${extracted > 1 ? "s" : ""}`,
