@@ -10,7 +10,7 @@ import { DesignsView } from "./Designs.jsx";
 import { designById, designs } from "../engine/designs.js";
 import { HoverPreviewProvider } from "./hover.jsx";
 import { OriginBar, originLabel, templateOf, useOrigins } from "./origins.jsx";
-import { Menu, TemplatesView } from "./Templates.jsx";
+import { CarteInfos, Menu, TemplatesView } from "./Templates.jsx";
 import { PageSelect, Viewer } from "./Viewer.jsx";
 import { ProjectDetail, ProjectsView } from "./Projets.jsx";
 import { PagesView } from "./Pages.jsx";
@@ -93,7 +93,7 @@ export async function addToCurrentPage(section, pageName = targetPage) {
 }
 
 // Bouton principal de la carte, comme « Utiliser ce template » : ajouter à la
-// page ouverte ; ▾ (ou sans page ouverte) : l'aperçu, où l'on choisit la page.
+// page ouverte ; sans page ouverte, ou pour une autre page : l'aperçu.
 function AddToPageButton({ section, onMessage, onChoose }) {
   const [busy, setBusy] = useState(false);
   if (!targetPage)
@@ -105,12 +105,12 @@ function AddToPageButton({ section, onMessage, onChoose }) {
       </div>
     );
   return (
-    <div className="cat-tpl__use has-more">
+    <div className="cat-tpl__use">
       <button
         type="button"
         className="cat-tpl__primary"
         disabled={busy}
-        title={`Ajouter à la fin de « ${targetPage} »`}
+        title={`Ajouter à la fin de « ${targetPage} ». Pour une autre page, clique sur l'image.`}
         onClick={async () => {
           setBusy(true);
           try {
@@ -126,7 +126,6 @@ function AddToPageButton({ section, onMessage, onChoose }) {
       >
         {busy ? "Ajout…" : "+ Ajouter à la page"}
       </button>
-      <Menu className="cat-tpl__usemore" label="Ajouter à une autre page" icon="▾" items={[{ label: "Ajouter à une autre page…", action: onChoose }]} />
     </div>
   );
 }
@@ -264,7 +263,6 @@ function SectionCard({ section, onPreview, onStatus, onTrash, onMessage }) {
         <div className="cat-tpl__thumb cat-card__scroll is-clickable" role="button" tabIndex={0} title="Voir l'aperçu" onClick={open} onKeyDown={(e) => e.key === "Enter" && open()}>
           {section.thumbnail ? <img src={section.thumbnail} alt="" loading="lazy" /> : <span>Pas de miniature</span>}
         </div>
-        <span className="cat-tpl__type">{familyOf(section).label}</span>
         <Menu
           className="cat-tpl__more"
           label="Plus d'actions"
@@ -293,10 +291,8 @@ function SectionCard({ section, onPreview, onStatus, onTrash, onMessage }) {
             )}
           </span>
         </span>
+        <CarteInfos items={[<b>{familyOf(section).label}</b>, originLabel(originOf(section.id))]} />
         <div className="cat-tpl__pills">
-          <span className="cat-tpl__pill is-origin" title={`Origine : ${originLabel(originOf(section.id))}`}>
-            {originLabel(originOf(section.id)).replace(/^Daydreamer /, "DD ")}
-          </span>
           {hidden && <span className="cat-tpl__pill">Masquée</span>}
           {section.errors.length > 0 && <span className="cat-tpl__pill is-bad">À corriger</span>}
           {section.meta.audit && (

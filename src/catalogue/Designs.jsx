@@ -512,8 +512,10 @@ export function DesignsView({ targetPage, onMessage }) {
         <div className="cat-empty">Aucun design pour l'instant. Chaque import de site en ajoute un.</div>
       ) : (
         <>
-        <OriginBar ids={designs.map((d) => d.id)} value={origin} onChange={setOrigin} />
-        <input className="cat-search" placeholder="Rechercher un design : nom, police…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="cat-filters">
+          <input className="cat-search" placeholder="Rechercher un design : nom, police…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <OriginBar ids={designs.map((d) => d.id)} value={origin} onChange={setOrigin} />
+        </div>
         <div className="cat-grid cat-grid--designs">
           {shownDesigns.map((d) => (
             <DesignCard
@@ -530,7 +532,7 @@ export function DesignsView({ targetPage, onMessage }) {
                 />
               }
             >
-              {/* Comme la carte d'un template : titre et polices, pastilles, une seule action (▾ pour une autre page). */}
+              {/* Comme la carte d'un template : titre et polices, pastilles, une seule action. */}
               <div className="cat-tpl__body">
                 <span className="cat-tpl__line">
                   <strong className="cat-tpl__title" title={`${d.id}.md`}>
@@ -538,27 +540,23 @@ export function DesignsView({ targetPage, onMessage }) {
                   </strong>
                 </span>
                 <span className="cat-tpl__meta">
-                  {d.tokens.polices?.titres ?? "?"} · {d.tokens.polices?.texte ?? "?"}
+                  {[...new Set([d.tokens.polices?.titres ?? "?", d.tokens.polices?.texte ?? "?"])].join(" · ")} · {originLabel(originOf(d.id))}
                 </span>
                 <div className="cat-tpl__pills">
-                  <span className="cat-tpl__pill is-origin">{originLabel(originOf(d.id)).replace(/^Daydreamer /, "DD ")}</span>
                   {d.id === currentDesign && <span className="cat-tpl__pill is-info">Appliqué à cette page</span>}
                   {d.error && <span className="cat-tpl__pill is-bad" title={d.error}>À corriger</span>}
                 </div>
               </div>
               <div className="cat-tpl__actions">
-                <div className="cat-tpl__use has-more">
-                  <button
-                    type="button"
-                    className="cat-tpl__primary"
-                    disabled={!!busy || !!d.error || !chosenPage}
-                    onClick={() => apply(d)}
-                    title={chosenPage ? `Appliquer ce design à « ${chosenPage} »` : "Choisis d'abord la page (en haut, ou avec ▾)"}
-                  >
-                    {busy === d.id ? "Application…" : chosenPage ? "Appliquer à la page" : "Appliquer à…"}
-                  </button>
-                  <Menu className="cat-tpl__usemore" label="Appliquer à une autre page" icon="▾" items={[{ label: "Appliquer à une autre page…", action: () => setPreviewId(d.id) }]} />
-                </div>
+                <button
+                  type="button"
+                  className="cat-tpl__primary"
+                  disabled={!!busy || !!d.error}
+                  onClick={() => (chosenPage ? apply(d) : setPreviewId(d.id))}
+                  title={chosenPage ? `Appliquer ce design à « ${chosenPage} »` : "Ouvre l'aperçu, où tu choisis la page"}
+                >
+                  {busy === d.id ? "Application…" : chosenPage ? "Appliquer à la page" : "Choisir la page…"}
+                </button>
               </div>
             </DesignCard>
           ))}

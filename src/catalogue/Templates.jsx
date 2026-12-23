@@ -156,10 +156,21 @@ export const nicheLabel = (n) => {
   return NICHES[s] ?? s;
 };
 
+// Détails d'une carte en une ligne de texte (2026-12-23), à la place des pastilles.
+export function CarteInfos({ items }) {
+  return (
+    <p className="cat-tpl__infos">
+      {items.filter(Boolean).map((x, i) => (
+        <span key={i}>{x}</span>
+      ))}
+    </p>
+  );
+}
+
 // Carte d'un template : un aperçu (clic = ouvrir la page modifiable), un titre
 // court, des pastilles, une seule action principale (avec ▾ pour remplacer la
 // page ouverte) et un menu ⋯ pour les actions rares.
-function TemplateCard({ template, onUse, onDelete, onMessage, onPreview }) {
+function TemplateCard({ template, onDelete, onMessage, onPreview }) {
   // Carte compacte : clic sur l'aperçu = aperçu en grand ; un seul bouton.
   // Origine (Replo, Whitelabeler…, remplie à l'import) et site d'origine affichés sur la carte.
   const { originOf } = useOrigins();
@@ -176,7 +187,6 @@ function TemplateCard({ template, onUse, onDelete, onMessage, onPreview }) {
   })();
   const props = template.propositions;
   const niche = nicheLabel(template.niche);
-  const canReplace = currentPage && template.page && currentPage !== template.page;
   return (
     <article className="cat-card cat-tpl">
       <div className="cat-tpl__media">
@@ -195,13 +205,6 @@ function TemplateCard({ template, onUse, onDelete, onMessage, onPreview }) {
             <span>Pas de vignette</span>
           )}
         </div>
-        {type && <span className="cat-tpl__type">{type.label}</span>}
-        {/* Note de vente posée sur l'aperçu (en bas à gauche) : les pastilles tiennent sur une ligne. */}
-        {props && (
-          <span className="cat-tpl__score" title={props.manquantes.map((m) => `${m.section} (${m.ou}, +${m.gain} pts) : ${m.pourquoi}`).join("\n") || "Toutes les sections conseillées sont là"}>
-            Vente {props.score}
-          </span>
-        )}
         <Menu
           className="cat-tpl__more"
           label="Plus d'actions"
@@ -214,11 +217,16 @@ function TemplateCard({ template, onUse, onDelete, onMessage, onPreview }) {
         />
       </div>
       <div className="cat-tpl__body">
-        {/* Ligne 1 : titre + site ; ligne 2 : origine, niche, sections, note de vente. */}
+        {/* Titre et note de vente, puis le site, puis les détails en texte. */}
         <span className="cat-tpl__line">
-          <strong className="cat-tpl__title" title={template.nom}>
+          <strong className="cat-tpl__title is-clickable" title={template.nom} onClick={() => (template.page || template.vignette) && setPreview()}>
             {shortTitle(template)}
           </strong>
+          {props && (
+            <span className={`cat-tpl__note${props.score >= 80 ? " is-ok" : ""}`} title={props.manquantes.map((m) => `${m.section} (${m.ou}, +${m.gain} pts) : ${m.pourquoi}`).join("\n") || "Toutes les sections conseillées sont là"}>
+              Vente {props.score}
+            </span>
+          )}
           <span className="cat-tpl__meta">
             {host ? (
               <a href={template.url} target="_blank" rel="noreferrer noopener" title={template.url}>
@@ -229,40 +237,18 @@ function TemplateCard({ template, onUse, onDelete, onMessage, onPreview }) {
             )}
           </span>
         </span>
-        <div className="cat-tpl__pills">
-          <span className="cat-tpl__pill is-origin" title={`Origine : ${originLabel(originOf(template.id))}`}>
-            {originLabel(originOf(template.id)).replace(/^Daydreamer /, "DD ")}
-          </span>
-          {template.ic && (
-            <>
-              <span className="cat-tpl__pill is-ic" title={`Impact Conversion #${template.ic.num}`}>IC {String(template.ic.num).padStart(2, "0")}</span>
-              <span className="cat-tpl__pill" title="Stage of awareness">{template.ic.stage}</span>
-              <span className="cat-tpl__pill" title={template.ic.pageType}>{template.ic.format}</span>
-            </>
-          )}
-          {template.ic ? <span className="cat-tpl__pill is-niche" title={template.ic.niche}>{template.ic.niche}</span> : niche && <span className="cat-tpl__pill is-niche" title={niche}>{niche}</span>}
-          {extracted > 0 && <span className="cat-tpl__pill">{extracted} section{extracted > 1 ? "s" : ""}</span>}
-        </div>
+        {/* Stade de conscience (modèles Impact Conversion) : gardé en anglais, une couleur par stade. */}
+        {template.ic?.stage && <span className={`cat-tpl__stage is-${template.ic.stage.toLowerCase()}`}>{template.ic.stage}</span>}
+        <CarteInfos
+          items={[
+            type && <b>{type.label}</b>,
+            template.ic?.format,
+            template.ic ? template.ic.niche : niche,
+            extracted > 0 && `${extracted} section${extracted > 1 ? "s" : ""}`,
+            `${originLabel(originOf(template.id))}${template.ic ? ` ${String(template.ic.num).padStart(2, "0")}` : ""}`,
+          ]}
+        />
         {template.ic?.useWhen && <p className="cat-tpl__when" title={`Use when it ${template.ic.useWhen}`}>Use when it {template.ic.useWhen}</p>}
-      </div>
-      <div className="cat-tpl__actions">
-        <div className={`cat-tpl__use${canReplace ? " has-more" : ""}`}>
-          <button type="button" className="cat-tpl__primary" disabled={!template.page} onClick={() => onUse(template)} title="Créer une page avec ce template, dans un projet">
-            Utiliser ce template
-          </button>
-          {canReplace && (
-            <Menu
-              className="cat-tpl__usemore"
-              label="Autres façons de l'utiliser"
-              icon="▾"
-              items={[
-                { label: "Nouvelle page dans un projet", action: () => onUse(template) },
-                { label: `Remplacer la page « ${currentPage} »`, action: () => mirrorHere(template, onMessage) },
-                { label: `Remplacer « ${currentPage} » sans textes ni images d'origine`, action: () => mirrorHere(template, onMessage, true) },
-              ]}
-            />
-          )}
-        </div>
       </div>
     </article>
   );
@@ -478,7 +464,7 @@ export function TemplatesView({ onMessage, initialType = "tous", initialOrigin =
         {templates.some(shown) ? (
           <div className="cat-grid">
             {templates.filter(shown).map((t) => (
-              <TemplateCard key={t.id} template={t} onUse={setUsing} onDelete={remove} onMessage={onMessage} onPreview={(x) => setPreviewId(x.id)} />
+              <TemplateCard key={t.id} template={t} onDelete={remove} onMessage={onMessage} onPreview={(x) => setPreviewId(x.id)} />
             ))}
           </div>
         ) : (
@@ -567,19 +553,19 @@ function TemplatePreview({ template, position, onPrev, onNext, onClose, onUse, o
         <button type="button" className="cat-pv__btn is-danger" onClick={onDelete}>
           Supprimer
         </button>
-        <button type="button" className="cat-pv__btn" disabled={!template.page} onClick={onUse}>
-          + Nouvelle page dans un projet
-        </button>
         {canReplace && (
           <>
           <button type="button" className="cat-pv__btn" onClick={() => mirrorHere(template, onMessage, true)} title="Mise en page et design du template ; textes remplacés par des consignes, images vides">
             Remplacer, sans textes ni images d'origine
           </button>
-          <button type="button" className="cat-pv__btn is-primary" onClick={() => mirrorHere(template, onMessage)} title={`Remplacer la page « ${currentPage} » par ce template`}>
+          <button type="button" className="cat-pv__btn" onClick={() => mirrorHere(template, onMessage)} title={`Remplacer la page « ${currentPage} » par ce template`}>
             Remplacer la page ouverte
           </button>
           </>
         )}
+        <button type="button" className="cat-pv__btn is-primary" disabled={!template.page} onClick={onUse} title="Créer une page avec ce template, dans un projet">
+          Utiliser ce template
+        </button>
       </div>
     </>
   );

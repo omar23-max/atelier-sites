@@ -7055,3 +7055,58 @@ html.atl-skin .cat:has(.rp-shell) .rp-manque ul { list-style: none; margin: 0; p
 html.atl-skin .cat:has(.rp-shell) .rp-manque a, html.atl-skin .cat:has(.rp-shell) .rp-manque button { display: block; width: 100%; padding: 5px 0; border: 0; background: none; font: inherit; text-align: left; color: #4a4e44; text-decoration: none; cursor: pointer; }
 html.atl-skin .cat:has(.rp-shell) .rp-manque b { display: block; font-weight: 600; color: #292c25; text-decoration: underline; text-underline-offset: 3px; }
 html.atl-skin .cat:has(.rp-shell) .rp-manque a:hover b, html.atl-skin .cat:has(.rp-shell) .rp-manque button:hover b { color: #a94c31; }
+
+/* == Cartes du Catalogue, 2026-12-23 ==
+   Une carte = l'image dégagée, le titre, une ligne de détails, une action.
+   Bouton au contour, plein au survol de la carte : l'œil va aux images. */
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-grid:has(> .cat-tpl) { align-items: stretch; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px 16px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl { overflow: hidden; border-color: #e4e2d9; transform: none; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl:has(.cat-menu__list) { overflow: visible; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl:hover { border-color: #cfcabc; box-shadow: 0 6px 20px rgba(41, 44, 37, .09); }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__media { padding: 0; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__thumb { border-radius: 11px 11px 0 0; border-bottom: 1px solid #ebe8df; background: #faf9f6; scrollbar-width: none; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__thumb::-webkit-scrollbar { display: none; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__thumb.is-clickable { cursor: zoom-in !important; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__body { gap: 5px; padding: 14px 16px 0; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line { align-items: flex-start; gap: 3px 10px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__title { flex: 1 1 0; display: -webkit-box; -webkit-line-clamp: 2; overflow: hidden; color: #292c25; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__note { flex: none; padding: 1px 8px; border-radius: 6px; background: #fff3d9; color: #805112; font-size: 12px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__note.is-ok { background: #eaf3ed; color: #276248; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__meta { font-size: 13px; color: #5b5f55; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__meta { flex: 1 0 100%; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__meta a { color: #5b5f55; text-decoration: none; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__meta a:hover { color: #a94c31; text-decoration: underline; text-underline-offset: 3px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__infos { margin: 0; color: #5b5f55; font-size: 13px; line-height: 1.5; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__infos span { display: inline-block; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__infos b { color: #292c25; font-weight: 600; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__infos span:not(:last-child)::after { content: "·"; margin: 0 6px; color: #9a958c; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__when { display: -webkit-box; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-size: 13px; color: #5b5f55; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__pills { margin-top: 2px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__pill { padding: 2px 8px; border-radius: 6px; font-size: 12px; white-space: normal; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__actions { margin-top: auto; padding: 14px 16px 16px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__use { flex: 1 1 auto; height: auto; background: none; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__primary { flex: 1 1 auto; width: 100%; height: 38px; border: 1px solid #dcc4b8 !important; border-radius: 9px; background: #fff !important; color: #a94c31 !important; font-size: 14px; font-weight: 600; transition: background-color .12s, color .12s, border-color .12s; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl:hover .cat-tpl__primary:not(:disabled), html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__primary:focus-visible { background: #a94c31 !important; border-color: #a94c31 !important; color: #fff !important; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl .cat-tpl__primary:hover:not(:disabled) { background: #93412a !important; border-color: #93412a !important; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__more.cat-tpl__more { top: 10px; right: 10px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl:focus-within .cat-tpl__more .cat-menu__trigger { opacity: 1; }
+/* Designs : un seul cadre, et les couleurs blanches visibles. */
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-dcard .cat-theme__tile { border: 0; border-bottom: 1px solid #ebe8df; border-radius: 11px 11px 0 0; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-dcard .cat-theme__strip { overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px rgba(41, 44, 37, .14); }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-dcard .cat-tpl__meta { white-space: normal; }
+/* Autour des cartes : filtres alignés, recherche du menu dans son cadre. */
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-filters .cat-origins { align-items: center; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-filters .cat-origins > span { top: 0; height: 32px; margin: 0 !important; padding: 0 !important; line-height: 32px !important; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-filters .cat-origins button { min-height: 32px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-filters .cat-origins button em { font-family: inherit; font-size: 12px; font-variant-numeric: tabular-nums; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-nav .cat-nav__search { width: calc(100% - 20px); margin-left: 10px; margin-right: 10px; }
+@media (prefers-reduced-motion: reduce) { html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl, html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__primary { transition: none; } }
+
+/* == Templates sans bouton, 2026-12-23 : la fiche s'ouvre d'un clic, on l'utilise depuis l'aperçu. == */
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__body:last-child { padding-bottom: 16px; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__title.is-clickable { cursor: pointer; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__title.is-clickable:hover { color: #a94c31; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__stage { align-self: flex-start; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 20px; background: #efece6; color: #4a4e44; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__stage.is-unaware { background: #e8ebf3; color: #33405f; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__stage.is-problem-aware { background: #fff3d9; color: #805112; }
+html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__stage.is-solution-aware { background: #eaf3ed; color: #276248; }
