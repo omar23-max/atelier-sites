@@ -211,6 +211,18 @@ export async function noterProgramme(fournisseur, modele) {
   await gardePersonne(st.qui ?? "omar");
   await noter(st, fournisseur, `https://programme/models/${modele}`, JSON.stringify({ model: modele }), 200, "");
 }
+// Recherches WinningHunter faites par un agent Claude (hors de fetch) : comptées, sans dollars.
+export async function noterAppelsWh(n) {
+  if (!racine || !(n > 0)) return;
+  const st = { ...(ctxCout.getStore() ?? {}) };
+  const ligne = { le: new Date().toISOString(), qui: st.qui ?? "omar", fournisseur: "winninghunter", modele: "winninghunter", route: st.route ?? "", statut: 200, entree: 0, sortie: 0, appelsWh: n };
+  const cle = await cleDe(st);
+  if (cle !== "general") ligne.cle = cle;
+  await mkdir(join(racine, "couts"), { recursive: true });
+  await appendFile(join(racine, "couts", `${cle}.jsonl`), JSON.stringify(ligne) + "\n");
+  await ajouterAuMois(ligne);
+  depenses.clear();
+}
 export { ServiceBloque };
 
 // Pour le chef de projet et les écrans : dépense qui compte dans le plafond

@@ -131,7 +131,7 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
   const avant = await lire(root, cand);
   // Lot : les agents qui avaient déjà répondu restent comptés (« Validé, 4 agents »).
   if (b.garder === true) agents.unshift(...(avant?.agents ?? []).filter((a) => a.statut === "fait" && !agents.some((n) => n.slug === a.slug)));
-  const e = { candidat: cand, statut: "en cours", enFile: true, marche: String(b.marche || "CA+US").slice(0, 20), le: new Date().toISOString(), agents };
+  const e = { candidat: cand, statut: "en cours", enFile: true, moteur: b.moteur === "chatgpt" ? "chatgpt" : "claude", marche: String(b.marche || "CA+US").slice(0, 20), le: new Date().toISOString(), agents };
   try {
     await ecrire(root, cand, e);
   } catch (err) {
@@ -155,7 +155,7 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
         await ecrire(root, cand, e);
         try {
           const base = `http://127.0.0.1:${port}/api/agents/${a.slug}/chat`;
-          const envoyer = () => fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: cand, message: a.message + SANS_QUESTION, marche: e.marche, web: true, wh: true }) });
+          const envoyer = () => fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: cand, message: a.message + SANS_QUESTION, marche: e.marche, moteur: e.moteur, web: true, wh: true }) });
           let r = await envoyer();
           if (r.status === 409) {
             await attendre(base, cand); // l'agent répondait déjà sur ce produit : on attend puis on envoie
@@ -176,6 +176,8 @@ export async function validationRoute(req, res, parts, { root, readBody, json, p
         } catch (err) {
           a.statut = "erreur";
           a.erreur = String(err?.message ?? err).slice(0, 240);
+          // Limite du forfait Claude : les autres agents de ce produit échoueraient aussi. Jamais de passage à ChatGPT sans accord.
+          if (/Limite du forfait Claude/.test(a.erreur)) for (const x of e.agents) if (x.statut === "en attente") Object.assign(x, { statut: "erreur", erreur: "Pas lancé : limite du forfait Claude atteinte." });
           // Plus de crédits : inutile d'essayer les produits suivants.
           if (/OpenAI/.test(a.erreur) && SANS_CREDIT.test(a.erreur)) await toutArreter(root, "Pas lancé : plus de crédits OpenAI.");
         }

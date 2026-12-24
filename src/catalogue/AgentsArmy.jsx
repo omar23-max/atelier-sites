@@ -3,6 +3,7 @@
 // page de présentation à droite (sa page d'origine, telle quelle), comme sur
 // Whitelabeler. « Access AI Employee » ouvre l'agent sur Whitelabeler.
 // Ensuite : choisir lesquels brancher dans chaque partie de l'atelier.
+import { ChoixIA, useMoteur } from "./moteur-agents.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { RechercheGrille, RangerReponse, CollerAvis, televerser } from "./RechercheGrille.jsx";
@@ -332,8 +333,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
   const [projetChoisi, setProjet] = useState(() => (recherche ? "" : localStorage.getItem("atl-agents-projet") ?? ""));
   // Conversation sur un produit de la grille : pas de projet, la fiche du produit à la place.
   const projet = candidat ? candidat.projet ?? "" : projetChoisi;
-  const [moteur, setMoteur] = useState(() => localStorage.getItem("atl-agents-moteur") ?? "chatgpt");
-  const [moteurs, setMoteurs] = useState({ chatgpt: true, claude: false });
+  const { moteur, setMoteur, moteurs, pret } = useMoteur();
   const [web, setWeb] = useState(true);
   // WinningHunter dans le chat ChatGPT (2026-11-25), lecture seule, coûte des crédits WH.
   const [wh, setWh] = useState(() => localStorage.getItem("atl-agents-wh") !== "0");
@@ -348,7 +348,6 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
   const [picker, setPicker] = useState(null);
   const [collerOuvert, setCollerOuvert] = useState(false);
   const [versionCollages, setVersionCollages] = useState(0); // relit la liste des contenus collés
-  const [cle, setCle] = useState("");
   const bas = useRef(null);
   const qs = () => (candidat && !candidat.projet ? `candidat=${encodeURIComponent(candidat.id)}` : `projet=${encodeURIComponent(projet)}`);
 
@@ -356,10 +355,6 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
     fetch("/api/projects")
       .then((r) => r.json())
       .then((l) => setProjets(Array.isArray(l) ? l : []))
-      .catch(() => {});
-    fetch("/api/agents/moteurs")
-      .then((r) => r.json())
-      .then(setMoteurs)
       .catch(() => {});
   }, []);
   // Arrivée depuis une page (?page= ou page mémorisée) : son projet est choisi
@@ -420,7 +415,6 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
       setErrProduit(e.message);
     }
   }
-  useEffect(() => localStorage.setItem("atl-agents-moteur", moteur), [moteur]);
   // Audit F21 : une réponse arrivée après un changement d'agent ou de projet est ignorée.
   const selection = useRef("");
   selection.current = `${agent.slug}|${projet}`;
@@ -489,18 +483,9 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
       .catch(() => []);
     setPicker((Array.isArray(l) ? l : []).filter((m) => m.kind !== "video" && /\.(png|jpe?g|webp)$/i.test(m.url)).map((m) => m.url));
   }
-  async function enregistrerCle() {
-    setErr(null);
-    const r = await fetch("/api/agents/cle-claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cle }) });
-    const b = await r.json().catch(() => ({}));
-    if (!r.ok) return setErr(b.error ?? "Clé refusée.");
-    setCle("");
-    setMoteurs((m) => ({ ...m, claude: true }));
-  }
   const msgs = conv?.messages ?? [];
   const dernierAgent = msgs.reduce((d, m, i) => (m.role !== "user" && m.text ? i : d), -1);
-  const sansCle = moteur === "claude" && !moteurs.claude;
-  const peutEnvoyer = !enCours && !sansCle && (texte.trim() || photos.length);
+  const peutEnvoyer = !enCours && pret && (texte.trim() || photos.length);
 
   return (
     <div className="cat-chat">
@@ -569,14 +554,7 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
           </select>
         </label>
         )}
-        <span className="cat-chat__moteur" role="group" aria-label="IA">
-          <button type="button" className={moteur === "chatgpt" ? "is-on" : ""} onClick={() => setMoteur("chatgpt")} title="ChatGPT (gpt-5.5)">
-            ChatGPT
-          </button>
-          <button type="button" className={moteur === "claude" ? "is-on" : ""} onClick={() => setMoteur("claude")} title="Claude (Opus 5.5)">
-            Claude
-          </button>
-        </span>
+        <ChoixIA moteur={moteur} setMoteur={setMoteur} moteurs={moteurs} />
         <label title="Pays sur lesquels l'agent fait ses recherches (WinningHunter et web)">
           Marché
           <select value={marche} onChange={(e) => setMarche(e.target.value)}>
@@ -591,8 +569,8 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
           <input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /> Recherche web
         </label>
         {moteurs.winninghunter && (
-          <label className="cat-chat__check" title={moteur === "claude" ? "WinningHunter n'est branché qu'avec ChatGPT pour l'instant" : "L'agent peut lire WinningHunter (boutiques, pubs actives, TikTok, tendances). Lecture seule ; chaque appel coûte des crédits WinningHunter."}>
-            <input type="checkbox" checked={wh && moteur !== "claude"} disabled={moteur === "claude"} onChange={(e) => setWh(e.target.checked)} /> WinningHunter
+          <label className="cat-chat__check" title={"L'agent peut lire WinningHunter (boutiques, pubs actives, TikTok, tendances). Lecture seule ; chaque appel coûte des crédits WinningHunter."}>
+            <input type="checkbox" checked={wh} onChange={(e) => setWh(e.target.checked)} /> WinningHunter
           </label>
         )}
         {/* Plus visibles en haut (2026-11-25, demande de l'utilisateur). */}
@@ -639,15 +617,6 @@ function AgentChat({ agent, recherche = false, candidat = null, onGrille, onProd
               return { message: "✓ Mis dans ton message (pas de projet ni de produit choisi pour le garder)." };
             }}
           />
-        </div>
-      )}
-      {sansCle && (
-        <div className="cat-chat__cle">
-          <span>Pour utiliser Claude, colle ta clé Anthropic (console.anthropic.com, rubrique API Keys). Elle reste sur le serveur de l'atelier.</span>
-          <input type="password" value={cle} onChange={(e) => setCle(e.target.value)} placeholder="sk-ant-…" autoComplete="off" />
-          <button type="button" className="cat-btn" disabled={!cle.trim()} onClick={enregistrerCle}>
-            Enregistrer
-          </button>
         </div>
       )}
       <div className="cat-chat__fil">

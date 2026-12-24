@@ -1,6 +1,7 @@
 // Nouvelle fiche produit (2026-12-12, lot 3) : en-tête collé, menu des parties, « Décision ».
 // Les blocs de recherche (résumé, angles, avis, pubs, images) gardent leurs fichiers ; ici, ce
 // qui les entoure. Aucun appel IA : tout vient des données déjà dans la fiche.
+import { nomIA } from "./moteur-agents.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "../mirror-pub-ui.jsx";
 import { passagesDecision, derniersAvis, titreDecision, docDeAvis } from "./passages-decision.js";
@@ -184,7 +185,7 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
                 <tbody>
                   {rendus.map(({ agent, avis: a }) => (
                     <tr key={agent}>
-                      <td className="fp-qui"><b>{agent}</b></td>
+                      <td className="fp-qui"><b>{agent}</b>{a.slug && <small className="fp-doux"> {nomIA(a.moteur)}</small>}</td>
                       <td className="fp-n">{a.score != null ? <b>{nombre(a.score)}</b> : <span className="fp-doux">sans note</span>}</td>
                       <td>{a.verdict ? <span className={`fp-tag ${TAG[a.verdict] ?? ""}`}>{a.verdict}</span> : <span className="fp-doux">pas d'avis tranché</span>}{marches.size > 1 && a.marche ? <small className="fp-doux"> {a.marche}</small> : null}</td>
                       <td>{a.resume || <button type="button" className="fp-lien" onClick={() => aller("avis")}>Lire son compte rendu</button>}</td>

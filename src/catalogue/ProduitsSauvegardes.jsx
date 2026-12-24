@@ -2,6 +2,7 @@
 // Copies des produits retenus, d'où qu'ils viennent : grille, résultats des
 // agents, WinningHunter, Claude, ou ajoutés à la main. Un produit reste ici
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
+import { ChoixIA, nomIA, useMoteur } from "./moteur-agents.jsx";
 import { MajFiche } from "./MajFiche.jsx";
 import { proposes, Proprio, useComptes } from "../comptes.jsx";
 import { estRetire } from "./concurrents.js";
@@ -626,7 +627,7 @@ function AvisEtVariantes({ partie, c, onNb = null, sid = null, resume = false, r
                   <div className="fp-avis__l">
                     <span className="fp-avis__qui">
                       <b>{a ? a.agent : nomRapport(r)}</b>
-                      <span className="fp-doux">{[date(l.le), a?.marche ? `marché ${a.marche}` : ""].filter(Boolean).join(", ")}</span>
+                      <span className="fp-doux">{[date(l.le), a?.slug ? `par ${nomIA(a.moteur)}` : "", a?.marche ? `marché ${a.marche}` : ""].filter(Boolean).join(", ")}</span>
                     </span>
                     <span className="fp-avis__note">{a?.score != null ? <b>{String(a.score).replace(".", ",")}</b> : null}</span>
                     <span>
@@ -1033,19 +1034,22 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
   const coches = libre ? new Set() : choix;
   const n = coches.size;
   const euros = (v) => v.toLocaleString("fr-CA", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
-  const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $ US`;
+  const ia = useMoteur();
+  const parClaude = ia.moteur === "claude";
+  const cout = parClaude ? "compris dans le forfait Claude" : `environ ${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $ US`;
   async function lancer({ produit = x, slugs = null } = {}) {
     const choisis = new Set(slugs ?? coches);
     const n = choisis.size;
-    const cout = `${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $ US`;
+    const prix = parClaude ? "Compris dans ton forfait Claude, plus quelques crédits WinningHunter." : `Coût estimé : environ ${euros(n * COUT_AGENT[0])} à ${euros(n * COUT_AGENT[1])} $ US (ChatGPT + crédits WinningHunter).`;
+    if (!ia.pret) return setErr(`${nomIA(ia.moteur)} n'est pas disponible pour toi (Catalogue › Comptes).`);
     setErr(null);
     if (!n) return setErr("Coche au moins un agent.");
-    if (!window.confirm(`Lancer la validation de « ${x.nom} » par ${n} agent(s), l'un après l'autre ?\nCoût estimé : environ ${cout} (ChatGPT + crédits WinningHunter).`)) return;
+    if (!window.confirm(`Lancer la validation de « ${x.nom} » par ${n} agent(s), l'un après l'autre, avec ${nomIA(ia.moteur)} ?\n${prix}`)) return;
     setBusy(true);
     const id = await assurerCandidat();
     if (!id) return setBusy(false);
     const agents = agentsChat.filter((a) => choisis.has(a.slug)).map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, produit) }));
-    const r = await fetch("/api/agents/validation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: id, marche: "CA+US", agents }) })
+    const r = await fetch("/api/agents/validation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ candidat: id, marche: "CA+US", moteur: ia.moteur, agents }) })
       .then((y) => y.json())
       .catch(() => ({ error: "Échec" }));
     setBusy(false);
@@ -1055,7 +1059,7 @@ function useLancement({ x, agentsChat, assurerCandidat, onFini, candidat = null,
     setOuvert?.(false);
     onFini?.();
   }
-  return { cand, etat, err, busy, enCours, dejaFaite, coches, cocher, n, cout, lancer, nbFaits };
+  return { cand, etat, err, busy, enCours, dejaFaite, coches, cocher, n, cout, lancer, nbFaits, ia };
 }
 
 // « Lancer des agents » de la nouvelle fiche (2026-12-12) : un menu dans l'en-tête, et une bande
@@ -1064,7 +1068,7 @@ const ETAT_AGENT = { "en attente": "en attente", "en cours": "en cours", fait: "
 const bandesFermees = new Set(); // garde la fermeture quand on rouvre la fiche
 function LancerAgents({ ouvert, setOuvert, voirAvis, voirFournisseurs, children, ...p }) {
   const { x, agentsChat, onDiscuter } = p;
-  const { cand, etat, err, busy, enCours, coches, cocher, n, cout, lancer, nbFaits } = useLancement({ ...p, setOuvert });
+  const { cand, etat, err, busy, enCours, coches, cocher, n, cout, lancer, nbFaits, ia } = useLancement({ ...p, setOuvert });
   const [, redessiner] = useState(0);
   const total = etat?.agents?.length ?? 0;
   const arret = Boolean(etat && !enCours && etat.agents.some((a) => a.statut !== "fait"));
@@ -1117,8 +1121,11 @@ function LancerAgents({ ouvert, setOuvert, voirAvis, voirFournisseurs, children,
                   <input type="checkbox" checked={coches.has(a.slug)} onChange={() => cocher(a.slug)} /> {nomCourt(a.titre)}
                 </label>
               ))}
+              <p className="fp-petit">
+                Avec <ChoixIA {...ia} />
+              </p>
               <p className="fp-petit fp-doux">
-                {n ? `${n} agent${n > 1 ? "s" : ""} : environ ${cout}, recherches WinningHunter et web comprises.` : "Coche un ou plusieurs agents."} Ils passent l'un après l'autre, 1 à 2 minutes chacun.
+                {n ? `${n} agent${n > 1 ? "s" : ""} : ${cout}, recherches WinningHunter et web comprises.` : "Coche un ou plusieurs agents."} Ils passent l'un après l'autre, 1 à 2 minutes chacun.
               </p>
               <button type="button" className="fp-btn is-p" disabled={busy || !n} onClick={lancer}>
                 {busy ? "Lancement…" : "Lancer"}

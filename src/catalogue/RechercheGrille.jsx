@@ -1,3 +1,4 @@
+import { nomIA } from "./moteur-agents.jsx";
 import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensVariante, Fiche, dateProduit, venuDeWhitelabeler } from "./ProduitsSauvegardes.jsx";
 // Grille des résultats de la Recherche produits (2026-11-25).
 // En haut : les agents (un clic ouvre leurs réglages ou leur chat). Au centre :
@@ -813,7 +814,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
           <ul>
             {[...(c.analyses ?? [])].reverse().map((a, i) => (
               <li key={i}>
-                <b>{a.agent}</b> · {date(a.le)} : {a.verdict ? <Verdict v={a.verdict} /> : "pas d'avis tranché"}
+                <b>{a.agent}</b> ({nomIA(a.moteur)}) · {date(a.le)} : {a.verdict ? <Verdict v={a.verdict} /> : "pas d'avis tranché"}
                 {a.score != null ? ` ${a.score}/10` : ""}
                 {a.marche ? <span className="cat-muted"> · marché {a.marche}</span> : null}
                 {a.resume ? <span> — {a.resume}</span> : null}

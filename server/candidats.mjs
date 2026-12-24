@@ -422,13 +422,15 @@ export async function suivreAnalyse(root, id, texte, slug, marche, extra = {}) {
   await enregistrerRapport(root, c, { texte, slug, marche, sources: extra.sources, moteur: extra.moteur }).catch(() => {});
   const { loadEnv } = await import("vite");
   const env = loadEnv("development", root, "");
-  if (!env.OPENAI_API_KEY) return undefined;
+  const parClaude = extra.moteur === "claude";
+  if (!parClaude && !env.OPENAI_API_KEY) return undefined;
   const { ia } = await import("./recherche.mjs");
-  const r = await ia(
-    env,
+  // L'IA qui a écrit le rapport en relève aussi l'avis (Claude : aucun appel payant).
+  const lireAvis = parClaude ? (await import("./claude-agents.mjs")).jsonClaude : (t) => ia(env, t);
+  const r = await lireAvis(
     `Voici la réponse d'un agent d'analyse sur le produit « ${c.nom} ». Réponds en JSON :
 {"verdict": "feu vert" | "à surveiller" | "écarté" | null, "score": nombre sur 10 ou null, "resume": "une phrase : l'avis de l'agent et sa raison principale", "produits": [{"nom": "nom court", "type": "variante" | "offre" | "concurrent" | "substitut", "notes": "une phrase : pourquoi l'agent le suggère", "lien": "adresse https://… du produit ou du site qui le vend, CITÉE dans la réponse, sinon \"\""}]}
-- verdict : "feu vert" = l'agent conseille d'y aller SANS réserve importante ; "à surveiller" = GO sous conditions, « test contrôlé », « test prudent », « lancer seulement si… », attendre, avis mitigé ; "écarté" = ne pas y aller (NO GO) ; null si la réponse ne donne pas d'avis (simple question, demande de précision).
+- verdict : "feu vert" = l'agent conseille d'y aller SANS réserve importante ; "à surveiller" = GO sous conditions, « test contrôlé », « test prudent », « lancer seulement si… », attendre, avis mitigé, « consider alternatives » ; "écarté" = ne pas y aller (NO GO, « do not launch ») ; null si la réponse ne donne pas d'avis (simple question, demande de précision).
 - produits : les AUTRES produits, déclinaisons ou variantes que l'agent suggère comme produits à part (pack, version pour un autre public, alternative), pas « ${c.nom} » lui-même ni ses simples options de couleur/taille. Au plus 6. [] s'il n'y en a pas.
 ${CONSIGNE_TYPES}
 N'invente rien.
@@ -439,7 +441,7 @@ ${String(texte).slice(0, 20000)}`,
   const verdict = ["feu vert", "à surveiller", "écarté"].includes(r.verdict) ? r.verdict : null;
   const agent = TITRES_CHAT[slug] ?? slug;
   const le = new Date().toISOString();
-  const analyse = verdict || r.resume ? { agent, slug, le, verdict, score: typeof r.score === "number" ? Math.round(r.score * 10) / 10 : null, resume: court(r.resume, 300), marche: marche ?? null } : null;
+  const analyse = verdict || r.resume ? { agent, slug, le, verdict, score: typeof r.score === "number" ? Math.round(r.score * 10) / 10 : null, resume: court(r.resume, 300), marche: marche ?? null, moteur: parClaude ? "claude" : "chatgpt" } : null;
   // Variantes (2026-11-25) : rangées DANS la fiche du produit (pas de nouvelle
   // cellule, la grille ne se surcharge pas), sans doublon.
   const existants = new Set([norm(c.nom), ...(c.variantes ?? []).map((v) => norm(v.nom))]);

@@ -202,25 +202,22 @@ export async function agentsRoute(req, res, parts, { root, readBody, json }) {
     });
     return json(res, 200, { ok: true, cible: b.cible });
   }
-  // GET /api/agents/moteurs → moteurs disponibles (clé présente ou non).
+  // GET /api/agents/moteurs → ce que la personne connectée peut utiliser.
   if (parts[1] === "moteurs" && req.method === "GET") {
     const { loadEnv } = await import("vite");
     const env = loadEnv("development", root, "");
-    return json(res, 200, { chatgpt: Boolean(env.OPENAI_API_KEY), claude: Boolean(env.ANTHROPIC_API_KEY), winninghunter: Boolean(env.WINNINGHUNTER_API_KEY) });
+    const { clePour } = await import("./comptes.mjs");
+    const { claudePour } = await import("./claude-comptes.mjs");
+    const ouvert = (f) => {
+      try {
+        clePour(req.atlQui, f);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    return json(res, 200, { chatgpt: Boolean(env.OPENAI_API_KEY) && ouvert("openai"), claude: await claudePour(req.atlQui).then(() => true, () => false), winninghunter: Boolean(env.WINNINGHUNTER_API_KEY) && ouvert("winninghunter") });
   }
-  // POST /api/agents/cle-claude { cle } → clé Anthropic de l'utilisateur,
-  // rangée dans .env.local (comme la clé WinningHunter).
-  if (parts[1] === "cle-claude" && req.method === "POST") {
-    const b = await readBody(req);
-    const key = String(b.cle ?? "").trim();
-    if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(key)) return json(res, 400, { error: "Clé invalide : elle commence par sk-ant-." });
-    const envFile = join(root, ".env.local");
-    let env = existsSync(envFile) ? await readFile(envFile, "utf8") : "";
-    env = /^ANTHROPIC_API_KEY=.*$/m.test(env) ? env.replace(/^ANTHROPIC_API_KEY=.*$/m, `ANTHROPIC_API_KEY=${key}`) : `${env.replace(/\n*$/, "\n")}ANTHROPIC_API_KEY=${key}\n`;
-    await writeFile(envFile, env, { encoding: "utf8", mode: 0o600 });
-    return json(res, 200, { ok: true });
-  }
-
   // GET /api/agents/<slug>/consigne → la consigne (prompt) de l'agent, texte.
   if (parts[1] && parts[2] === "consigne" && req.method === "GET") {
     if (!/^[a-z0-9][a-z0-9-]{2,90}$/.test(parts[1])) return json(res, 400, { error: "Nom invalide." });
@@ -300,6 +297,8 @@ async function imageInput(root, url) {
   }
 }
 
+const CONSIGNE_WH = `\n- WINNINGHUNTER EST CONNECTÉ (outils MCP « winninghunter », lecture seule) : c'est ton « data path » principal. Utilise-le pour les boutiques (revenus et trafic estimés), les pubs actives Facebook et TikTok, les produits gagnants et les tendances ; tague ces chiffres [WH] (et [Web] ou [Est] pour le reste). Chaque appel coûte des crédits : pas d'appels en double, 10 au plus par réponse sauf si l'utilisateur demande plus.`;
+
 // Chats en cours dans CE serveur : fichier de conversation → identifiant d'exécution (audit F03 / F09).
 const chatsEnCours = new Map();
 
@@ -331,11 +330,22 @@ async function runAgent(root, slug, consFile, convFile, save, projet, web, moteu
       }
     };
     if (moteur === "claude") {
-      const r = await runClaude(root, env, instructions, c.messages, web);
+      const { agentClaude } = await import("./claude-agents.mjs");
+      const { OUTILS_PERMIS, MCP } = await import("./recherche.mjs");
+      const avecWh = Boolean(wh && env.WINNINGHUNTER_API_KEY);
+      const images = [];
+      for (const u of c.messages.slice(-40).flatMap((x) => x.images ?? [])) {
+        const d = await imageInput(root, u);
+        if (d) images.push(d);
+      }
+      const jour = new Date().toLocaleDateString("fr-CA", { timeZone: "America/Toronto", dateStyle: "long" });
+      const consigneClaude = `\n- Nous sommes le ${jour}. Calcule l'âge des boutiques et des pubs à partir de cette date.${avecWh ? `${CONSIGNE_WH}\n- Avant de conclure sur un produit, vérifie aussi TikTok : les pubs (search_tiktok_ads) et TikTok Shop (search_tiktok_products).\n- Si un résultat est trop long et gardé dans un fichier, lis ce fichier avec Read ou Grep avant de conclure.` : ""}`;
+      const r = await agentClaude({ systeme: instructions + consigneClaude, messages: c.messages, images, web, wh: avecWh, mcp: MCP, permis: [...OUTILS_PERMIS], cleWh: env.WINNINGHUNTER_API_KEY });
+      if (avecWh && r.sansWh) r.text += "\n\n> ⚠ WinningHunter ne répondait pas : ce rapport ne contient pas ses chiffres.";
       const suivi = await suivre(r.text, r.sources);
       const c2 = await read();
       if (perimee(c2)) return;
-      c2.messages.push({ role: "assistant", text: r.text, sources: r.sources, recherche: r.searched, moteur: "claude", ...(suivi ? { suivi } : {}), le: new Date().toISOString() });
+      c2.messages.push({ role: "assistant", text: r.text, sources: r.sources, recherche: r.searched, moteur: "claude", ...(suivi ? { suivi } : {}), ...(r.appelsWh.length ? { winninghunter: r.appelsWh } : {}), tokens: r.tokens, le: new Date().toISOString() });
       c2.statut = "pret";
       await save(c2);
       return;
@@ -361,7 +371,7 @@ async function runAgent(root, slug, consFile, convFile, save, projet, web, moteu
     if (wh && env.WINNINGHUNTER_API_KEY) {
       const { OUTILS_PERMIS, MCP } = await import("./recherche.mjs");
       tools.push({ type: "mcp", server_label: "winninghunter", server_description: "WinningHunter : pubs Facebook/TikTok, boutiques Shopify (revenus, trafic), produits gagnants, tendances (Exploding Topics). Lecture seule.", server_url: MCP, headers: { Authorization: `Bearer ${env.WINNINGHUNTER_API_KEY}`, "X-API-Key": env.WINNINGHUNTER_API_KEY }, allowed_tools: [...OUTILS_PERMIS], require_approval: "never" });
-      consigneWh = `\n- WINNINGHUNTER EST CONNECTÉ (outils MCP « winninghunter », lecture seule) : c'est ton « data path » principal. Utilise-le pour les boutiques (revenus et trafic estimés), les pubs actives Facebook et TikTok, les produits gagnants et les tendances ; tague ces chiffres [WH] (et [Web] ou [Est] pour le reste). Chaque appel coûte des crédits : pas d'appels en double, 10 au plus par réponse sauf si l'utilisateur demande plus.`;
+      consigneWh = CONSIGNE_WH;
     }
     // Limite de débit OpenAI (429, 2026-11-25) : on attend le délai indiqué
     // puis on réessaie (2 fois au plus) au lieu d'abandonner la réponse.
@@ -401,65 +411,6 @@ async function runAgent(root, slug, consFile, convFile, save, projet, web, moteu
       await save(c2);
     }
   }
-}
-
-// ---- Moteur Claude (SDK officiel d'Anthropic) : Claude Opus 5.5, réflexion
-// adaptative, recherche web côté serveur, réponse en flux (longues réponses).
-async function runClaude(root, env, system, messages, web) {
-  if (!env.ANTHROPIC_API_KEY) throw new Error("Clé Claude absente : colle ta clé Anthropic dans la fenêtre de l'agent.");
-  const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  const history = [];
-  for (const m of messages.slice(-40)) {
-    if (m.role === "assistant") {
-      history.push({ role: "assistant", content: m.text });
-      continue;
-    }
-    const content = [];
-    for (const u of m.images ?? []) {
-      const d = await imageInput(root, u);
-      if (d) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: d.replace(/^data:image\/jpeg;base64,/, "") } });
-    }
-    content.push({ type: "text", text: m.text });
-    history.push({ role: "user", content });
-  }
-  const params = {
-    model: "claude-opus-5-5",
-    max_tokens: 64000,
-    system,
-    thinking: { type: "adaptive" },
-    output_config: { effort: "high" },
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    ...(web ? { tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 8 }] } : {}),
-  };
-  let convo = history;
-  let msg;
-  // Recherche web : la réponse peut s'arrêter en « pause_turn » ; on la relance
-  // avec ce qui a déjà été produit.
-  for (let i = 0; i < 4; i++) {
-    msg = await client.beta.messages.stream({ ...params, messages: convo }).finalMessage();
-    if (msg.stop_reason !== "pause_turn") break;
-    convo = [...convo, { role: "assistant", content: msg.content }];
-  }
-  if (msg.stop_reason === "refusal") throw new Error("Claude a refusé cette demande.");
-  const blocks = msg.content ?? [];
-  const text = blocks
-    .filter((b) => b.type === "text")
-    .map((b) => b.text)
-    .join("")
-    .trim();
-  const sources = [
-    ...new Map(
-      blocks
-        .flatMap((b) => (b.type === "text" ? b.citations ?? [] : []))
-        .filter((ct) => ct.url)
-        .map((ct) => [ct.url, { url: ct.url, titre: ct.title ?? "" }]),
-    ).values(),
-  ].slice(0, 12);
-  const searched = blocks.some((b) => b.type === "server_tool_use" || b.type === "web_search_tool_result");
-  if (!text) throw new Error(msg.stop_reason === "max_tokens" ? "Réponse trop longue, coupée : redemande en plus court." : "Réponse vide de Claude.");
-  return { text, sources, searched };
 }
 
 // Une réponse d'agent qui attend une confirmation explicite avant de travailler.

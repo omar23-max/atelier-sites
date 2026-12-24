@@ -2,6 +2,7 @@
 // « À lancer », les mêmes agents pour tous. Le serveur en traite deux à la fois (server/validation.mjs),
 // les autres attendent leur tour : on peut fermer la page.
 import { useEffect, useRef, useState } from "react";
+import { ChoixIA, useMoteur } from "./moteur-agents.jsx";
 import { candidatPour, COUT_AGENT, messageAgent, nomCourt } from "./ProduitsSauvegardes.jsx";
 
 const CLE = "atl-validation-lot";
@@ -39,7 +40,9 @@ export function PanneauLot({ produits, agentsChat, validations, onLance, onFerme
   const n = aFaire.reduce((t, p) => t + p.agents.length, 0);
   const dejaVus = plan.some((p) => !p.occupe && (etatDe(p)?.agentsFaits ?? []).some((a) => choix.has(a)));
   const minutes = Math.max(3, Math.round((n * 2.5) / Math.min(2, aFaire.length || 1)));
-  const cout = `${argent(n * COUT_AGENT[0])} à ${argent(n * COUT_AGENT[1])} $ US`;
+  const ia = useMoteur();
+  const parClaude = ia.moteur === "claude";
+  const cout = parClaude ? "compris dans le forfait Claude" : `environ ${argent(n * COUT_AGENT[0])} à ${argent(n * COUT_AGENT[1])} $ US`;
   const trop = aFaire.length > MAX;
   const cocher = (slug) =>
     setChoix((c) => {
@@ -57,7 +60,7 @@ export function PanneauLot({ produits, agentsChat, validations, onLance, onFerme
       try {
         cid ??= await candidatPour(p.x);
       } catch {}
-      const r = cid ? await envoyer({ candidat: cid, marche: "CA+US", garder: true, agents: p.agents.map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, { ...(p.x ?? p.c), cout: p.x?.cout || p.c?.cout || "" }) })) }) : { error: "produit introuvable" };
+      const r = cid ? await envoyer({ candidat: cid, marche: "CA+US", garder: true, moteur: ia.moteur, agents: p.agents.map((a) => ({ slug: a.slug, titre: nomCourt(a.titre), message: messageAgent(a.slug, { ...(p.x ?? p.c), cout: p.x?.cout || p.c?.cout || "" }) })) }) : { error: "produit introuvable" };
       if (r.error) rates.push(`${p.nom} : ${r.error}`);
     }
     setAvance(null);
@@ -91,6 +94,9 @@ export function PanneauLot({ produits, agentsChat, validations, onLance, onFerme
           <input type="checkbox" checked={refaire} onChange={(e) => setRefaire(e.target.checked)} /> Refaire aussi les analyses déjà faites
         </label>
       )}
+      <p>
+        Avec <ChoixIA {...ia} />
+      </p>
       <p className="vlot__bilan" role="status">
         {!agents.length
           ? "Coche au moins un agent."
@@ -101,7 +107,7 @@ export function PanneauLot({ produits, agentsChat, validations, onLance, onFerme
               : (
                   <>
                     <b>
-                      {n} analyse{s(n)} sur {aFaire.length} produit{s(aFaire.length)} : environ {cout}
+                      {n} analyse{s(n)} sur {aFaire.length} produit{s(aFaire.length)} : {cout}
                     </b>
                     , environ {minutes} minutes. {aFaire.length > 2 ? "Deux produits à la fois, les autres attendent leur tour. " : ""}Tu peux fermer la page.
                   </>
@@ -119,8 +125,8 @@ export function PanneauLot({ produits, agentsChat, validations, onLance, onFerme
           </ul>
         </div>
       )}
-      <button type="button" className="cat-btn" disabled={Boolean(avance) || !n || trop} onClick={lancer}>
-        {avance ? `Envoi ${avance}…` : `Lancer pour ${cout}`}
+      <button type="button" className="cat-btn" disabled={Boolean(avance) || !n || trop || !ia.pret} onClick={lancer}>
+        {avance ? `Envoi ${avance}…` : parClaude ? "Lancer avec Claude" : `Lancer avec ChatGPT, ${cout}`}
       </button>
     </section>
   );
