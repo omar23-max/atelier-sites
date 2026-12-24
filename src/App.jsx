@@ -1,3 +1,4 @@
+import { listPages } from "./projects.js";
 import { Component, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Puck } from "@puckeditor/core";
 import "@puckeditor/core/puck.css";
@@ -176,8 +177,7 @@ export default function App() {
     loadPage()
       .then((d) => setData(withDefaults(d)))
       .catch((e) => setStatus({ error: true, text: `Chargement impossible : ${e.message}` }));
-    fetch("/api/pages?details=1")
-      .then((r) => r.json())
+    listPages()
       .then(setPages)
       .catch(() => {});
   }, []);

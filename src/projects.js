@@ -30,7 +30,15 @@ async function api(method, url, body) {
   return data;
 }
 
-export const listPages = () => api("GET", "/api/pages?details=1");
+// Noms déjà portés par une page supprimée, et date des captures (2026-12-24).
+let anciensNoms = new Set();
+export const capturesPages = new Map(); // page → { captureLe, modifieLe } en ms
+export async function listPages() {
+  const [liste, anciens] = await Promise.all([api("GET", "/api/pages?details=1"), api("GET", "/api/pages?anciens=1").catch(() => null)]);
+  if (anciens) anciensNoms = new Set([...anciens, ...liste.map((p) => p.name)]);
+  for (const p of liste) capturesPages.set(p.name, { captureLe: p.captureLe ?? 0, modifieLe: Date.parse(p.modifieLe) || 0 });
+  return liste;
+}
 
 // Renommer une page (2026-11-30) : « page de la marque X » → « marque Y ».
 // Change le nom affiché partout (titre de la page + nomPage) ; l'adresse
@@ -135,7 +143,16 @@ export async function createPage({ name, projet = "", produit = "", pageType, pr
     },
   };
   await api("PUT", `/api/pages/${name}`, page);
+  oublierPlan(name);
   return name;
+}
+
+// Plan et briefs de Claude gardés dans le navigateur sous le nom de la page :
+// faits pour l'ancien template, ils partent quand la page en change.
+function oublierPlan(name) {
+  try {
+    for (const k of ["atl-claude-plan-", "atl-claude-images-"]) localStorage.removeItem(k + name);
+  } catch {}
 }
 
 // Changer l'origine d'une page : son contenu est remplacé (copie de sécurité
@@ -146,7 +163,7 @@ export async function changePageOrigin(name, { type, source = "", url = "" }) {
   if (type === "template" || type === "page") await mirrorIntoPage(name, source);
   else await api("POST", `/api/pages/${name}/snapshot`).catch(() => {});
   const page = await getPage(name);
-  if (type === "vide" || type === "lien") page.content = [];
+  if (type === "vide" || type === "lien") (page.content = []), oublierPlan(name);
   page.root = {
     ...page.root,
     props: { ...page.root?.props, origine: { type, source, url, le: new Date().toISOString(), empreinte: empreinte(page.content) } },
@@ -172,6 +189,7 @@ export async function mirrorIntoPage(name, source, { vierge = false } = {}) {
     },
   };
   await api("PUT", `/api/pages/${name}`, next);
+  oublierPlan(name);
   return next.content?.length ?? 0;
 }
 
@@ -180,8 +198,9 @@ export const pageNameFor = (projet, pageType, profil) => slug([projet, pageType,
 
 // Nom libre pour une nouvelle page : « …-landing », sinon « …-landing-2 »,
 // « -3 »… (plusieurs pages du même type dans un projet, une par angle).
+// Un nom de page supprimée n'est jamais repris : sa capture et son plan reviendraient avec.
 export function uniquePageName(base, existing = []) {
-  const taken = new Set(existing.map((p) => p.name ?? p.info?.name));
+  const taken = new Set([...anciensNoms, ...existing.map((p) => p.name ?? p.info?.name)]);
   let name = base;
   for (let n = 2; taken.has(name); n++) name = `${base}-${n}`;
   return name;

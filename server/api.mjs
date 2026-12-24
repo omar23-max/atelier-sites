@@ -195,6 +195,13 @@ export function atelierApi() {
             if (!name && req.method === "GET") {
               const files = existsSync(pagesDir) ? await readdir(pagesDir) : [];
               const names = files.filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort();
+              // ?anciens=1 (2026-12-24) : noms déjà portés par une page (corbeille, historique,
+              // captures). Une nouvelle page ne les reprend pas, sinon elle hérite de leurs restes.
+              if (/[?&]anciens=1/.test(req.url ?? "")) {
+                const lire = (...d) => readdir(join(root, ...d)).catch(() => []);
+                const [bin, histo, captures] = await Promise.all([lire("corbeille", "pages"), lire("pages", "_historique"), lire("medias", "_vignettes")]);
+                return json(res, 200, [...new Set([...[...bin, ...histo].filter((f) => f.includes("__")).map((f) => f.split("__")[0]), ...captures.map((f) => f.replace(/(-mobile|-full)?\.(png|jpg)$/, ""))])].filter((n) => NAME.test(n)));
+              }
               // ?details=1 : type, produit et profil de chaque page (pour les regrouper).
               if (!/[?&]details=1/.test(req.url ?? "")) return json(res, 200, names);
               const details = [];
@@ -211,6 +218,7 @@ export function atelierApi() {
                   importSource: p.importSource ?? "",
                   pageAchat: p.pageAchat ?? "",
                   modifieLe: (await stat(join(pagesDir, `${n}.json`)).catch(() => null))?.mtime?.toISOString() ?? "",
+                  captureLe: (await stat(join(mediasDir, "_vignettes", `${n}-mobile.jpg`)).catch(() => null))?.mtimeMs ?? 0,
                 });
               }
               return json(res, 200, details);
@@ -253,6 +261,8 @@ export function atelierApi() {
               pageWriters.set(name, { tab: String(req.headers["x-atl-tab"] ?? ""), rev: pageRev(restored) });
               return json(res, 200, { ok: true });
             }
+            // Date de la capture téléphone : l'écran attend la nouvelle après un changement.
+            if (parts[2] === "capture-mobile" && req.method === "GET") return json(res, 200, { captureLe: (await stat(join(mediasDir, "_vignettes", `${name}-mobile.jpg`)).catch(() => null))?.mtimeMs ?? 0 });
             // Capture téléphone manquante : lancée en arrière-plan (onglet Pages & textes).
             if (parts[2] === "capture-mobile" && req.method === "POST") {
               if (!existsSync(file)) return json(res, 404, { error: "Page introuvable." });

@@ -13,7 +13,7 @@ export { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { CoutsPanneau } from "./Couts.jsx";
 import { Proprio } from "../comptes.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
-import { confirmDelete, createPage, pageNameFor, trashItem, uniquePageName } from "../projects.js";
+import { capturesPages, confirmDelete, createPage, pageNameFor, trashItem, uniquePageName } from "../projects.js";
 import { pageMenuGroups } from "../pages-ui.jsx";
 import { mapTexts, pageTexts, estTexteVisible } from "../engine/texts.js";
 
@@ -500,7 +500,7 @@ const FAMILLES_DE_BASE = ["landing", "listicle", "produit", "accueil", "advertor
 const rangFamille = (ty) => (FAMILLES_DE_BASE.includes(ty) ? FAMILLES_DE_BASE.indexOf(ty) : FAMILLES_DE_BASE.length);
 const dansLOrdre = (types) => [...types].sort((a, b) => rangFamille(a) - rangFamille(b));
 const vu = Date.now();
-const vignette = (name, sorte) => `/medias/_vignettes/${name}${sorte === "mobile" ? "-mobile.jpg" : sorte === "full" ? "-full.jpg" : ".png"}?v=${vu}`;
+const vignette = (name, sorte, v = vu) => `/medias/_vignettes/${name}${sorte === "mobile" ? "-mobile.jpg" : sorte === "full" ? "-full.jpg" : ".png"}?v=${v}`;
 // Téléphone (2026-12-08) : cadre aux proportions d'un vrai iPhone (écran 393 × 852),
 // barre d'état et île ; dedans, la capture de la page en largeur mobile. Si elle
 // n'existe pas encore, l'ancienne capture (ordinateur) sert en attendant.
@@ -520,6 +520,22 @@ if (typeof document !== "undefined" && !window.__rpPagemenu) {
 function Telephone({ name, full = false, large = false, vide = "Aucune page dans cette famille" }) {
   const [essai, setEssai] = useState(0);
   const [tour, setTour] = useState(0);
+  // Page changée depuis sa capture : on attend la nouvelle (une quinzaine de secondes), puis on l'affiche.
+  const dates = capturesPages.get(name);
+  const [prete, setPrete] = useState(0); // date d'une capture arrivée depuis l'ouverture
+  const capture = Math.max(prete, dates?.captureLe ?? 0);
+  const perimee = Boolean(name && dates?.captureLe && dates.modifieLe > capture && Date.now() - dates.modifieLe < 180000);
+  useEffect(() => setPrete(0), [name]);
+  useEffect(() => {
+    if (!perimee) return;
+    let n = 0;
+    const t = setInterval(async () => {
+      if (++n > 20) return clearInterval(t), setPrete(Date.now()); // jamais arrivée : on remontre l'ancienne
+      const r = await fetch(`/api/pages/${encodeURIComponent(name)}/capture-mobile`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (r?.captureLe > dates.modifieLe) setTimeout(() => (setPrete(r.captureLe), setEssai(0)), large ? 5000 : 0); // la capture ordinateur suit celle du téléphone
+    }, 4000);
+    return () => clearInterval(t);
+  }, [perimee, name, dates?.modifieLe]);
   useEffect(() => {
     setEssai(0);
     setTour(0);
@@ -536,12 +552,15 @@ function Telephone({ name, full = false, large = false, vide = "Aucune page dans
     }, 15000);
     return () => clearTimeout(t);
   }, [essai, tour, name, large]);
-  const sources = large ? [vignette(name, "full")] : [`${vignette(name, "mobile")}${tour ? `-${tour}` : ""}`, vignette(name, full ? "full" : null)];
+  const v = capture ? Math.round(capture) : vu;
+  const sources = large ? [vignette(name, "full", v)] : [`${vignette(name, "mobile", v)}${tour ? `-${tour}` : ""}`, vignette(name, full ? "full" : null, v)];
   const src = name ? sources[essai] : null;
-  const image = src ? (
+  const image = perimee ? (
+    <span className="rp-tel__vide">Nouvelle image en préparation…</span>
+  ) : src ? (
     <img key={src} src={src} alt="" loading="lazy" onError={() => setEssai((e) => e + 1)} />
   ) : (
-    <span className="rp-tel__vide">{name ? "Pas encore de capture" : vide}</span>
+    <span className="rp-tel__vide">{name ? "Image en préparation…" : vide}</span>
   );
   if (large) return <span className="rp-tel is-full">{image}</span>;
   return (
