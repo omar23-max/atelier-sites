@@ -554,7 +554,11 @@ Avoid wording that trips safety filters: no children, no medical or body claims,
     const log = [];
     try {
       await rm(out, { recursive: true, force: true });
-      const k = env.GEMINI_API_KEY;
+      // Atelier à deux (2026-12-23) : la clé Google de la personne, et la dépense notée à son nom.
+      const { ctxCout, noterProgramme } = await import("./couts.mjs");
+      const { clePour } = await import("./comptes.mjs");
+      const k = clePour(ctxCout.getStore()?.qui, "google") ?? env.GEMINI_API_KEY;
+      if (k && ctxCout.getStore()?.qui === "reda") await noterProgramme("gemini", "gemini-3.5-flash");
       const extra = k ? { GEMINI_API_KEY: k, REA_VLM_BASE_URL: "https://generativelanguage.googleapis.com/v1beta/openai/", REA_VLM_API_KEY: k, REA_VLM_MODEL: "gemini-3.5-flash", REA_GEMINI_MODEL: "gemini-3.5-flash" } : {};
       const args = ["-n", "10", REA, "decompose", join(root, normalize(s.video)), "-o", out, "--lang", "en", ...(k ? ["--vlm"] : [])];
       const code = await new Promise((done) => {

@@ -11,6 +11,7 @@ import { comptesAValider, lieuDuChamp } from "../engine/lieu-champ.js";
 import { manquesFondations } from "../engine/fondations-etat.js";
 export { ONGLETS_FD } from "../engine/onglets-fd.js";
 import { CoutsPanneau } from "./Couts.jsx";
+import { Proprio } from "../comptes.jsx";
 import { declineParAngle, pageTypeById } from "../engine/page-types.js";
 import { confirmDelete, createPage, pageNameFor, trashItem, uniquePageName } from "../projects.js";
 import { pageMenuGroups } from "../pages-ui.jsx";
@@ -199,6 +200,7 @@ export function BandeProjet({ project, onBack, onGo }) {
         ←
       </button>
       <b className="rp-bande__nom">{project.nom}</b>
+      <Proprio sorte="projet" id={project.id} />
       <span className="rp-bande__outils">
         <button type="button" className="cat-btn cat-btn--ghost" onClick={chef}>
           Chef de projet IA

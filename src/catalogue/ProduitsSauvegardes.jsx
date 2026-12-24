@@ -3,6 +3,7 @@
 // agents, WinningHunter, Claude, ou ajoutés à la main. Un produit reste ici
 // même s'il quitte la grille. Données : /api/candidats (« sauvegardes »).
 import { MajFiche } from "./MajFiche.jsx";
+import { proposes, Proprio, useComptes } from "../comptes.jsx";
 import { estRetire } from "./concurrents.js";
 import { accordEcarter, signalerDeja } from "./doublon.js";
 import { useEffect, useRef, useState } from "react";
@@ -32,7 +33,7 @@ import { FOURNISSEURS, liensFournisseurs } from "../engine/fournisseurs.js";
 import { QUESTIONS, lireReponses } from "../engine/questions-fournisseur.js";
 import { QuestionsFournisseur } from "./QuestionsFournisseur.jsx";
 
-const PROVENANCES = { moi: "Proposés par toi", whitelabeler: "Proposés par Whitelabeler", agents: "Trouvés par les agents" };
+const provenances = () => ({ ...Object.fromEntries(proposes()), whitelabeler: "Proposés par Whitelabeler", agents: "Trouvés par les agents" });
 const SOURCES = { grille: "Grille", agent: "Agent", winninghunter: "WinningHunter", claude: "Claude", autre: "Autre" };
 const post = (body) => fetch("/api/candidats", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
 // Lien d'une variante (2026-12-03) : l'adresse citée par l'agent, sinon une recherche Google / Amazon.
@@ -88,6 +89,7 @@ const lienWeb = (l) => (!l ? null : /^https?:\/\//.test(l) ? l : `https://${l}`)
 
 export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGrille = null, dossier = "lancer" }) {
   const wl = dossier === "whitelabeler";
+  useComptes(); // à qui est chaque fiche (2026-12-23)
   const validations = useValidations();
   const [lot, setLot] = useState(false); // panneau « Faire valider » des produits cochés
   const [liste, setListe] = useState(null);
@@ -228,10 +230,10 @@ export function ProduitsSauvegardes({ onDiscuter = null, agentsChat = [], onGril
       {ajout && <FormAjout onFini={async () => (setAjout(false), await charger())} />}
       {erreur && <p className="cat-error">{erreur}</p>}
       <div className="ps__filtres" role="group" aria-label="Provenance">
-        {["tous", ...Object.keys(PROVENANCES)].map((f) =>
+        {["tous", ...Object.keys(provenances())].map((f) =>
           f === "tous" || nb(f) ? (
             <button key={f} type="button" className={filtre === f ? "is-on" : ""} onClick={() => (setFiltre(f), setCoches(new Set()))}>
-              {f === "tous" ? "Tous" : PROVENANCES[f]} <small>{nb(f)}</small>
+              {f === "tous" ? "Tous" : provenances()[f]} <small>{nb(f)}</small>
             </button>
           ) : null,
         )}
@@ -398,7 +400,7 @@ const aSaCase = (x) => /^[pm]-/.test(x.source?.candidat ?? "");
 // recopié ni perdu. « whitelabeler » est le nom du dossier « en attente » dans les données. Le
 // libellé dit d'où vient le produit, comme l'étiquette de sa carte.
 const peutRevenir = (x) => !x.dossier && !x.ecarte && !x.projet;
-const ORIGINES = { moi: "Mes propositions", whitelabeler: "Whitelabeler", agents: "Trouvés par les agents" };
+const ORIGINES = { moi: "Mes propositions", reda: "Propositions de Reda", whitelabeler: "Whitelabeler", agents: "Trouvés par les agents" };
 const enAttente = (x) => `En attente · ${ORIGINES[provenance({ sauve: x })[0]]}`;
 const libelleRetour = (x) => `Renvoyer vers « ${enAttente(x)} »`;
 // Produit écarté : il retourne dans le dossier d'où il a été écarté.
@@ -1523,6 +1525,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           )}
           <div className="fp-id">
             <h1>{x.nom}</h1>
+            {/^[ms]-/.test(x.id ?? "") && <Proprio sorte="fiche" id={x.id} />}
             <p>
               {x.prix && <b>{x.prix}</b>}
               {lien && (
@@ -2040,7 +2043,7 @@ function Carte({ x, wl = false, validation = null, onChange, coche, onCocher, on
                 title={`${libelleRetour(x)} : la fiche y retourne avec ses infos et ses fichiers`}
               >
                 <span>Renvoyer en attente</span>
-                <small>{ORIGINES[provenance({ sauve: x })[0]]}</small>
+                <small>{provenance({ sauve: x })[1]}</small>
               </button>
             )}
             <button

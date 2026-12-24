@@ -25,6 +25,7 @@ import { TrialHost } from "./trial-ui.jsx";
 import { CharteKeeper } from "./charte-keeper.jsx";
 import { Inspector, ProjectBrandSync } from "./inspector-ui.jsx";
 import { revPage } from "./page-rev.js";
+import { cleDePage, peutModifier, Proprio, useComptes } from "./comptes.jsx";
 import { ClosePageButton, DeletePageButton, RenamePageButton, OrphanBanner, PageCrumb, ProjectsMenu, useProjectsAndTemplates } from "./pages-ui.jsx";
 
 // Chaque page est un fichier pages/<nom>.json, ouvert avec ?page=<nom>.
@@ -200,6 +201,8 @@ export default function App() {
   const savePage = useCallback(async function savePage(next = latest.current ?? dataRef.current) {
     clearTimeout(saveTimer.current);
     if (!next || window.__atlPageDeleted) return; // page mise à la corbeille : ne pas la recréer
+    // Page de l'autre personne (atelier à deux, 2026-12-23) : rien n'est envoyé.
+    if (!peutModifier(cleDePage(pageName, dataRef.current?.root?.props?.projet))) return saveStore.set("error");
     const json = JSON.stringify(next);
     if (json === savedJson.current && saveStore.state !== "error") return saveStore.set("saved");
     if (saving.current) {
@@ -254,6 +257,7 @@ export default function App() {
     };
     const onLeave = (e) => {
       if (window.__atlPageDeleted || (!isDirty() && !saving.current)) return;
+      if (!peutModifier(cleDePage(pageName, dataRef.current?.root?.props?.projet))) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -279,6 +283,8 @@ export default function App() {
   // Conflit d'écriture (T3) : la page a été modifiée dans un autre onglet ou
   // sur un autre appareil. Rien n'est écrasé sans le demander.
   const [conflict, setConflict] = useState(false);
+  useComptes();
+  const lectureSeule = data && !peutModifier(cleDePage(pageName, data.root?.props?.projet));
   async function keepMine() {
     // L'autre version reste dans l'Historique (copie de sécurité d'abord).
     await fetch(`/api/pages/${pageName}/snapshot`, { method: "POST" }).catch(() => {});
@@ -307,6 +313,12 @@ export default function App() {
       {status && (
         <div className={`atl-status-toast${status.error ? " is-error" : ""}`} role="status">
           {status.text}
+        </div>
+      )}
+      {lectureSeule && (
+        <div className="atl-conflict" role="status">
+          <Proprio sorte={data.root?.props?.projet ? "projet" : "page"} id={data.root?.props?.projet || pageName} />
+          <small>Tu peux regarder cette page. Ce que tu y changes n'est pas enregistré.</small>
         </div>
       )}
       {conflict && (

@@ -14,6 +14,7 @@ import { CarteInfos, Menu, TemplatesView } from "./Templates.jsx";
 import { PageSelect, Viewer } from "./Viewer.jsx";
 import { ProjectDetail, ProjectsView } from "./Projets.jsx";
 import { PagesView } from "./Pages.jsx";
+import { ComptesView } from "./Comptes.jsx";
 if (location.hash === "#agents") location.replace(`/agents.html${location.search}`);
 import { confirmDelete, listPages, listProjects, listTemplates, templateScore } from "../projects.js";
 import { PAGE_TYPES } from "../engine/page-types.js";
@@ -973,6 +974,9 @@ export default function Catalogue() {
           <button type="button" className={view === "corbeille" ? "is-on" : ""} onClick={() => setView("corbeille")}>
             Corbeille <em>{trash.length + bin.length}</em>
           </button>
+          <button type="button" className={view === "comptes" ? "is-on" : ""} onClick={() => setView("comptes")}>
+            Comptes
+          </button>
         </nav>
 
         <main className="cat-main">
@@ -1145,6 +1149,7 @@ export default function Catalogue() {
             </>
           )}
 
+          {view === "comptes" && <ComptesView onMessage={setMessage} />}
           {view === "corbeille" && (
             <>
               <h1>Corbeille</h1>

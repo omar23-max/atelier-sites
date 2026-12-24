@@ -81,7 +81,7 @@ export async function agentsRoute(req, res, parts, { root, readBody, json }) {
     // conversation par produit, avec sa fiche dans les consignes.
     const candidat = projet ? "" : String((req.method === "POST" ? b.candidat : u.searchParams.get("candidat")) ?? "");
     if (candidat && !/^[pm]-[a-z0-9-]{1,90}$/.test(candidat)) return json(res, 400, { error: "Produit invalide." });
-    const convDir = candidat ? join(root, "agents", "conversations", "_candidats", candidat) : join(root, "agents", "conversations", projet || "_aucun");
+    const convDir = candidat ? join(root, "agents", "conversations", "_candidats", candidat) : join(root, "agents", "conversations", projet || (req.atlQui === "reda" ? "_aucun-reda" : "_aucun"));
     const convFile = join(convDir, `${slug}.json`);
     const load = async () => {
       try {

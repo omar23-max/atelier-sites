@@ -5,6 +5,7 @@
 // Depuis le catalogue (page = la page à reprendre) : Studio et Canvas
 // rouvrent la page puis s'ouvrent tout seuls (?ouvrir=studio|canvas).
 import { useEffect, useState } from "react";
+import { QuiSuisJe } from "./comptes.jsx";
 
 // Demandes à Claude en attente (imports compris) : comptées sur l'onglet Catalogue,
 // visibles depuis tous les espaces (2026-12-18).
@@ -107,6 +108,7 @@ export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitial
           )}
         </button>
       ))}
+      <QuiSuisJe />
     </nav>
   );
 }

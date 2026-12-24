@@ -11,6 +11,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { ServiceBloque, appelPour, entetesInternes, nomPersonne, plafondMois } from "./comptes.mjs";
 
 export const ctxCout = new AsyncLocalStorage();
 const ID = /^[a-z0-9][a-z0-9-]{0,90}$/;
@@ -19,7 +20,7 @@ const CAND = /^[pms]-[a-z0-9-]{1,90}$/; // grille (p-, m-) ou fiche sauvegardée
 // Début d'une requête de l'atelier : ce que l'adresse dit déjà.
 export function debutCout(req, parts) {
   const u = new URL(req.url ?? "/", "http://x");
-  const st = { route: parts.slice(0, 2).join("/") };
+  const st = { route: parts.slice(0, 2).join("/"), qui: req.atlQui === "reda" ? "reda" : "omar" };
   for (const k of ["projet", "page", "candidat"]) {
     const v = u.searchParams.get(k);
     if (v && (k === "candidat" ? CAND : ID).test(v)) st[k] = v;
@@ -62,7 +63,20 @@ export function installerCompteur(root) {
       host = new URL(url).hostname;
     } catch {}
     const f = FOURNISSEURS.find(([re]) => re.test(host))?.[1];
+    const quiAppelle = ctxCout.getStore()?.qui ?? "omar";
+    // L'atelier s'appelle lui-même (validation) : la personne suit la demande.
+    if (!f && quiAppelle !== "omar" && /^http:\/\/127\.0\.0\.1:/.test(url) && Number(new URL(url).port) === Number(process.env.PORT ?? 5180)) {
+      const headers = new Headers(init.headers ?? {});
+      for (const [k, v] of Object.entries(entetesInternes(quiAppelle))) headers.set(k, v);
+      return vrai(input, { ...init, headers });
+    }
     if (!f) return vrai(input, init);
+    // Atelier à deux (2026-12-23) : la clé de la personne connectée, ou refus si le service est bloqué pour elle.
+    if (quiAppelle !== "omar") {
+      const appel = appelPour(quiAppelle, f, url, init);
+      input = appel.url;
+      init = appel.init;
+    }
     // Plafond (2026-11-26) : contrôle AVANT l'appel, côté serveur. Les appels en
     // cours de la même clé sont réservés (montant prudent par appel).
     const st = { ...(ctxCout.getStore() ?? {}) };
@@ -72,15 +86,18 @@ export function installerCompteur(root) {
     // coût réel soit écrit dans le journal (avant : rendue dès les en-têtes).
     const reserve = RESERVE[f] ?? 0;
     engages.set(cleAppel, (engages.get(cleAppel) ?? 0) + reserve);
+    engages.set(`qui:${quiAppelle}`, (engages.get(`qui:${quiAppelle}`) ?? 0) + reserve);
     let libere = false;
     const liberer = () => {
       if (libere) return;
       libere = true;
       engages.set(cleAppel, Math.max(0, (engages.get(cleAppel) ?? 0) - reserve));
+      engages.set(`qui:${quiAppelle}`, Math.max(0, (engages.get(`qui:${quiAppelle}`) ?? 0) - reserve));
     };
     let res;
     try {
       await garde(cleAppel, f);
+      if (f !== "winninghunter") await gardePersonne(quiAppelle);
       res = await vrai(input, init);
     } catch (e) {
       liberer();
@@ -140,6 +157,62 @@ async function garde(cle, fournisseur) {
     throw new BudgetAtteint(`Plafond de dépense atteint pour ${qui} : ≈ ${dollars.toFixed(2)} $ dépensés${estime ? ` + ≈ ${estime.toFixed(2)} $ estimés pour ${appelsInconnus} appel(s) sans tarif connu` : ""}${autre > 0.001 ? ` + ${autre.toFixed(2)} $ en cours` : ""} sur ${plafond} $. Rien n'a été facturé pour cette demande. Pour continuer, augmente le plafond ou saisis les tarifs manquants (panneau « Dépense IA »).`);
   }
 }
+// ---- Dépense du mois par personne (2026-12-23) ----
+// Lignes sans « qui » (avant l'atelier à deux) = Omar. Un appel sans tarif
+// connu compte pour le montant prudent réservé (RESERVE), comme pour les projets.
+let mois = { cle: "", par: null };
+const moisActuel = () => new Date().toISOString().slice(0, 7);
+function dollarsLigne(l, prix) {
+  if (l.fournisseur === "winninghunter" || ((l.statut ?? 200) >= 400 && !l.entree && !l.sortie)) return 0;
+  const p = prix[l.modele] ?? {};
+  if ((l.entree || l.sortie) && (!l.entree || p.entree != null) && (!l.sortie || p.sortie != null)) return ((l.entree ?? 0) * (p.entree ?? 0) + (l.sortie ?? 0) * (p.sortie ?? 0)) / 1e6;
+  return l.entree || l.sortie || l.inconnu ? (RESERVE[l.fournisseur] ?? 0) : 0;
+}
+function lireMois() {
+  const cle = moisActuel();
+  if (mois.cle === cle && mois.par) return mois.par;
+  const par = (async () => {
+    const t = {};
+    const prix = await lireJson(join(racine, "couts", "prix.json"), {});
+    const dir = join(racine, "couts");
+    for (const f of existsSync(dir) ? (await readdir(dir)).filter((x) => x.endsWith(".jsonl")) : [])
+      for (const l of await lignes(racine, f.slice(0, -6))) if (String(l.le).startsWith(cle)) cumuler(t, l, prix);
+    return t;
+  })();
+  mois = { cle, par };
+  par.catch(() => (mois = { cle: "", par: null }));
+  return par;
+}
+function cumuler(t, l, prix) {
+  const p = (t[l.qui ?? "omar"] ??= { dollars: 0, appels: 0, wh: 0 });
+  p.dollars += dollarsLigne(l, prix);
+  p.appels++;
+  p.wh += l.fournisseur === "winninghunter" || l.appelsWh ? (l.appelsWh ?? 0) : 0;
+}
+// La ligne vient d'être écrite : relue avec le reste si le mois n'était pas encore chargé.
+async function ajouterAuMois(l) {
+  if (mois.cle !== moisActuel() || !mois.par) return;
+  cumuler(await mois.par, l, await lireJson(join(racine, "couts", "prix.json"), {}));
+}
+export async function depenseMois(qui) {
+  if (!racine) return { dollars: 0, appels: 0, wh: 0 };
+  const t = (await lireMois())[qui] ?? { dollars: 0, appels: 0, wh: 0 };
+  return { ...t, dollars: Math.round(t.dollars * 100) / 100 };
+}
+async function gardePersonne(qui) {
+  const plafond = plafondMois(qui);
+  if (plafond == null) return;
+  const { dollars } = await depenseMois(qui);
+  if (dollars + (engages.get(`qui:${qui}`) ?? 0) > plafond) throw new BudgetAtteint(`Plafond du mois atteint pour ${nomPersonne(qui)} : ≈ ${dollars.toFixed(2)} $ dépensés sur ${plafond} $. Omar peut le changer dans Catalogue › Comptes.`);
+}
+// Appel fait par un programme à part (analyse vidéo) : contrôlé avant, noté comme coût estimé.
+export async function noterProgramme(fournisseur, modele) {
+  const st = { ...(ctxCout.getStore() ?? {}) };
+  await gardePersonne(st.qui ?? "omar");
+  await noter(st, fournisseur, `https://programme/models/${modele}`, JSON.stringify({ model: modele }), 200, "");
+}
+export { ServiceBloque };
+
 // Pour le chef de projet et les écrans : dépense qui compte dans le plafond
 // (connue + estimation prudente des appels sans tarif).
 export async function depensePlafond(root, cle) {
@@ -159,7 +232,7 @@ async function noter(st, fournisseur, url, corps, statut, texte) {
     modele = JSON.parse(corps).model ?? "";
   } catch {}
   if (!modele) modele = /models\/([^:/?]+)/.exec(url)?.[1] ?? fournisseur;
-  const ligne = { le: new Date().toISOString(), fournisseur, modele, route: st.route ?? "", statut, entree: 0, sortie: 0, appelsWh: 0 };
+  const ligne = { le: new Date().toISOString(), qui: st.qui ?? "omar", fournisseur, modele, route: st.route ?? "", statut, entree: 0, sortie: 0, appelsWh: 0 };
   if (fournisseur === "openai") {
     let b = null;
     try {
@@ -197,6 +270,7 @@ async function noter(st, fournisseur, url, corps, statut, texte) {
   const dir = join(racine, "couts");
   await mkdir(dir, { recursive: true });
   await appendFile(join(dir, `${cle}.jsonl`), JSON.stringify(ligne) + "\n");
+  await ajouterAuMois(ligne);
   depenses.delete(cle);
   // Un produit lancé compte aussi dans son projet : on vide tout le cache (petit).
   if (cle.startsWith("produit-")) depenses.clear();

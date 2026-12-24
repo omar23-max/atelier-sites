@@ -5,6 +5,8 @@
 // Claude lit le skill et ses références lui-même ; il ne peut que LIRE
 // (--allowedTools Read,Grep,Glob) : il n'écrit rien sur le serveur, la page
 // reçoit des propositions que l'utilisateur coche avant d'appliquer.
+import { COMPTES_CLAUDE, claudePour } from "./claude-comptes.mjs";
+import { ctxCout } from "./couts.mjs";
 import { realText } from "../src/engine/fondations-etat.js";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -28,17 +30,20 @@ const TRAVAIL = join(homedir(), "claude-travail");
 
 // Une écriture à la fois : chaque appel lit plusieurs guides, deux en même
 // temps videraient le forfait deux fois plus vite sans aller plus vite.
-let file = Promise.resolve();
-let enAttente = 0;
+// Une file par personne : chacun a son forfait, Reda n'attend pas Omar.
+const files = new Map();
 export function enFile(fn, signal) {
-  if (enAttente >= 3) return Promise.reject(new Error("Claude écrit déjà pour d'autres demandes : réessaie dans quelques minutes."));
-  enAttente++;
+  const qui = ctxCout.getStore()?.qui === "reda" ? "reda" : "omar";
+  const f = files.get(qui) ?? { suite: Promise.resolve(), enAttente: 0 };
+  files.set(qui, f);
+  if (f.enAttente >= 3) return Promise.reject(new Error("Claude écrit déjà pour d'autres demandes : réessaie dans quelques minutes."));
+  f.enAttente++;
   const go = () => {
     if (signal?.aborted) throw new Error("Demande abandonnée.");
     return fn();
   };
-  const p = file.then(go, go).finally(() => enAttente--);
-  file = p.catch(() => {});
+  const p = f.suite.then(go, go).finally(() => f.enAttente--);
+  f.suite = p.catch(() => {});
   return p;
 }
 
@@ -192,20 +197,22 @@ async function faitsDuProjet(projet, typeDePage) {
 const H = homedir();
 const abs = (x) => `/${x}`; // règle de chemin absolu de Claude Code : //chemin
 // web : recherche web permise (« Décortiquer avec Claude », sujet libre) ; jamais WebFetch.
-export function lancer(dossier, consigne, { modele, delai = 9 * 60_000, signal, web = false } = {}) {
+export async function lancer(dossier, consigne, { modele, delai = 9 * 60_000, signal, web = false } = {}) {
+  // Chacun son compte Claude : celui de la personne qui a cliqué (2026-12-23).
+  const env = await claudePour(ctxCout.getStore()?.qui);
   const args = [
     "-p", consigne,
     "--output-format", "json",
     "--tools", web ? "Read,Grep,Glob,WebSearch" : "Read,Grep,Glob,Skill",
     "--allowedTools", web ? "WebSearch" : "Skill", `Read(${abs(dossier)}/**)`, `Read(${abs(SKILLS)}/**)`,
-    "--disallowedTools", "Bash", "Edit", "Write", "WebFetch", ...(web ? [] : ["WebSearch"]), `Read(${abs(H)}/.ssh/**)`, `Read(${abs(H)}/.claude/.credentials.json)`, `Read(${abs(H)}/atelier-*/**)`, `Read(${abs(H)}/**/.env*)`,
+    "--disallowedTools", "Bash", "Edit", "Write", "WebFetch", ...(web ? [] : ["WebSearch"]), `Read(${abs(H)}/.ssh/**)`, `Read(${abs(H)}/.claude/.credentials.json)`, `Read(${abs(COMPTES_CLAUDE)}/**)`, `Read(${abs(H)}/atelier-*/**)`, `Read(${abs(H)}/**/.env*)`,
     "--add-dir", SKILLS,
     "--strict-mcp-config",
     "--no-session-persistence",
   ];
   if (modele) args.push("--model", modele);
   return new Promise((ok, ko) => {
-    execFile(CLAUDE, args, { cwd: dossier, timeout: delai, signal, maxBuffer: 32 * 1024 * 1024, env: { ...process.env, HOME: homedir() } }, (err, stdout, stderr) => {
+    execFile(CLAUDE, args, { cwd: dossier, timeout: delai, signal, maxBuffer: 32 * 1024 * 1024, env }, (err, stdout, stderr) => {
       let out = null;
       try {
         out = JSON.parse(stdout);

@@ -2,6 +2,7 @@
 // gardé par dossier dans ce navigateur, et « Mon ordre » (glisser une carte, ou « Mettre en premier »)
 // gardé sur le serveur (agents/omar-winninghunter/_ordres.json).
 import { useState } from "react";
+import { comptes, proposes } from "../comptes.jsx";
 
 export const PREMIERS = {
   moi: "Mes propositions",
@@ -76,7 +77,7 @@ export function ChoixPremier({ o }) {
       <select value={o.premier} onChange={(e) => o.setPremier(e.target.value)}>
         {o.choix.map((k) => (
           <option key={k} value={k}>
-            {PREMIERS[k]}
+            {k === "moi" && comptes()?.actif ? proposes()[0][1] : PREMIERS[k]}
           </option>
         ))}
       </select>

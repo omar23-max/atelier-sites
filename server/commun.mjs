@@ -96,9 +96,13 @@ export async function nouveauProjetPropre(racine, id) {
 export async function readBody(req) {
   // 2026-11-25 : morceaux réunis AVANT le décodage UTF-8 (sinon un « é » coupé
   // entre deux morceaux devenait « �� » dans les gros enregistrements).
-  const morceaux = [];
-  for await (const chunk of req) morceaux.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-  const raw = Buffer.concat(morceaux).toString("utf8");
+  // Déjà lu par le verrou (server/comptes.mjs, 2026-12-23) : un corps ne se lit qu'une fois.
+  if (req.atlCorps === undefined) {
+    const morceaux = [];
+    for await (const chunk of req) morceaux.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+    req.atlCorps = Buffer.concat(morceaux).toString("utf8");
+  }
+  const raw = req.atlCorps;
   const b = raw ? JSON.parse(raw) : {};
   // Compteur de coûts : le projet, la page ou le produit de la demande.
   try {

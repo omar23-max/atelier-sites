@@ -14,6 +14,7 @@ import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
 import { RechercheLieu } from "./RechercheLieu.jsx";
 import { LIEUX } from "../engine/recherche-lieux.js";
+import { Proprio } from "../comptes.jsx";
 import { BandeProjet, EspacePages, ONGLETS_FD, OngletsFd, PagesTextesOnglets, ProjetMenuUX, TitreEtape, VueEnsemble, numerosVariantes, skinActif } from "./ProjetUX.jsx";
 // Numéro de la prochaine variante d'un type sans page mère (2026-12-17).
 const prochaineVariante = (pages, project, type) => Math.max(0, ...numerosVariantes(pages, project, type).values()) + 1;
@@ -120,6 +121,7 @@ export function ProjectsView({ onOpen, onMessage }) {
                       }}
                     />
                   </span>
+                  <Proprio sorte="projet" id={p.id} court />
                   {p.produit && <span className="cat-muted cat-card__meta">{typeof p.produit === "string" ? p.produit : p.produit?.nom ?? ""}</span>}
                   {p.description && <span className="cat-muted cat-card__meta">{p.description}</span>}
                   <div className="cat-card__badges">

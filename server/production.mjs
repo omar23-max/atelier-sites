@@ -18,6 +18,7 @@ import { gzipSync } from "node:zlib";
 import { root } from "./commun.mjs";
 import { sectionsBundle } from "./sections.mjs";
 import { atelierApi } from "./api.mjs";
+import { comptesRoute, verrou } from "./comptes.mjs";
 
 const PORT = Number(process.env.PORT ?? 5180);
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -107,6 +108,9 @@ function ecrireTous(line) {
     }
   }
 }
+// Atelier à deux (2026-12-23) : le verrou passe avant toute l'API.
+middlewares.use("/api", verrou);
+middlewares.use("/api/comptes", comptesRoute);
 middlewares.use("/api/evenements", (req, res) => {
   res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
   res.write("retry: 3000\n\n");

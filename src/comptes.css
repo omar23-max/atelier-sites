@@ -1,0 +1,30 @@
+/* Atelier à deux (2026-12-23) : Omar bleu, Reda vert, Whitelabeler orange. */
+.atl-moi, .atl-proprio { display: inline-flex; align-items: center; flex: none; padding: 3px 10px; border-radius: 6px; font: 600 12.5px/1.4 inherit; font-family: inherit; white-space: nowrap; }
+.atl-moi { align-self: center; margin-left: 8px; }
+.is-omar:is(.atl-moi, .atl-proprio) { background: #e1ebf8; color: #1d4577; }
+.is-reda:is(.atl-moi, .atl-proprio) { background: #ddefe3; color: #1f5a38; }
+.atl-proprio-l { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.atl-proprio__lec { font-size: 13px; color: #5b5f55; }
+.atl-proprio__btn { border: 1px solid #cfd1c5; background: #fff; color: #292c25; border-radius: 7px; padding: 4px 10px; font: 600 12.5px/1.4 inherit; font-family: inherit; cursor: pointer; }
+.atl-proprio__btn:hover { border-color: #a94c31; color: #a94c31; }
+.atl-proprio__btn:disabled { opacity: .55; cursor: default; }
+.atl-verrou-toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 2147483000; max-width: 640px; padding: 12px 18px; border-radius: 10px; background: #292c25; color: #fff; font: 600 14px/1.45 system-ui, sans-serif; box-shadow: 0 8px 26px rgba(0, 0, 0, .24); }
+html.atl-deux .cat :is(.rg__cell small, .ps__meta span).rg__qui.is-moi { background: #e1ebf8; color: #1d4577; }
+html.atl-deux .cat :is(.rg__cell small, .ps__meta span).rg__qui.is-reda { background: #ddefe3; color: #1f5a38; }
+html.atl-deux .cat :is(.rg__cell small, .ps__meta span).rg__qui.is-whitelabeler { background: #fbe6d2; color: #87420c; }
+/* Tableau Catalogue › Comptes */
+.cpt { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid #dedfd5; border-radius: 12px; overflow: hidden; font-size: 14.5px; }
+.cpt :is(th, td) { padding: 14px 18px; text-align: left; vertical-align: top; border-top: 1px solid #ecede5; }
+.cpt thead th { border-top: 0; font-size: 16px; }
+.cpt thead th.is-omar { background: #e1ebf8; color: #1d4577; }
+.cpt thead th.is-reda { background: #ddefe3; color: #1f5a38; }
+.cpt tbody th { width: 24%; font-weight: 600; }
+.cpt tbody th small { display: block; margin-top: 3px; font-weight: 400; color: #5b5f55; }
+.cpt td { width: 38%; }
+.cpt :is(select, input) { width: 100%; max-width: 340px; padding: 8px 10px; border: 1px solid #cfd1c5; border-radius: 8px; background: #fff; font: inherit; }
+.cpt input[type="number"] { max-width: 120px; }
+.cpt__cle { display: flex; gap: 8px; margin-top: 8px; max-width: 420px; }
+.cpt__cle input { flex: 1; }
+.cpt small { color: #5b5f55; }
+.cpt b.is-plein { color: #a3271b; }
+.cpt__pied { display: flex; align-items: center; gap: 14px; margin: 18px 0; flex-wrap: wrap; }

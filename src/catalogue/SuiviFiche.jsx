@@ -2,6 +2,7 @@
 // la fiche produit rejoignent le dossier toutes seules (recherche, sans IA) ; ici
 // s'affiche ce qui demande ton accord : changements, retraits, cases à remplir.
 import { useState } from "react";
+import { comptesPrets, peutModifier } from "../comptes.jsx";
 import { avatarsDecides, candidatsAvatars, cleAvatar, memeAvatar } from "../engine/avatars-projet.js";
 
 const appel = async (corps) => {
@@ -10,7 +11,12 @@ const appel = async (corps) => {
   if (!r.ok) throw new Error(j.error || `Erreur ${r.status}`);
   return j;
 };
-export const suivreFiche = (projet, reponse = {}) => appel({ action: "suivreFiche", projet, ...reponse });
+export async function suivreFiche(projet, reponse = {}) {
+  await comptesPrets;
+  // Projet de l'autre personne (2026-12-23) : on regarde, rien ne se met à jour tout seul.
+  if (!peutModifier(`projet:${projet}`)) throw new Error("Lecture seule");
+  return appel({ action: "suivreFiche", projet, ...reponse });
+}
 export const fichePrincipale = (projet, sid) => appel({ action: "fichePrincipale", projet, sid });
 
 // Résumé du produit mis en forme (2026-12-18) : le texte arrive en une ligne

@@ -5,6 +5,7 @@ import { messageAgent, ValidationAgents, useValidations, ReperValidation, LiensV
 // par l'utilisateur. En dessous : le détail de la cellule choisie et ses
 // actions (lancer le produit, discuter avec un agent, écarter…).
 import { Icone } from "./FicheParties.jsx";
+import { avecProposes, proposePar, Proprio, useComptes } from "../comptes.jsx";
 import { accordEcarter, signalerDeja } from "./doublon.js";
 import { PanneauLot, SuiviLot } from "./ValidationLot.jsx";
 import { AideOrdre, ChoixPremier, MettreEnPremier, ranger, useOrdre } from "./OrdreProduits.jsx";
@@ -42,12 +43,12 @@ export function provenance(c) {
   const x = c.sauve;
   if (x) {
     if (venuDeWhitelabeler(x)) return ["whitelabeler", "Proposé par Whitelabeler"];
-    if (!x.source?.agent) return ["moi", "Proposé par toi"];
-    if (x.source?.type === "grille" && !/^p-/.test(x.source?.candidat ?? "")) return ["moi", "Proposé par toi"];
+    if (!x.source?.agent) return proposePar(x.id);
+    if (x.source?.type === "grille" && !/^p-/.test(x.source?.candidat ?? "")) return proposePar(x.id);
     const qui = String(x.source?.agent || "un agent").replace(/Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/gi, "");
     return ["agents", `Trouvé par ${qui}`];
   }
-  if (c.id.startsWith("m-")) return ["moi", c.agent ? `Retenu du chat · ${c.agentTitre || c.agent}` : "Proposé par toi"];
+  if (c.id.startsWith("m-")) return c.agent ? [proposePar(c.id)[0], `Retenu du chat · ${c.agentTitre || c.agent}`] : proposePar(c.id);
   const qui = [...new Set((c.sources ?? []).map((s) => s.titre.replace(/^Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/i, "")))].join(" + ");
   return ["agents", `Trouvé par ${qui || "un agent"}`];
 }
@@ -76,6 +77,7 @@ export const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.ver
 // les produits Whitelabeler réunis) et « Produits écartés » (dossier="ecartes", tous dossiers confondus).
 export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, dossier = "attente" }) {
   const vueEcartes = dossier === "ecartes";
+  useComptes(); // à qui est chaque produit (2026-12-23)
   const [data, setData] = useState(null);
   const validations = useValidations();
   const [lot, setLot] = useState(false); // panneau « Faire valider » des produits cochés
@@ -219,13 +221,13 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
     [data],
   );
   // Le dossier est déjà choisi dans « grille » : ici, seulement la provenance ou le verdict.
-  const passe = (c, f) => garde(c) && (f === "tous" || (["moi", "whitelabeler", "agents"].includes(f) ? provenance(c)[0] === f : c.verdict === f));
+  const passe = (c, f) => garde(c) && (f === "tous" || (["moi", "reda", "whitelabeler", "agents"].includes(f) ? provenance(c)[0] === f : c.verdict === f));
   const trier = (l, choix = premier) => {
     const note = (c) => -(c.sauve?.score ?? -1);
     const verdict = (c) => ORDRE[c.verdict] ?? 9;
     const d = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
     const age = (c) => Date.parse(c.le ?? "") || 0;
-    const qui = { moi: 0, agents: 1, whitelabeler: 2 };
+    const qui = { moi: 0, reda: 0, agents: 1, whitelabeler: 2 };
     const groupe = (c) => (provenance(c)[0] === choix ? -1 : qui[provenance(c)[0]]);
     const defaut = (a, b) => groupe(a) - groupe(b) || verdict(a) - verdict(b) || note(a) - note(b);
     const par = { verdict: (a, b) => verdict(a) - verdict(b), note: (a, b) => note(a) - note(b), recent: (a, b) => age(b) - age(a), ancien: (a, b) => age(a) - age(b), nom: (a, b) => d(a.nom.toLowerCase(), b.nom.toLowerCase()) }[choix] ?? (() => 0);
@@ -271,7 +273,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
         </div>
         <div className="rg__bar-filtres">
         <span className="rg__filtres" role="group" aria-label="Filtrer">
-          {(vueEcartes ? FILTRES_ECARTES : FILTRES).map(([k, l]) => (
+          {avecProposes(vueEcartes ? FILTRES_ECARTES : FILTRES).map(([k, l]) => (
             <button key={k} type="button" className={filtre === k ? "is-on" : ""} onClick={() => setFiltre(k)}>
               {l} <small>{data ? nb(k) : ""}</small>
             </button>
@@ -442,7 +444,7 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
           onParent={() => (setFiltre("tous"), setSel(cur.parent.id))}
           onFait={async (nid) => {
             await charger();
-            if (nid) (setFiltre("moi"), setSel(nid));
+            if (nid) (setFiltre(proposePar(nid)[0]), setSel(nid));
             else setSel(null);
           }}
         />
@@ -701,7 +703,7 @@ export function FicheGrille({ c, origine = null, agentsChat, onDiscuter, onOuvri
       </>
     ) : (
       <>
-        {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : "Proposé par toi") : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"} · en attente de validation
+        {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : proposePar(c.id)[1]) : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"} · en attente de validation
       </>
     );
   const texte = [c.produitConcret, c.pourquoi, c.angle, c.risques?.length, c.prochaineEtape, c.notes, c.parent, c.ancien].some(Boolean);
@@ -789,7 +791,7 @@ function Detail({ c, origine = null, agentsChat, onDiscuter, onOuvrir, recharger
               </>
             ) : (
               <>
-                {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : "Proposé par toi") : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source{" "}
+                {moi ? (c.agent ? `Retenu du chat de ${c.agentTitre || c.agent}` : proposePar(c.id)[1]) : `Trouvé par ${c.sources.map((s) => `${s.titre} (${date(s.le)})`).join(", ")}`} · source{" "}
                 {moi && !c.agent ? "[Moi]" : "[WH] sauf mention"}
               </>
             )}

@@ -596,7 +596,7 @@ export function atelierApi() {
 
           // ---- Favoris et modèles récents de la galerie « Ajouter une section » (galerie.json, 2026-11-17) ----
           if (parts[0] === "galerie" && !parts[1]) {
-            const file = join(root, "galerie.json");
+            const file = join(root, req.atlQui === "reda" ? "galerie-reda.json" : "galerie.json");
             if (req.method === "GET") return json(res, 200, existsSync(file) ? JSON.parse(await readFile(file, "utf8")) : { favoris: [], recents: [] });
             if (req.method === "PUT") {
               const b = await readBody(req);
