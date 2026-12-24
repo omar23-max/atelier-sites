@@ -1,5 +1,6 @@
 // Étape « Validation produit » (refonte guidée, lot 3, 2026-11-23) et
 // étape « Publicités » (entrée vers Studio, Canvas et Mirror ; lot 4 à venir).
+import { ChoixIA, moteurChoisi, useMoteur } from "./moteur-agents.jsx";
 import { useEffect, useState } from "react";
 
 const VERDICT = {
@@ -423,7 +424,7 @@ function RegistrePubs({ project, page, data, charger }) {
   async function variante(x) {
     const note = window.prompt("Variante : que veux-tu changer ? (ex. « l'accroche », « le décor », « une personne plus âgée »)", "l'accroche et la mise en scène");
     if (note === null) return;
-    await fetch(`/api/publicites/${project.id}/${x.id}/variante`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note }) });
+    await fetch(`/api/publicites/${project.id}/${x.id}/variante`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note, ia: moteurChoisi() }) });
     charger();
   }
   const ouvrirCanvas = () => page && (location.href = `/canvas.html?page=${encodeURIComponent(page)}`);
@@ -597,6 +598,7 @@ export function PublicitesTab({ project, pages }) {
   const [medias, setMedias] = useState(null);
   const [mirrors, setMirrors] = useState([]);
   const [mode, setMode] = useState("rebuild");
+  const ia = useMoteur();
   const [source, setSource] = useState(null);
   const [refs, setRefs] = useState([]);
   const [format, setFormat] = useState("4:5");
@@ -637,7 +639,7 @@ export function PublicitesTab({ project, pages }) {
   };
   async function creer() {
     setErr(null);
-    const r = await fetch(`/api/publicites/${project.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode, source: m?.source ? source : null, refs, format, consigne, ...(video ? { duree, qualite, arret: "plan" } : {}) }) });
+    const r = await fetch(`/api/publicites/${project.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ia: ia.moteur, mode, source: m?.source ? source : null, refs, format, consigne, ...(video ? { duree, qualite, arret: "plan" } : {}) }) });
     const b = await r.json().catch(() => ({}));
     if (!r.ok) return setErr(b.error ?? `Erreur ${r.status}`);
     setConsigne("");
@@ -735,11 +737,14 @@ export function PublicitesTab({ project, pages }) {
           <input value={consigne} onChange={(e) => setConsigne(e.target.value)} placeholder="Ex. : table de café, lumière du matin, angle travail hybride" />
         </label>
       </div>
+        <p className="cat-muted">
+          L'agent écrit avec <ChoixIA {...ia} />
+        </p>
         <div className="pub-lancer">
-          <button type="button" className="cat-btn" disabled={Boolean(manque)} onClick={creer}>
+          <button type="button" className="cat-btn" disabled={Boolean(manque) || !ia.pret} onClick={creer}>
             {video ? "Préparer le plan vidéo" : "Créer la pub"}
           </button>
-          <span>{manque || (video ? "Environ 0,05 $ pour le plan. Tu le relis avant de filmer, avec le prix affiché." : "Environ 0,05 $. L'image est créée tout de suite. Pour relire la proposition avant, passe par le Canvas.")}</span>
+          <span>{manque || (video ? `${ia.moteur === "claude" ? "Plan compris dans ton forfait Claude." : "Environ 0,05 $ pour le plan."} Tu le relis avant de filmer, avec le prix affiché.` : ia.moteur === "claude" ? "Environ 0,07 $ pour l'image, créée tout de suite. Pour relire la proposition avant, passe par le Canvas." : "Environ 0,12 $, image comprise. L'image est créée tout de suite. Pour relire la proposition avant, passe par le Canvas.")}</span>
         </div>
         {err && <p className="cat-flash is-error">⚠ {err}</p>}
         <PlansVideo project={project} data={data} charger={charger} />

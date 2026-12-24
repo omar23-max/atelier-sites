@@ -3,6 +3,7 @@ import { SOUS as SOUS_MEDIA, SOUS_REFERENCE, deLaMarque, groupeMedia, marquesDe,
 import { MirrorPanel, MirrorImagePanel, Markdown } from "./mirror-pub-ui.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChoixIA, nomIA, useMoteur } from "./catalogue/moteur-agents.jsx";
 import { useGetPuck, canvasSeul } from "./page-acces.js";
 import { sections, sectionsIndex } from "./engine/sections.js";
 import { ROOT_ZONE } from "./library-ui.jsx";
@@ -1425,6 +1426,9 @@ function CreatePanel({ onglets = null, projet, refs, setRefs, makeImage, addImag
 
 function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVideosAtCenter = null, setFlash, onClose, bar, titre = "Créer une image" }) {
   const estVideo = Boolean(besoin.video);
+  const ia = useMoteur();
+  // Claude est compris dans le forfait ; ChatGPT est payé à l'usage.
+  const prixProposer = ia.moteur === "claude" ? "" : ` · ~${PRIX_PROPOSER.toFixed(2)} $`;
   const [consigne, setConsigne] = useState("");
   const [format, setFormat] = useState(estVideo ? "9:16" : "4:5");
   const [duree, setDuree] = useState(8);
@@ -1482,7 +1486,7 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
   async function proposer() {
     if (besoin.source && !source) return setFlash({ error: "Clique d'abord la pub d'origine sur le tableau (elle devient l'image 1)." });
     setEdit(null);
-    const { ok, body } = await api("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: besoin.id, source, refs: produits, format, consigne, arret: "plan", origine: "canvas", modele, duree, qualite }) });
+    const { ok, body } = await api("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: besoin.id, source, refs: produits, format, consigne, arret: "plan", origine: "canvas", modele, duree, qualite, ia: ia.moteur }) });
     if (!ok) return setFlash({ error: body.error || "La proposition n'a pas pu partir." });
     setJob(body);
   }
@@ -1496,7 +1500,7 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
   }
   async function corriger() {
     if (!note.trim()) return setFlash({ error: "Écris ce que tu veux changer." });
-    const { ok, body } = await api(`/${job.id}/corriger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note, refs: produits }) });
+    const { ok, body } = await api(`/${job.id}/corriger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ note, refs: produits, ia: ia.moteur }) });
     if (!ok) return setFlash({ error: body.error || "La correction n'a pas pu partir." });
     setNote("");
     setEdit(null);
@@ -1513,13 +1517,13 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
       if (choix === null) return;
     }
     setEdit(null);
-    const { ok, body } = await api("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: besoin.id, source, refs: produits, format, consigne: [consigne, choix ? `Option retenue : ${choix}` : ""].filter(Boolean).join(" · "), arret: "plan", origine: "canvas", modele, duree, qualite, depuisTexte: texte }) });
+    const { ok, body } = await api("", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ia: ia.moteur, mode: besoin.id, source, refs: produits, format, consigne: [consigne, choix ? `Option retenue : ${choix}` : ""].filter(Boolean).join(" · "), arret: "plan", origine: "canvas", modele, duree, qualite, depuisTexte: texte }) });
     if (!ok) return setFlash({ error: body.error || "La proposition n'a pas pu partir." });
     setJob(body);
     setVue("proposer");
   }
   async function relancer(x) {
-    const { ok, body } = await api(`/${x.id}/relancer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const { ok, body } = await api(`/${x.id}/relancer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ia: ia.moteur }) });
     if (!ok) return setFlash({ error: body.error || "Relance impossible." });
     setJob({ ...x, ...body });
   }
@@ -1539,6 +1543,11 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
       </div>
       {bar}
       {projet && (
+        <p className="atl-cv__muted">
+          L'agent écrit avec <ChoixIA {...ia} classe="atl-cv__seg" />{ia.pret && (ia.moteur === "claude" ? " compris dans ton forfait" : " payé à l'usage")}
+        </p>
+      )}
+      {projet && (
         <div className="atl-cv__seg atl-cb__vues">
           <button type="button" className={vue === "proposer" ? "is-on" : ""} onClick={() => setVue("proposer")}>
             Proposition rapide
@@ -1548,7 +1557,7 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
           </button>
         </div>
       )}
-      {projet && vue === "discuter" && <AgentTalk slug={AGENT_SLUG[besoin.id]} titre={besoin.agent} projet={projet} refs={urls} onGenerer={depuisDiscussion} setFlash={setFlash} />}
+      {projet && vue === "discuter" && <AgentTalk slug={AGENT_SLUG[besoin.id]} titre={besoin.agent} projet={projet} refs={urls} onGenerer={depuisDiscussion} setFlash={setFlash} ia={ia} />}
       {!projet ? (
         <p className="atl-cv__muted">Ce besoin passe par un agent qui lit les Fondations du projet (produit, offre, preuves, marque). Ouvre le Canvas depuis une page rattachée à un projet.</p>
       ) : vue === "discuter" ? null : (
@@ -1611,8 +1620,8 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
               </div>
             </label>
             )}
-            <button type="button" className="atl-cv__go" onClick={proposer} disabled={enCours}>
-              {enCours && job?.arret === "plan" ? "L'agent prépare…" : `1 · Proposer · ~${PRIX_PROPOSER.toFixed(2)} $`}
+            <button type="button" className="atl-cv__go" onClick={proposer} disabled={enCours || !ia.pret}>
+              {enCours && job?.arret === "plan" ? "L'agent prépare…" : `1 · Proposer${prixProposer}`}
             </button>
           </div>
 
@@ -1639,7 +1648,7 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
                 <div className="atl-cb__plan">
                   {job.plan?.idee && (
                     <p>
-                      <b>Idée de l'agent :</b> {job.plan.idee}
+                      <b>Idée de l'agent ({nomIA(job.ia)}) :</b> {job.plan.idee}
                     </p>
                   )}
                   <label>
@@ -1676,7 +1685,7 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
                   <div className="atl-cb__corr">
                     <input value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && corriger()} placeholder="Demander une correction : « plus émotionnel », « en extérieur », « accroche plus courte »…" />
                     <button type="button" className="atl-cv__ghost" onClick={corriger} disabled={!note.trim()}>
-                      Corriger · ~{PRIX_PROPOSER.toFixed(2)} $
+                      Corriger{prixProposer}
                     </button>
                   </div>
                   <button type="button" className="atl-cv__go" onClick={generer}>
@@ -1709,7 +1718,7 @@ function AgentPicture({ besoin, projet, refs, setRefs, addImagesAtCenter, addVid
 // projet) : l'agent suit sa consigne avec les Fondations, pose ses questions,
 // on échange librement. « Générer cette image » transforme une de ses réponses
 // en proposition (puis Générer), sans recopier le prompt.
-function AgentTalk({ slug, titre, projet, refs, onGenerer, setFlash }) {
+function AgentTalk({ slug, titre, projet, refs, onGenerer, setFlash, ia }) {
   const [conv, setConv] = useState(null);
   const [texte, setTexte] = useState("");
   const [joindre, setJoindre] = useState(true);
@@ -1738,7 +1747,7 @@ function AgentTalk({ slug, titre, projet, refs, onGenerer, setFlash }) {
   async function envoyer(extra = {}) {
     const message = extra.nouvelle ? "" : texte.trim();
     if (!extra.nouvelle && !message && !(joindre && imgs.length)) return;
-    const r = await fetch(`/api/agents/${slug}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet, message, images: !extra.nouvelle && joindre ? imgs : [], web: false, moteur: "chatgpt", ...extra }) });
+    const r = await fetch(`/api/agents/${slug}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet, message, images: !extra.nouvelle && joindre ? imgs : [], web: false, moteur: ia.moteur, ...extra }) });
     const b = await r.json().catch(() => ({}));
     if (!r.ok) return setFlash({ error: b.error ?? `Erreur ${r.status}` });
     setConv(b);

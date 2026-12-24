@@ -28,6 +28,7 @@ export const MODES = {
   ugcVideo: { label: "Vidéo UGC", agent: "shopfunnels-claude-ugc-video-producer-v-2", kind: "video" },
   pubVideo: { label: "Pub vidéo depuis le projet", agent: "shopfunnels-ai-video-ad-generator", kind: "video" },
 };
+const iaDe = (v, avant) => (v === "claude" || v === "chatgpt" ? v : avant ?? "chatgpt");
 const VIDEO_ADAPTER = `
 
 ---
@@ -119,7 +120,9 @@ async function produire(root, projet, file, pub) {
   const { loadEnv } = await import("vite");
   const env = loadEnv("development", root, "");
   try {
-    if (!env.OPENAI_API_KEY) throw new Error("Clé OpenAI absente (OPENAI_API_KEY).");
+    // IA qui écrit la proposition (2026-12-24) : le forfait Claude de la personne, ou ChatGPT (payé à l'usage).
+    const parClaude = pub.ia === "claude";
+    if (!parClaude && !env.OPENAI_API_KEY) throw new Error("Clé OpenAI absente (OPENAI_API_KEY).");
     const mode = MODES[pub.mode];
     const p = JSON.parse(await readFile(join(root, "projets", `${projet}.json`), "utf8"));
     const { contexteProjet } = await import("../src/engine/contexte-projet.js");
@@ -134,19 +137,7 @@ async function produire(root, projet, file, pub) {
       if (d) content.push({ type: "input_image", image_url: d });
     }
     await majPub(file, pub.id, { etape: "L'agent prépare la pub…" });
-    const res = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, instructions, input: [{ role: "user", content }] }),
-      signal: AbortSignal.timeout(6 * 60 * 1000),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`OpenAI (${res.status}) : ${String(body.error?.message ?? "erreur").slice(0, 300)}`);
-    const text = (body.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []).filter((x) => x.type === "output_text").map((x) => x.text).join("\n");
-    const i = text.indexOf("{");
-    const j = text.lastIndexOf("}");
-    if (i < 0 || j <= i) throw new Error("L'agent n'a pas rendu de plan lisible.");
-    const plan = JSON.parse(text.slice(i, j + 1));
+    const plan = parClaude ? await planClaude(instructions, content) : await planChatGPT(env, instructions, content);
     // Lot B (2026-11-24) : « Proposer » s'arrête ici ; l'utilisateur relit et
     // corrige l'accroche, les textes et le prompt, puis lance « Générer ».
     if (pub.arret === "plan") {
@@ -158,6 +149,35 @@ async function produire(root, projet, file, pub) {
   } catch (e) {
     await majPub(file, pub.id, { statut: "erreur", erreur: e.message, etape: null });
   }
+}
+async function planClaude(systeme, content) {
+  const { agentClaude } = await import("./claude-agents.mjs");
+  const { jsonDe } = await import("./claude-ecriture.mjs");
+  const demande = { systeme, messages: [{ role: "user", text: content.filter((c) => c.text).map((c) => c.text).join("\n") }], images: content.filter((c) => c.image_url).map((c) => c.image_url), web: false, wh: false, delai: 6 * 60_000 };
+  // Un JSON mal fermé est redemandé une fois (rien à payer).
+  for (let essai = 1; ; essai++) {
+    const { text } = await agentClaude(demande);
+    try {
+      const plan = jsonDe(text);
+      if (plan?.prompt) return plan;
+    } catch {}
+    if (essai === 2) throw new Error("L'agent n'a pas rendu de plan lisible.");
+  }
+}
+async function planChatGPT(env, instructions, content) {
+  const res = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: MODEL, instructions, input: [{ role: "user", content }] }),
+    signal: AbortSignal.timeout(6 * 60 * 1000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`OpenAI (${res.status}) : ${String(body.error?.message ?? "erreur").slice(0, 300)}`);
+  const text = (body.output ?? []).filter((o) => o.type === "message").flatMap((o) => o.content ?? []).filter((x) => x.type === "output_text").map((x) => x.text).join("\n");
+  const i = text.indexOf("{");
+  const j = text.lastIndexOf("}");
+  if (i < 0 || j <= i) throw new Error("L'agent n'a pas rendu de plan lisible.");
+  return JSON.parse(text.slice(i, j + 1));
 }
 
 const AGENT_NOMS = { ugcVideo: "Claude UGC Video Producer V2", pubVideo: "AI Video Ad Generator", rebuild: "AI Ad Rebuilder V3", replicator: "AI Winning Ad Replicator", ugc: "Hyper Realistic UGC Image Studio", mockup: "Product Mockup Generator", marque: "Branded Image Creator", scroll: "Scroll-Stopping Image Ad Specialists", transformation: "AI Transformation Image Ad Generator", concept: "ChatGPT 2.0 AI Image Ad Generator", rebuildWL: "AI Ad Rebuilder V1 (Whitelabeler)", maquetteMarque: "Brand Mockup Studio V1" };
@@ -370,7 +390,7 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
     if (!pub) return json(res, 404, { error: "Pub introuvable." });
     if (!MODES[pub.mode]) return json(res, 400, { error: "Variante possible seulement pour une pub faite par un agent." });
     const note = String(b.note ?? "").trim().slice(0, 600);
-    const v = { id: `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, mode: pub.mode, source: pub.source ?? null, refs: pub.refs ?? [], format: pub.format, modele: pub.modele, consigne: `VARIANTE de la pub « ${pub.plan?.accroche ?? ""} » (idée : ${pub.plan?.idee ?? ""}). Garde l'idée et l'angle, change ${note || "l'accroche et la mise en scène"}.`, statut: "en cours", etape: "En file…", le: new Date().toISOString(), origine: pub.origine, parent: pub.id, angle: pub.angle ?? "", suivi: "brouillon" };
+    const v = { id: `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, mode: pub.mode, source: pub.source ?? null, refs: pub.refs ?? [], format: pub.format, modele: pub.modele, consigne: `VARIANTE de la pub « ${pub.plan?.accroche ?? ""} » (idée : ${pub.plan?.idee ?? ""}). Garde l'idée et l'angle, change ${note || "l'accroche et la mise en scène"}.`, statut: "en cours", etape: "En file…", le: new Date().toISOString(), origine: pub.origine, parent: pub.id, angle: pub.angle ?? "", suivi: "brouillon", ia: iaDe(b.ia, pub.ia) };
     await sousVerrou(file, async () => {
       const d = await lireJson(file, { pubs: [] });
       d.pubs = [v, ...d.pubs].slice(0, 300);
@@ -390,11 +410,11 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
     if (pubsEnCours.has(`${projet}:${pub.id}`)) return json(res, 409, { error: "Cette pub est déjà en cours : attends la fin." });
     pubsEnCours.add(`${projet}:${pub.id}`);
     const okU = (u) => typeof u === "string" && /^\/medias\//.test(u) && !u.includes("..");
-    const next = { ...pub, note, planPrecedent: pub.plan, arret: "plan", statut: "en cours", erreur: null, etape: "L'agent corrige sa proposition…", le: new Date().toISOString(), corrections: [...(pub.corrections ?? []), { note, le: new Date().toISOString() }] };
+    const next = { ...pub, ia: iaDe(b.ia, pub.ia), note, planPrecedent: pub.plan, arret: "plan", statut: "en cours", erreur: null, etape: "L'agent corrige sa proposition…", le: new Date().toISOString(), corrections: [...(pub.corrections ?? []), { note, le: new Date().toISOString() }] };
     if (Array.isArray(b.refs)) next.refs = b.refs.filter(okU).slice(0, 6);
     // Audit Gemini 2.2 (2026-11-30) : écriture ratée → verrou rendu (sinon 409 jusqu'au redémarrage).
     try {
-      await majPub(file, pub.id, { note, planPrecedent: pub.plan, arret: "plan", statut: "en cours", erreur: null, etape: next.etape, le: next.le, corrections: next.corrections, refs: next.refs });
+      await majPub(file, pub.id, { ia: next.ia, note, planPrecedent: pub.plan, arret: "plan", statut: "en cours", erreur: null, etape: next.etape, le: next.le, corrections: next.corrections, refs: next.refs });
     } catch (e) {
       pubsEnCours.delete(`${projet}:${pub.id}`);
       throw e;
@@ -410,7 +430,7 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
     // Audit Gemini 2.2 : contrôles d'abord (un 400 ne laisse plus la pub bloquée), verrou ensuite.
     if (parts[3] === "generer" && !(pub.plan ?? {}).prompt && !(b.plan ?? {}).prompt) return json(res, 400, { error: "Pas de proposition à générer." });
     pubsEnCours.add(`${projet}:${pub.id}`);
-    let next = { ...pub };
+    let next = { ...pub, ia: iaDe(b.ia, pub.ia) };
     if (parts[3] === "generer") {
       const pl = b.plan ?? {};
       const cur = pub.plan ?? {};
@@ -425,7 +445,7 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
       next.arret = null;
     }
     try {
-      await majPub(file, pub.id, { plan: next.plan, modele: next.modele, format: next.format, duree: next.duree, qualite: next.qualite, refs: next.refs, source: next.source, arret: next.arret ?? null, statut: "en cours", erreur: null, etape: "En file…", le: new Date().toISOString() });
+      await majPub(file, pub.id, { ia: next.ia, plan: next.plan, modele: next.modele, format: next.format, duree: next.duree, qualite: next.qualite, refs: next.refs, source: next.source, arret: next.arret ?? null, statut: "en cours", erreur: null, etape: "En file…", le: new Date().toISOString() });
     } catch (e) {
       pubsEnCours.delete(`${projet}:${pub.id}`);
       throw e;
@@ -437,10 +457,10 @@ export async function publicitesRoute(req, res, parts, { root, readBody, json })
   if (!MODES[b.mode]) return json(res, 400, { error: "Mode inconnu." });
   if (MODES[b.mode].source && !b.source) return json(res, 400, { error: "Ce mode a besoin de la pub d'origine (image)." });
   const okUrl = (u) => typeof u === "string" && /^\/medias\//.test(u) && !u.includes("..");
-  const empreinteCreation = JSON.stringify([projet, b.mode, b.source ?? null, b.refs ?? [], b.format ?? "", String(b.consigne ?? ""), b.arret ?? null, b.depuisTexte ? String(b.depuisTexte).slice(0, 200) : null, b.duree ?? null, b.qualite ?? null, b.modele ?? null]);
+  const empreinteCreation = JSON.stringify([projet, b.mode, b.source ?? null, b.refs ?? [], b.format ?? "", String(b.consigne ?? ""), b.arret ?? null, b.depuisTexte ? String(b.depuisTexte).slice(0, 200) : null, b.duree ?? null, b.qualite ?? null, b.modele ?? null, b.ia ?? null]);
   const recente = creationsRecentes.get(empreinteCreation);
   if (recente && Date.now() - recente.le < 8000) return json(res, 202, recente.pub);
-  const pub = { id: `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, mode: b.mode, source: okUrl(b.source) ? b.source : null, refs: (b.refs ?? []).filter(okUrl).slice(0, 6), format: MODES[b.mode].kind === "video" ? (b.format === "16:9" ? "16:9" : "9:16") : ["4:5", "1:1", "9:16"].includes(b.format) ? b.format : "4:5", duree: MODES[b.mode].kind === "video" ? Math.min(15, Math.max(4, Math.round(Number(b.duree) || 6))) : undefined, qualite: ["360p", "720p", "1080p"].includes(b.qualite) ? b.qualite : undefined, consigne: String(b.consigne ?? "").slice(0, 800), statut: "en cours", etape: "En file…", le: new Date().toISOString(), arret: b.arret === "plan" ? "plan" : null, origine: b.origine === "canvas" ? "canvas" : "publicites", depuisTexte: typeof b.depuisTexte === "string" ? b.depuisTexte.slice(0, 12000) : null, modele: MODELES_IMG[b.modele] ? b.modele : MODES[b.mode].modele ?? "nano-banana" };
+  const pub = { id: `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, mode: b.mode, source: okUrl(b.source) ? b.source : null, refs: (b.refs ?? []).filter(okUrl).slice(0, 6), format: MODES[b.mode].kind === "video" ? (b.format === "16:9" ? "16:9" : "9:16") : ["4:5", "1:1", "9:16"].includes(b.format) ? b.format : "4:5", duree: MODES[b.mode].kind === "video" ? Math.min(15, Math.max(4, Math.round(Number(b.duree) || 6))) : undefined, qualite: ["360p", "720p", "1080p"].includes(b.qualite) ? b.qualite : undefined, consigne: String(b.consigne ?? "").slice(0, 800), statut: "en cours", etape: "En file…", le: new Date().toISOString(), arret: b.arret === "plan" ? "plan" : null, origine: b.origine === "canvas" ? "canvas" : "publicites", depuisTexte: typeof b.depuisTexte === "string" ? b.depuisTexte.slice(0, 12000) : null, modele: MODELES_IMG[b.modele] ? b.modele : MODES[b.mode].modele ?? "nano-banana", ia: iaDe(b.ia, null) };
   // Réservée tout de suite : une 2e demande identique reçue pendant l'écriture reçoit cette même pub.
   creationsRecentes.set(empreinteCreation, { le: Date.now(), pub });
   try {

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 const CLE = "atl-agents-ia";
 const lire = () => (localStorage.getItem(CLE) === "chatgpt" ? "chatgpt" : "claude");
+export const moteurChoisi = lire;
 export const nomIA = (m) => (m === "claude" ? "Claude" : "ChatGPT");
 
 export function useMoteur() {
@@ -26,10 +27,11 @@ export function useMoteur() {
   return { moteur, setMoteur, moteurs, pret: moteurs[moteur] !== false };
 }
 
-export function ChoixIA({ moteur, setMoteur, moteurs }) {
+// classe : habillage de l'écran (Catalogue par défaut, « atl-cv__seg » dans le Canvas).
+export function ChoixIA({ moteur, setMoteur, moteurs, classe = "cat-chat__moteur" }) {
   return (
     <>
-      <span className="cat-chat__moteur" role="group" aria-label="IA qui fait travailler les agents">
+      <span className={classe} role="group" aria-label="IA qui fait travailler les agents">
         <button type="button" aria-pressed={moteur === "claude"} className={moteur === "claude" ? "is-on" : ""} onClick={() => setMoteur("claude")} title="Compris dans ton forfait Claude">
           Claude
         </button>
