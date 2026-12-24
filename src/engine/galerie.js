@@ -28,7 +28,123 @@ export function atlGaleries(doc) {
   function srcOf(img) {
     return img.currentSrc || img.getAttribute("src") || "";
   }
+  // ---- Templates Whitelabeler (2026-12-24) ----
+  // La grande image et ses vignettes y sont des emplacements séparés, souvent
+  // encore vides (.atl-vide), et peuvent recevoir une vidéo. g.items = ce qui se
+  // montre en grand : la photo principale d'abord, puis chaque vignette remplie.
+  // La photo principale n'est jamais remplacée : l'image choisie se pose dessus.
+  function media(src, video) {
+    var m = doc.createElement(video ? "video" : "img");
+    m.setAttribute("data-atl-gal-ui", "media");
+    if (video) {
+      m.muted = m.autoplay = m.loop = true;
+      ["muted", "autoplay", "loop", "playsinline"].forEach(function (a) {
+        m.setAttribute(a, "");
+      });
+    } else m.alt = "";
+    m.src = src;
+    return m;
+  }
+  function pose(el, css) {
+    for (var k in css) el.style.setProperty(k, css[k], "important");
+  }
+  function place(g) {
+    var m = g.main;
+    var h = g.holder;
+    if (win.getComputedStyle(h).position === "static") pose(h, { position: "relative" });
+    var a = m.getBoundingClientRect();
+    var b = h.getBoundingClientRect();
+    var z = b.width / (h.offsetWidth || b.width) || 1;
+    var x = (a.left - b.left) / z - h.clientLeft, y = (a.top - b.top) / z - h.clientTop, w = a.width / z, t = a.height / z;
+    if (g.over) pose(g.over, { left: x + "px", top: y + "px", width: w + "px", height: t + "px" });
+    if (g.prev) pose(g.prev, { top: y + t / 2 + "px", left: x + 8 + "px", right: "auto" });
+    if (g.next) pose(g.next, { top: y + t / 2 + "px", left: x + w - 42 + "px", right: "auto" });
+  }
+  function showWl(g, i) {
+    var n = g.items.length;
+    i = ((i % n) + n) % n;
+    var it = g.items[i];
+    g.index = g.main.__atlGalI = i;
+    if (g.over) g.over.remove();
+    g.over = null;
+    if (it.src !== srcOf(g.main)) {
+      g.over = media(it.src, it.video);
+      g.over.setAttribute("data-atl-gal-ui", "grand");
+      var st = win.getComputedStyle(g.main);
+      pose(g.over, { position: "absolute", margin: "0", "max-width": "none", "max-height": "none", display: "block", "object-fit": "cover", "border-radius": st.borderTopLeftRadius, "background-color": "#fff", "pointer-events": "none", "z-index": "2" });
+      g.holder.appendChild(g.over);
+    }
+    place(g);
+    g.items.forEach(function (o, j) {
+      if (!o.el) return;
+      if (j === i) pose(o.el, { outline: "2px solid currentColor", "outline-offset": "2px" });
+      else ["outline", "outline-offset"].forEach(function (k) {
+        o.el.style.removeProperty(k);
+      });
+    });
+  }
+  function setupWl(root) {
+    var all = [].filter.call(root.querySelectorAll("img[data-atl-slot], video[data-atl-slot]:not([data-atl-ajout]), .atl-vide[data-atl-slot]"), visible);
+    if (all.length < 3) return;
+    var main = all.reduce(function (a, b) {
+      return area(b) > area(a) ? b : a;
+    });
+    var big = area(main);
+    // La bande de vignettes : marquée par le template, sinon reconnue à son nom.
+    var strip = [].filter.call(root.querySelectorAll('[data-wld-gal-strip], [class*="hero-thumbs"], [class*="buybox-thumbs"], [class*="gallery-thumbs"]'), function (s) {
+      return !s.contains(main) && all.some(function (x) { return s.contains(x); });
+    })[0];
+    if (!strip || big < 40000) return;
+    // Bande verticale écrasée à 0 px par le CSS du template : on lui rend sa largeur.
+    if (strip.clientWidth < 8) pose(strip, { contain: "none", flex: "0 0 auto" });
+    var thumbs = all.filter(function (x) {
+      return strip.contains(x) && area(x) <= big / 3;
+    });
+    if (!thumbs.length) return;
+    var plein = function (el) {
+      return el.tagName === "IMG" || el.tagName === "VIDEO";
+    };
+    var principal = plein(main) ? { src: srcOf(main), video: main.tagName === "VIDEO", el: null } : null;
+    var items = [];
+    // Première vignette vide : c'est la photo principale, en petit.
+    if (principal && !plein(thumbs[0])) {
+      principal.el = thumbs[0];
+      if (!thumbs[0].querySelector("[data-atl-gal-ui]")) {
+        var mini = media(principal.src, principal.video);
+        pose(mini, { position: "absolute", inset: "0", width: "100%", height: "100%", "max-width": "none", margin: "0", "object-fit": "cover", "border-radius": "inherit", display: "block", "z-index": "1" });
+        if (win.getComputedStyle(thumbs[0]).position === "static") pose(thumbs[0], { position: "relative" });
+        thumbs[0].appendChild(mini);
+        thumbs[0].style.setProperty("overflow", "hidden");
+      }
+    }
+    if (principal) items.push(principal);
+    thumbs.forEach(function (t) {
+      if (!plein(t)) return;
+      if (principal && !principal.el && srcOf(t) === principal.src) return (principal.el = t);
+      items.push({ el: t, src: srcOf(t), video: t.tagName === "VIDEO" });
+    });
+    if (items.length < 2) return;
+    var holder = main.parentElement;
+    var g = { wl: true, main: main, holder: holder, items: items, thumbs: items.map(function (o) { return o.el; }), index: Math.min(main.__atlGalI || 0, items.length - 1) };
+    g.over = holder.querySelector(':scope > [data-atl-gal-ui="grand"]');
+    ["prev", "next"].forEach(function (dir) {
+      var b = holder.querySelector(':scope > [data-atl-gal-ui="' + dir + '"]');
+      if (!b) {
+        b = doc.createElement("span");
+        b.setAttribute("data-atl-gal-ui", dir);
+        b.setAttribute("aria-hidden", "true");
+        b.textContent = dir === "prev" ? "‹" : "›";
+        pose(b, { position: "absolute", transform: "translateY(-50%)", width: "34px", height: "34px", margin: "0", "border-radius": "50%", background: "rgba(255,255,255,.9)", color: "#111", display: "flex", "align-items": "center", "justify-content": "center", font: "600 22px/1 system-ui,sans-serif", "box-shadow": "0 1px 4px rgba(0,0,0,.2)", cursor: "pointer", "z-index": "3" });
+        holder.appendChild(b);
+      }
+      g[dir] = b;
+    });
+    gals.push(g);
+    if (!g.over && g.index) showWl(g, g.index);
+    else place(g);
+  }
   function show(g, i) {
+    if (g.wl) return showWl(g, i);
     var n = g.thumbs.length;
     i = ((i % n) + n) % n;
     g.index = i;
@@ -62,6 +178,7 @@ export function atlGaleries(doc) {
   }
 
   function setup(root) {
+    if (root.querySelector("[data-wld-page]")) return setupWl(root);
     var imgs = [].filter.call(root.querySelectorAll("img"), visible);
     if (imgs.length < 2) return;
     var main = imgs.reduce(function (a, b) {
@@ -166,6 +283,11 @@ export function atlGaleries(doc) {
   }
   if (!doc.__atlGalClick) {
     doc.__atlGalClick = true;
+    win.addEventListener("resize", function () {
+      (doc.__atlGals || []).forEach(function (g) {
+        if (g.wl) place(g);
+      });
+    });
     doc.addEventListener(
       "click",
       function (e) {
@@ -217,5 +339,9 @@ export function atlGaleries(doc) {
     );
   }
 }
+
+// Vignette remplie dans une grille Whitelabeler : elle garde la taille de sa case
+// (sans cela, l'image prenait sa taille réelle et débordait sur les autres).
+export const GALERIE_STYLE = `<style>[data-atl-galerie] [data-wld-gal-strip="grid"]>[data-atl-slot]{width:100%!important;min-width:0!important}</style>`;
 
 export const GALERIE_SCRIPT = `<script>(function(){var f=${atlGaleries.toString()};function go(){setTimeout(function(){f(document)},0)}if(document.readyState==="complete")go();else addEventListener("load",go)})()</script>`;

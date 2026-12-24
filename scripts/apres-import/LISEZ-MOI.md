@@ -43,6 +43,7 @@ partie « Sections : cadres, FAQ, carrousels, vide en haut, familles ».
 
 ## Imports Whitelabeler : cadres photo avec contenu et icônes (2026-11-24)
 Cadres vidéo Whitelabeler (« VIDEO THUMBNAIL ») : python3 scripts/apres-import/cadres-video-wl.py . [section…]
+  Avec --images : ajoute aussi les emplacements qui manquent aux vignettes et a la grande image des galeries produit.
 
 Après cadres-image-wl.py, lancer aussi : python3 scripts/apres-import/cadres-pleins-wl.py [section…]
 - cadres data-wld-img qui contiennent déjà un texte → image de fond iwN (sous le contenu) ;

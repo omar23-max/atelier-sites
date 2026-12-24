@@ -2746,7 +2746,7 @@ function slotAt(getPuck, doc, x, y) {
   let best = null;
   let bestArea = Infinity;
   // Cadres d'image vides (atl-vide, fond Whitelabeler atl-wl-fond, data-wld-img) : acceptés aussi (2026-11-30).
-  for (const img of doc.querySelectorAll("[data-atl-id] img, [data-atl-id] video[data-atl-slot]:not([data-atl-ajout]), [data-atl-id] .atl-vide, [data-atl-id] .atl-wl-fond, [data-atl-id] [data-wld-img]")) {
+  for (const img of doc.querySelectorAll("[data-atl-id] img:not([data-atl-gal-ui]), [data-atl-id] video[data-atl-slot]:not([data-atl-ajout]), [data-atl-id] .atl-vide, [data-atl-id] .atl-wl-fond, [data-atl-id] [data-wld-img]")) {
     const r = img.getBoundingClientRect();
     if (!r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
     if (r.width * r.height < bestArea) {
