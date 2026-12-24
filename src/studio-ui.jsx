@@ -179,7 +179,7 @@ const STUDIO_AGENTS_MARQUE = [["whitelabeler-brand-mockup-studio-v-1", "Brand Mo
 const STUDIO_AGENTS_PUB = [["shopfunnels-ai-scroll-stopping-image-ad-specialists", "Scroll-Stopping Image Ad Specialists"], ["shopfunnels-ai-ad-rebuilder-v-3", "AI Ad Rebuilder V3"], ["whitelabeler-product-mockup-generator-v-1", "Product Mockup Generator"], ["whitelabeler-hyper-realistic-ugc-image-studio-v-1", "Hyper Realistic UGC Image Studio"], ["whitelabeler-branded-image-creator-v-1", "Branded Image Creator"], ["shopfunnels-chatgpt-2-0-ai-image-ad-generator", "ChatGPT 2.0 AI Image Ad Generator"], ["whitelabeler-ai-ad-rebuilder-v-1", "AI Ad Rebuilder V1 (à comparer à la V3)"], ["shopfunnels-ai-winning-ad-replicator", "AI Winning Ad Replicator"], ["shopfunnels-ai-transformation-image-ad-generator", "AI Transformation Image Ad Generator"]];
 const MODELES = {
   auto: { label: "Auto", prix: 0.05, aide: "GPT Image 2 : fiable, clé OpenAI de l'atelier." },
-  "nano-banana": { label: "Nano Banana", prix: 0.04, aide: "Google : très fidèle au produit. Demande la facturation activée sur ton projet Google." },
+  "nano-banana": { label: "Nano Banana", prix: 0.07, aide: "Google : très fidèle au produit. Demande la facturation activée sur ton projet Google." },
   "gpt-image-2": { label: "GPT Image 2", prix: 0.05, aide: "OpenAI : fiable, bonne gestion des textes." },
   "nano-banana-pro": { label: "Nano Banana Pro", prix: 0.13, aide: "Google, la meilleure qualité, plus cher." },
 };

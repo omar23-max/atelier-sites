@@ -84,7 +84,7 @@ export function installerCompteur(root) {
     // Audit F02 (2026-11-30) : la réserve est posée AVANT le contrôle (deux
     // appels simultanés se voient l'un l'autre) et gardée jusqu'à ce que le
     // coût réel soit écrit dans le journal (avant : rendue dès les en-têtes).
-    const reserve = RESERVE[f] ?? 0;
+    const reserve = reserveDe(f, url, init?.body);
     engages.set(cleAppel, (engages.get(cleAppel) ?? 0) + reserve);
     engages.set(`qui:${quiAppelle}`, (engages.get(`qui:${quiAppelle}`) ?? 0) + reserve);
     let libere = false;
@@ -96,7 +96,7 @@ export function installerCompteur(root) {
     };
     let res;
     try {
-      await garde(cleAppel, f);
+      await garde(cleAppel, reserve);
       if (f !== "winninghunter") await gardePersonne(quiAppelle);
       res = await vrai(input, init);
     } catch (e) {
@@ -128,6 +128,16 @@ export function installerCompteur(root) {
 // Montant réservé pendant un appel (on ne connaît son coût qu'après) : prudent
 // pour GPT-5.5 avec recherche web, plus petit pour les images.
 const RESERVE = { openai: 0.5, anthropic: 0.5, gemini: 0.15, winninghunter: 0 };
+// Vidéo Gemini Omni (2026-12-24) : facturée à la seconde, selon la qualité
+// (jetons par seconde et 12 $ le million : page de tarifs de Google).
+const OMNI_JETONS = { "360p": 1931, "720p": 5792, "1080p": 8688, "4k": 17376 };
+function jetonsOmni(url, corps) {
+  if (!/\/interactions(\?|$)/.test(url) || typeof corps !== "string") return 0;
+  const f = corps.slice(corps.lastIndexOf('"response_format"')); // à la fin : le début peut porter des images
+  const s = Number(/"duration":"(\d+)s"/.exec(f)?.[1] ?? 10);
+  return s * (OMNI_JETONS[/"resolution":"(\w+)"/.exec(f)?.[1]] ?? OMNI_JETONS["720p"]);
+}
+const reserveDe = (f, url, corps) => (f === "gemini" && (jetonsOmni(url, corps) * 12) / 1e6) || (RESERVE[f] ?? 0);
 const engages = new Map(); // clé → dollars réservés par les appels en cours
 const depenses = new Map(); // clé → { dollars, sansPrix, le } (cache court)
 export class BudgetAtteint extends Error {}
@@ -143,7 +153,7 @@ async function depenseDe(cle) {
 // réglable dans couts/budgets.json (« _defautProjet »). Un plafond propre au projet passe avant.
 const DEFAUT_PROJET = 5;
 const plafondDe = (budgets, cle) => budgets[cle] ?? (cle.startsWith("projet-") ? budgets._defautProjet ?? DEFAUT_PROJET : null);
-async function garde(cle, fournisseur) {
+async function garde(cle, reserve) {
   if (!racine) return;
   const budgets = await lireJson(join(racine, "couts", "budgets.json"), {});
   const plafond = plafondDe(budgets, cle);
@@ -153,7 +163,7 @@ async function garde(cle, fournisseur) {
   const engage = engages.get(cle) ?? 0;
   if (dollars + estime + engage > plafond) {
     const qui = cle.startsWith("projet-") ? "ce projet" : cle.startsWith("produit-") ? "ce produit" : "cette partie de l'atelier";
-    const autre = engage - (RESERVE[fournisseur] ?? 0);
+    const autre = engage - reserve;
     throw new BudgetAtteint(`Plafond de dépense atteint pour ${qui} : ≈ ${dollars.toFixed(2)} $ dépensés${estime ? ` + ≈ ${estime.toFixed(2)} $ estimés pour ${appelsInconnus} appel(s) sans tarif connu` : ""}${autre > 0.001 ? ` + ${autre.toFixed(2)} $ en cours` : ""} sur ${plafond} $. Rien n'a été facturé pour cette demande. Pour continuer, augmente le plafond ou saisis les tarifs manquants (panneau « Dépense IA »).`);
   }
 }
@@ -262,8 +272,11 @@ async function noter(st, fournisseur, url, corps, statut, texte) {
       ligne.inconnu = !ligne.entree && !ligne.sortie;
     }
   } else if (fournisseur === "gemini") {
-    ligne.entree = nombre(texte, "promptTokenCount");
-    ligne.sortie = nombre(texte, "candidatesTokenCount");
+    ligne.entree = nombre(texte, "promptTokenCount") || nombre(texte, "total_input_tokens");
+    // La réflexion est facturée avec la sortie (sauf images : tarif du texte, bien plus bas, négligé).
+    ligne.sortie = nombre(texte, "candidatesTokenCount") + (/image/.test(modele) ? 0 : nombre(texte, "thoughtsTokenCount")) || nombre(texte, "total_output_tokens") + nombre(texte, "total_thought_tokens");
+    // Vidéo rendue sans consommation lisible : calculée avec sa durée et sa qualité.
+    if (!ligne.sortie && statut < 400 && /"type"\s*:\s*"video"/.test(texte)) ligne.sortie = jetonsOmni(url, corps);
   } else if (fournisseur === "anthropic") {
     ligne.entree = nombre(texte, "input_tokens");
     ligne.sortie = nombre(texte, "output_tokens");

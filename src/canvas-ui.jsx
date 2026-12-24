@@ -28,7 +28,7 @@ if (typeof window !== "undefined") window.EXCALIDRAW_ASSET_PATH = "/node_modules
 const byId = sectionsIndex;
 const pageName = new URLSearchParams(location.search).get("page") ?? "brouillon";
 const FORMATS = { "1:1": [1024, 1024], "4:5": [1024, 1280], "3:4": [1024, 1365], "2:3": [1024, 1536], "16:9": [1536, 864], "9:16": [864, 1536] };
-const MODELES = { "nano-banana": { label: "Nano Banana", prix: 0.04 }, "gpt-image-2": { label: "GPT Image 2", prix: 0.05 }, "nano-banana-pro": { label: "Nano Banana Pro", prix: 0.13 } };
+const MODELES = { "nano-banana": { label: "Nano Banana", prix: 0.07 }, "gpt-image-2": { label: "GPT Image 2", prix: 0.05 }, "nano-banana-pro": { label: "Nano Banana Pro", prix: 0.13 } };
 const QUALITES = { high: "Haute", medium: "Moyenne", low: "Basse" };
 const MAX_REFS = 8;
 const FAMILY_BY_ID = Object.fromEntries(FAMILIES.map((f) => [f.id, f]));

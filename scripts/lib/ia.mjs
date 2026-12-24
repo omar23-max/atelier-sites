@@ -216,7 +216,7 @@ export { sizeFor };
 // Banana (Gemini « gemini-3.1-flash-image », clé GEMINI_API_KEY).
 export const STUDIO_MODELS = {
   "gpt-image-2": { label: "GPT Image 2 (OpenAI)", prix: 0.05 },
-  "nano-banana": { label: "Nano Banana (Google)", prix: 0.04, id: "gemini-3.1-flash-image" },
+  "nano-banana": { label: "Nano Banana (Google)", prix: 0.07, id: "gemini-3.1-flash-image" },
   "nano-banana-pro": { label: "Nano Banana Pro (Google)", prix: 0.13, id: "gemini-3-pro-image" },
 };
 
