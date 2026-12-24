@@ -1,3 +1,4 @@
+import { ChoixIA, useMoteur } from "./catalogue/moteur-agents.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useGetPuck } from "@puckeditor/core";
@@ -238,6 +239,7 @@ function StudioDialog({ onClose }) {
   const [chosen, setChosen] = useState(() => new Set(targets.filter((t) => !t.preuve).map((t) => t.key)));
   const [refs, setRefs] = useState([]);
   const [notes, setNotes] = useState({});
+  const ia = useMoteur();
   const [form, setForm] = useState({ produit: root.produit ?? "", description: root.infos ?? "", mode: "fidele", format: "4:5", accroche: "", cta: "", textes: "", modele: "auto", autopilot: true, rythme: "tout", n: 8, agent: "" });
   const [results, setResults] = useState(loadSaved); // { [cle]: { versions: [{url, modele, note, consigne}], sel, installee } }
   const [status, setStatus] = useState({}); // { [cle]: "attente" | "encours" | "erreur" }
@@ -483,6 +485,7 @@ function StudioDialog({ onClose }) {
           height: h,
           modele: modeleReel(form.modele),
           agent: form.agent || null,
+          ia: ia.moteur,
         }),
       });
       const body = await res.json();
@@ -933,7 +936,12 @@ function StudioDialog({ onClose }) {
                 </option>
               ))}
             </select>
-            <small>{form.agent ? "L'agent applique sa méthode au prompt de chaque image (≈ 0,05 $ et 20 s de plus par image). Les règles produit, marque et preuves restent prioritaires." : "Le prompt de l'atelier suffit pour une recréation simple. Un agent affine la mise en scène."}</small>
+            {form.agent && (
+              <span>
+                L'agent écrit avec <ChoixIA {...ia} classe="atl-cv__seg" />
+              </span>
+            )}
+            <small>{form.agent ? (ia.moteur === "claude" ? "Compris dans ton forfait Claude. " : "") + "L'agent applique sa méthode au prompt de chaque image (" + (ia.moteur === "claude" ? "" : "≈ 0,05 $ et ") + "20 s de plus par image). Les règles produit, marque et preuves restent prioritaires." : "Le prompt de l'atelier suffit pour une recréation simple. Un agent affine la mise en scène."}</small>
 
             {form.autopilot && (
               <>

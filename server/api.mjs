@@ -840,7 +840,7 @@ export function atelierApi() {
                 let parAgent = null;
                 if (b.agent && !b.affiner) {
                   const { promptParAgent } = await import("./publicites.mjs");
-                  parAgent = await promptParAgent({ root, env, slug: b.agent, base: prompt, source: /^\/(medias|imports)\//.test(b.source ?? "") ? b.source : null, projet: folder.projet });
+                  parAgent = await promptParAgent({ root, env, slug: b.agent, base: prompt, source: /^\/(medias|imports)\//.test(b.source ?? "") ? b.source : null, projet: folder.projet, ia: b.ia });
                   if (parAgent) prompt = `${parAgent.prompt} Never keep the original brand name or logo. No number, rating, review count, certification or medical claim that is not in the user's proofs.`;
                 }
                 const sOut = await studioImage({ openaiKey: env.OPENAI_API_KEY, geminiKey: env.GEMINI_API_KEY, root, source: b.source, references: b.references ?? [], prompt, width: b.width, height: b.height, format: b.mode === "pub" ? b.format : null, model: b.modele, folder });

@@ -228,8 +228,8 @@ export const STUDIO_AGENTS = {
   "shopfunnels-ai-transformation-image-ad-generator": "AI Transformation Image Ad Generator",
   "whitelabeler-brand-mockup-studio-v-1": "Brand Mockup Studio V1",
 };
-export async function promptParAgent({ root, env, slug, base, source, projet }) {
-  if (!STUDIO_AGENTS[slug] || !env.OPENAI_API_KEY) return null;
+export async function promptParAgent({ root, env, slug, base, source, projet, ia }) {
+  if (!STUDIO_AGENTS[slug] || (ia !== "claude" && !env.OPENAI_API_KEY)) return null;
   const dir = join(root, "agents", "whitelabeler");
   const f = [join(dir, "consignes-propres", `${slug}.txt`), join(dir, "consignes", `${slug}.txt`)].find((x) => existsSync(x));
   if (!f) return null;
@@ -253,6 +253,10 @@ ${contexte ? `\n---\n${contexte}` : ""}`;
   if (source) {
     const d = await imageData(root, source);
     if (d) content.push({ type: "input_image", image_url: d });
+  }
+  if (ia === "claude") {
+    const parClaude = await planClaude(instructions, content);
+    return { prompt: String(parClaude.prompt), note: String(parClaude.note ?? ""), agent: STUDIO_AGENTS[slug] };
   }
   const res = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",

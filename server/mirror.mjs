@@ -105,6 +105,7 @@ const readJson = async (f, d = null) => {
   }
 };
 const now = () => new Date().toISOString();
+const iaDe = (v) => (v === "claude" ? "claude" : "chatgpt");
 
 export async function mirrorRoute(req, res, parts, { root, mediaPlace, readBody, json }) {
   const page = new URL(req.url, "http://x").searchParams.get("page") || "";
@@ -230,7 +231,7 @@ export async function mirrorRoute(req, res, parts, { root, mediaPlace, readBody,
     const key = `${id}:${name}`;
     if (running.has(key)) return json(res, 409, { error: "Cette étape tourne déjà." });
     const agent = b.agent && STEP_AGENTS[name] && st.etapes[name]?.texte ? STEP_AGENTS[name].slug : null;
-    st.etapes[name] = { ...(st.etapes[name] ?? {}), statut: "en cours", debut: now(), erreur: null, consigne: String(b.consigne ?? "").slice(0, 4000), coupes: b.coupes ?? null, agent };
+    st.etapes[name] = { ...(st.etapes[name] ?? {}), statut: "en cours", debut: now(), erreur: null, consigne: String(b.consigne ?? "").slice(0, 4000), coupes: b.coupes ?? null, agent, ia: iaDe(b.ia) };
     if (name === "adapter") st.etapes.adapter.agentImage = IMAGE_AGENTS[b.agentImage] ? b.agentImage : null;
     running.add(key);
     try {
@@ -276,7 +277,7 @@ export async function mirrorRoute(req, res, parts, { root, mediaPlace, readBody,
       if (!o.plans?.[n]) return json(res, 404, { error: "Plan introuvable." });
       if (typeof b.prompt === "string" && b.prompt.trim()) o.plans[n].prompt = b.prompt.slice(0, 4000);
       o.plans[n] = { ...o.plans[n], statut: "en attente", erreur: null };
-      st.etapes.omni = { ...o, statut: "en cours", debut: now(), erreur: null, etape: `Plan ${n + 1} refait…` };
+      st.etapes.omni = { ...o, ia: iaDe(b.ia), statut: "en cours", debut: now(), erreur: null, etape: `Plan ${n + 1} refait…` };
       running.add(key);
       try {
         await save(st);
@@ -287,7 +288,7 @@ export async function mirrorRoute(req, res, parts, { root, mediaPlace, readBody,
       runOmni(id, [n]).finally(() => running.delete(key));
       return json(res, 200, { ok: true });
     }
-    st.etapes.omni = { statut: "en cours", debut: now(), erreur: null, etape: "Découpage du scénario en plans…", qualite: ["360p", "720p", "1080p"].includes(b.qualite) ? b.qualite : "720p", son: b.son === "voix" ? "voix" : "omni", agent: OMNI_AGENTS[b.agent] ? b.agent : null, plans: [], final: null, cout: 0 };
+    st.etapes.omni = { ia: iaDe(b.ia), statut: "en cours", debut: now(), erreur: null, etape: "Découpage du scénario en plans…", qualite: ["360p", "720p", "1080p"].includes(b.qualite) ? b.qualite : "720p", son: b.son === "voix" ? "voix" : "omni", agent: OMNI_AGENTS[b.agent] ? b.agent : null, plans: [], final: null, cout: 0 };
     running.add(key);
     try {
       await save(st);
@@ -323,7 +324,7 @@ Avoid wording that trips safety filters: no children, no medical or body claims,
         // Agent spécialiste (facultatif) : sa méthode pour écrire les plans, le format JSON et les règles restent prioritaires.
         const ag = s.etapes.omni?.agent ? await agentText(root, s.etapes.omni.agent) : "";
         const sysAgent = ag ? `${sys}\n\n=== SPECIALIST METHOD: ${OMNI_AGENTS[s.etapes.omni.agent]} ===\nApply this specialist's method, standards and checklists to write the clip prompts (shot language, pacing, continuity, UGC realism). Its tool is Seedance; here the model is Gemini Omni (one image-to-video clip per prompt, 3-8 s). Ignore its greetings, questions, upload steps and any instruction to wait for the user; the JSON format and the rules above win.\n${ag}` : sys;
-        const txt = await chat(env.OPENAI_API_KEY, sysAgent, `LIBRARY IMAGES (reference start frames): ${lib.join(", ") || "(none: the product photo is used)"}\n\n=== APPROVED PLAN (step 3) ===\n${String(s.etapes.story.texte).slice(0, 9000)}\n\n=== VIDEO PROMPTS (step 4, for context) ===\n${String(s.etapes.motion?.texte ?? "").slice(0, 6000)}`, true);
+        const txt = await chat(env.OPENAI_API_KEY, sysAgent, `LIBRARY IMAGES (reference start frames): ${lib.join(", ") || "(none: the product photo is used)"}\n\n=== APPROVED PLAN (step 3) ===\n${String(s.etapes.story.texte).slice(0, 9000)}\n\n=== VIDEO PROMPTS (step 4, for context) ===\n${String(s.etapes.motion?.texte ?? "").slice(0, 6000)}`, true, s.etapes.omni?.ia);
         const j = JSON.parse(txt);
         const plans = (j.plans ?? []).slice(0, 6).map((p, i) => ({ n: i, titre: String(p.titre ?? `Plan ${i + 1}`).slice(0, 80), image: lib.includes(p.image) ? p.image : lib[i % Math.max(1, lib.length)] ?? null, duree: Math.min(8, Math.max(3, Math.round(Number(p.duree) || 4))), voix: String(p.voix ?? "").slice(0, 400), prompt: String(p.prompt ?? "").slice(0, 4000), statut: "en attente" }));
         if (!plans.length) throw new Error("Le découpage en plans a échoué : refais l'étape 3 ou relance.");
@@ -348,7 +349,7 @@ Avoid wording that trips safety filters: no children, no medical or body claims,
             } catch (e) {
               if (!/prohibited|blocked|safety|policy/i.test(e.message)) throw e;
               // Plan bloqué par le filtre de Google : consigne reformulée, une fois.
-              const re = await chat(env.OPENAI_API_KEY, "Rewrite this Gemini Omni video prompt so it passes the content filter: keep the same shot, product and camera move, describe actions plainly and neutrally, remove anything that could read as unsafe, personal data or distress. Keep any voice-over line short and neutral. Answer with the prompt only.", p.prompt);
+              const re = await chat(env.OPENAI_API_KEY, "Rewrite this Gemini Omni video prompt so it passes the content filter: keep the same shot, product and camera move, describe actions plainly and neutrally, remove anything that could read as unsafe, personal data or distress. Keep any voice-over line short and neutral. Answer with the prompt only.", p.prompt, false, o.ia);
               p.prompt = re.slice(0, 4000);
               p.reformule = true;
               out = await essai(p.prompt);
@@ -689,7 +690,7 @@ Avoid wording that trips safety filters: no children, no medical or body claims,
           if (u) content.push({ type: "text", text: `Scene ${sc.n} strip (reading only): ${sc.strip}` }, { type: "image_url", image_url: { url: u } });
         }
       }
-      const texte = await chat(env.OPENAI_API_KEY, system, content);
+      const texte = await chat(env.OPENAI_API_KEY, system, content, false, s.etapes[name]?.ia);
       const s2 = await load(jid);
       s2.etapes[name] = { ...s2.etapes[name], statut: "faite", fin: now(), texte, precedent: s.etapes[name]?.texte && s.etapes[name].texte !== texte ? s.etapes[name].texte : s2.etapes[name]?.precedent ?? null };
       // Refaire une étape rend les suivantes caduques : on les signale.
@@ -719,7 +720,7 @@ Avoid wording that trips safety filters: no children, no medical or body claims,
       }
       const ag = s.etapes.adapter?.agentImage;
       const system = ag ? `${await agentText(root, ag)}\n\n---\nTHE WORKSHOP'S RULES BELOW OVERRIDE THE METHOD ABOVE (output format, claims, product fidelity):\n\n${IMAGE_SYSTEM}` : IMAGE_SYSTEM;
-      const raw = await chat(env.OPENAI_API_KEY, system, content, true);
+      const raw = await chat(env.OPENAI_API_KEY, system, content, true, s.etapes.adapter?.ia);
       let d;
       try {
         d = JSON.parse(raw);
@@ -809,7 +810,9 @@ const ADAPTER = `HOW YOU RUN HERE (overrides the session flow above where they c
 - Format in Markdown. Put every paste-ready prompt in its own fenced code block so the app can show a copy button.
 - No em dashes.`;
 
-async function chat(key, system, content, asJson = false) {
+// ia (2026-12-24) : « claude » = forfait de la personne ; sinon ChatGPT, payé à l'usage.
+async function chat(key, system, content, asJson = false, ia = "chatgpt") {
+  if (ia === "claude") return chatClaude(system, content, asJson);
   if (!key) throw new Error("Clé OpenAI absente (OPENAI_API_KEY dans .env.local).");
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -822,6 +825,25 @@ async function chat(key, system, content, asJson = false) {
   const t = body.choices?.[0]?.message?.content ?? "";
   if (!t.trim()) throw new Error("Réponse vide du modèle.");
   return t.trim();
+}
+
+async function chatClaude(systeme, content, asJson) {
+  const { agentClaude } = await import("./claude-agents.mjs");
+  const { jsonDe } = await import("./claude-ecriture.mjs");
+  // Les images deviennent des fichiers : leur place dans la demande est gardée par un repère.
+  const images = [];
+  const text = (Array.isArray(content) ? content : [{ type: "text", text: content }]).map((c) => (c.type === "text" ? c.text : `[fichier image-${images.push(c.image_url.url)}.jpg]`)).join("\n");
+  const demande = { systeme, messages: [{ role: "user", text }], images, web: false, wh: false };
+  // Un JSON mal fermé est redemandé une fois (rien à payer).
+  for (let essai = 1; ; essai++) {
+    const r = (await agentClaude(demande)).text;
+    if (!asJson) return r;
+    try {
+      return JSON.stringify(jsonDe(r));
+    } catch {
+      if (essai === 2) throw new Error("Réponse illisible du modèle (JSON attendu).");
+    }
+  }
 }
 
 // Image réduite (côté long ≤ max) en data URL, pour le modèle.

@@ -3,11 +3,12 @@
 // 1. Analyse (rea-video) → 2. Fiche de continuité → 3. Argumentaire, puis
 // script et plan → 4. Prompts vidéo (bloc A, puis les autres). Le serveur
 // travaille en tâche de fond (server/mirror.mjs) ; on interroge son état.
+import { ChoixIA, moteurChoisi, useMoteur } from "./catalogue/moteur-agents.jsx";
 import { useEffect, useRef, useState } from "react";
 
 const pageName = new URLSearchParams(location.search).get("page") ?? "brouillon";
 const api = (path, body) =>
-  fetch(`/api/mirror${path}${path.includes("?") ? "&" : "?"}page=${encodeURIComponent(pageName)}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined).then(async (r) => {
+  fetch(`/api/mirror${path}${path.includes("?") ? "&" : "?"}page=${encodeURIComponent(pageName)}`, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ia: moteurChoisi(), ...body }) } : undefined).then(async (r) => {
     const t = await r.text();
     let d;
     try {
@@ -26,6 +27,16 @@ const STEP_INFO = {
   motion: { titre: "4. Prompts vidéo : bloc A", bouton: "Écrire le prompt du bloc A", aide: "À coller dans TopView (Seedance 2.5). Génère-le, puis compte les coupes obtenues." },
   suite: { titre: "4 bis. Les autres blocs", bouton: "Écrire les autres blocs", aide: "Selon le nombre de coupes du bloc A, le mode change (plan par plan, par temps forts, ou une génération par plan)." },
 };
+
+// L'IA qui lit la pub et écrit les étapes (même choix que les autres agents).
+function QuiEcrit() {
+  const ia = useMoteur();
+  return (
+    <p className="atl-mir__muted">
+      L'agent écrit avec <ChoixIA {...ia} classe="atl-cv__seg" />{ia.pret && (ia.moteur === "claude" ? " compris dans ton forfait" : " payé à l'usage")}
+    </p>
+  );
+}
 
 // Agent spécialiste par étape vidéo (même liste que server/mirror.mjs STEP_AGENTS).
 const STEP_AGENT_LABEL = { cast: "UGC Video Producer", argument: "Video Ad Cloner", story: "Scene Architect", motion: "Seedance Video Ad Cloner", suite: "Seedance Video Ad Cloner" };
@@ -125,6 +136,7 @@ export function MirrorPanel({ video, poster, photosDuTableau, onPick, picking, o
         </button>
       </header>
       <div className="atl-mir__body">
+        <QuiEcrit />
         {err && <p className="atl-mir__err">{err}</p>}
         {loading && <p className="atl-mir__muted">Chargement…</p>}
 
@@ -280,6 +292,7 @@ export function MirrorPanel({ video, poster, photosDuTableau, onPick, picking, o
 // tout seul. La pub assemblée arrive dans Médias et dans le registre des pubs.
 const OMNI_PRIX = { "360p": 0.025, "720p": 0.075, "1080p": 0.11 };
 function OmniStep({ st, id, refresh, setErr, onPlaceVideo }) {
+  const ia = useMoteur();
   const o = st.etapes?.omni;
   const [qualite, setQualite] = useState(o?.qualite ?? "720p");
   const [son, setSon] = useState(o?.son ?? "voix");
@@ -336,7 +349,7 @@ function OmniStep({ st, id, refresh, setErr, onPlaceVideo }) {
             </select>
           </label>
           <button type="button" className="is-main" onClick={lancer}>
-            {o?.plans?.length ? "Tout refaire" : "Générer la vidéo"} · ~{(duree * OMNI_PRIX[qualite] + 0.05).toFixed(2)} $
+            {o?.plans?.length ? "Tout refaire" : "Générer la vidéo"} · ~{(duree * OMNI_PRIX[qualite] + (ia.moteur === "claude" ? 0 : 0.05)).toFixed(2)} $
           </button>
           {o?.plans?.length > 0 && o.plans.every((p) => p.statut === "faite") && (
             <button type="button" onClick={() => api(`/${id}/omni/assembler`, { son }).then(refresh).catch((e) => setErr(e.message))} title="Garde les plans déjà faits et refait seulement le montage (par exemple avec l'autre choix de son)">
@@ -506,6 +519,7 @@ export function MirrorImagePanel({ image, photosDuTableau, onPick, picking, onPl
         </button>
       </header>
       <div className="atl-mir__body">
+        <QuiEcrit />
         {err && <p className="atl-mir__err">{err}</p>}
         {loading && <p className="atl-mir__muted">Chargement…</p>}
         {!loading && (
@@ -685,7 +699,7 @@ function parseShots(text) {
 }
 
 const MODELES = [
-  ["nano-banana", "Nano Banana (0,04 $)"],
+  ["nano-banana", "Nano Banana (0,07 $)"],
   ["nano-banana-pro", "Nano Banana Pro (0,13 $)"],
   ["gpt-image-2", "GPT Image 2 (0,05 $)"],
 ];
