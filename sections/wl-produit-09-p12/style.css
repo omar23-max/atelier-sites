@@ -55,3 +55,9 @@
 .atl-wl-produit-09-p12 [data-atl-car="track"] > * > * { scroll-snap-align: start; }
 .atl-wl-produit-09-p12 [data-atl-h] { display: none !important; }
 .atl-wl-produit-09-p12 [data-atl-href] { cursor: pointer; }
+/* atl-cadre-video : vidéo ou image déposée dans le cadre ; sa consigne et son faux bouton lecture disparaissent. */
+.atl-wl-produit-09-p12 .atl-cadre-video.atl-cadre-video.atl-cadre-video { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; display: block !important; object-fit: cover; border-radius: inherit !important; }
+.atl-wl-produit-09-p12 [data-wld-video][data-wld-video]:has(> .atl-cadre-video:not(.atl-vide))::before { content: none !important; display: none !important; }
+.atl-wl-produit-09-p12 [data-wld-video][data-wld-video]:has(> .atl-cadre-video:not(.atl-vide))::after { content: none !important; display: none !important; }
+.atl-wl-produit-09-p12 [data-wld-video][data-wld-video]:has(> .atl-cadre-video:not(.atl-vide)) [class*="-play"] { display: none !important; }
+.atl-wl-produit-09-p12 [data-wld-video][data-wld-video]:has(> .atl-cadre-video:not(.atl-vide)) [class*="-controls"] { display: none !important; }

@@ -61,6 +61,13 @@ export function normalizeProps(section, props = {}) {
     const key = blocksKey(block.type);
     merged[key] = (merged[key] ?? []).map((item) => ({ ...itemDefaults, ...item }));
   }
+  // Cadres vidéo devenus de vrais emplacements (scripts/apres-import/cadres-video-wl.py,
+  // 2026-12-24) : ajoutés aux pages créées avant, sans réécrire leur fichier.
+  if (section.meta.cadresVideo?.length) {
+    const deja = new Set((merged.blocks_element ?? []).map((b) => b.slot));
+    const manque = section.meta.cadresVideo.filter((slot) => !deja.has(slot));
+    if (manque.length) merged.blocks_element = [...(merged.blocks_element ?? []), ...manque.map((slot) => ({ repere: "Vidéo", slot, text: "", image: "", link: "", style: "" }))];
+  }
   return merged;
 }
 

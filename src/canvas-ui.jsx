@@ -2793,8 +2793,10 @@ function DropTray({ urls, onClose }) {
     const over = (e) => {
       if (!dragged.current) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      light(slotAt(getPuck, doc, e.clientX, e.clientY)?.img ?? null);
+      // Le « + » seulement là où le dépôt marche (2026-12-24) ; ailleurs, sens interdit.
+      const cible = slotAt(getPuck, doc, e.clientX, e.clientY);
+      e.dataTransfer.dropEffect = cible?.key ? "copy" : "none";
+      light(cible?.key ? cible.img : null);
     };
     const drop = async (e) => {
       if (!dragged.current) return;
@@ -2803,12 +2805,12 @@ function DropTray({ urls, onClose }) {
       dragged.current = null;
       light(null);
       const hit = slotAt(getPuck, doc, e.clientX, e.clientY);
-      if (!hit) return setMsg({ error: "Dépose l'image sur une image de la page." });
+      if (!hit) return setMsg({ error: "Dépose-la sur une image, une vidéo ou un cadre vide de la page." });
       if (!hit.key) return setMsg({ error: "Cet emplacement ne se remplit pas par glisser : utilise le parcours pas à pas (Exporter → Placer)." });
       try {
         await placeInPage(getPuck, pageName, hit.sectionId, hit.key, url);
         setPlaced((p) => [...new Set([...p, url])]);
-        setMsg({ ok: "✓ Image placée (Ctrl+Z pour annuler)." });
+        setMsg({ ok: "✓ Placée dans la page (Ctrl+Z pour annuler)." });
       } catch (err) {
         setMsg({ error: err.message });
       }
@@ -2856,7 +2858,10 @@ function DropTray({ urls, onClose }) {
               e.dataTransfer.effectAllowed = "copy";
               e.dataTransfer.setData("text/uri-list", u);
             }}
-            onDragEnd={() => setTimeout(() => (dragged.current = null), 0)}
+            onDragEnd={(e) => {
+              if (dragged.current && e.dataTransfer.dropEffect === "none") setMsg({ error: "Rien n'a été placé : dépose-la sur une image, une vidéo ou un cadre vide de la page (il s'entoure de violet)." });
+              setTimeout(() => (dragged.current = null), 0);
+            }}
           />
         ))}
       </div>
