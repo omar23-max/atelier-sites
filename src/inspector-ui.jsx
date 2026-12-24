@@ -3834,16 +3834,30 @@ function CanvasToolbar({ sel, node, label, onParent, onUp, onDown, onAi, onEdit,
         const GAP = node ? 34 : 16;
         const above = top - barH - GAP;
         const below = bottom + GAP;
-        const barTop = above >= fr.top + 6 ? above : below + barH <= fr.bottom - 6 ? below : fr.top + 6;
         const visible = bottom > fr.top + 10 && top < fr.bottom - 10;
         // Ancrée en haut à droite de la section, toujours dans le canvas.
         // Panneau de droite visible en édition : la barre ne doit pas passer dessous.
         const sb = document.querySelector('[class*="Sidebar--right"]');
         const sbLeft = sb && document.documentElement.hasAttribute("data-atl-edit") ? sb.getBoundingClientRect().left : fr.right;
+        const left = Math.min(Math.min(fr.right, sbLeft) - bw, Math.max(fr.left + 8, fr.left + (r.left + r.width) * scale - bw));
+        // Sections conseillées (2026-12-24) : la barre ne cache jamais leur cadre ni
+        // ses boutons. Première place libre : au-dessus, en dessous, au-dessus du
+        // cadre conseillé qui précède, en haut de l'aperçu, dans la section.
+        const cadres = [...frame.contentDocument.querySelectorAll(".atl-slot")]
+          .map((x) => x.getBoundingClientRect())
+          .filter((q) => q.width && fr.left + q.left * scale < left + bw && fr.left + q.right * scale > left)
+          .map((q) => ({ haut: fr.top + q.top * scale, bas: fr.top + q.bottom * scale }));
+        const dedans = (y) => y >= fr.top + 6 && y + barH <= fr.bottom - 6;
+        const libre = (y) => dedans(y) && !cadres.some((c) => y < c.bas + 4 && y + barH > c.haut - 4);
+        const avant = cadres.filter((c) => c.bas <= top + 4).sort((a, b) => b.bas - a.bas)[0];
+        const places = [above, below, ...(avant ? [avant.haut - barH - 8] : []), fr.top + 6, Math.max(top, fr.top) + 8, bottom - barH - 8];
+        const barTop = places.find(libre) ?? places.find(dedans) ?? fr.top + 6;
+        // Barre noire de Puck (dupliquer, supprimer) à la même hauteur : à côté, pas dessus.
+        const noire = [...frame.contentDocument.querySelectorAll('[class*="_ActionBar_"]')].map((x) => x.getBoundingClientRect()).find((q) => q.width && barTop < fr.top + q.bottom * scale + 4 && barTop + barH > fr.top + q.top * scale - 4);
         const next = visible
           ? {
               top: Math.round(barTop),
-              left: Math.round(Math.min(Math.min(fr.right, sbLeft) - bw, Math.max(fr.left + 8, fr.left + (r.left + r.width) * scale - bw))),
+              left: Math.round(noire ? Math.max(fr.left + 8, Math.min(left, fr.left + noire.left * scale - bw + 8)) : left),
             }
           : null;
         // Seulement si la barre a bougé : sinon on redessinerait à chaque image.
