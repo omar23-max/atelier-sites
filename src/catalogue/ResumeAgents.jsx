@@ -82,7 +82,7 @@ export function ResumeAgents({ id, signal }) {
               <ul>
                 {QUESTIONS.map(([k, q]) => (
                   <li key={k} className={`is-${r.grille[k]?.r ?? "inconnu"}`}>
-                    <b>{r.grille[k]?.r === "oui" ? "Oui" : r.grille[k]?.r === "non" ? "Non" : "?"}</b> {q}
+                    <b>{r.grille[k]?.r === "oui" ? "Risque présent" : r.grille[k]?.r === "non" ? "Risque absent" : "À vérifier"}</b> {q}
                     {r.grille[k]?.preuve && <span className="fp-doux"> : {r.grille[k].preuve}</span>}
                   </li>
                 ))}
