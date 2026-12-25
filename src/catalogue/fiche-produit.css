@@ -558,3 +558,13 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .ni input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
 .ni__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .fp .fp-classes__sites { margin-left: 10px; font-weight: 400; font-size: 15px; }
+/* Amazon et Reddit : Un cadre par contenu, avec un bandeau pour son titre (2026-12-24). */
+.fp .fp-collages > .fp-proposes, .fp .fp-collages .fp-classes__bloc, .fp .fp-collages > .fp-deja { margin: 28px 0 0; padding: 0; border: 1px solid #cfd4dc; border-radius: 12px; overflow: hidden; background: #fff; }
+.fp .fp-collages > .fp-proposes > h3, .fp .fp-collages .fp-classes__bloc > h3 { margin: 0; padding: 16px 22px 4px; background: var(--fond); font-size: 18px; }
+.fp .fp-collages > .fp-proposes > p, .fp .fp-collages .fp-classes__bloc > p { margin: 0 !important; padding: 0 22px 16px; background: var(--fond); border-bottom: 1px solid #cfd4dc; }
+.fp .fp-collages > .fp-proposes > p:last-child { border-bottom: 0; }
+.fp .fp-collages :is(.fp-proposes, .fp-classes__bloc) > .fp-volet { margin: 0 22px; border-top: 0; }
+.fp .fp-collages :is(.fp-proposes, .fp-classes__bloc) > .fp-volet:last-child { border-bottom: 0; }
+.fp .fp-collages > .fp-deja > summary { padding: 16px 22px; background: var(--fond); }
+.fp .fp-collages > .fp-deja > summary h3 { font-size: 18px; }
+.fp .fp-collages > .fp-deja > :is(.rg__collage, .rg__imgsamazon) { margin: 0 22px; }
