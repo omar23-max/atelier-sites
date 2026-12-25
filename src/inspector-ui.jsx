@@ -4658,7 +4658,7 @@ function ClaudeWritePage({ content, root, onApply }) {
       .catch(() => {});
   }, [root.projet]);
   const rows = content
-    .map((item, i) => ({ item, i, label: (byId[item.type]?.meta?.label ?? item.type).split(" — ")[0], texts: byId[item.type] ? aiTargets(item).texts : [] }))
+    .map((item, i) => ({ item, i, label: (byId[item.type]?.meta?.label ?? item.type).split(" — ")[0], nom: nomSansModele(byId[item.type], plan, item.props.id, i === 0), texts: byId[item.type] ? aiTargets(item).texts : [] }))
     .filter((r) => r.texts.length);
   const chosen = rows.filter((r) => !off.has(r.item.props.id));
   const total = chosen.reduce((n, r) => n + r.texts.length, 0);
@@ -4754,7 +4754,7 @@ function ClaudeWritePage({ content, root, onApply }) {
         nom: r.label,
         textes: r.texts.map((t, k) => {
           const id = `t${ref.size}`;
-          ref.set(id, { sec: r.item.props.id, tid: t.id, nom: r.label, texte: t.text });
+          ref.set(id, { sec: r.item.props.id, tid: t.id, nom: r.nom, texte: t.text });
           return { id, texte: t.text, role: avis(t) ? "customer review: verbatim from facts.json or a placeholder" : t.role || undefined };
         }),
       };
@@ -4874,7 +4874,7 @@ function ClaudeWritePage({ content, root, onApply }) {
             <li key={r.item.props.id}>
               <label>
                 <input type="checkbox" checked={!off.has(r.item.props.id)} onChange={() => toggle(r.item.props.id)} disabled={state?.busy} />
-                {r.i + 1}. {r.label} <small>({r.texts.length})</small>
+                {r.i + 1}. {r.nom} <small>({r.texts.length})</small>
               </label>
             </li>
           ))}
@@ -4955,9 +4955,30 @@ function ClaudeWritePage({ content, root, onApply }) {
   );
 }
 
+// Nom d'une section dans « Écrire la page » (2026-12-24) : celui du plan de Claude, sinon son rôle.
+// Jamais le titre gardé du template : il parle du produit d'un autre.
+const ROLES_DU_TITRE = [
+  [/faq|frequently|questions/i, "Questions fréquentes"],
+  [/reviews?\b|testimonial|stories|customers? sa(y|id)|(women|men|people|customers) who/i, "Avis clients"],
+  [/specialist|expert|doctor|physio|dermatolog/i, "Avis d'expert"],
+  [/guarantee|risk|money.?back|refund|for \d+ days/i, "Garantie"],
+  [/\bvs\b|versus|compar/i, "Comparatif"],
+  [/how it works|how to|steps?\b/i, "Mode d'emploi"],
+  [/ingredient|what.s inside|included/i, "Contenu du produit"],
+];
+function nomSansModele(section, plan, id, premiere = false) {
+  const duPlan = plan?.sections?.find((x) => x.section_id === id)?.name;
+  if (duPlan) return duPlan;
+  const f = section ? familyOf(section) : null;
+  if (f && !["article", "autres"].includes(f.id)) return f.label;
+  if (premiere) return "Haut de page";
+  const titre = String(section?.meta?.label ?? "").split(" — ")[0];
+  return ROLES_DU_TITRE.find(([re]) => re.test(titre))?.[1] ?? "Section";
+}
+
 // Plan Jeffrey + Arsh affiché pour relecture avant l'écriture.
 function ClaudePlan({ plan, rows }) {
-  const nomDe = new Map(rows.map((r) => [r.item.props.id, `${r.i + 1}. ${r.label}`]));
+  const nomDe = new Map(rows.map((r) => [r.item.props.id, `${r.i + 1}. ${r.nom}`]));
   const liste = (titre, l) =>
     l?.length ? (
       <details>
