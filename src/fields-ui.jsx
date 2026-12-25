@@ -160,7 +160,8 @@ async function upload(file) {
   return body.url;
 }
 
-function MediaPicker({ onPick, onClose }) {
+// `choisis` (adresses) : choix de plusieurs images, la fenêtre reste ouverte jusqu'à « Terminé » (2026-12-25).
+export function MediaPicker({ onPick, onClose, choisis = null }) {
   // Trois sources (2026-11-09) : images créées par l'IA, images téléversées
   // (pour une page de projet : celles de tout le projet, rangées dans
   // medias/projets/<projet>/), et captures du site d'origine
@@ -193,7 +194,12 @@ function MediaPicker({ onPick, onClose }) {
     <div className="atl-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="atl-modal__panel atl-newpage">
         <header className="atl-modal__head">
-          <h2>Choisir une image</h2>
+          <h2>{choisis ? "Choisir dans mes médias" : "Choisir une image"}</h2>
+          {choisis && (
+            <button type="button" className="atl-newpage__create atl-media-fin" onClick={onClose}>
+              Terminé{choisis.length ? ` (${choisis.length})` : ""}
+            </button>
+          )}
           <button type="button" className="atl-modal__close" onClick={onClose} aria-label="Fermer">
             ×
           </button>
@@ -224,7 +230,13 @@ function MediaPicker({ onPick, onClose }) {
           ) : (
             <div className="atl-media-grid">
               {shown.map((m) => (
-                <button type="button" key={m} onClick={() => onPick(m)}>
+                <button
+                  type="button"
+                  key={m}
+                  className={choisis?.includes(m) ? "is-choisi" : ""}
+                  aria-pressed={choisis ? choisis.includes(m) : undefined}
+                  onClick={() => onPick(m)}
+                >
                   <img src={m} alt="" loading="lazy" />
                   <small>{m.split("/").pop()}</small>
                 </button>

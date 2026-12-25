@@ -4,6 +4,7 @@ import { croquisFor, dataUrlOf } from "./stylet-ui.jsx";
 import { resumeFiche } from "./engine/offre-fiche.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { MediaPicker } from "./fields-ui.jsx";
 import { useGetPuck } from "@puckeditor/core";
 import { addSections, sections, sectionsIndex } from "./engine/sections.js";
 import { fieldsFor } from "./engine/puck-config.jsx";
@@ -2620,6 +2621,20 @@ function AiDialog({ target, item, onClose, onApply, root, onRebuild, onAdapt, on
     }
   }, [refs]);
 
+  // Références prises dans les médias du projet (2026-12-25) : { adresse: image }.
+  const [mediasOuverts, setMediasOuverts] = useState(null); // "refs" ou "design"
+  const [refsMedias, setRefsMedias] = useState({});
+  const mediasChoisis = Object.keys(refsMedias).filter((u) => refs.includes(refsMedias[u]));
+  async function prendreMedia(url) {
+    if (mediasChoisis.includes(url)) return setRefs((r) => r.filter((x) => x !== refsMedias[url]));
+    if (mediasOuverts === "refs" && refs.length >= 6) return alert("6 photos de référence au maximum : retires-en une d'abord.");
+    const data = await dataUrlOf(url).catch(() => null);
+    if (!data?.startsWith("data:image/")) return alert("Cette image n'a pas pu être lue. Choisis-en une autre.");
+    if (mediasOuverts === "design") return setDesignRef(data), setMediasOuverts(null);
+    setRefsMedias((m) => ({ ...m, [url]: data }));
+    setRefs((r) => (r.includes(data) ? r : [...r, data].slice(0, 6)));
+  }
+
   async function addFiles(files) {
     const read = (f) => new Promise((ok) => {
       const r = new FileReader();
@@ -2795,6 +2810,9 @@ ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.p
                   }}
                 />
               </label>
+              <button type="button" className="atl-aidlg__source" onClick={() => setMediasOuverts("design")}>
+                🖼 Prendre l'exemple dans mes médias
+              </button>
               <div className="atl-aibox__row">
                 <button type="button" disabled={state?.busy} onClick={() => design("nettoyer")} title="Alignements, espacements et tailles réguliers, sans rien changer d'autre">
                   Nettoyer la mise en page
@@ -2807,19 +2825,23 @@ ${consigneLangue(root)}`, contexte: { marque: root.marque ?? "", produit: root.p
               </div>
             </div>
           )}
+          {mediasOuverts && <MediaPicker choisis={mediasOuverts === "refs" ? mediasChoisis : null} onPick={prendreMedia} onClose={() => setMediasOuverts(null)} />}
           {tab !== "design" && (
             <div className="atl-aidlg__refs" onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), addFiles(e.dataTransfer.files))}>
-              <span>Photos de référence (facultatif) — l'IA s'en inspire pour les textes et les images : glisse-les ici ou clique sur +</span>
+              <span>Photos de référence (facultatif) — l'IA s'en inspire pour les textes et les images : glisse-les ici, ou choisis-les. 6 au maximum, clique sur une photo pour la retirer.</span>
               <div>
                 {refs.map((r, i) => (
                   <button key={i} type="button" title="Retirer" onClick={() => setRefs(refs.filter((_, j) => j !== i))}>
                     <img src={r} alt="" />
                   </button>
                 ))}
-                <label className="atl-aidlg__add">
-                  +
-                  <input type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+                <label className="atl-aidlg__source">
+                  💻 Mon ordinateur
+                  <input type="file" accept="image/*" multiple hidden onChange={(e) => (addFiles([...e.target.files]), (e.target.value = ""))} />
                 </label>
+                <button type="button" className="atl-aidlg__source" onClick={() => setMediasOuverts("refs")}>
+                  🖼 Mes médias
+                </button>
               </div>
             </div>
           )}
