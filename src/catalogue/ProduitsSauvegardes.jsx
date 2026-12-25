@@ -1446,16 +1446,16 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const retenus = cand?.ajouts ?? [];
   const estVariante = Boolean(grille?.c.variante);
   // Dans l'ordre de remplissage (2026-12-12) : étudier puis décider (ce que tu colles est lu par les
-  // agents, leurs avis mènent à la décision), creuser (concurrents, pubs, puis les angles qu'on y
+  // agents, leurs avis mènent à la décision), creuser (concurrents, fournisseur, pubs, puis les angles qu'on y
   // mesure), et ce qu'on consulte. La fiche s'ouvre toujours sur « Décision ».
   const parties = [
     ["produit", "Produit"],
-    ["questions", "Fournisseur", `${lireReponses(x).length}/${QUESTIONS.length}`],
     ["collages", "Amazon et Reddit", (cand?.collages?.length ?? 0) + (cand?.imagesAmazon?.length ?? 0)],
     ["avis", "Avis des agents", nbs.avis],
     ["decision", "Décision"],
     ["idees", "Produits cités", variantes.length],
     ["concurrents", "Concurrents", nbs.concurrents],
+    ["questions", "Fournisseur", `${lireReponses(x).length}/${QUESTIONS.length}`],
     ...(estVariante ? [] : [["pubs", "Pubs", nbs.pubs]]),
     ["clients", "Clients"],
     ["angles", "Angles"],
@@ -1829,6 +1829,16 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               <ConcurrentsFiche x={x} cle={cid ? { cid } : { sid: x.id }} infosDe={{ cid: cand?.id ?? cid ?? idsFiche[1], sid: grille ? null : x.id }} onChange={onChange} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}-${cand?.pagesSites?.length ?? 0}-${cand?.collages?.length ?? 0}`} onNb={compter("concurrents")} onListe={setConcurrents} />
               <ParAgents sorte="concurrence" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
             </Partie>
+            <Partie cle="questions" titre="À demander au fournisseur" intro="Ce que la recherche ne peut pas savoir sur ton vrai produit. Tes réponses vont aux agents et dans le projet ; l'IA les fait passer avant ce qu'elle a lu chez les concurrents." {...P}>
+              <QuestionsFournisseur
+                x={x}
+                enregistrer={async (cle, texte) => {
+                  const ok = await enregistrer({ action: "reponseFournisseur", ...(grille ? { id: grille.c.id } : { sid: x.id }), cle, texte });
+                  if (ok) onChange();
+                  return ok;
+                }}
+              />
+            </Partie>
 
             {!estVariante && (
               <Partie cle="pubs" titre="Pubs" {...P}>
@@ -1852,16 +1862,6 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               </Partie>
             )}
 
-            <Partie cle="questions" titre="À demander au fournisseur" intro="Ce que la recherche ne peut pas savoir sur ton vrai produit. Tes réponses vont aux agents et dans le projet ; l'IA les fait passer avant ce qu'elle a lu chez les concurrents." {...P}>
-              <QuestionsFournisseur
-                x={x}
-                enregistrer={async (cle, texte) => {
-                  const ok = await enregistrer({ action: "reponseFournisseur", ...(grille ? { id: grille.c.id } : { sid: x.id }), cle, texte });
-                  if (ok) onChange();
-                  return ok;
-                }}
-              />
-            </Partie>
 
             <Partie cle="clients" titre="Clients" intro="Qui achète, ce qui les dérange et ce qu'ils veulent : tout ce que la fiche sait des acheteurs." {...P}>
               <ClientsFiche cid={cand?.id} sid={grille ? null : x.id} avatars={(x.resume ?? cand?.resume)?.avatars ?? []} version={`${partie}-${versionFichiers}-${versionAvis}-${versionMaj}`} allerInfos={() => aller("infos")} />
