@@ -37,6 +37,18 @@ const SPACES = [
 export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitiale = null, onNoPage = null, hide = [] }) {
   let page = pageInitiale;
   const demandes = useDemandesEnAttente();
+  // Bouton « Page » : au survol, le nom de la page qui va s'ouvrir (2026-12-24).
+  const [titrePage, setTitrePage] = useState(null);
+  const lireTitre = () => {
+    const nom = new URLSearchParams(location.search).get("page") ?? page;
+    if (!nom || titrePage?.nom === nom) return;
+    setTitrePage({ nom, texte: nom });
+    fetch(`/api/pages/${encodeURIComponent(nom)}`)
+      .then((r) => (r.ok ? r.json() : r.status === 404 ? null : undefined))
+      .then((d) => d !== undefined && setTitrePage({ nom, texte: d ? d.root?.props?.nomPage || d.root?.props?.title || nom : null }))
+      .catch(() => {});
+  };
+  const aidePage = !titrePage ? null : titrePage.texte === null ? "Ta dernière page n'existe plus : ce bouton ouvre la liste des pages" : `${current === "page" ? "Tu es sur" : "Ouvre"} la page « ${titrePage.texte} »`;
   async function go(id) {
     if (id === current) return;
     // Projets (2026-11-22) : un espace du catalogue, plein écran, sans son menu.
@@ -96,7 +108,8 @@ export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitial
           type="button"
           className={s.id === current || (current === "agents" && s.id === "catalogue") ? "is-on" : ""} /* Agents army est rangé dans le Catalogue */
           aria-current={s.id === current ? "page" : undefined}
-          title={(current === "catalogue" || current === "agents" || current === "projets") && !page && s.id !== current && s.id !== "agents" && s.id !== "catalogue" ? "Choisis d'abord une page à ouvrir" : s.title}
+          onMouseEnter={s.id === "page" ? lireTitre : undefined}
+          title={s.id === "page" && aidePage ? aidePage : (current === "catalogue" || current === "agents" || current === "projets") && !page && s.id !== current && s.id !== "agents" && s.id !== "catalogue" ? "Choisis d'abord une page à ouvrir" : s.title}
           onClick={() => go(s.id)}
         >
           {s.label}

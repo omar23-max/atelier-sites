@@ -26,6 +26,7 @@ import { TrialHost } from "./trial-ui.jsx";
 import { CharteKeeper } from "./charte-keeper.jsx";
 import { Inspector, ProjectBrandSync } from "./inspector-ui.jsx";
 import { revPage } from "./page-rev.js";
+import { pageDisparue } from "./page-disparue.js";
 import { cleDePage, peutModifier, Proprio, useComptes } from "./comptes.jsx";
 import { ClosePageButton, DeletePageButton, RenamePageButton, OrphanBanner, PageCrumb, ProjectsMenu, useProjectsAndTemplates } from "./pages-ui.jsx";
 
@@ -36,7 +37,6 @@ const pageName = new URLSearchParams(location.search).get("page");
 // Sans page demandée : le catalogue des projets. On n'ouvre plus une autre
 // page au hasard (elles « réapparaissaient » après une suppression).
 if (!pageName) location.replace("/catalogue.html#projets");
-const EMPTY_PAGE = { root: { props: { title: "Nouvelle page" } }, content: [] };
 
 function withDefaults(data) {
   const byId = sectionsIndex;
@@ -55,7 +55,7 @@ function withDefaults(data) {
 async function loadPage() {
   const res = await fetch(`/api/pages/${pageName}`);
   revPage.valeur = res.headers.get("ETag");
-  if (res.status === 404) return EMPTY_PAGE;
+  if (res.status === 404) return pageDisparue(pageName), new Promise(() => {}); // on quitte l'éditeur
   if (!res.ok) throw new Error((await res.json()).error);
   return res.json();
 }

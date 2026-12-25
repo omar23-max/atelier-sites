@@ -508,6 +508,15 @@ export default function Catalogue() {
   const [trash, setTrash] = useState([]);
   const [bin, setBin] = useState([]);
   const [message, setMessage] = useState(null);
+  // Arrivée depuis une page supprimée (page-disparue.js).
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const nom = q.get("disparue");
+    if (!nom) return;
+    q.delete("disparue");
+    history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}${location.hash}`);
+    setMessage({ error: true, text: `La page « ${nom} » n'existe plus. Choisis une autre page dans cette liste, ou regarde dans la Corbeille.` });
+  }, []);
   const [tplScores, setTplScores] = useState([]); // [id du template, score de vente], ids les plus longs d'abord
   // Le message (« Enregistré », erreurs…) s'affiche en bas de l'écran, visible
   // même quand on a défilé, et disparaît seul (2026-11-08).

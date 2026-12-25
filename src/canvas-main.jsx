@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import "./tokens.css";
 import "./styles.css";
 import { pageSeule } from "./page-acces.js";
+import { pageDisparue } from "./page-disparue.js";
 import { CanvasSeul } from "./canvas-ui.jsx";
 
 const page = new URLSearchParams(location.search).get("page");
@@ -19,8 +20,9 @@ else {
     localStorage.setItem("atl-last-page", page);
   } catch {}
   fetch(`/api/pages/${encodeURIComponent(page)}`)
-    .then((r) => (r.ok ? r.json() : null))
+    .then((r) => (r.ok ? r.json() : r.status === 404 ? "disparue" : null))
     .then((d) => {
+      if (d === "disparue") return pageDisparue(page);
       if (d) pageSeule.data = d;
       racine.render(<CanvasSeul page={page} />);
     })
