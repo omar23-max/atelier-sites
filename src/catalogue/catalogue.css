@@ -4791,13 +4791,6 @@ textarea {
 .rg { padding: 18px 22px 40px; overflow: auto; height: 100%; box-sizing: border-box; }
 .rg__head h2 { margin: 0 0 4px; font-size: 20px; }
 .rg__head p { margin: 0 0 14px; }
-.rg__agents { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; } /* 5 x 2 lignes (2026-12-08) */
-@media (max-width: 900px) { .rg__agents { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); } }
-.rg__agent { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 11px; border: 1px solid #e4e4ee; border-radius: 10px; background: #fff; cursor: pointer; font: inherit; }
-.rg__agent:hover { border-color: #b9b4f0; }
-.rg__agent b { font-size: 13px; font-weight: 600; color: #2b2b3c; }
-.rg__agent small { font-size: 11.5px; color: #77778a; }
-.rg__agent--chat { background: #faf9ff; }
 .rg__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .rg__bar > b { font-size: 15px; margin-right: 4px; }
 .rg__filtres { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
@@ -4881,7 +4874,6 @@ textarea {
 .cat-fd__propgrp b { color: #4b3fd6; }
 .cat-fd__propgrp .cat-link { margin-left: auto; }
 .om-piste.is-vise { outline: 3px solid #6b5cf0; outline-offset: 3px; border-radius: 8px; }
-.rg__agent small.rg__utilite { font-size: 11px; font-weight: 300; color: #8a8a9c; line-height: 1.35; margin-top: 3px; }
 
 .rg__cell small.rg__avis { color: #4b3fd6; }
 .rg__avislist { margin: 0 0 12px; padding: 10px 12px; background: #f7f7fb; border-radius: 8px; font-size: 13px; }
@@ -6151,11 +6143,6 @@ html.atl-skin .cat--agents .cat-army__main h1, html.atl-skin .cat--agents .rg__h
 html.atl-skin .cat--agents .cat-army__main h3 { font: 400 22px/1.3 Georgia, "Times New Roman", serif; color: #292c25; }
 html.atl-skin .cat--agents .rg { padding: 4px 4px 40px; }
 html.atl-skin .cat--agents .rg__head p { font-size: 15px; margin-bottom: 18px; }
-html.atl-skin .cat--agents .rg__agents { background: #fff; border: 1px solid #dedfd5; border-radius: 12px; padding: 14px; gap: 10px; }
-html.atl-skin .cat--agents .rg__agent { border: 1px solid #dedfd5; border-radius: 10px; background: #fff; }
-html.atl-skin .cat--agents .rg__agent:hover { border-color: #a94c31; background: #fdf8f5; }
-html.atl-skin .cat--agents .rg__agent b, html.atl-skin .cat--agents .rg__agent strong { font-size: 14px; color: #292c25; }
-html.atl-skin .cat--agents .rg__agent small, html.atl-skin .cat--agents .rg__agent span { font-size: 12.5px; color: #5b5f55; }
 html.atl-skin .cat--agents .rg__bar { border: 1px solid #dedfd5; border-radius: 12px; }
 html.atl-skin .cat--agents .rg__bar-tete > b { font: 400 22px/1.3 Georgia, "Times New Roman", serif; }
 html.atl-skin .cat--agents .rg__bar-filtres { border-top-color: #efece6; }
@@ -6274,11 +6261,6 @@ html.atl-skin .cat--agents .rpm-sous { margin-left: 0; margin-right: 0; padding-
 html.atl-skin .cat--agents .cat-army__list .rpm-groupe:last-child .rpm-btn { padding-top: 4px; padding-bottom: 4px; }
 html.atl-skin .cat--agents .cat-army__list .rpm-btn { padding-top: 4px; padding-bottom: 4px; }
 /* Cases d agents plus basses (2026-12-09) */
-html.atl-skin .cat--agents .rg__agents { padding: 12px; gap: 8px; }
-html.atl-skin .cat--agents .rg__agent { padding: 8px 12px; gap: 1px; line-height: 1.3; }
-html.atl-skin .cat--agents .rg__agent b { font-size: 14.5px; line-height: 1.3; }
-html.atl-skin .cat--agents .rg__agent small { font-size: 12.5px; line-height: 1.3; }
-html.atl-skin .cat--agents .rg__agent small.rg__utilite { margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* Espace sous ANALYSER AVEC AGENTS IA ; barre Résultats plus compacte (2026-12-09) */
 html.atl-skin .cat--agents .rpm-groupe__titre + .rpm-sous { margin-top: 10px; }
 html.atl-skin .cat--agents .rg__bar { padding: 10px 14px; gap: 8px; }

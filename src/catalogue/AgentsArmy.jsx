@@ -135,7 +135,7 @@ export function AgentsArmy({ espace = null }) {
     setCandidatChat(null);
     setCibleOmar(cible);
     // Entrée unique (2026-12-03) : dans la Recherche, le menu de gauche ouvre la discussion de
-    // l'agent, comme sa carte en haut de la grille (la présentation reste à un clic).
+    // l'agent (la présentation reste à un clic).
     const chat = Boolean(espace) && !/^__/.test(slug ?? "") && Boolean(data?.agents?.find((a) => a.slug === slug && !a.omar && a.consigne));
     if (chat) vueVoulue.current = "chat";
     if (chat && slug === cur) setVue("chat");
@@ -230,11 +230,11 @@ export function AgentsArmy({ espace = null }) {
         ) : cur === "__projets" ? (
           <PassesEnProjet onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__ecartes" && data ? (
-          <RechercheGrille key="ecartes" dossier="ecartes" agentsOmar={[]} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
+          <RechercheGrille key="ecartes" dossier="ecartes" agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : cur === "__sauves" ? (
           <ProduitsSauvegardes onDiscuter={discuter} agentsChat={(data?.agents ?? []).filter((a) => !a.omar && a.consigne)} onGrille={() => choisir("__grille")} />
         ) : cur === "__grille" && data ? (
-          <RechercheGrille key="attente" agentsOmar={data.agents.filter((a) => a.omar && !a.omar.autres)} agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
+          <RechercheGrille key="attente" agentsChat={data.agents.filter((a) => !a.omar && a.consigne)} onOuvrir={choisir} onDiscuter={discuter} />
         ) : agent?.omar ? (
           <OmarAgent key={`${agent.slug}|${cibleOmar?.fichier ?? ""}|${cibleOmar?.pid ?? cibleOmar?.nom ?? ""}`} a={agent.omar} cible={cibleOmar} agentsChat={data.agents.filter((x) => !x.omar && x.consigne)} onDiscuter={discuter} onOuvrir={choisir} />
         ) : agent ? (

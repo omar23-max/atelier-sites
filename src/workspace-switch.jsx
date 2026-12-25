@@ -29,10 +29,9 @@ const SPACES = [
   { id: "projets", label: "Projets", title: "Tes projets (Fondations, pages, exports)" },
   { id: "recherche", label: "Recherche produits", title: "Recherche produits : tendances, chasse aux produits gagnants (WinningHunter et Whitelabeler)" },
   { id: "page", label: "Page", title: "Revenir à la page" },
-  { id: "agents", label: "Agents army", title: "Agents army (fenêtre à part)" },
   { id: "studio", label: "Studio", title: "Studio d'images" },
   { id: "canvas", label: "Canvas", title: "Canvas du projet" },
-  { id: "catalogue", label: "Catalogue", title: "Catalogue (sections, templates, designs, projets)" },
+  { id: "catalogue", label: "Catalogue", title: "Catalogue (sections, templates, designs, Agents army)" },
 ];
 
 export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitiale = null, onNoPage = null, hide = [] }) {
@@ -95,7 +94,7 @@ export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitial
         <button
           key={s.id}
           type="button"
-          className={s.id === current ? "is-on" : ""}
+          className={s.id === current || (current === "agents" && s.id === "catalogue") ? "is-on" : ""} /* Agents army est rangé dans le Catalogue */
           aria-current={s.id === current ? "page" : undefined}
           title={(current === "catalogue" || current === "agents" || current === "projets") && !page && s.id !== current && s.id !== "agents" && s.id !== "catalogue" ? "Choisis d'abord une page à ouvrir" : s.title}
           onClick={() => go(s.id)}

@@ -54,29 +54,14 @@ export function provenance(c) {
   return ["agents", `Trouvé par ${qui || "un agent"}`];
 }
 // À quoi sert chaque agent (2026-11-25), en petits caractères sous sa carte.
-const UTILITE = {
-  "omar-winninghunter-produits-qui-demarrent": "Les produits qui démarrent : pubs de moins de 2 semaines déjà copiées, TikTok Shop, Canada et français vérifiés",
-  "omar-winninghunter-radar-tendances": "Les produits qui montent, avant qu'ils deviennent populaires",
-  "omar-winninghunter-chasseur-facebook": "Les pubs Facebook récentes qui dépensent déjà",
-  "omar-winninghunter-chasseur-tiktok": "Les pubs TikTok qui marchent",
-  "omar-winninghunter-boucle-magic-ai": "Des produits et boutiques proches d'un modèle",
-  "omar-winninghunter-veille-boutiques": "Suivre des boutiques concurrentes : trafic, pubs, nouveautés",
-  "whitelabeler-niche-analyser-v-1": "Le marché et les concurrents (revenus, pubs, prix)",
-  "whitelabeler-product-validator-v-1": "On y va ou pas ?",
-  "shopfunnels-ai-product-research-analyst": "Fournisseur, marge, préparation du lancement, note sur 10",
-  "shopfunnels-winning-hunter-assistant-v-1": "Chercher de nouveaux produits",
-  "whitelabeler-ai-supplier-scout-v-2": "Fournisseurs AliExpress / Alibaba, coût livré et marge",
-};
 // Winning Hunter Assistant (qui cherche des produits) après les trois agents d'analyse.
-const ORDRE_CHAT = ["whitelabeler-niche-analyser-v-1", "whitelabeler-product-validator-v-1", "shopfunnels-ai-product-research-analyst", "whitelabeler-ai-supplier-scout-v-2", "shopfunnels-winning-hunter-assistant-v-1"];
-const rang = (slug) => (ORDRE_CHAT.indexOf(slug) + 1 || 99);
 const date = (s) => (s ? new Date(s).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
 // Rangé dans « Écartés » : par toi, ou par l agent qui l a trouvée. Un avis « écarté » d un agent en conversation laisse la cellule visible (badge rouge).
 export const ecarte = (c) => c.statut === "écarté" || (!c.dernierAvis && c.verdict === "écarté");
 
 // Deux dossiers avec le même écran (2026-12-14) : « Produits en attente de validation » (la grille et
 // les produits Whitelabeler réunis) et « Produits écartés » (dossier="ecartes", tous dossiers confondus).
-export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, dossier = "attente" }) {
+export function RechercheGrille({ agentsChat, onOuvrir, onDiscuter, dossier = "attente" }) {
   const vueEcartes = dossier === "ecartes";
   useComptes(); // à qui est chaque produit (2026-12-23)
   const [data, setData] = useState(null);
@@ -250,23 +235,6 @@ export function RechercheGrille({ agentsOmar, agentsChat, onOuvrir, onDiscuter, 
         <h2>{vueEcartes ? "Produits écartés" : "Produits en attente de validation"}</h2>
         <p className="cat-muted">{vueEcartes ? "Les produits que tu as mis de côté ou qu'un agent a écartés. Rien n'est supprimé : coche un produit pour le remettre dans son dossier." : "Tes propositions, les trouvailles des agents et les produits Whitelabeler, au même endroit. Ouvre un produit pour le faire valider, puis clique ☆ pour le passer dans « Produits à lancer », ou écarte-le."}</p>
       </header>
-      {!vueEcartes && <div className="rg__agents">
-        {agentsOmar.map((a) => (
-          <button key={a.slug} type="button" className="rg__agent" onClick={() => onOuvrir(a.slug)} title={`${a.titre} : ${a.accroche ?? ""}`}>
-            <b>{a.titre.replace(/^Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/i, "") || a.titre}</b>
-            <small>{enCours.some((e) => e.agent === a.slug) ? "⏳ en cours…" : "Réglages et lancement"}</small>
-            {UTILITE[a.slug] && <small className="rg__utilite">{UTILITE[a.slug]}</small>}
-          </button>
-        ))}
-        {[...agentsChat].sort((x, y) => rang(x.slug) - rang(y.slug)).map((a) => (
-          <button key={a.slug} type="button" className="rg__agent rg__agent--chat" onClick={() => onDiscuter(a.slug, null)} title={a.accroche}>
-            <b>💬 {a.titre.replace(/^(Whitelabeler|ShopFunnels|Shopfunnels)\s+/, "")}</b>
-            <small>Conversation</small>
-            {UTILITE[a.slug] && <small className="rg__utilite">{UTILITE[a.slug]}</small>}
-          </button>
-        ))}
-      </div>}
-
       <div className="rg__bar">
         <div className="rg__bar-tete">
         <b>Résultats</b>

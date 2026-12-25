@@ -963,6 +963,11 @@ export default function Catalogue() {
           <button type="button" className={view === "designs" ? "is-on" : ""} onClick={() => setView("designs")}>
             Designs (design.md) <em>{designs.length}</em>
           </button>
+          {/* Agents army : sorti du menu du haut (2026-12-24). */}
+          <p className="cat-nav__title">AGENTS IA</p>
+          <button type="button" title="Tous tes agents Whitelabeler, rangés par tâche" onClick={() => (location.href = `/agents.html${targetPage ? `?page=${encodeURIComponent(targetPage)}` : ""}`)}>
+            Agents army
+          </button>
           <p className="cat-nav__title">IMPORTER ET DEMANDER</p>
           <button type="button" className={view === "enrichir" ? "is-on" : ""} onClick={() => setView("enrichir")}>
             Nouvel import

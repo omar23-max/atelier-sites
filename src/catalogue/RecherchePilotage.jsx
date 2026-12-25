@@ -52,6 +52,20 @@ function useTableau() {
   return t;
 }
 
+const UTILITE = {
+  "omar-winninghunter-produits-qui-demarrent": "Les produits qui démarrent : pubs de moins de 2 semaines déjà copiées, TikTok Shop, Canada et français vérifiés",
+  "omar-winninghunter-radar-tendances": "Les produits qui montent, avant qu'ils deviennent populaires",
+  "omar-winninghunter-chasseur-facebook": "Les pubs Facebook récentes qui dépensent déjà",
+  "omar-winninghunter-chasseur-tiktok": "Les pubs TikTok qui marchent",
+  "omar-winninghunter-boucle-magic-ai": "Des produits et boutiques proches d'un modèle",
+  "omar-winninghunter-veille-boutiques": "Suivre des boutiques concurrentes : trafic, pubs, nouveautés",
+  "whitelabeler-niche-analyser-v-1": "Le marché et les concurrents (revenus, pubs, prix)",
+  "whitelabeler-product-validator-v-1": "On y va ou pas ?",
+  "shopfunnels-ai-product-research-analyst": "Fournisseur, marge, préparation du lancement, note sur 10",
+  "shopfunnels-winning-hunter-assistant-v-1": "Chercher de nouveaux produits",
+  "whitelabeler-ai-supplier-scout-v-2": "Fournisseurs AliExpress / Alibaba, coût livré et marge",
+};
+
 export function MenuRecherche({ cur, agents, onPick }) {
   const t = useTableau();
   const enCours = (t?.validations ?? []).filter((v) => v.statut !== "terminée").length;
@@ -63,6 +77,9 @@ export function MenuRecherche({ cur, agents, onPick }) {
   );
   const court = (s = "") => s.replace(/^Omar[-_ ]?W(?:hunter|inninghunter)[_ -]*/i, "").replace(/^Whitelabeler\s+/i, "") || s;
   const omar = agents.filter((a) => a.omar);
+  // À quoi sert l'agent (au survol) et « en cours » : repris des cartes retirées de la grille (2026-12-24).
+  const aide = (a) => `${a.titre} : ${UTILITE[a.slug] ?? a.accroche ?? ""}`;
+  const tourne = (a) => ((t?.recherches ?? []).some((e) => e.agent === a.slug) ? " ⏳" : "");
   const wl = agents.filter((a) => !a.omar);
   return (
     <>
@@ -82,13 +99,13 @@ export function MenuRecherche({ cur, agents, onPick }) {
         <p className="rpm-groupe__titre">ANALYSER AVEC AGENTS IA</p>
         {omar.length > 0 && <p className="rpm-sous">Agents WinningHunter (payant)</p>}
         {omar.map((a) => (
-          <B key={a.slug} id={a.slug} titre={`${a.titre} : ${a.accroche ?? ""}`}>
-            {court(a.titre)}
+          <B key={a.slug} id={a.slug} titre={aide(a)}>
+            {court(a.titre)}{tourne(a)}
           </B>
         ))}
         {wl.length > 0 && <p className="rpm-sous">Agents Whitelabeler (conversation)</p>}
         {wl.map((a) => (
-          <B key={a.slug} id={a.slug} titre={`${a.titre} : ${a.accroche ?? ""}`}>
+          <B key={a.slug} id={a.slug} titre={aide(a)}>
             {court(a.titre)}
           </B>
         ))}

@@ -22,6 +22,9 @@ function AgentsPage() {
           <span className="cat-logo">A</span>
           <strong>Atelier — Agents army</strong>
         </div>
+        <a className="cat-btn cat-btn--ghost cat-top__back" href={`/catalogue.html${page ? `?page=${encodeURIComponent(page)}` : ""}#tout`}>
+          ← Catalogue
+        </a>
         {page ? (
           <a className="cat-btn cat-btn--ghost cat-top__back" href={`/?page=${encodeURIComponent(page)}`} title={page}>
             ← Reprendre ma page
