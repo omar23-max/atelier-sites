@@ -254,6 +254,29 @@ const cout = (out) => ({ usd: Math.round((out.total_cost_usd ?? 0) * 100) / 100,
 
 // ---- Toute la page (ou les sections cochées) ----
 // sections : [{ id, nom, textes: [{ id, texte, role }] }] dans l'ordre de la page.
+// Un texte fait de plusieurs morceaux (encadré : nom, étiquette, prix…) part en morceaux et revient
+// avec les mêmes balises (2026-12-24). Sans ça, une phrase remplace tout et la mise en page casse.
+import { decouper } from "../src/engine/structure-texte.js";
+export function enMorceaux(textes) {
+  const plans = new Map();
+  const out = textes.flatMap((t) => {
+    const d = decouper(t.texte, t.role || "Text");
+    if (!d) return [t];
+    plans.set(t.id, d);
+    return d.morceaux.map((m, k) => ({ id: `${t.id}.${k + 1}`, texte: m.texte, role: `${m.nom}, piece ${k + 1} of ${d.morceaux.length} of box ${t.id}` }));
+  });
+  const remonter = (items) => {
+    const par = new Map(items.map((x) => [x.id, x.text]));
+    return textes.flatMap((t) => {
+      const d = plans.get(t.id);
+      if (!d) return par.has(t.id) ? [{ id: t.id, text: par.get(t.id) }] : [];
+      const l = d.morceaux.map((_, k) => par.get(`${t.id}.${k + 1}`));
+      return l.every((x) => x == null) ? [] : [{ id: t.id, text: d.assembler(l) }];
+    });
+  };
+  return { textes: out, remonter };
+}
+const MORCEAUX_EN = " Some roles say \"piece 2 of 5 of box t12\": the pieces of one box are shown in separate places of that box (option name, badge, price, small note…). Write each piece for its own place, about as long as its current_text, and make the pieces of a box belong together; never put a whole sentence in a name, badge or price. If a piece has no truthful use (an old price without a real discount, for example), return an empty text for it.";
 export async function ecrirePage({ page, projet, typeDePage, format, stade, langue, consigne, contexte = {}, sections = [], plan, modele }, signal) {
   const textes = sections.flatMap((s) => s.textes ?? []);
   if (!textes.length) throw new Error("Aucun texte à écrire.");
@@ -270,14 +293,14 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
     const sansAngle = !!typeDePage && !declineParAngle(typeDePage);
     const dossier = await dossierDeTravail({
       "facts.json": faitsComplets,
-      "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: s.textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined })) })) },
+      "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: enMorceaux(s.textes).textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined })) })) },
       ...(planPropre && { "page_plan.json": planPropre }),
       ...(recherche && { "research.json": recherche }),
     });
     const ordre = `Use the ${skill} skill (Impact Conversion) to write the copy of a landing page built in the owner's page builder.
 This is a NON-INTERACTIVE run: nobody can answer, so never ask questions and never stop at a checkpoint; treat every phase as approved and go straight to the finished copy.
 - ./facts.json holds the owner's answers to the intake questions (product, buyer, pain, mechanism, offer, proof). Some of it may be in French: use it, but write the page in ${langue || "English"}.
-- ./page.json is the page: its sections in order, each with its texts (id, current_text, role). ${TEXTES_EN[origine]}${NOMS_EN}
+- ./page.json is the page: its sections in order, each with its texts (id, current_text, role). ${TEXTES_EN[origine]}${NOMS_EN}${MORCEAUX_EN}
 - Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${sansAngle ? SANS_ANGLE_EN : ""}${planPropre ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}${RESERVES}
 Follow the skill's copy rules fully. Never invent a fact: anything not in facts.json (review counts, ratings, customer quotes, studies, press, experts, numbers, guarantee or shipping terms) becomes a bracketed placeholder such as [REVIEW COUNT] or [CUSTOMER QUOTE ABOUT EDGE RETENTION]. A customer review or quote is copied word for word from facts.json or becomes a placeholder. Keep any HTML tags of a text (<b>, <em>, <br>…). Buttons stay short. Prices, counts and guarantee lengths must match everywhere. Return a text for EVERY id in page.json.
 Your final answer is ONLY this JSON object, nothing before or after it:
@@ -286,9 +309,10 @@ Your final answer is ONLY this JSON object, nothing before or after it:
       const out = await lancer(dossier, ordre, { modele, signal });
       const r = objet(jsonDe(out.result));
       if (!Array.isArray(r.items)) throw new Error("Réponse de Claude sans liste de textes.");
-      const connus = new Set(textes.map((t) => t.id));
+      const mx = enMorceaux(textes);
+      const connus = new Set(mx.textes.map((t) => t.id));
       const vus = new Set();
-      const items = r.items.filter((x) => x && connus.has(x.id) && typeof x.text === "string" && !vus.has(x.id) && vus.add(x.id));
+      const items = mx.remonter(r.items.filter((x) => x && connus.has(x.id) && typeof x.text === "string" && !vus.has(x.id) && vus.add(x.id)));
       console.log(`[claude] page ${page} : ${items.length}/${textes.length} textes, ${skill}, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
       return { items, manquants: textes.length - items.length, skill, stade: (String(r.stage_used ?? "").match(/Unaware|Problem-aware|Solution-aware/) ?? [stade || stadeBrief || ""])[0], hypotheses: liste(r.assumptions), aProuver: liste(r.claims_needing_proof), aRemplir: liste(r.placeholders_to_fill), cout: cout(out) };
     } finally {
@@ -336,7 +360,7 @@ export async function planifierPage({ page, projet, typeDePage, format, stade, a
     const dossier = await dossierDeTravail({
       ...(recherche && { "research.json": recherche }),
       "facts.json": sansNotes({ ...faits, page_settings: contexte }),
-      "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section_id: s.id, section: s.nom, current_texts: (s.textes ?? []).slice(0, 12).map((t) => ({ text: String(t.texte ?? "").replace(/<[^>]+>/g, "").slice(0, 160), role: t.role || undefined })) })) },
+      "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section_id: s.id, section: s.nom, current_texts: (s.textes ?? []).slice(0, 12).map((t) => ({ text: String(t.texte ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160), role: t.role || undefined })) })) },
     });
     const ordre = `Utilise le skill landing-page-jeffrey-arsh pour préparer la STRATÉGIE d'une page (Étape 2, Blocs 1, 3 et 4, puis le plan section par section de l'Étape 3). Tu n'écris PAS le texte final de la page : un autre outil l'écrira à partir de ton plan.
 Exécution NON INTERACTIVE : personne ne peut répondre. Ne pose aucune question et ne t'arrête à aucun checkpoint. Dans cet atelier, les checkpoints sont déjà faits ailleurs : les 4 questions d'entrée et la recherche sont dans ./facts.json (Fondations du projet ; les champs cités dans not_yet_validated sont des propositions de l'IA, pas encore validées), le mécanisme choisi y est (chosen_mechanism), et le propriétaire relira ton plan avant l'écriture.

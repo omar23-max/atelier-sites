@@ -1,3 +1,4 @@
+import { sansRestes } from "./structure-texte.js";
 import { INFO_SETTING_TYPES } from "./shopify.js";
 import { renderLiquid } from "./liquid.js";
 import { frameCss, safeAnchor } from "./frame.js";
@@ -112,6 +113,7 @@ export function renderSectionHtml(section, props, instanceId = "apercu") {
   let settings = {};
   for (const s of editableSettings(section.schema.settings)) settings[s.id] = merged[s.id];
   settings = withOriginalPhotos(section.schema.settings, settings, originals.settings ?? {});
+  if (merged.wireframe) settings.wireframe = true; // lu par les templates : preuves écrites en dur masquées
 
   const roles = rolesOf(section);
   const blocks = [];
@@ -129,6 +131,7 @@ export function renderSectionHtml(section, props, instanceId = "apercu") {
   }
 
   let html = imagesEnVideos(keepChosenImages(renderLiquid(section.template, { section: { id: instanceId, settings, blocks } })));
+  if (merged.wireframe) html = sansRestes(html);
   html = injectAjouts(html, merged.atl_ajouts);
   if (/data-atl-(q|acc)=/.test(html)) html += ACC_SCRIPT;
   return withSectionFrame(section, merged, instanceId, html);

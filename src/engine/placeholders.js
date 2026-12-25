@@ -16,14 +16,18 @@ const plainText = (html) =>
     .trim();
 
 export function brief(html, label) {
+  // Encadré en plusieurs morceaux (nom, étiquette, prix…) : une consigne par morceau, balises gardées (2026-12-24).
+  const d = decouper(html, label);
+  if (d) return d.assembler(d.morceaux.map((m) => brief(m.texte, m.nom)));
   const t = plainText(html);
-  if (!t) return html;
+  if (!t || !/[\p{L}\d]/u.test(t)) return html; // ★, ✓ : du décor
   if (/^[\d\s$€£.,:%/+×x*-]+$/i.test(t)) return t.replace(/\d/g, "0");
   const w = t.split(" ").length;
   return `[ ${label} — ${w} mot${w > 1 ? "s" : ""} ]`;
 }
 
 import { familyOf } from "./families.js";
+import { decouper } from "./structure-texte.js";
 
 // Titre lisible (2026-12-18) : le premier titre d'une section vierge reçoit le nom de
 // sa famille (« Guarantee », « Customer reviews »…) pour savoir à quoi elle sert.

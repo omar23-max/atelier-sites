@@ -9,6 +9,7 @@ import { addSections, sections, sectionsIndex } from "./engine/sections.js";
 import { fieldsFor } from "./engine/puck-config.jsx";
 import { blocksKey, editableSettings, normalizeProps } from "./engine/render.js";
 import { FAMILIES, familyOf } from "./engine/families.js";
+import { decouper } from "./engine/structure-texte.js";
 import { StyleEditor, currentDevice } from "./style-editor-ui.jsx";
 import { CarrouselPanel } from "./carrousel-ui.jsx";
 import { ROOT_ZONE, Thumb, scrollCanvasTo, usePuckSelect, AddSectionButton } from "./library-ui.jsx";
@@ -4658,7 +4659,7 @@ function ClaudeWritePage({ content, root, onApply }) {
       .catch(() => {});
   }, [root.projet]);
   const rows = content
-    .map((item, i) => ({ item, i, label: (byId[item.type]?.meta?.label ?? item.type).split(" — ")[0], nom: nomSansModele(byId[item.type], plan, item.props.id, i === 0), texts: byId[item.type] ? aiTargets(item).texts : [] }))
+    .map((item, i) => ({ item, i, label: (byId[item.type]?.meta?.label ?? item.type).split(" — ")[0], nom: nomSansModele(byId[item.type], plan, item.props.id, i === 0), texts: byId[item.type] ? aiTargets(item).texts.filter((t) => /[\p{L}\d]/u.test(plain(t.text))) : [] })) // étoiles et ✓ : pas à écrire
     .filter((r) => r.texts.length);
   const chosen = rows.filter((r) => !off.has(r.item.props.id));
   const total = chosen.reduce((n, r) => n + r.texts.length, 0);
@@ -4794,7 +4795,11 @@ function ClaudeWritePage({ content, root, onApply }) {
         const claim = !figure && claims && hasUnknownClaim(text, claims);
         if (figure || claim) {
           bloques.push(`${r.nom} : ${plain(text).slice(0, 200)}`);
-          text = figure ? "[À compléter : chiffre absent des Fondations]" : "[À compléter : preuve absente des Fondations]";
+          const mot = figure ? "[À compléter : chiffre absent des Fondations]" : "[À compléter : preuve absente des Fondations]";
+          // Encadré en morceaux : seul le morceau fautif est retiré, la mise en page reste.
+          const d = decouper(text);
+          const faute = d?.morceaux.map((m) => (known && hasUnknownFigure(m.texte, known)) || (claims && hasUnknownClaim(m.texte, claims)));
+          text = d ? d.assembler(faute.some(Boolean) ? faute.map((f) => (f ? "[À compléter]" : null)) : d.morceaux.map((_, k) => (k ? "" : mot))) : mot;
         }
         (parSection[r.sec] ??= {})[r.tid] = { text };
       }
