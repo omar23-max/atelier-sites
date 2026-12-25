@@ -850,7 +850,55 @@ function BilanEnvoi({ projet, envoi }) {
 // « Envoyer vers un projet » (2026-12-02) : depuis Produits à lancer, crée le projet
 // (ou en choisit un) ; la fiche entière part dans ses Fondations.
 // direct (2026-12-12) : le formulaire s'affiche tout de suite, sous l'en-tête de la fiche.
-function EnvoyerProjet({ x, onFait, compact = false, direct = false, onFermer = null }) {
+// Fenêtre d'envoi au projet : ce qui reste à refaire ou à valider sur la fiche (2026-12-24).
+// Même lecture que le chiffre du bouton « Mettre à jour » ; prévient, n'empêche pas l'envoi.
+function FichePasAJour({ x, cid: lie = null, version = null, onMaj, aller }) {
+  const [d, setD] = useState(null);
+  const cid = lie ?? x.source?.candidat ?? "";
+  useEffect(() => {
+    let fini = false;
+    fetch(`/api/candidats/maj?${new URLSearchParams({ sid: x.id, ...(cid ? { cid } : {}) })}`)
+      .then((r) => r.json())
+      .then((j) => !fini && setD(j.etapes ? j : { rate: true }))
+      .catch(() => !fini && setD({ rate: true }));
+    return () => {
+      fini = true;
+    };
+  }, [x.id, cid, version, x.resume?.le, x.resume?.valide]);
+  if (!d) return <small className="ps__maj is-lecture" role="status">Je vérifie si la fiche est à jour…</small>;
+  if (d.rate) return <small className="ps__maj is-lecture">Impossible de vérifier si la fiche est à jour : regarde le bouton « Mettre à jour » en haut de la fiche.</small>;
+  const refaire = d.etapes.filter((e) => e.coche);
+  const relire = d.aRelire ?? [];
+  if (!refaire.length && !relire.length) return <small className="ps__maj is-ok">✓ La fiche est à jour</small>;
+  const PARTIE = { resume: "produit", infos: "infos" };
+  const fiche = (partie) => `/recherche.html?agent=__sauves&fiche=${encodeURIComponent(x.id)}${partie ? `&partie=${partie}` : ""}`;
+  return (
+    <div className="ps__maj is-manque" role="alert">
+      <b>La fiche n'est pas à jour. Le projet recevra ce qu'elle contient maintenant.</b>
+      <ul>
+        {refaire.map((e) => (
+          <li key={e.cle}>
+            <b>{e.titre}</b> : {e.pourquoi}
+          </li>
+        ))}
+        {relire.map((e) => (
+          <li key={`r-${e.cle}`}>
+            <b>{e.titre}</b> : {e.pourquoi}{" "}
+            {aller ? (
+              <button type="button" className="fp-lien" onClick={() => aller(PARTIE[e.cle])}>Y aller</button>
+            ) : (
+              <a className="cat-linkbtn" href={fiche(PARTIE[e.cle])}>Y aller</a>
+            )}
+          </li>
+        ))}
+      </ul>
+      {refaire.length > 0 && (onMaj ? <button type="button" className="fp-btn" onClick={onMaj}>Mettre à jour d'abord</button> : <a className="cat-linkbtn" href={fiche("")}>Ouvrir la fiche pour la mettre à jour</a>)}
+      <small>Tu peux aussi envoyer quand même.</small>
+    </div>
+  );
+}
+
+function EnvoyerProjet({ x, onFait, compact = false, direct = false, onFermer = null, cid = null, version = null, onMaj = null, aller = null }) {
   const [ouvert, setOuvertBrut] = useState(direct);
   const setOuvert = (v) => (setOuvertBrut(v), !v && onFermer?.());
   const [projets, setProjets] = useState([]);
@@ -905,6 +953,7 @@ function EnvoyerProjet({ x, onFait, compact = false, direct = false, onFermer = 
   }
   return (
     <span className="ps__envoi">
+      <FichePasAJour x={x} cid={cid} version={version} onMaj={onMaj} aller={aller} />
       {pret && (
         <span className="ps__pretl">
           <b>Prêt pour un projet ?</b>{" "}
@@ -1662,7 +1711,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
         </header>
         {envoi && !x.projet && !grille && !wl && (
           <div className="fp-envoi">
-            <EnvoyerProjet x={x} direct onFermer={() => setEnvoi(false)} onFait={onChange} />
+            <EnvoyerProjet x={x} direct onFermer={() => setEnvoi(false)} onFait={onChange} cid={cand?.id ?? null} version={`${versionMaj}-${versionFichiers}-${versionAvis}`} onMaj={() => (panneau.current?.scrollTo({ top: 0 }), setMenu("maj"))} aller={(p) => (setEnvoi(false), aller(p))} />
           </div>
         )}
         {(msg || grille?.msg) && (
