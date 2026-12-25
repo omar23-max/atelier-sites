@@ -7,6 +7,7 @@
 //   GET  /api/candidats/infos?cid=&sid=        → { schema, infos, documents, ecarts, enCours }
 //   GET  /api/candidats/infos/doc?cid=&sid=&doc= → texte du document (pour le surlignage)
 //   POST /api/candidats/infos { cid, sid, id }  → lance l'extraction des documents nouveaux
+import { MOTS_ORIGINE } from "../src/engine/langue.js";
 import { estRetire } from "../src/catalogue/concurrents.js";
 import { readFile, readdir, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -183,6 +184,7 @@ function consigne(doc, nomProduit) {
 Rubriques et sous-rubriques (utilise exactement ces noms) :
 ${rubs}
 Règles :
+- ${MOTS_ORIGINE}
 - Une info = une seule affirmation utile. Recopie les chiffres tels quels (valeur, unité, devise, période, pays). Ne calcule rien.
 - Garde les négations et les conditions (« GO avec conditions », « si le CPA dépasse 40 $… »).
 - N'attribue jamais au produit étudié ce que le document dit d'un concurrent : renseigne « entite ».
@@ -237,6 +239,7 @@ Rubriques et sous-rubriques (utilise exactement ces noms) :
 - Produit et mécanisme : Limites et compatibilité (les cas où ça marche mal)
 - Angles et brief créatif : Angles proposés (3 à 5 idées d'angle tirées de ces avis ; nature "suggestion")
 Règles :
+- ${MOTS_ORIGINE} Cela vaut pour « extraits » et pour les « Verbatims clients ».
 - Regroupe : un thème = une seule info, pas une info par avis. 30 infos au plus.
 - Les critiques comptent autant que les compliments : garde chaque défaut, même cité une seule fois.
 ${n ? "- « avis » : les numéros de TOUS les avis qui disent vraiment cela (le nombre après #), sans deviner. N'écris jamais de nombre d'avis dans « texte ».\n" : ""}- « extraits » : 1 ou 2 phrases recopiées exactement, fautes comprises. Elles viennent de ces avis.

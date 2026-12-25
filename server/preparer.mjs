@@ -9,6 +9,7 @@
 //   GET  /api/preparer/<projet>                 → état + derniers lancements
 //   POST /api/preparer/<projet> { etape, web }  → lance en tâche de fond
 //   GET  /api/preparer/<projet>/rapport/<fichier>
+import { MOTS_ORIGINE, NOMS_PACKS } from "../src/engine/langue.js";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -96,7 +97,7 @@ const ETAPES = {
     methode: METHODE_BRIEF,
     agentNom: "Stratège de campagne (méthode Jeffrey + Arsh)",
     schema: `{"propositions":[{"champ":"brief.avatar|brief.situation|brief.promessePub|brief.action","texte":"…"},{"champ":"brief.conscience","texte":"inconscient|probleme|solution|produit|pret"},{"champ":"brief.trafic","texte":"pub-froide|recherche|retargeting|email|boutique|influence"},{"champ":"brief.typePage","texte":"advertorial|listicle|comparatif|landing|offre|produit|accueil"},{"champ":"brief.langue","texte":"fr|en"}]}`,
-    consigneSortie: "Une seule proposition par champ (la meilleure), sauf « brief.promessePub » : 2 ou 3 promesses au choix. Pour les champs à choix (conscience, trafic, typePage, langue), le texte est EXACTEMENT l'une des valeurs permises.",
+    consigneSortie: "Une seule proposition par champ (la meilleure), sauf « brief.promessePub » : 2 ou 3 promesses au choix. La langue des pages (« brief.langue ») est « en », sauf si l'utilisateur a clairement demandé une page en français. Pour les champs à choix (conscience, trafic, typePage, langue), le texte est EXACTEMENT l'une des valeurs permises.",
   },
   angles: {
     titre: "Angles",
@@ -113,6 +114,8 @@ const PREPARATION = (schema, consigneSortie) => `
 MODE PRÉPARATION AUTOMATIQUE (prime sur ta consigne en cas de conflit)
 - Tu tournes dans l'atelier de l'utilisateur, sans conversation : tu ne poses AUCUNE question et n'attends aucune validation. Tu déroules toute ta méthode d'un coup, avec les informations du projet ci-dessous ; quand il en manque, fais une hypothèse prudente et dis-le.
 - Rédige en français (Québec), en tutoyant, avec toute la richesse et la force de persuasion de ta méthode.
+- ${MOTS_ORIGINE}
+- ${NOMS_PACKS}
 - ${consigneSortie}
 - Avatars : si le contexte contient « avatars » (liste unique décidée par l'utilisateur), elle fait foi. Travaille pour l'avatar principal, ne propose aucun autre avatar et ne reprends jamais un avatar écarté.
 - N'invente jamais de preuve, d'avis, de chiffre, de certification ou de résultat pour le produit de l'utilisateur ; une observation sur un concurrent n'est pas une preuve pour lui.

@@ -351,7 +351,7 @@ function normaliserPlan(r, idsSections, stadeDefaut = "") {
   return plan;
 }
 
-export async function planifierPage({ page, projet, typeDePage, format, stade, angle, consigne, contexte = {}, sections = [], modele }, signal) {
+export async function planifierPage({ page, projet, typeDePage, format, stade, langue, angle, consigne, contexte = {}, sections = [], modele }, signal) {
   if (!sections.length) throw new Error("Aucune section à planifier.");
   return enFile(async () => {
     const { faits, stade: stadeBrief, recherche } = await faitsDuProjet(projet, typeDePage);
@@ -369,7 +369,7 @@ Exécution NON INTERACTIVE : personne ne peut répondre. Ne pose aucune question
 - Type de page : ${typeDePage || "landing"}. Format : ${format || "long-form"}. Stade de conscience : ${stade || stadeBrief || "à déduire des faits"}.
 ${sansAngle ? "- Angle : AUCUN. Seules les landing pages ont un angle. Laisse angle.title et angle.why vides. Puise dans TOUT le projet : l'avatar principal et les avatars secondaires, tous les angles de facts.json, le mécanisme, les bénéfices et les objections. Un listicle a 5 à 7 raisons distinctes : chacune peut venir d'un angle, d'un avatar, d'un bénéfice ou d'une objection levée ; dans key_message, dis d'où elle vient (ex. « angle : … », « avatar secondaire : … »)." : `- Angle : ${angle ? `celui choisi par le propriétaire : « ${String(angle).slice(0, 300)} »` : "prends l'angle choisi par le propriétaire s'il y en a un (chosen_by_owner), sinon le meilleur des angles du projet pour ce type de page et ce stade, et dis pourquoi"}.`}${consigne ? `\n- Consigne du propriétaire : ${String(consigne).slice(0, 800)}` : ""}${RESERVES}
 N'invente aucun fait : pas d'avis, de chiffre, d'étude, d'expert ni de presse qui ne soit pas dans facts.json. Ce qu'il faudrait prouver va dans proof_needed ou missing. Reprends le mécanisme choisi tel quel s'il existe (tu peux en affiner les mots).
-Écris le plan EN FRANÇAIS (le propriétaire le relit), phrases courtes. Donne un élément de "sections" pour CHAQUE section_id de page.json, dans le même ordre.
+Écris le plan EN FRANÇAIS (le propriétaire le relit), phrases courtes. La page, elle, sera écrite en ${/french/i.test(langue ?? "") ? "français" : "anglais américain"} : mets donc dans cette langue-là les mots de "language_use" et "language_avoid", et garde les noms des packs tels quels. Les mots des clients restent dans leur langue d'origine. Donne un élément de "sections" pour CHAQUE section_id de page.json, dans le même ordre.
 Ta réponse finale est UNIQUEMENT cet objet JSON :
 {"angle":{"title":"…","why":"…"},"stage":"Unaware|Problem-aware|Solution-aware","big_idea":"…","mechanism":{"name":"…","ump":"…","ums":"…"},"avatar":"…","beliefs":["5 croyances que le lecteur doit avoir avant d'acheter, dans l'ordre"],"pains":["…"],"dreams":["…"],"promises":["…"],"objections":[{"objection":"…","answer":"…"}],"language_use":["…"],"language_avoid":["…"],"tone":"…","sections":[{"section_id":"…","name":"nom court de la section pour NOTRE produit, 2 à 5 mots","job":"rôle de la section","belief":"croyance qu'elle installe","key_message":"ce qu'elle doit dire","proof_needed":"preuve à fournir ou vide"}],"missing":["ce qui manque dans les faits pour une page solide"]}`;
     try {

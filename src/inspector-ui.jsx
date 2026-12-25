@@ -4284,7 +4284,7 @@ function PageAiDialog({ tool, content, root, onApplyMany, onRoot, onAdaptAll, on
           {tool === "reecrire" && <RewritePage content={content} root={root} onApply={onApply} onRoot={onRoot} />}
           {tool === "decliner" && <DeclinePage content={content} root={root} onApply={onApply} />}
           {tool === "fondations" && <FillFromFoundations content={content} root={root} onApply={onApply} />}
-          {tool === "claude" && <ClaudeWritePage content={content} root={root} onApply={onApply} />}
+          {tool === "claude" && <ClaudeWritePage content={content} root={root} onApply={onApply} onLangue={(code) => onRoot({ langue: code })} />}
           {tool === "auditer" && <AuditPage content={content} root={root} onClose={onClose} />}
           {tool === "traduire" && <TranslatePage content={content} root={root} onApply={onApply} onLangue={(code) => onRoot({ langue: code })} />}
           {pending > 0 && (
@@ -4634,7 +4634,7 @@ const estNav = (item) => {
   return ["entete", "pied-de-page"].includes(byId[item.type]?.meta?.family) || /^(header|footer|en-?t[êe]te|pied de page|menu)/i.test(label);
 };
 
-function ClaudeWritePage({ content, root, onApply }) {
+function ClaudeWritePage({ content, root, onApply, onLangue }) {
   const [format, setFormat] = useState(() => formatDuType(root.pageType));
   const [stade, setStade] = useState("");
   const [consigne, setConsigne] = useState("");
@@ -4688,7 +4688,8 @@ function ClaudeWritePage({ content, root, onApply }) {
   // Réglages du plan : s'ils changent après coup, le plan n'est plus valable.
   const cleDuPlan = JSON.stringify([format, stade, angle, consigne.trim(), chosen.map((r) => r.item.props.id)]);
   const planFondations = !!plan && !!empreinte && !!plan.empreinte && plan.empreinte !== empreinte;
-  const planPerime = !!plan && (plan.cle !== cleDuPlan || planFondations);
+  const planLangue = !!plan?.langue && plan.langue !== langueOf(root).code; // plan fait pour l'autre langue
+  const planPerime = !!plan && (plan.cle !== cleDuPlan || planFondations || planLangue);
   const toggle = (id) => setOff((s) => {
     const n = new Set(s);
     if (n.has(id)) n.delete(id);
@@ -4715,6 +4716,7 @@ function ClaudeWritePage({ content, root, onApply }) {
           typeDePage: root.pageType ?? "",
           format,
           stade,
+          langue: langueClaude(root),
           angle: parAngle ? angle : "",
           consigne: consigne.trim(),
           contexte: contexte(),
@@ -4722,7 +4724,7 @@ function ClaudeWritePage({ content, root, onApply }) {
         }),
       });
       const body = await iaJson(res);
-      setPlan({ ...body.plan, cout: body.cout, cle: cleDuPlan, empreinte: body.empreinte ?? "", le: new Date().toISOString() });
+      setPlan({ ...body.plan, cout: body.cout, cle: cleDuPlan, langue: langueOf(root).code, empreinte: body.empreinte ?? "", le: new Date().toISOString() });
       setState(null);
     } catch (e) {
       setState({ error: e.message });
@@ -4768,7 +4770,7 @@ function ClaudeWritePage({ content, root, onApply }) {
     if (!total) return setState({ error: "Coche au moins une section qui a des textes." });
     if (sansFaits()) return setState({ error: "Cette page n'est liée à aucun projet et la fiche « Ma marque et mon produit » est vide : Claude n'aurait aucun fait sur ton produit." });
     if (!avecPlan && !savoirOk()) return;
-    if (!confirm(`Claude va écrire ${total} textes dans ${chosen.length} section(s)${avecPlan ? ", en suivant le plan" : ""}.\n\nCompte 2 à 8 minutes. C'est pris sur ton forfait Claude.\nRien n'est mis dans la page avant que tu coches les propositions.`)) return;
+    if (!confirm(`Claude va écrire ${total} textes en ${langueOf(root).nom}, dans ${chosen.length} section(s)${avecPlan ? ", en suivant le plan" : ""}.\n\nCompte 2 à 8 minutes. C'est pris sur ton forfait Claude.\nRien n'est mis dans la page avant que tu coches les propositions.`)) return;
     const ref = new Map();
     const sections = chosen.map((r) => {
       const avis = avisDeSection(r.texts, r.label);
@@ -4853,6 +4855,14 @@ function ClaudeWritePage({ content, root, onApply }) {
           </ul>
         </details>
       )}
+      <label className="atl-claude__angle atl-claude__langue">
+        <span>Langue de la page</span>
+        <select value={langueOf(root).code} onChange={(e) => onLangue?.(e.target.value)} disabled={state?.busy}>
+          <option value="en">Anglais (américain)</option>
+          <option value="fr">Français</option>
+        </select>
+        <small>Le plan reste en français pour que tu puisses le relire ; les textes seront dans cette langue.</small>
+      </label>
       <div className="atl-claude__choix">
         <label>
           <span>Format</span>
@@ -4911,7 +4921,7 @@ function ClaudeWritePage({ content, root, onApply }) {
         {plan ? "Refaire le plan" : "1. Préparer le plan (Jeffrey + Arsh)"}
       </button>
       {plan && <ClaudePlan plan={plan} rows={rows} />}
-      {planPerime && <p className="atl-topbar__error">{planFondations ? "Les Fondations, l'offre ou les angles du projet ont changé depuis ce plan : refais le plan avant d'écrire." : "Tu as changé les sections, le format, le stade, l'angle ou la consigne depuis ce plan : refais le plan avant d'écrire."}</p>}
+      {planPerime && <p className="atl-topbar__error">{planLangue ? "Tu as changé la langue de la page depuis ce plan : refais le plan avant d'écrire." : planFondations ? "Les Fondations, l'offre ou les angles du projet ont changé depuis ce plan : refais le plan avant d'écrire." : "Tu as changé les sections, le format, le stade, l'angle ou la consigne depuis ce plan : refais le plan avant d'écrire."}</p>}
       {plan && (
         <button type="button" className="atl-aibox__go" disabled={state?.busy || !total || planPerime} onClick={() => run(true)}>
           {state?.busy ? "Claude travaille…" : `2. Écrire ${total} textes avec ce plan (Impact Conversion)`}

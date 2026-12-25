@@ -4,6 +4,7 @@
 //   GET  /api/candidats/synthese/<id>             → { resume, etat, erreur, nb, nouveaux, retires }
 //   POST /api/candidats { action: "synthese", id } → le refaire maintenant
 // Fichier : agents/rapports/<id>/resume-claude.json
+import { MOTS_ORIGINE } from "../src/engine/langue.js";
 import { texteFournisseurs, texteInfos } from "../src/engine/fournisseurs.js";
 import { texteReponses } from "../src/engine/questions-fournisseur.js";
 import { existsSync } from "node:fs";
@@ -96,6 +97,7 @@ Règles :
 - Aucun chiffre, avis, concurrent ou fait qui n'est pas dans les fichiers. Garde les réserves (« estimé », « à vérifier »). Pas de promesse médicale.
 - Nomme les agents simplement (« Product Validator », « Supplier Scout »…).
 - Verdict de ton propre jugement, pas une moyenne.
+- ${MOTS_ORIGINE}
 - Une liste vide vaut mieux que du remplissage. Une à deux phrases par point.
 
 Réponds seulement par ce JSON :

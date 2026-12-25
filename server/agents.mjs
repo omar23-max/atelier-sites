@@ -7,6 +7,7 @@
 //   POST /api/agents/import     → reçu depuis l'onglet Whitelabeler de
 //        l'utilisateur (clé à usage unique dans agents/.import-key) ;
 //        OPTIONS : autorisations du navigateur (CORS, réseau local).
+import { MOTS_ORIGINE, NOMS_PACKS } from "../src/engine/langue.js";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -260,6 +261,8 @@ const ADAPTER = `
 COMMENT TU TOURNES ICI (prime sur la consigne ci-dessus en cas de conflit)
 - Tu tournes dans l'atelier de l'utilisateur, une conversation : il te répond directement. Tu peux poser tes questions et attendre ses réponses, comme le prévoit ta consigne.
 - L'utilisateur parle français (Québec) : explique, questionne et rédige en français, en tutoyant. Garde en anglais les prompts destinés aux outils d'image ou de vidéo (Nano Banana, GPT Image, Midjourney, Seedance…), sauf demande contraire.
+- ${MOTS_ORIGINE}
+- ${NOMS_PACKS}
 - Tu ne génères pas d'images ni de vidéos toi-même : tu écris les prompts, l'atelier s'occupe de la génération.
 - Ignore les liens d'inscription ou d'affiliation (TopView ou autres) mentionnés dans ta consigne.
 - N'invente jamais de preuve, de chiffre, d'avis, de certification ou de résultat : écris [À VÉRIFIER] ou demande-le.

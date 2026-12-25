@@ -990,6 +990,14 @@ export async function televerser(dossier, file) {
   if (!res.ok) throw new Error(b.error ?? "Image refusée.");
   return b.url;
 }
+// Les pages sont en anglais : les avis aussi (2026-12-25). Amazon.ca en français affiche souvent des traductions.
+const semblentFrancais = (t) => {
+  const mots = String(t).toLowerCase().match(/[a-zà-ÿ]+/g) ?? [];
+  const compte = (re) => mots.filter((m) => re.test(m)).length;
+  const fr = compte(/^(les|des|est|une|pour|avec|dans|sont|très|pas|mes|elles|ils|je|et|ces|sur)$/);
+  const en = compte(/^(the|and|is|for|with|these|they|are|my|not|very|of|to|in|it|on)$/);
+  return mots.length >= 25 && fr > en * 1.5;
+};
 export function CollerAvis({ onColler, onImages = null, compact = false, onFermer = null, importer = null }) {
   const [ouvert, setOuvert] = useState(!compact);
   const [onglet, setOnglet] = useState("avis-Amazon");
@@ -1061,6 +1069,15 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
           </span>
         </div>
       )}
+      {source === "Amazon" && type !== "images" && (
+        <p className="rg-coller__amazon">
+          <b>Copie-les sur{" "}
+          <a href="https://www.amazon.com" target="_blank" rel="noreferrer noopener">
+            amazon.com
+          </a>
+          , en anglais.</b> Pas sur amazon.ca en français : ce sont souvent des traductions automatiques, et tes pages seront en anglais.
+        </p>
+      )}
       {type === "images" ? (
         <div className="rg-coller__images" tabIndex={0} onDragOver={(e) => e.preventDefault()} onDrop={(e) => (e.preventDefault(), ajouterFichiers(e.dataTransfer?.files))}>
           <span className="cat-muted">Glisse des images ici, colle-les (Ctrl + V après « Copier l'image » sur Amazon), ou </span>
@@ -1083,6 +1100,9 @@ export function CollerAvis({ onColler, onImages = null, compact = false, onFerme
         </div>
       ) : (
         <textarea rows={5} value={texte} onChange={(e) => (setTexte(e.target.value), setEtat(null))} placeholder={onglets.find(([k]) => k === onglet)?.[2]} aria-label="Texte collé" />
+      )}
+      {source === "Amazon" && type !== "images" && semblentFrancais(texte) && (
+        <p className="rg-coller__amazon is-alerte">⚠ Ce texte semble être en français. Reprends-le sur amazon.com, en anglais, si tu peux. Tu peux quand même l'ajouter.</p>
       )}
       <span className="rg-coller__btns">
         <button type="button" className="cat-btn" disabled={busy} onClick={ok}>
@@ -1282,7 +1302,7 @@ export function ContenusColles({ c, action, recharger, pleine = false, sid = nul
         {avantAvis}
         <AvisClasses cid={c.id} sid={sid} version={`${tour}-${c.collages?.length ?? 0}-${c.pagesSites?.length ?? 0}`} lancer={classer} />
         {!nbDeja && <h3>Déjà collé ou importé</h3>}
-        {!nbDeja && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis Amazon d'un concurrent, les bons et les mauvais.</p>}
+        {!nbDeja && <p className="fp-doux">Rien pour ce produit. Commence par 10 à 20 avis d'un concurrent, copiés en anglais sur amazon.com, les bons et les mauvais.</p>}
       </>
     ) : (
       <>
