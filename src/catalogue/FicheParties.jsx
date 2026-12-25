@@ -52,7 +52,7 @@ export function MenuParties({ parties, active, aller, tout, setTout }) {
     <nav className="fp-nav" aria-label="Parties de la fiche">
       <div className="fp-nav__fixe" ref={bande}>
         {parties.map(([cle, nom, n]) => (
-          <button key={cle} type="button" className={cle === "idees" || cle === "infos" ? "is-debut" : undefined} aria-current={active === cle ? "true" : undefined} onClick={() => aller(cle)}>
+          <button key={cle} type="button" className={cle === "idees" || cle === (parties.some(([k]) => k === "pubs") ? "pubs" : "clients") ? "is-debut" : undefined} aria-current={active === cle ? "true" : undefined} onClick={() => aller(cle)}>
             {nom}
             {n ? <small>{n}</small> : null}
           </button>

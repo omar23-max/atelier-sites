@@ -1446,21 +1446,21 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   const retenus = cand?.ajouts ?? [];
   const estVariante = Boolean(grille?.c.variante);
   // Dans l'ordre de remplissage (2026-12-12) : étudier puis décider (ce que tu colles est lu par les
-  // agents, leurs avis mènent à la décision), creuser (concurrents, fournisseur, pubs, puis les angles qu'on y
-  // mesure), et ce qu'on consulte. La fiche s'ouvre toujours sur « Décision ».
+  // agents, leurs avis mènent à la décision), creuser (pubs, clients, angles,
+  // informations classées), puis ce qu'on consulte (produits cités, concurrents, fournisseur ; 2026-12-24). La fiche s'ouvre toujours sur « Décision ».
   const parties = [
     ["produit", "Produit"],
     ["collages", "Amazon et Reddit", (cand?.collages?.length ?? 0) + (cand?.imagesAmazon?.length ?? 0)],
     ["avis", "Avis des agents", nbs.avis],
     ["decision", "Décision"],
-    ["idees", "Produits cités", variantes.length],
-    ["concurrents", "Concurrents", nbs.concurrents],
-    ["questions", "Fournisseur", `${lireReponses(x).length}/${QUESTIONS.length}`],
     ...(estVariante ? [] : [["pubs", "Pubs", nbs.pubs]]),
     ["clients", "Clients"],
     ["angles", "Angles"],
-    ["images", "Images et fichiers", (nbs.images ?? 0) + (nbs.docs ?? 0)],
     ["infos", "Informations classées"],
+    ["images", "Images et fichiers", (nbs.images ?? 0) + (nbs.docs ?? 0)],
+    ["idees", "Produits cités", variantes.length],
+    ["concurrents", "Concurrents", nbs.concurrents],
+    ["questions", "Fournisseur", `${lireReponses(x).length}/${QUESTIONS.length}`],
     ["notes", "Notes et sources", (x.sources?.length ?? 0) + retenus.length],
   ];
   const active = parties.some(([k]) => k === partie) ? partie : "decision";
@@ -1821,25 +1821,6 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               />
             </section>
 
-            <Partie cle="idees" titre="Produits cités par les agents" intro={variantes.length ? "Classés par sorte. Tu peux corriger le classement de chacun, ou en faire un produit à part dans la grille." : null} {...P}>
-              {variantes.length ? <AvisEtVariantes partie="cites" c={cand} onChange={onChange} /> : <p className="fp-doux">Aucun produit cité. Les variantes, les éléments d'offre et les concurrents nommés par les agents se rangent ici après leur analyse.</p>}
-            </Partie>
-
-            <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, celles trouvées dans les pubs et celles vues sur Amazon. Les plus documentées d'abord." {...P}>
-              <ConcurrentsFiche x={x} cle={cid ? { cid } : { sid: x.id }} infosDe={{ cid: cand?.id ?? cid ?? idsFiche[1], sid: grille ? null : x.id }} onChange={onChange} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}-${cand?.pagesSites?.length ?? 0}-${cand?.collages?.length ?? 0}`} onNb={compter("concurrents")} onListe={setConcurrents} />
-              <ParAgents sorte="concurrence" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
-            </Partie>
-            <Partie cle="questions" titre="À demander au fournisseur" intro="Ce que la recherche ne peut pas savoir sur ton vrai produit. Tes réponses vont aux agents et dans le projet ; l'IA les fait passer avant ce qu'elle a lu chez les concurrents." {...P}>
-              <QuestionsFournisseur
-                x={x}
-                enregistrer={async (cle, texte) => {
-                  const ok = await enregistrer({ action: "reponseFournisseur", ...(grille ? { id: grille.c.id } : { sid: x.id }), cle, texte });
-                  if (ok) onChange();
-                  return ok;
-                }}
-              />
-            </Partie>
-
             {!estVariante && (
               <Partie cle="pubs" titre="Pubs" {...P}>
                 <h3 className="sp-chapitre">Pubs Meta <small>Facebook et Instagram</small></h3>
@@ -1861,7 +1842,6 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 <PubsTiktok key={`tiktok-${idMedias}`} id={idMedias} aussi={grille ? null : idsFiche[1]} version={versionFichiers} domaine={domaineBoutique(x.lien || x.boutique)} nom={grille?.c.sujet || x.nom} projet={projetLie} fente={fenteTiktok} />
               </Partie>
             )}
-
 
             <Partie cle="clients" titre="Clients" intro="Qui achète, ce qui les dérange et ce qu'ils veulent : tout ce que la fiche sait des acheteurs." {...P}>
               <ClientsFiche cid={cand?.id} sid={grille ? null : x.id} avatars={(x.resume ?? cand?.resume)?.avatars ?? []} version={`${partie}-${versionFichiers}-${versionAvis}-${versionMaj}`} allerInfos={() => aller("infos")} />
@@ -1903,6 +1883,10 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 </AnglesFiche>
             </Partie>
 
+            <Partie cle="infos" titre="Informations classées" {...P}>
+              {(infosVues || tout) && <InfosFiche key={`infos-${versionMaj}`} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}-${cand?.collages?.length ?? 0}`} cid={cand?.id ?? cid ?? idsFiche[1]} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => (aller("decision"), setEnvoi(true))} />}
+            </Partie>
+
             <Partie cle="images" titre="Images et fichiers" {...P}>
               {!estVariante && <ImagesSite id={idMedias} lien={x.lien || x.boutique} projet={projetLie} autres={sitesConcurrents(concurrents, variantes)} onNb={compter("images")} />}
               <Documents ids={idsFiche} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}`} nomRapport={nomRapport} onNb={compter("docs")}
@@ -1917,8 +1901,24 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               />
             </Partie>
 
-            <Partie cle="infos" titre="Informations classées" {...P}>
-              {(infosVues || tout) && <InfosFiche key={`infos-${versionMaj}`} version={`${versionFichiers}-${versionAvis}-${cand?.nbRapports ?? 0}-${cand?.collages?.length ?? 0}`} cid={cand?.id ?? cid ?? idsFiche[1]} sid={grille ? null : x.id} onAllerFiche={grille ? null : () => (aller("decision"), setEnvoi(true))} />}
+            <Partie cle="idees" titre="Produits cités par les agents" intro={variantes.length ? "Classés par sorte. Tu peux corriger le classement de chacun, ou en faire un produit à part dans la grille." : null} {...P}>
+              {variantes.length ? <AvisEtVariantes partie="cites" c={cand} onChange={onChange} /> : <p className="fp-doux">Aucun produit cité. Les variantes, les éléments d'offre et les concurrents nommés par les agents se rangent ici après leur analyse.</p>}
+            </Partie>
+
+            <Partie cle="concurrents" titre="Concurrents" intro="Les marques citées par les agents ou dans le résumé, celles trouvées dans les pubs et celles vues sur Amazon. Les plus documentées d'abord." {...P}>
+              <ConcurrentsFiche x={x} cle={cid ? { cid } : { sid: x.id }} infosDe={{ cid: cand?.id ?? cid ?? idsFiche[1], sid: grille ? null : x.id }} onChange={onChange} cites={variantes.filter((v) => v.type === "concurrent")} ids={idsFiche} version={`${tops.source}-${nbs.pubs}-${cand?.pagesSites?.length ?? 0}-${cand?.collages?.length ?? 0}`} onNb={compter("concurrents")} onListe={setConcurrents} />
+              <ParAgents sorte="concurrence" docs={anglesDocs} analyses={cand?.analyses} nom={nomRapport} />
+            </Partie>
+
+            <Partie cle="questions" titre="À demander au fournisseur" intro="Ce que la recherche ne peut pas savoir sur ton vrai produit. Tes réponses vont aux agents et dans le projet ; l'IA les fait passer avant ce qu'elle a lu chez les concurrents." {...P}>
+              <QuestionsFournisseur
+                x={x}
+                enregistrer={async (cle, texte) => {
+                  const ok = await enregistrer({ action: "reponseFournisseur", ...(grille ? { id: grille.c.id } : { sid: x.id }), cle, texte });
+                  if (ok) onChange();
+                  return ok;
+                }}
+              />
             </Partie>
 
             <Partie cle="notes" titre="Notes et sources" {...P}>
