@@ -40,7 +40,8 @@ export function Menu({ libelle, titre, ouvert, setOuvert, className = "", childr
 }
 
 // Menu des parties, à gauche (en bande sur téléphone).
-export function MenuParties({ parties, active, aller, tout, setTout }) {
+// manques : { <partie>: [{ texte, action, faire }] }, en rouge dans le menu et en tête de la partie (2026-12-24).
+export function MenuParties({ parties, active, aller, tout, setTout, manques = {} }) {
   const bande = useRef(null);
   // Sur téléphone, la bande glisse pour montrer la partie ouverte.
   useEffect(() => {
@@ -54,7 +55,14 @@ export function MenuParties({ parties, active, aller, tout, setTout }) {
         {parties.map(([cle, nom, n]) => (
           <button key={cle} type="button" className={cle === "idees" || cle === (parties.some(([k]) => k === "pubs") ? "pubs" : "clients") ? "is-debut" : undefined} aria-current={active === cle ? "true" : undefined} onClick={() => aller(cle)}>
             {nom}
-            {n ? <small>{n}</small> : null}
+            {cle === "questions" && manques[cle]?.length ? (
+              <small className="is-manque" title={`Il manque ${manques[cle].length} réponse${manques[cle].length > 1 ? "s" : ""}`}>{n}</small>
+            ) : (
+              <span className="fp-nav__nb">
+                {n ? <small>{n}</small> : null}
+                {manques[cle]?.length > 0 && <small className="is-manque" title={`Il manque : ${manques[cle].map((m) => m.texte.replace(/\.$/, "")).join(" ; ")}`}>{manques[cle].length}</small>}
+              </span>
+            )}
           </button>
         ))}
         <label>
@@ -65,11 +73,20 @@ export function MenuParties({ parties, active, aller, tout, setTout }) {
   );
 }
 
-export function Partie({ cle, titre, intro = null, active, tout, children }) {
+export function Partie({ cle, titre, intro = null, active, tout, manques = {}, children }) {
   return (
     <section id={`fp-${cle}`} className="fp-partie" hidden={!tout && active !== cle}>
       <h2>{titre}</h2>
       {intro && <p className="fp-intro">{intro}</p>}
+      {cle !== "questions" && manques[cle]?.length > 0 && (
+        <ul className="fp-manquant">
+          {manques[cle].map((m) => (
+            <li key={m.texte}>
+              {m.texte} {m.action && <button type="button" className="fp-lien" onClick={m.faire}>{m.action}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
       {children}
     </section>
   );
@@ -254,7 +271,7 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
           <p className="fp-petit fp-doux">{cartes.length ? "Estimations relevées à la date de la recherche, à vérifier avant de décider." : "Aucun chiffre de ventes, de visites ou de pubs n'a été relevé pour ce produit."}</p>
           {projet}
           {manque.length > 0 && (
-            <p>
+            <p className="is-manque">
               <b>{manque.length > 1 ? `${manque.length} points manquent.` : "1 point manque."}</b>{" "}
             </p>
           )}

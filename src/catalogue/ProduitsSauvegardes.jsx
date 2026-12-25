@@ -1442,6 +1442,22 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
         ? [{ texte: "Le résumé proposé n'est pas encore validé.", action: "Le relire", faire: () => aller("produit") }]
         : []),
   ];
+  // Même liste, rangée dans la partie où ça se remplit : compteur rouge du menu et lignes rouges (2026-12-24).
+  const OU = {
+    cout: ["produit", "Voir les fournisseurs", () => document.getElementById("fp-fournisseurs")?.scrollIntoView({ behavior: "smooth", block: "center" })],
+    prix: ["produit"],
+    recherche: ["produit", ...(grille ? [] : ["Ajouter des détails", () => setEditRech(true)])],
+    agents: ["avis", ...FAIRE.agents],
+    clients: ["collages"],
+  };
+  const manquesPar = {};
+  const range = (cle, texte, action, faire) => (manquesPar[cle] ??= []).push({ texte, action, faire });
+  for (const p of pret.points) if (!p.ok && OU[p.cle]) range(OU[p.cle][0], `${p.texte.replace(" (Amazon et Reddit refusent l'IA : à coller toi-même)", "")}.`, OU[p.cle][1], OU[p.cle][2]);
+  if (!x.resume) range("produit", "Pas encore de résumé du produit.");
+  else if (!x.resume.valide) range("produit", "Le résumé proposé n'est pas encore validé.");
+  const repondues = new Set(lireReponses(x).map((r) => r.cle));
+  for (const q of QUESTIONS) if (!repondues.has(q.cle)) range("questions", q.nom);
+  const pasOk = (cle) => pret.points.some((p) => p.cle === cle && !p.ok);
   const variantes = cand?.variantes ?? [];
   const retenus = cand?.ajouts ?? [];
   const estVariante = Boolean(grille?.c.variante);
@@ -1464,7 +1480,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     ["notes", "Notes et sources", (x.sources?.length ?? 0) + retenus.length],
   ];
   const active = parties.some(([k]) => k === partie) ? partie : "decision";
-  const P = { active, tout };
+  const P = { active, tout, manques: manquesPar };
   const actionsPlus = grille
     ? grille.menu
     : [
@@ -1656,10 +1672,18 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
         )}
 
         <div className="fp-corps">
-          <MenuParties parties={parties} active={active} aller={aller} tout={tout} setTout={setTout} />
+          <MenuParties parties={parties} manques={{ ...manquesPar, decision: manque }} active={active} aller={aller} tout={tout} setTout={setTout} />
           <main className="fp-main">
             <Partie cle="produit" titre="Produit" {...P}>
-              <ResumeFiche x={x} derniereAnalyse={derniereAnalyse} cid={cid} infos={infosResume} onChange={onChange} />
+              {!grille && pasOk("prix") && (
+                <label className="fp-prixvu is-manquant">
+                  Prix vu chez un concurrent
+                  <input type="text" maxLength={30} placeholder="Exemple : 24 $ US" onKeyDown={(e) => e.key === "Enter" && e.target.blur()} onBlur={async (e) => e.target.value.trim() && (await enregistrer({ action: "modifierSauve", sid: x.id, prix: e.target.value.trim() })) && onChange()} />
+                </label>
+              )}
+              <div className={x.resume?.valide ? undefined : "is-manquant"}>
+                <ResumeFiche x={x} derniereAnalyse={derniereAnalyse} cid={cid} infos={infosResume} onChange={onChange} />
+              </div>
               {chiffres.length > 0 && (
                 <>
                   <h3>Chiffres relevés</h3>
@@ -1710,7 +1734,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               )}
               {(!grille || x.recherche) && (
                 <>
-                  <h3>Relevé complet de la recherche</h3>
+                  <h3 className={pasOk("recherche") ? "is-manque" : undefined}>Relevé complet de la recherche</h3>
                   {editRech ? (
                     <>
                       <textarea className="psf-zone" rows={12} value={recherche} aria-label="Relevé de la recherche" placeholder="Colle ici le compte rendu complet de la recherche (Claude, WinningHunter, un agent…). Les titres et les listes en Markdown sont acceptés." onChange={(e) => setRecherche(e.target.value)} />

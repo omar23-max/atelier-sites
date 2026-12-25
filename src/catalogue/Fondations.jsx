@@ -1,6 +1,6 @@
 import { fichePrincipale } from "./SuiviFiche.jsx";
 import { phraseAjouts } from "../engine/suivi-fiche.js";
-import { Fragment, cloneElement, useContext, useEffect, useRef, useState } from "react";
+import { Fragment, cloneElement, createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { anglesProgress } from "./Angles.jsx";
 import { TYPES_CONTENU, FICHES, blueprintOf, contenuProgress } from "../engine/page-blueprints.js";
@@ -159,9 +159,12 @@ function Cases({ options, value = [], onChange }) {
   );
 }
 
-function Champ({ label, placeholder, rows, value, onChange }) {
+// Cases et blocs encore vides qui bloquent la validation : en rouge dans la page (2026-12-24).
+const ManquesContexte = createContext(new Set());
+function Champ({ label, placeholder, rows, value, onChange, cle = null }) {
+  const manque = useContext(ManquesContexte).has(cle);
   return (
-    <label className="cat-field">
+    <label className={`cat-field${manque ? " is-manquant" : ""}`}>
       <span>{label}</span>
       {rows > 1 ? (
         <textarea rows={rows} value={value ?? ""} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
@@ -298,7 +301,7 @@ function MessageEditor({ value, onChange, preuvesDispo = [], motsPreuves = [], s
   const setObj = (i, k, v) => up({ objections: m.objections.map((o, j) => (j === i ? { ...o, [k]: v } : o)) });
   return (
     <>
-      <Champ label="La promesse (le résultat, en une phrase)" rows={2} value={m.promesse} onChange={(v) => up({ promesse: v })} placeholder="ex. Une peau du cou plus ferme en 4 semaines, sans aiguille" />
+      <Champ cle="message.promesse" label="La promesse (le résultat, en une phrase)" rows={2} value={m.promesse} onChange={(v) => up({ promesse: v })} placeholder="ex. Une peau du cou plus ferme en 4 semaines, sans aiguille" />
       <EtatIA champ="message.promesse" valeur={m.promesse} filtre={(b) => !m.variantes.includes(String(b.ajoute ?? b.texte).trim())} />
       {String(m.promesse).split("\n").filter((x) => x.trim()).length > 1 && (
         <p className="cat-src is-diff">
@@ -313,7 +316,7 @@ function MessageEditor({ value, onChange, preuvesDispo = [], motsPreuves = [], s
       )}
       <Champ label="Variantes à tester (une par ligne : accroches pour les pubs et les tests, pas la promesse officielle)" rows={3} value={m.variantes.join("\n")} onChange={(v) => up({ variantes: v.split("\n") })} placeholder="ex. Moins de chicane sur le divan : chacun son plaid" />
       <EtatIA champ="message.promesse" cite filtre={(b) => m.variantes.includes(String(b.ajoute ?? b.texte).trim())} />
-      <Champ label={sansMeca ? "Le mécanisme (facultatif : tu as choisi « pas de mécanisme » ; laisse vide ou écris ce qui rend le produit unique, sans explication scientifique)" : "Le mécanisme (pourquoi ça marche là où le reste a échoué)"} rows={2} value={m.mecanisme} onChange={(v) => up({ mecanisme: v })} placeholder="ex. Un peptide qui agit sur…, là où les crèmes classiques restent en surface" />
+      <Champ cle="message.mecanisme" label={sansMeca ? "Le mécanisme (facultatif : tu as choisi « pas de mécanisme » ; laisse vide ou écris ce qui rend le produit unique, sans explication scientifique)" : "Le mécanisme (pourquoi ça marche là où le reste a échoué)"} rows={2} value={m.mecanisme} onChange={(v) => up({ mecanisme: v })} placeholder="ex. Un peptide qui agit sur…, là où les crèmes classiques restent en surface" />
       <EtatIA champ="message.mecanisme" valeur={m.mecanisme} />
       <span className="cat-fd__label">Les 3 preuves fortes (seulement celles cochées dans Clients & preuves)</span>
       <div className="cat-fd__mc-list">
@@ -503,7 +506,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0, garde
           <div key={i} className="cat-fd__trous">
             <ul>
               {l.map((t) => (
-                <li key={t.cle}>
+                <li key={t.cle} className={t.niveau === "obligatoire" ? "is-manque" : undefined}>
                   {t.niveau === "obligatoire" ? <b>{t.texte}</b> : t.texte}
                   {t.repere ? <span className="cat-muted"> — repères : {t.repere}</span> : null}
                 </li>
@@ -552,7 +555,7 @@ function CeQuilManque({ project, local, onGo, onFini, onMessage, step = 0, garde
             {i === 0 && l.some((t) => t.niveau === "obligatoire") && <span className="cat-muted"> — le bouton « Préparer » au-dessus peut te les proposer à partir des rapports (l'IA propose, tu choisis).</span>}
             <ul>
               {l.map((t) => (
-                <li key={t.cle}>
+                <li key={t.cle} className={t.niveau === "obligatoire" ? "is-manque" : undefined}>
                   {t.niveau === "obligatoire" ? <b>{t.texte}</b> : t.texte}
                   {t.repere ? <span className="cat-muted"> — repères : {t.repere}</span> : null}
                   {i !== 0 && (
@@ -1264,7 +1267,7 @@ function AvatarsProjet({ projet, set }) {
             {corps}
           </details>
         ) : (
-          <div key={s} className="cat-av__groupe">
+          <div key={s} className={`cat-av__groupe${s === "a-trier" && g.length ? " is-atrier" : ""}`}>
             <h4 className="cat-fd__res-titre">{titre}{s === "a-trier" ? ` (${g.length})` : ""}</h4>
             <p className="cat-muted">{aide}</p>
             {corps}
@@ -2295,6 +2298,8 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
   // Ce qui manque pour valider (2026-12-18) : calculé sur ce qui est à l'écran.
   const manques = manquesFondations({ ...project, fondations: { ...f, reponses: rep, message: msg, mecanismeChoisi: choix } });
+  const rouges = statut === "validée" ? new Set() : manques.cles;
+  const bloc = (cle) => (rouges.has(cle) ? " is-manquant" : "");
   const NOMS_ECRANS = { produit: "Dossier produit", recherche: "Clients & preuves", message: "Offre & message", angles: "Angles & campagne" };
   const listeManques = Object.entries(NOMS_ECRANS).filter(([k]) => manques[k].length).map(([k, nom]) => `${nom} : ${manques[k].join(", ")}`);
   // Barre du bas, aussi sous l'écran Décisions IA (refonte, lot 3).
@@ -2330,6 +2335,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
   const ia = usePreremplies({ projet: project.id, projetLocal, rep, set, offre, setOffre, msg, setMsg, fiche, setFiche, brief, setBrief, recharger, onMessage });
   return (
     <IAContexte.Provider value={ia}>
+    <ManquesContexte.Provider value={rouges}>
     <div className="cat-fd" ref={boitesRef}>
       {(() => {
         const haut = (
@@ -2492,7 +2498,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         <p className="cat-muted cat-fd__aide">Ce que fait ton produit et comment on s'en sert. Toutes les pages partent de ces phrases.</p>
         {TEXTES.produit.map(([k, l, p, r]) => (
           <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <Champ cle={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
@@ -2503,7 +2509,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         <p className="cat-muted cat-fd__aide">Les boutiques qui vendent un produit semblable. L'IA s'en inspire, elle ne copie rien.</p>
         {TEXTES.concurrents.map(([k, l, p, r]) => (
           <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <Champ cle={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
@@ -2528,7 +2534,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         <Cases options={CHOIX.pays} value={rep.pays} onChange={(v) => set("pays", v)} />
         {TEXTES.clients.map(([k, l, p, r]) => (
           <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <Champ cle={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
@@ -2539,7 +2545,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         <p className="cat-muted cat-fd__aide">Ce qui gêne ton client aujourd'hui, et pourquoi ses autres solutions ne suffisent pas.</p>
         {TEXTES.probleme.slice(0, 1).map(([k, l, p, r]) => (
           <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <Champ cle={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
@@ -2547,14 +2553,14 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         <Cases options={CHOIX.essaye} value={rep.essaye} onChange={(v) => set("essaye", v)} />
         {TEXTES.probleme.slice(1).map(([k, l, p, r]) => (
           <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <Champ cle={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
         <span className="cat-fd__label">Pour aller plus loin (facultatif)</span>
         {TEXTES.recherche.map(([k, l, p, r]) => (
           <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <Champ cle={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
@@ -2567,6 +2573,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         <h3>Ce que l'IA a trouvé</h3>
         {filled(res?.avatars) && <p className="cat-muted">Les profils de clients trouvés sont dans « Les avatars du projet », plus bas : c'est là que tu choisis.</p>}
         <p className="cat-muted cat-fd__aide">La matière trouvée dans les avis et les rapports. Garde ce qui est vrai pour ton produit ; le texte final s'écrit dans « Message central ».</p>
+        <EtatIA champ="resultats.avatars" cite />
         {!res && <p className="cat-muted">Rien pour l'instant : lance la recherche client ci-dessus.</p>}
         {res &&
           [
@@ -2599,7 +2606,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       <AvatarsProjet projet={{ ...project, fondations: { ...project.fondations, reponses: rep, brief } }} set={set} />
       </div>
       <div className="cat-fd__og" data-og="avis">
-      <section className="cat-panel">
+      <section className={`cat-panel${bloc("avis")}`}>
         <h3>Avis collés</h3>
         <p className="cat-muted">
           Les vrais mots des clients, source par source. Amazon et Reddit refusent l'accès aux agents IA : ce que tu colles ici est la
@@ -2608,7 +2615,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
         </p>
         {TEXTES.collecte.map(([k, l, p, r]) => (
           <Fragment key={k}>
-            <Champ label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
+            <Champ cle={k} label={l} placeholder={p} rows={r} value={rep[k]} onChange={(v) => set(k, v)} />
             <EtatIA champ={k} valeur={rep[k]} />
           </Fragment>
         ))}
@@ -2616,7 +2623,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </div>
       <div className="cat-fd__og" data-og="preuves">
       <CeQuilManque project={project} local={localNow()} onGo={go} onFini={recharger} onMessage={onMessage} step={1} garde={(t) => t.cle === "preuves"} />
-<section className="cat-panel">
+<section className={`cat-panel${bloc("preuves")}`}>
         <h3>Tes preuves</h3>
         <p className="cat-muted cat-fd__aide">Coche seulement ce que tu as vraiment, avec le détail. Sans preuve cochée, les pages n'en parlent pas.</p>
         <div className="cat-fd__preuves">
@@ -2704,7 +2711,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       <div data-og="mecanismes"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="mecanisme" onFini={recharger} /></div>
       <div data-og="message"><BoutonPreparer brouillons={rep.brouillonsAgents ?? []} projet={project.id} etape="message" onFini={recharger} /></div>
-<section className="cat-panel" data-og="mecanismes">
+<section className={`cat-panel${bloc("mecanismes")}`} data-og="mecanismes">
         <h3>Mécanisme</h3>
         <p className="cat-muted">
           Jusqu'à 5 pistes, chacune avec le mécanisme du problème (pourquoi rien n'a marché) et celui de la solution (pourquoi ce produit marche). Tu en choisis une
@@ -2817,6 +2824,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
 
       {barre}
     </div>
+    </ManquesContexte.Provider>
     </IAContexte.Provider>
   );
 }

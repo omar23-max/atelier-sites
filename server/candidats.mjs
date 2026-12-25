@@ -1518,6 +1518,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
         if (Array.isArray(b.sources)) x.sources = b.sources.slice(0, 30).map((y) => ({ titre: court(y?.titre, 160), url: court(y?.url, 600) })).filter((y) => y.url || y.titre);
         if (Array.isArray(b.mesures)) x.mesures = b.mesures.slice(0, 24).filter((m) => Array.isArray(m)).map(([k, v]) => [court(String(k), 80), court(String(v), 120)]);
         if (typeof b.nom === "string" && b.nom.trim()) x.nom = court(b.nom, 140);
+        if (typeof b.prix === "string" && b.prix.trim()) x.prix = court(b.prix.trim(), 30); // prix vu, saisi dans la fiche (2026-12-24)
         // Passer d'un dossier à l'autre (à valider → à lancer) et relier au produit de la grille.
         if (b.dossier === "lancer") delete x.dossier;
         if (b.dossier === "whitelabeler") x.dossier = "whitelabeler";

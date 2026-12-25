@@ -568,3 +568,16 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .fp-collages > .fp-deja > summary { padding: 16px 22px; background: var(--fond); }
 .fp .fp-collages > .fp-deja > summary h3 { font-size: 18px; }
 .fp .fp-collages > .fp-deja > :is(.rg__collage, .rg__imgsamazon) { margin: 0 22px; }
+/* Ce qui manque, en rouge : compteur du menu, puis la ligne ou le bloc concerné (2026-12-24). */
+.fp-nav__nb { display: inline-flex; gap: 6px; align-items: center; }
+.fp .fp-nav small.is-manque { padding: 0 7px; border: 1.5px solid #c62828; border-radius: 999px; background: #fff; color: #c62828; font-weight: 700; }
+.fp .is-manque { color: #b42318; }
+.fp .fp-manquant { list-style: none; margin: 0 0 18px; padding: 10px 16px; border-left: 4px solid #c62828; border-radius: 0 10px 10px 0; background: #fdf1ef; color: #9b2c1f; font-weight: 600; }
+.fp-manquant li { padding: 3px 0; }
+.fp .is-manquant:not(.fp-q__case) { margin: 14px 0; padding: 14px 18px; border-left: 4px solid #c62828; border-radius: 0 10px 10px 0; background: #fdf1ef; }
+.fp .is-manquant > h3 { margin-top: 0; color: #b42318; }
+.fp .fp-q__case.is-manquant label { color: #b42318; }
+.fp .fp-q__case.is-manquant textarea, .fp .fp-prixvu input { border-color: #d98c84; background: #fff; }
+.fp .fp-prixvu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-weight: 600; color: #b42318; }
+.fp .fp-prixvu input { font: inherit; font-weight: 400; padding: 8px 11px; border: 1px solid #d98c84; border-radius: 8px; color: var(--encre); }
+.fp .fp-manque li { color: #b42318; }

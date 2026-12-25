@@ -34,7 +34,7 @@ function Case({ f, valeur, enregistrer }) {
 export function Fournisseurs({ x, enregistrer }) {
   const liens = liensFournisseurs(x);
   return (
-    <div id="fp-fournisseurs" className="fp-fourn">
+    <div id="fp-fournisseurs" className={`fp-fourn${x.teemdropInfo || Object.values(liens).some(Boolean) ? "" : " is-manquant"}`}>
       <h3>Fournisseurs</h3>
       <p className="fp-doux">Colle le lien du produit chez un ou plusieurs fournisseurs. Les agents les reçoivent avec la fiche, et ils suivent le produit dans son projet.</p>
       {FOURNISSEURS.map((f) => (

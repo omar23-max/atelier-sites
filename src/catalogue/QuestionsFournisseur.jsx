@@ -15,7 +15,7 @@ function Case({ q, r, enregistrer }) {
   }
   const id = `fp-q-${q.cle}`;
   return (
-    <div className="fp-q__case">
+    <div className={`fp-q__case${v.trim() ? "" : " is-manquant"}`}>
       <label htmlFor={id}>
         {q.nom}
         <small>{q.aide}</small>

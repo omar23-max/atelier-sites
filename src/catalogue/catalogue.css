@@ -7098,3 +7098,12 @@ html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__note { ord
 .cat-pv .cat-pv__site { flex: none; align-self: center; max-width: 260px; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a94c31; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .cat-pv .cat-pv__site:hover { color: #7a3421; }
 html.atl-skin .cat.cat.cat.cat.cat .cat-main .cat-tpl__line .cat-tpl__meta { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+
+/* Projet : lignes en rouge (2026-12-24). À valider ou à remplir : même couleur que le compteur du menu. */
+.cat .cat-ia:not(.is-ok) { background: #fdf1ef !important; border-color: #efc4be !important; border-left: 4px solid #c62828 !important; }
+.cat .cat-ia:not(.is-ok) > .cat-ia__ligne > span > b { color: #b42318 !important; }
+html.atl-skin .cat:has(.rp-shell) .rp-shell label.cat-field.is-manquant.is-manquant > span:first-child, .cat .cat-field.is-manquant > span, .cat .cat-panel.is-manquant > h3, .cat .is-atrier > h4, .cat .cat-fd__trous li.is-manque { color: #b42318 !important; }
+.cat .cat-field.is-manquant :is(input, textarea) { border-color: #c62828 !important; background: #fdf1ef !important; }
+.cat .cat-panel.is-manquant { border-left: 4px solid #c62828 !important; background: #fdf1ef !important; }
+.cat :is(p, .cat-empty).is-manquant { padding: 10px 14px; border-left: 4px solid #c62828 !important; background: #fdf1ef !important; color: #9b2c1f !important; font-weight: 600; }
+.cat .is-atrier { padding-left: 14px; border-left: 4px solid #c62828 !important; }
