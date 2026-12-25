@@ -251,4 +251,5 @@ async function serveStatic(req, res) {
   res.end(req.method === "HEAD" ? undefined : body);
 }
 
+import("./travaux.mjs").then((t) => t.reprendreEtats()).catch((e) => console.error("[travaux]", e.message));
 httpServer.listen(PORT, HOST, () => console.log(`[atelier] version compilée sur http://${HOST}:${PORT}`));

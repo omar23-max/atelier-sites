@@ -1,3 +1,4 @@
+import { creerTravail, suivreTravail } from "./travaux.js";
 import { useEffect, useState } from "react";
 import { useGetPuck } from "@puckeditor/core";
 import { sections, sectionsIndex } from "./engine/sections.js";
@@ -340,24 +341,14 @@ function DesignCheck({ data }) {
   }
   // Audit approfondi : Claude passe la page au skill Impeccable (accessibilité,
   // hiérarchie, espacements, cohérence, mobile) et rend ses constats dans la
-  // demande (Catalogue → Demandes). Demande « auditdesign ».
+  // panneau (server/travaux.mjs).
   const [asked, setAsked] = useState(null);
   async function askDeep() {
     setAsked({ busy: true });
     try {
-      const res = await fetch("/api/requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "auditdesign",
-          page: name,
-          notes: `Audit approfondi du design de la page « ${name} » avec Impeccable, sur ordinateur et mobile.`,
-          details: { page: name, controleLocal: state?.result ? { note: state.result.note, parType: state.result.parType } : null },
-        }),
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error);
-      setAsked({ done: `Demande enregistrée (${body.dossier}). Dis à Claude « traite les demandes » : le résultat apparaîtra dans Catalogue → Demandes.` });
+      const dossier = await creerTravail({ type: "auditdesign", page: name, details: { page: name, controleLocal: state?.result ? { note: state.result.note, parType: state.result.parType } : null } });
+      const fini = await suivreTravail(dossier, (etat) => setAsked({ busy: true, etat }));
+      setAsked({ audit: fini.audit });
     } catch (e) {
       setAsked({ error: e.message });
     }
@@ -381,13 +372,24 @@ function DesignCheck({ data }) {
         {state?.busy ? `Contrôle en cours… ${state.step ?? ""}` : r ? "Refaire le contrôle du design" : "Contrôler le design (ordinateur et mobile)"}
       </button>
       {state?.error && <p className="atl-topbar__error">{state.error}</p>}
-      <button type="button" className="atl-score__all" disabled={asked?.busy || Boolean(asked?.done)} onClick={askDeep}>
-        {asked?.busy ? "Envoi…" : "Demander l'audit approfondi à Claude"}
+      <button type="button" className="atl-score__all" disabled={asked?.busy} onClick={askDeep}>
+        {asked?.busy ? `⏳ ${asked.etat ?? "C'est parti"}…` : asked?.audit ? "Refaire l'audit approfondi" : "Audit approfondi par Claude"}
       </button>
       <p className="atl-score__note">
-        {asked?.done ?? "Pour aller plus loin que ce contrôle : hiérarchie, espacements, cohérence, accessibilité, jugés par Claude avec son outil de design (Impeccable)."}
+        Pour aller plus loin que ce contrôle : Claude regarde la page enregistrée, sur ordinateur et sur téléphone (2 à 4 minutes). Il ne change rien.
       </p>
       {asked?.error && <p className="atl-topbar__error">{asked.error}</p>}
+      {asked?.audit && (
+        <div role="status">
+          <p className="atl-score__note"><b>Avis de Claude : {asked.audit.note} / 20.</b> {asked.audit.resume}</p>
+          <ol style={{ paddingLeft: 18, margin: "6px 0" }}>
+            {asked.audit.problemes.map((x, i) => (
+              <li key={i} className="atl-score__note" style={{ marginBottom: 8 }}><b>{x.ou}</b> ({x.gravite}) : {x.probleme} <br />→ {x.solution}</li>
+            ))}
+          </ol>
+          {asked.audit.forts.length > 0 && <p className="atl-score__note"><b>Bien fait :</b> {asked.audit.forts.join(" ; ")}</p>}
+        </div>
+      )}
       {r && (
         <>
           <p className="atl-score__note">

@@ -1942,7 +1942,7 @@ function BarreIA({ nbPropositions = 0, chef, propositions, page, onOnglet, avata
   );
 }
 
-export function FoundationsTab({ project, onSave, onMessage, request, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null, decisions = null, onglets = null, onOnglet = null }) {
+export function FoundationsTab({ project, onSave, onMessage, offer, pages, step: stepProp = null, onStep = null, nav = null, entete = null, decisions = null, onglets = null, onOnglet = null }) {
   const f = project.fondations ?? {};
   const [rep, setRep] = useState(f.reponses ?? {});
   const [msg, setMsg] = useState(f.message ?? null);

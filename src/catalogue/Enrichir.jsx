@@ -6,13 +6,13 @@ export const METHODS = [
     id: "capture",
     short: "Depuis une capture d'écran",
     title: "1. Depuis des captures d'écran",
-    text: "Colle ou dépose une ou plusieurs captures d'une section que tu aimes (desktop, et mobile si tu l'as). Je la code à l'identique dans le format de l'atelier, avec des textes à remplacer.",
+    text: "Colle ou dépose une ou plusieurs captures d'une section que tu aimes (desktop, et mobile si tu l'as). Claude la recrée au plus proche dans le format de l'atelier, avec des textes à remplacer.",
   },
   {
     id: "site",
     short: "Depuis un site web",
     title: "2. Depuis un site web",
-    text: "Donne l'adresse d'une page. Je la capture (ordinateur et téléphone, avec ses vrais styles et ses animations), je reconstruis chaque section demandée et je la range dans sa famille.",
+    text: "Donne l'adresse d'une page. Je la capture (ordinateur et téléphone, avec ses vrais styles et ses animations), avec toutes ses sections, rangées dans leur famille.",
   },
   {
     id: "bibliotheque",
@@ -249,7 +249,7 @@ function Method({ method, children, onSubmit, busy, submitLabel, hidden }) {
         {children}
         <div>
           <button type="submit" className="cat-btn" disabled={busy}>
-            {busy ? "Envoi…" : (submitLabel ?? "Enregistrer la demande")}
+            {busy ? "Envoi…" : (submitLabel ?? "Commencer maintenant")}
           </button>
         </div>
       </form>
@@ -317,10 +317,9 @@ export function Enrichir({ onSent, onError }) {
       <details className="cat-howto">
         <summary>Comment ça marche</summary>
         <p>
-          Ta demande est enregistrée (dossier « demandes » de l'atelier) puis apparaît dans l'onglet <b>Demandes</b>, « En attente de Claude ».
-          Dis ensuite à Claude « traite les demandes du catalogue » : il capture la page ou lit ta capture, reconstruit les sections au
-          format de l'atelier (outils Copycat et REA pour les animations), les range dans leur famille, puis marque la demande « Traitée ». Un
-          style seul devient un fichier design.md dans « Designs ».
+          Le travail commence dès que tu cliques et avance tout seul dans <b>Imports et travaux</b>. Une page entière est copiée avec ses vrais styles
+          (compte 5 à 15 minutes) ; une section d'après une image est dessinée par Claude (1 à 4 minutes). Les sections sont rangées dans leur
+          famille et le style devient un fichier dans « Designs ».
         </p>
       </details>
 
@@ -348,7 +347,7 @@ export function Enrichir({ onSent, onError }) {
         hidden={source !== "site"}
         method={m2}
         busy={busy === "site"}
-        submitLabel={batchChecked.length ? `Enregistrer ${batchChecked.length + (site.url ? 1 : 0)} demande(s)` : undefined}
+        submitLabel={batchChecked.length ? `Importer ${batchChecked.length + (site.url ? 1 : 0)} page(s)` : undefined}
         onSubmit={async () => {
           const all = [...new Set([...(site.url.trim() ? [site.url.trim()] : []), ...batchChecked])];
           if (!all.length) return onError("Indique l'adresse d'une page (https://…), ou importe une liste d'adresses.");
@@ -369,9 +368,9 @@ export function Enrichir({ onSent, onError }) {
             }
             setSite({ url: "", sections: "", family: "", notes: "" });
             setBatch([]);
-            onSent(`${done} demandes`);
+            onSent(`${done} imports`);
           } catch (e) {
-            onError(`${done} demande(s) enregistrée(s), puis échec : ${e.message}`);
+            onError(`${done} import(s) lancé(s), puis échec : ${e.message}`);
           } finally {
             setBusy(null);
           }
@@ -387,10 +386,6 @@ export function Enrichir({ onSent, onError }) {
           <input placeholder="Toutes, ou ex. : la FAQ, le comparatif et les avis" value={site.sections} onChange={(e) => setSite({ ...site, sections: e.target.value })} />
         </label>
         <FamilySelect value={site.family} onChange={(family) => setSite({ ...site, family })} />
-        <label className="cat-field">
-          <span>Consignes (optionnel)</span>
-          <textarea rows={2} value={site.notes} onChange={(e) => setSite({ ...site, notes: e.target.value })} />
-        </label>
       </Method>
 
       <Method
@@ -414,10 +409,6 @@ export function Enrichir({ onSent, onError }) {
           <input placeholder="Ex. : les 3 modèles de FAQ, les blocs témoignages" value={lib.sections} onChange={(e) => setLib({ ...lib, sections: e.target.value })} />
         </label>
         <FamilySelect value={lib.family} onChange={(family) => setLib({ ...lib, family })} />
-        <label className="cat-field">
-          <span>Consignes (optionnel)</span>
-          <textarea rows={2} value={lib.notes} onChange={(e) => setLib({ ...lib, notes: e.target.value })} />
-        </label>
       </Method>
 
       <Method
@@ -432,10 +423,6 @@ export function Enrichir({ onSent, onError }) {
         <label className="cat-field">
           <span>Adresse du site</span>
           <input type="url" placeholder="https://exemple.com" value={designReq.url} onChange={(e) => setDesignReq({ ...designReq, url: e.target.value })} />
-        </label>
-        <label className="cat-field">
-          <span>Consignes (optionnel)</span>
-          <textarea rows={2} placeholder="Ex. : prendre aussi les couleurs de la page produit." value={designReq.notes} onChange={(e) => setDesignReq({ ...designReq, notes: e.target.value })} />
         </label>
       </Method>
 

@@ -1014,8 +1014,9 @@ ${contexteProjet(pj, { limite: 30000, outil: "marque" }).texte}`;
                 return json(res, 200, await detourerImage({ openaiKey: env.OPENAI_API_KEY, root, source: b.source, folder }));
               }
               if (parts[1] === "section") {
-                const { rebuildSection } = await import("../scripts/lib/ia.mjs");
-                return json(res, 200, await rebuildSection({ key: env.OPENAI_API_KEY, ...b }));
+                // Par Claude, avec le forfait de la personne (2026-12-25 ; avant : clé OpenAI).
+                const { refaireSection } = await import("./travaux.mjs");
+                return json(res, 200, await refaireSection(b));
               }
             } catch (e) {
               // 500, pas 502 : Cloudflare remplace les 502 par sa propre page (2026-11-18).
@@ -1640,7 +1641,21 @@ ${contexteProjet(pj, { limite: 30000, outil: "marque" }).texte}`;
           }
 
           // ---- Demandes d'enrichissement ----
+          // Faites tout de suite par l'atelier (server/travaux.mjs, 2026-12-25).
           if (parts[0] === "requests") {
+            const tv = await import("./travaux.mjs");
+            if (parts[1]) {
+              const f = /^[a-z0-9-]{10,60}$/.test(parts[1]) ? join(requestsDir, parts[1], "demande.json") : "";
+              if (!f || !existsSync(f)) return json(res, 404, { error: "Travail introuvable." });
+              const d = JSON.parse(await readFile(f, "utf8"));
+              if (req.method === "GET") return json(res, 200, { dossier: parts[1], ...d });
+              if (req.method !== "POST" || parts[2] !== "relancer") return json(res, 400, { error: "Action inconnue." });
+              if (req.atlQui !== "omar" && d.qui !== req.atlQui) return json(res, 403, { error: "Ce travail a été lancé par quelqu'un d'autre." });
+              if (!tv.TYPES_TRAVAUX.includes(d.type)) return json(res, 400, { error: "Cet ancien type de demande n'existe plus : supprime-la." });
+              if (d.statut === "en cours" && d.moteur === "atelier") return json(res, 409, { error: "Déjà en cours." });
+              tv.lancerTravail(parts[1]);
+              return json(res, 200, { ok: true });
+            }
             if (req.method === "GET") {
               const items = existsSync(requestsDir) ? await readdir(requestsDir) : [];
               const out = [];
@@ -1652,8 +1667,7 @@ ${contexteProjet(pj, { limite: 30000, outil: "marque" }).texte}`;
             }
             if (req.method === "POST") {
               const body = await readBody(req);
-              // textes : réécrire les textes d'une page ; images : refaire ses photos d'origine.
-              const types = ["capture", "site", "bibliotheque", "design", "ia", "textes", "images", "creatives", "offre", "fondations", "auditdesign"];
+              const types = tv.TYPES_TRAVAUX;
               if (!types.includes(body.type)) return json(res, 400, { error: "Type de demande inconnu." });
               // Plusieurs demandes dans la même seconde (envoi d'un lot) : -2, -3…
               let folder = `${stamp()}-${body.type}`;
@@ -1681,6 +1695,7 @@ ${contexteProjet(pj, { limite: 30000, outil: "marque" }).texte}`;
                 ...(body.details ? { details: body.details } : {}),
               };
               await writeFile(join(dir, "demande.json"), JSON.stringify(demande, null, 2) + "\n", "utf8");
+              tv.lancerTravail(folder);
               return json(res, 200, { ok: true, dossier: `demandes/${folder}` });
             }
           }

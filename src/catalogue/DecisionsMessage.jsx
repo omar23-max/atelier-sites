@@ -24,7 +24,7 @@ export function Mecanismes({ value = [], choix, onChange, onChoix, onToMessage }
   const chosen = value.find((m) => m.id === choix?.id);
   return (
     <div className="cat-meca">
-      {value.length === 0 && <p className="cat-muted">Aucune piste pour l'instant. Demande-les à Claude (après la recherche clients), ou écris-les toi-même.</p>}
+      {value.length === 0 && <p className="cat-muted">Aucune piste pour l'instant. Utilise « ✨ Préparer » juste au-dessus (après la recherche clients), ou écris-les toi-même.</p>}
       {value.map((m, i) => (
         <details key={m.id} className={`cat-meca__piste${m.id === choix?.id ? " is-choisie" : ""}`} open={m.id === choix?.id || !realText(m.ums) ? true : undefined}>
           <summary>

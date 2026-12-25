@@ -167,4 +167,7 @@ export function recolorCss(css, recolor) {
 }
 
 // CSS d'une section tel qu'affiché sur la page (recolorée si elle n'a pas de rôles).
-export const sectionCss = (section, rootProps) => (hasDesignRoles(section) ? section?.css ?? "" : recolorCss(section?.css ?? "", rootProps?.atl_recolor));
+// Blocs « .ic-rv » des templates Impact Conversion (2026-12-25) : cachés en attendant un
+// script d'apparition au défilement qui n'est pas importé. Ils sont affichés tout de suite.
+const sansAttente = (css) => css.replace(/(\.ic-rv\s*\{\s*opacity:\s*)0(\s*!important;\s*translate:)[^;}]*/g, "$11$2 none !important");
+export const sectionCss = (section, rootProps) => sansAttente(hasDesignRoles(section) ? section?.css ?? "" : recolorCss(section?.css ?? "", rootProps?.atl_recolor));

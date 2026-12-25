@@ -16,7 +16,7 @@ function useDemandesEnAttente() {
     const lire = () =>
       fetch("/api/requests")
         .then((r) => (r.ok ? r.json() : []))
-        .then((l) => !fini && setN(Array.isArray(l) ? l.filter((x) => x?.statut !== "traitée").length : 0))
+        .then((l) => !fini && setN(Array.isArray(l) ? l.filter((x) => x?.statut === "en cours").length : 0))
         .catch(() => {});
     lire();
     const t = setInterval(lire, 30000);
@@ -114,7 +114,7 @@ export function WorkspaceSwitch({ current, onLeave = () => {}, page: pageInitial
         >
           {s.label}
           {s.id === "catalogue" && demandes > 0 && (
-            <span className="atl-wswitch__count" title={`${demandes} demande(s) en attente de Claude (Catalogue › Demandes à Claude)`}>
+            <span className="atl-wswitch__count" title={`${demandes} import(s) ou travaux en cours (Catalogue › Imports et travaux)`}>
               {demandes}
             </span>
           )}

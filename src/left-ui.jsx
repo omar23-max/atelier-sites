@@ -1,3 +1,6 @@
+import { creerTravail, suivreTravail } from "./travaux.js";
+import { addSections } from "./engine/sections.js";
+import { consigneLangue } from "./engine/langue.js";
 import { DownloadHtmlButton, DownloadZipButton } from "./tools-ui.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -408,6 +411,7 @@ function AddTool() {
     const { appState, selectedItem, getSelectorForId } = getPuck();
     const sel = selectedItem ? getSelectorForId(selectedItem.props.id) : null;
     const after = sel ? appState.data.content[sel.index] : null;
+    const root = appState.data.root?.props ?? {};
     if (from === "lien" && !/^https?:\/\/\S+\.\S+/.test(link.trim())) return setState({ error: "Colle le lien de la page où se trouve la section (https://…)." });
     if (from === "capture" && !shots.length) return setState({ error: "Ajoute au moins une capture d'écran de la section." });
     const notes =
@@ -418,22 +422,25 @@ function AddTool() {
           : `Concevoir la section « ${current?.label ?? family} » d'après les captures jointes.${answers.consigne ? `\nDescription : ${answers.consigne}` : ""}`;
     setState({ busy: true });
     try {
-      const res = await fetch("/api/requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "ia",
-          family,
-          page: pageName,
-          url: from === "lien" ? link.trim() : undefined,
-          images: from === "capture" ? shots : undefined,
-          notes,
-          details: { page: pageName, famille: family, source: from, lien: from === "lien" ? link.trim() : null, reponses: answers, apres: after ? after.props.id : null },
-        }),
+      const dossier = await creerTravail({
+        type: "ia",
+        family,
+        url: from === "lien" ? link.trim() : undefined,
+        images: from === "capture" ? shots : undefined,
+        notes: `${notes}\n${consigneLangue(root)}${root.produit ? `\nProduit de la page : ${root.produit}` : ""}`,
+        details: { page: pageName },
       });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error);
-      setState({ done: body.dossier });
+      const fini = await suivreTravail(dossier, (etat) => setState({ busy: true, etat }));
+      await addSections(fini.faites);
+      // Posée après la section qui était choisie au départ (la sélection a pu changer).
+      if (after) {
+        const { appState: st, dispatch } = getPuck();
+        const at = st.data.content.findIndex((c) => c.props.id === after.props.id);
+        if (at >= 0) dispatch({ type: "setUi", ui: { itemSelector: { index: at, zone: ROOT_ZONE } } });
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      for (const id of fini.faites) await insertSection(getPuck, id);
+      setState({ done: true });
       setAnswers({});
       setLink("");
       setShots([]);
@@ -582,8 +589,8 @@ function AddTool() {
       {mode === "ia" &&
         (state?.done ? (
           <div className="atl-done">
-            <b>Demande enregistrée.</b>
-            <span>Dis à Claude « traite les demandes » : la section sera conçue, ajoutée au catalogue et placée dans cette page.</span>
+            <b>Section ajoutée à ta page.</b>
+            <span>Elle est aussi dans ton catalogue. Ctrl+Z pour la retirer de la page.</span>
             <button type="button" className="atl-back" onClick={() => setState(null)}>
               Créer une autre section
             </button>
@@ -639,7 +646,7 @@ function AddTool() {
             )}
             {state?.error && <span className="atl-topbar__error">{state.error}</span>}
             <button type="submit" className="atl-left__cta" disabled={state?.busy}>
-              {state?.busy ? "Envoi…" : "Demander la section"}
+              {state?.busy ? `⏳ ${state.etat ?? "C'est parti"}…` : "Créer la section maintenant"}
             </button>
           </form>
         ))}

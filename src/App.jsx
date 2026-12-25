@@ -10,7 +10,6 @@ import { StyletButton } from "./stylet-ui.jsx";
 import { ZoomPage } from "./zoom-page.jsx";
 import { SlotPicker } from "./slot-picker.jsx";
 import { LeftPanel } from "./left-ui.jsx";
-import { RewriteButton } from "./copy-ui.jsx";
 import { StudioButton } from "./studio-ui.jsx";
 import { CanvasButton } from "./canvas-ui.jsx";
 import { LanguageSwitch } from "./lang-ui.jsx";
@@ -372,7 +371,6 @@ export default function App() {
                 {/* Contenu de la page, puis outils de la page. */}
                 {/* Rebrand, Réécrire et Studio s'ouvrent depuis le rail de gauche. */}
                 <RebrandButton hidden />
-                <RewriteButton hidden />
                 <StudioButton hidden />
                 <CanvasButton />
                 {/* Page de projet : infos, produit et logo repris du projet. */}

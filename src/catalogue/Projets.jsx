@@ -9,7 +9,7 @@ import { originalPhotoTargets } from "../engine/photos.js";
 import { pageTexts, estTexteVisible } from "../engine/texts.js";
 import { archiverProjet, changePageOrigin, confirmDelete, createPage, empreinte, getPage, listMedias, listPages, listProjects, listTemplates, pageNameFor, renameProductInPages, renommerPage, saveProject, trashItem, uniquePageName } from "../projects.js";
 import { NewProjectDialog, isUrl, pageMenuGroups, requestImport } from "../pages-ui.jsx";
-import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf, request } from "./ProjectExtras.jsx";
+import { BrandTab, CreativesTab, OfferTab, PublicationTab, projectDesignOf } from "./ProjectExtras.jsx";
 import { MediathequeProjet } from "./Mediatheque.jsx";
 import { FoundationsTab, PROJECT_MENU, ProjectMenu } from "./Fondations.jsx";
 import { RechercheLieu } from "./RechercheLieu.jsx";
@@ -558,7 +558,6 @@ export function ProjectDetail({ id, onBack, onMessage }) {
           pages={pages}
           onSave={saveProjectPatch}
           onMessage={onMessage}
-          request={request}
           offer={<OfferTab key={`o-${project.id}`} project={project} onSave={saveProjectPatch} onMessage={onMessage} />}
           step={FD_STEP[currentTab] ?? 0}
           onStep={(i) => setTab(PROJECT_MENU.find((m) => m.fd === i)?.id ?? "produit")}
@@ -931,13 +930,13 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
     if (o?.type) {
       const edited = o.empreinte ? empreinte(content) !== o.empreinte : null;
       const req = reqOf(info.name);
-      if (o.type === "lien") return { type: o.type, label: `Lien : ${o.url}`, detail: req?.statut === "traitée" ? "importé" : "import en attente", edited };
+      if (o.type === "lien") return { type: o.type, label: `Lien : ${o.url}`, detail: req?.statut === "traitée" ? "importé" : req?.statut === "échec" ? "import échoué" : "import en cours", edited };
       if (o.type === "vide") return { type: o.type, label: "Page vide", edited };
       if (o.type === "page") return { type: o.type, label: `Copie de « ${titleOfPage(o.source)} »`, edited };
       return { type: "template", label: `Template : ${tplName(o.source)}`, edited };
     }
     const req = reqOf(info.name);
-    if (req) return { type: "lien", label: `Lien : ${req.url}`, detail: req.statut === "traitée" ? "importé" : "import en attente", edited: null };
+    if (req) return { type: "lien", label: `Lien : ${req.url}`, detail: req.statut === "traitée" ? "importé" : req.statut === "échec" ? "import échoué" : "import en cours", edited: null };
     if (info.importSource) {
       const edited = originData?.content ? JSON.stringify(content) !== JSON.stringify(originData.content) : null;
       return { type: "template", label: `Template : ${tplName(info.importSource)}`, edited };
@@ -1003,7 +1002,7 @@ function PagesTab({ project, pages, allPages, templates, onChanged, onMessage, o
       else if (linked) await onSave({ angles: linked }, true);
       setForm({ ...form, profil: "", source: "", url: "", vierge: null });
       const label = pageTypeById[form.pageType]?.label ?? form.pageType;
-      onMessage({ text: estVariante && !fromUrl ? `Variante ${numV} « ${label} » ajoutée au projet.` : fromUrl ? `Page « ${label} » créée ; demande d'import envoyée pour ${form.url.trim()}.` : blank ? `Page vide « ${label} » ajoutée au projet.` : mereRole ? `Page mère « ${label} » ajoutée au projet${angle ? ` (angle « ${angle.titre} »)` : ""}.` : `Page ajoutée au projet${profil ? ` pour l'angle « ${profil} »` : ""}${source && source === motherOf(form.pageType) ? " (copie de la page mère)" : ""}.` });
+      onMessage({ text: estVariante && !fromUrl ? `Variante ${numV} « ${label} » ajoutée au projet.` : fromUrl ? `Page « ${label} » créée : l'atelier copie ${form.url.trim()} (5 à 15 minutes, suivi dans Catalogue › Imports et travaux).` : blank ? `Page vide « ${label} » ajoutée au projet.` : mereRole ? `Page mère « ${label} » ajoutée au projet${angle ? ` (angle « ${angle.titre} »)` : ""}.` : `Page ajoutée au projet${profil ? ` pour l'angle « ${profil} »` : ""}${source && source === motherOf(form.pageType) ? " (copie de la page mère)" : ""}.` });
       onChanged();
     } catch (e) {
       onMessage({ error: true, text: e.message });
@@ -1272,7 +1271,7 @@ function OriginDialog({ info, origin, templates, pages, onClose, onDone, onError
       if (depuis === "lien") await requestImport({ url: url.trim(), projet: info.projet, page: info.name, pageType: info.pageType });
       onDone(
         depuis === "lien"
-          ? `« ${info.title} » vidée ; demande d'import envoyée pour ${url.trim()}.`
+          ? `« ${info.title} » vidée : l'atelier copie ${url.trim()} (5 à 15 minutes, suivi dans Catalogue › Imports et travaux).`
           : depuis === "vide"
             ? `« ${info.title} » est maintenant une page vide.`
             : `« ${info.title} » reprend maintenant ${isPage ? "la page choisie" : "le template choisi"}.`,

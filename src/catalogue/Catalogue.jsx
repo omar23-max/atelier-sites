@@ -595,7 +595,7 @@ export default function Catalogue() {
           .includes(w),
       ));
 
-  const pending = requests.filter((r) => r.statut !== "traitée").length;
+  const pending = requests.filter((r) => r.statut === "en cours").length;
   // Vue Demandes ouverte : l'état se relit toutes les 8 s (traitement par Claude).
   useEffect(() => {
     if (view !== "demandes") return;
@@ -977,12 +977,12 @@ export default function Catalogue() {
           <button type="button" title="Tous tes agents Whitelabeler, rangés par tâche" onClick={() => (location.href = `/agents.html${targetPage ? `?page=${encodeURIComponent(targetPage)}` : ""}`)}>
             Agents army
           </button>
-          <p className="cat-nav__title">IMPORTER ET DEMANDER</p>
+          <p className="cat-nav__title">IMPORTER</p>
           <button type="button" className={view === "enrichir" ? "is-on" : ""} onClick={() => setView("enrichir")}>
             Nouvel import
           </button>
           <button type="button" className={view === "demandes" ? "is-on" : ""} onClick={() => setView("demandes")}>
-            Demandes à Claude (imports compris) {pending > 0 && <em className="cat-dot">{pending}</em>}
+            Imports et travaux {pending > 0 && <em className="cat-dot">{pending}</em>}
           </button>
           <p className="cat-nav__title">GÉRER</p>
           <button type="button" className={view === "corbeille" ? "is-on" : ""} onClick={() => setView("corbeille")}>
@@ -1035,7 +1035,7 @@ export default function Catalogue() {
                     </button>
                   ))}
                 </div>
-                <p className="cat-muted">Chaque demande est enregistrée ; je la traite quand tu me dis « traite les demandes du catalogue ».</p>
+                <p className="cat-muted">Chaque import commence tout de suite et avance tout seul, même si tu fermes l'onglet.</p>
               </section>
               </div>
               {sectionFilters}
@@ -1066,7 +1066,7 @@ export default function Catalogue() {
           {view === "enrichir" && (
             <Enrichir
               onSent={(dossier) => {
-                setMessage({ text: `Demande enregistrée (${dossier}). Dis-moi « traite les demandes du catalogue » pour que je m'en occupe.` });
+                setMessage({ text: "C'est parti : l'atelier s'en occupe. Tu peux continuer ou fermer l'onglet." });
                 refresh();
                 setView("demandes");
               }}
@@ -1076,15 +1076,10 @@ export default function Catalogue() {
 
           {view === "demandes" && (
             <>
-              <h1>Demandes</h1>
-              <p className="cat-lead">Ce que tu as demandé à Claude. La liste se met à jour toute seule.</p>
-              {pending > 0 && (
-                <div className="cat-nextstep">
-                  <b>{pending} demande(s) en attente de Claude.</b> Prochaine étape : écris-lui « traite les demandes du catalogue ».
-                </div>
-              )}
+              <h1>Imports et travaux</h1>
+              <p className="cat-lead">Tout est fait par l'atelier et par Claude, sans rien à demander ailleurs. La liste se met à jour toute seule.</p>
               {requests.length === 0 ? (
-                <div className="cat-empty">Aucune demande pour l'instant.</div>
+                <div className="cat-empty">Aucun import pour l'instant.</div>
               ) : (
                 <>
                 <div className="cat-binbar">
@@ -1098,9 +1093,9 @@ export default function Catalogue() {
                     Tout cocher
                   </label>
                   <button type="button" className="cat-btn" style={{ marginLeft: 0 }} disabled={!reqDone.length} onClick={() => setReqChecked(new Set(reqDone))}>
-                    Cocher les traitées ({reqDone.length})
+                    Cocher les terminés ({reqDone.length})
                   </button>
-                  <span className="cat-muted">{reqChecked.size ? `${reqChecked.size} demande(s) cochée(s)` : `${reqKeys.length} demande(s)`}</span>
+                  <span className="cat-muted">{reqChecked.size ? `${reqChecked.size} élément(s) coché(s)` : `${reqKeys.length} élément(s)`}</span>
                   <button type="button" className="cat-btn cat-btn--danger" disabled={!reqChecked.size} onClick={removeRequests}>
                     Supprimer{reqChecked.size ? ` (${reqChecked.size})` : ""}
                   </button>
@@ -1128,13 +1123,17 @@ export default function Catalogue() {
                               {r.progression.etat ?? "en cours"}
                             </span>
                           )}
-                          {(r.erreur || r.progression?.erreur) && <span className="cat-request__err">Échec : {r.erreur || r.progression.erreur}. À reprendre : demande à Claude de relancer cette demande.</span>}
-                          {r.statut !== "traitée" && r.statut !== "en cours" && !r.erreur && <span className="cat-request__step">Prochaine étape : dis à Claude « traite les demandes du catalogue ».</span>}
+                          {(r.erreur || r.progression?.erreur) && <span className="cat-request__err">Échec : {r.erreur || r.progression.erreur}.</span>}
                         </div>
                         <span className="cat-request__side">
                           <span className={`cat-badge ${r.erreur || r.progression?.erreur ? "cat-badge--red" : r.statut === "traitée" ? "cat-badge--green" : r.statut === "en cours" ? "cat-badge--blue" : "cat-badge--amber"}`}>
-                            {r.erreur || r.progression?.erreur ? "À reprendre" : r.statut === "traitée" ? "Traitée" : r.statut === "en cours" ? "Claude y travaille" : "En attente de Claude"}
+                            {r.erreur || r.progression?.erreur ? "Échec" : r.statut === "traitée" ? "Fait" : r.statut === "en cours" ? "En cours" : "Pas commencé"}
                           </span>
+                          {r.statut !== "traitée" && !(r.statut === "en cours" && r.moteur === "atelier") && (
+                            <button type="button" className="cat-btn" onClick={() => api("POST", `/api/requests/${r.dossier}/relancer`).then(() => api("GET", "/api/requests").then(setRequests)).catch((e) => setMessage({ error: true, text: e.message }))}>
+                              Relancer
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="cat-btn cat-btn--danger"
@@ -1145,7 +1144,7 @@ export default function Catalogue() {
                                 "cette demande",
                                 [
                                   `${method?.title ?? r.type}${r.page ? ` — ${r.page}` : ""} (${r.statut})`,
-                                  r.statut !== "traitée" ? "Elle n'a pas encore été traitée : elle ne le sera pas." : "",
+                                  r.statut !== "traitée" ? "Le travail n'est pas terminé." : "",
                                   r.page && r.statut !== "traitée" ? `La page « ${r.page} » reste, vide, dans son projet.` : "",
                                 ].filter(Boolean),
                               )

@@ -1,5 +1,11 @@
 # Traiter les demandes du catalogue
 
+> **Depuis le 2026-12-25, plus rien n'attend « traite les demandes ».** `server/travaux.mjs` fait
+> tout de suite les types site, bibliotheque, design, capture, ia et auditdesign (suivi :
+> Catalogue › Imports et travaux). textes → « Écrire la page » ; fondations → « ✨ Préparer » et
+> « Remplir ici avec Claude » ; offre → « Préparer » ; créatives → Publicités et Canvas ; marque →
+> « Appliquer aux pages ». La suite décrit l'ancienne procédure à la main, utile pour comprendre.
+
 Les demandes sont créées depuis le catalogue (http://localhost:5180/catalogue.html,
 « Enrichir le catalogue ») et enregistrées dans `demandes/<date>-<type>/` :
 

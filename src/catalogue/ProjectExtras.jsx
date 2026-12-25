@@ -1,3 +1,6 @@
+import { applyDesignToPage } from "./Designs.jsx";
+import { parseDesign } from "../engine/design.js";
+import { designMarkdown } from "../engine/palette.js";
 import { EtatIA } from "./EtatIA.jsx";
 import { useEffect, useState } from "react";
 import { designById } from "../engine/designs.js";
@@ -24,17 +27,6 @@ async function upload(projectId, file) {
   const body = await res.json();
   if (!res.ok) throw new Error(body.error);
   return body.url;
-}
-
-export async function request(type, notes, details) {
-  const res = await fetch("/api/requests", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ type, notes, details }),
-  });
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error);
-  return body.dossier;
 }
 
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString("fr-CA", { dateStyle: "medium", timeStyle: "short" }) : null);
@@ -403,17 +395,32 @@ export function BrandTab({ project, pages, onSave, onMessage }) {
         <button
           type="button"
           className="cat-btn cat-btn--ghost"
-          title="Demande à Claude de créer le design.md du projet depuis cette marque et de l'appliquer aux pages"
+          disabled={busy === "pages"}
+          title="Crée le design du projet depuis cette marque et l'applique à ses pages (copie de sécurité avant)"
           onClick={async () => {
+            const cibles = pages.filter((p) => p.data?.content?.length || p.info?.name);
+            if (!cibles.length) return onMessage({ error: true, text: "Ce projet n'a pas encore de page." });
+            if (!window.confirm(`Mettre les couleurs et les polices de ta marque sur ${cibles.length} page(s) du projet ? Une copie de sécurité de chaque page est faite avant.`)) return;
+            setBusy("pages");
+            const rates = [];
             try {
-              const dossier = await request("design", `Projet « ${project.nom} » : créer ${project.id}-design.md à partir de son kit de marque et l'appliquer à ses pages.`, { projet: project.id, depuisKitDeMarque: true });
-              onMessage({ text: `Demande enregistrée (${dossier}). Dis à Claude « traite les demandes ».` });
+              await onSave({ marque: form }, true);
+              const clair = (lum(c("bouton")) ?? 0) > 0.35;
+              const id = `${project.id}-design`;
+              const markdown = designMarkdown({ title: form.nom || project.nom, origine: "marque du projet", polices: { titres: form.polices.titres, texte: form.polices.texte }, couleurs: { fond: c("fond"), surface: c("surface"), texte: c("texte"), accent: c("accent"), bouton: c("bouton"), "bouton-texte": clair ? "#111111" : "#ffffff", "fond-sombre": c("sombre"), "texte-sur-sombre": "#ffffff" } });
+              const r = await fetch(`/api/designs/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ markdown }) });
+              if (!r.ok) throw new Error((await r.json()).error);
+              const d = parseDesign(id, markdown);
+              for (const p of cibles) await applyDesignToPage(p.info.name, d).catch((e) => rates.push(`${p.info.title ?? p.info.name} : ${e.message}`));
+              onMessage(rates.length ? { error: true, text: `Marque appliquée à ${cibles.length - rates.length} page(s) sur ${cibles.length}. ${rates.join(" ; ")}` } : { text: `Marque appliquée à ${cibles.length} page(s).` });
             } catch (e) {
               if (!e.shown) onMessage({ error: true, text: e.message });
+            } finally {
+              setBusy(null);
             }
           }}
         >
-          Appliquer aux pages (design.md)
+          {busy === "pages" ? "Application…" : "Appliquer aux pages"}
         </button>
         <button type="button" className="cat-btn" onClick={enregistrer}>
           Enregistrer la marque
@@ -430,7 +437,6 @@ const STATUTS = ["à faire", "prête", "en ligne"];
 export function CreativesTab({ project, onSave, onMessage }) {
   const [items, setItems] = useState(project.creatives ?? []);
   const [busy, setBusy] = useState(false);
-  const [ask, setAsk] = useState({ formats: ["1:1", "4:5", "9:16"], nombre: 3, consigne: "" });
 
   async function addFiles(files) {
     setBusy(true);
@@ -447,19 +453,6 @@ export function CreativesTab({ project, onSave, onMessage }) {
 
   const update = (i, patch) => setItems(items.map((c, j) => (j === i ? { ...c, ...patch } : c)));
 
-  async function askCreatives() {
-    try {
-      const dossier = await request(
-        "creatives",
-        `Projet « ${project.nom} » : ${ask.nombre} créative(s) publicitaire(s) par format (${ask.formats.join(", ")}) avec le produit du projet. ${ask.consigne}`.trim(),
-        { projet: project.id, ...ask },
-      );
-      onMessage({ text: `Demande enregistrée (${dossier}). Dis à Claude « traite les demandes » (génération Nano Banana : facturation Google requise).` });
-    } catch (e) {
-      if (!e.shown) onMessage({ error: true, text: e.message });
-    }
-  }
-
   return (
     <div className="cat-extra">
       <section className="cat-panel">
@@ -468,7 +461,7 @@ export function CreativesTab({ project, onSave, onMessage }) {
           <UploadButton label="+ Ajouter des créatives" multiple busy={busy} onFiles={addFiles} />
         </div>
         {items.length === 0 ? (
-          <p className="cat-muted">Aucune créative. Ajoute les tiennes ou demande-les ci-dessous.</p>
+          <p className="cat-muted">Aucune créative. Ajoute les tiennes, ou crée-les dans l'étape Publicités.</p>
         ) : (
           <div className="cat-creatives">
             {items.map((c, i) => (
@@ -503,36 +496,6 @@ export function CreativesTab({ project, onSave, onMessage }) {
         </div>
       </section>
 
-      <section className="cat-panel">
-        <div className="cat-panel__head">
-          <strong>Demander des créatives</strong>
-        </div>
-        <div className="cat-formats">
-          {FORMATS.map((f) => (
-            <label key={f}>
-              <input
-                type="checkbox"
-                checked={ask.formats.includes(f)}
-                onChange={(e) => setAsk({ ...ask, formats: e.target.checked ? [...ask.formats, f] : ask.formats.filter((x) => x !== f) })}
-              />
-              {f} {f === "1:1" ? "(fil)" : f === "4:5" ? "(fil Meta)" : f === "9:16" ? "(stories, reels)" : "(bannière)"}
-            </label>
-          ))}
-          <label>
-            Nombre par format
-            <input type="number" min={1} max={10} value={ask.nombre} onChange={(e) => setAsk({ ...ask, nombre: Number(e.target.value) })} />
-          </label>
-        </div>
-        <label className="cat-field">
-          <span>Angles, accroches, consignes (facultatif)</span>
-          <textarea rows={2} value={ask.consigne} onChange={(e) => setAsk({ ...ask, consigne: e.target.value })} placeholder="ex. avant/après, avis client en gros plan, offre 3+2" />
-        </label>
-        <div className="cat-actions">
-          <button type="button" className="cat-btn" disabled={!ask.formats.length} onClick={askCreatives}>
-            Demander les créatives
-          </button>
-        </div>
-      </section>
     </div>
   );
 }
@@ -594,20 +557,6 @@ export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: 
   const setForm = ctrlSet ?? setOwn;
   const saveOffer = (silent) => (onSaveAll ? onSaveAll(silent) : onSave({ offre: form }, silent));
 
-  async function askOffer() {
-    try {
-      await saveOffer(true);
-      const dossier = await request(
-        "offre",
-        `Projet « ${project.nom} » : construire / renforcer l'offre (méthode Hormozi : offre, prix, angles, objections) à partir de la fiche, puis compléter l'onglet Offre.`,
-        { projet: project.id },
-      );
-      onMessage({ text: `Demande enregistrée (${dossier}). Dis à Claude « traite les demandes ».` });
-    } catch (e) {
-      if (!e.shown) onMessage({ error: true, text: e.message });
-    }
-  }
-
   return (
     <div className="cat-extra">
       <section className="cat-panel cat-offer">
@@ -631,9 +580,6 @@ export function OfferTab({ project, onSave, onMessage, form: ctrlForm, setForm: 
           en haut de l'étape (l'ancienne demande à Claude prêtait à confusion). */}
       {!onSaveAll && (
         <div className="cat-actions">
-          <button type="button" className="cat-btn cat-btn--ghost" onClick={askOffer}>
-            Travailler l'offre avec Claude (méthode Hormozi)
-          </button>
           <button type="button" className="cat-btn" onClick={() => saveOffer(false).catch(() => {})}>
             Enregistrer l'offre
           </button>

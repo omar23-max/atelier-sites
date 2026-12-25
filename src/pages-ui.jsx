@@ -558,7 +558,7 @@ function NewPageDialog({ pages, projects, templates, onClose }) {
         </label>
         <p className="atl-newpage__hint">
           Un template garde les sections et le design du site importé. Depuis une URL ou des captures, la page est créée tout de suite
-          et une demande d'import la remplira (dis ensuite à Claude « traite les demandes ») ; l'import ira aussi au catalogue.
+          et se remplit toute seule en 5 à 15 minutes (recharge-la ensuite) ; l'import va aussi au catalogue.
         </p>
       </fieldset>
     </Modal>
@@ -935,8 +935,7 @@ export function NewProjectDialog({ pages, projects, templates, onClose, onCreate
               )}
             </span>
             <p className="atl-newpage__hint">
-              Le site sera reproduit page par page dans ce projet, et ajouté au catalogue (template, sections, design.md). Dis ensuite à
-              Claude « traite les demandes ».
+              Le site sera reproduit page par page dans ce projet, et ajouté au catalogue (template, sections, design.md). Ça commence tout de suite et avance dans Catalogue › Imports et travaux : l'accueil, puis une page produit.
             </p>
           </div>
         )}

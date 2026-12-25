@@ -183,7 +183,7 @@ function regle(methode, p, q, b) {
   switch (a) {
     case "comptes": return LIBRE; // vérifié dans sa propre route
     case "couts": return { admin: "Les tarifs et les plafonds sont réglés par Omar." };
-    case "requests": return { admin: "Les demandes à Claude passent par Omar." };
+    case "requests": return x ? LIBRE /* vérifié dans sa route */ : { cles: [...[b.page, b.details?.page].filter(Boolean).flatMap(clesPage), ...(b.details?.projet ? cleProjet(b.details.projet) : [])] };
     case "verifier": return { admin: "Cette vérification est réservée à Omar." };
     case "anatomie": return { cles: [`template:${x}`] };
     case "pages": {
