@@ -489,6 +489,53 @@ Final answer ONLY: {"options":[{"text":"…","subhead":"…","score":0,"why":"�
   }, signal);
 }
 
+// ---- Cartes « Contenu par type de page » (2026-12-25) ----
+// Un type de page à la fois ; seulement les champs vides ou [MANQUE]. N'écrit pas le projet :
+// les textes reviennent dans la page des Fondations, l'utilisateur relit puis enregistre.
+export async function remplirCartes({ projet, type, contenus = {}, modele }, signal) {
+  const { TYPES_CONTENU, FICHES, blueprintOf } = await import("../src/engine/page-blueprints.js");
+  const { MOTS_ORIGINE, NOMS_PACKS } = await import("../src/engine/langue.js");
+  if (!TYPES_CONTENU.includes(type)) throw new Error("Type de page inconnu.");
+  const deja = contenus && typeof contenus === "object" ? contenus : {};
+  const champs = blueprintOf(type).flatMap((s) => s.champs.filter((c) => !realText(deja[s.key]?.[c.k])).map((c) => ({ id: `${s.key}.${c.k}`, section: s.label, pourquoi: s.why, champ: c.label, aide: c.hint, lignes: c.rows })));
+  if (!champs.length) return { contenus: {}, ecrits: 0, manques: 0, cout: null };
+  return enFile(async () => {
+    const { faits, recherche } = await faitsDuProjet(projet, type);
+    if (!Object.keys(faits).length) throw new Error("Projet introuvable.");
+    const { prepared_content_for_this_page_type: _, ...reste } = faits;
+    const f = FICHES[type];
+    const dossier = await dossierDeTravail({ "facts.json": sansNotes(reste), "carte.json": { type, mission: f.mission, trafic: f.trafic, regles: f.regles, deja_ecrit: deja, a_remplir: champs }, ...(recherche && { "research.json": recherche }) });
+    const ordre = `NON INTERACTIF : ne pose aucune question, n'utilise aucun skill. Tu prépares le contenu d'une page de vente, section par section, pour le propriétaire du produit.
+- ./facts.json : tout ce que le projet sait (produit, clients, message central, mécanisme, offre, angles, preuves). ./carte.json : les champs à remplir (a_remplir), avec leur rôle et le nombre de lignes voulu ; ce qui est dans deja_ecrit ne change pas, reste cohérent avec lui.
+- Remplis CHAQUE champ de a_remplir en français, court et concret, prêt à servir à celui qui écrira la page.
+- N'invente rien : une preuve, un avis, un chiffre, une histoire ou une condition absents des faits s'écrivent « [MANQUE : ce qu'il faut fournir] ».
+- ${MOTS_ORIGINE}
+- ${NOMS_PACKS}${RESERVES}
+Réponse finale, UNIQUEMENT ce JSON : {"champs":[{"id":"section.champ","texte":"…"}]}`;
+    try {
+      const out = await lancer(dossier, ordre, { modele, delai: 6 * 60_000, signal });
+      const r = objet(jsonDe(out.result));
+      const permis = new Set(champs.map((c) => c.id));
+      const res = {};
+      let ecrits = 0;
+      let manques = 0;
+      for (const x of Array.isArray(r.champs) ? r.champs : []) {
+        const texte = String(x?.texte ?? "").trim();
+        if (!texte || !permis.delete(x?.id)) continue;
+        const i = x.id.lastIndexOf(".");
+        (res[x.id.slice(0, i)] ??= {})[x.id.slice(i + 1)] = texte;
+        if (/\[(MANQUE|À VALIDER)/i.test(texte)) manques++;
+        ecrits++;
+      }
+      if (!ecrits) throw new Error("Claude n'a rien pu remplir. Réessaie.");
+      console.log(`[claude] cartes ${projet} ${type} : ${ecrits}/${champs.length}, ${cout(out).usd} $ (prix catalogue), ${cout(out).duree_s} s`);
+      return { contenus: res, ecrits, manques, cout: cout(out) };
+    } finally {
+      await rm(dossier, { recursive: true, force: true }).catch(() => {});
+    }
+  }, signal);
+}
+
 // ---- Avatars en double (2026-12-17, avis ChatGPT) ----
 // La comparaison des mots rate « travaille hors de chez elle » = « travailleur hybride ».
 export async function doublonsAvatars({ avatars = [], modele }, signal) {

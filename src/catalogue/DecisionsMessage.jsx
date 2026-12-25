@@ -19,7 +19,7 @@ const CHAMPS_PISTE = [
   ["interdits", "Formulations interdites", 1],
 ];
 
-export function Mecanismes({ value = [], choix, onChange, onChoix, onToMessage, onAsk, busy }) {
+export function Mecanismes({ value = [], choix, onChange, onChoix, onToMessage }) {
   const set = (i, patch) => onChange(value.map((m, j) => (j === i ? { ...m, ...patch } : m)));
   const chosen = value.find((m) => m.id === choix?.id);
   return (
@@ -100,9 +100,7 @@ export function Mecanismes({ value = [], choix, onChange, onChoix, onToMessage, 
             + Ajouter une piste
           </button>
         )}
-        <button type="button" className="cat-btn cat-btn--ghost" disabled={busy} onClick={onAsk}>
-          {busy ? "Envoi…" : `Demander ${value.length ? "d'autres " : ""}pistes à Claude`}
-        </button>
+        {/* Demander d'autres pistes : le bouton « ✨ Préparer » juste au-dessus le fait sur place (2026-12-25). */}
       </div>
     </div>
   );

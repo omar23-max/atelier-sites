@@ -2182,7 +2182,14 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
   }
 
   async function save(silent) {
-    await saveAll(silent);
+    // Cartes que Claude vient de remplir : date et état des faits gardés avec elles.
+    const etatFaits = empreinte({ offre, fondations: { reponses: rep, message: msg, faits } });
+    // D anciennes cartes encore à relire : leur avertissement reste.
+    const aRelire = f.contenusEmpreinte && f.contenusEmpreinte !== etatFaits;
+    const plus = cartesRemplies.current ? { contenusRemplisLe: new Date().toISOString(), contenusDemande: null, ...(aRelire ? {} : { contenusEmpreinte: etatFaits }) } : {};
+    await saveAll(silent, plus);
+    if (cartesRemplies.current) setCartes(null);
+    cartesRemplies.current = false;
   }
 
   // Conflit : garder ma version pour les champs en conflit, ou reprendre la
@@ -2216,69 +2223,44 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     onMessage({ text: "Version enregistrée reprise. Tes changements non enregistrés sont abandonnés." });
   }
 
-  async function askClaude() {
-    if (!foundationsFilled({ fondations: { reponses: rep } }))
-      return onMessage({ error: true, text: "Remplis au moins : ce que fait le produit, le problème principal, et qui achète." });
-    setBusy(true);
-    try {
-      await saveAll(true); // la demande lit le questionnaire enregistré
-      const dossier = await request(
-        "fondations",
-        `Projet « ${project.nom} » : poser les fondations (recherche client, avatars, douleurs et mots des clients, promesse, objections, pistes d'angles) à partir du questionnaire Fondations, puis remplir fondations.resultats et l'onglet Offre.`,
-        { projet: project.id },
-      );
-      await saveAll(true, { statut: "demandée", demandeLe: new Date().toISOString(), demande: dossier });
-      onMessage({ text: `Demande enregistrée (${dossier}). Dis à Claude « traite les demandes ».` });
-    } catch (e) {
-      if (!e.shown) onMessage({ error: true, text: e.message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // « Remplir avec Claude » (partie 9) : une demande « fondations » avec
-  // details.contenus = les types cochés. Claude écrit seulement les champs
-  // vides (scripts/fondations-contenus.mjs) ; rien de ce qui est écrit ici
-  // n'est remplacé.
-  async function askContenus() {
+  // Cartes remplies sur place (2026-12-25) : un type de page à la fois, champs vides seulement.
+  // Rien n'est enregistré avant « Enregistrer » (le brouillon local les garde).
+  const [cartes, setCartes] = useState(null); // { type, faits, total } pendant, { fini } après
+  const contRef = useRef(cont);
+  contRef.current = cont;
+  const cartesRemplies = useRef(false);
+  async function remplirCartes() {
     if (!askTypes.length) return onMessage({ error: true, text: "Coche au moins un type de page." });
     if (!messageFilled({ fondations: { message: msg, mecanismeChoisi: choix } }))
-      return onMessage({ error: true, text: "Remplis d'abord le message central (partie 8) : la promesse, et le mécanisme (ou choisis « Pas de mécanisme pour ce produit »). Les cartes en découlent." });
+      return onMessage({ error: true, text: "Remplis d'abord le message central (« Offre & message ») : la promesse, et le mécanisme (ou « Pas de mécanisme pour ce produit »). Les cartes en découlent." });
+    const nom = (t) => pageTypeById[t]?.label ?? t;
     setBusy(true);
+    const bilan = [];
+    const soucis = [];
     try {
-      await saveAll(true);
-      const labels = askTypes.map((t) => pageTypeById[t]?.label ?? t).join(", ");
-      const dossier = await request(
-        "fondations",
-        `Projet « ${project.nom} » : remplir les cartes « Contenu par type de page » (Fondations, partie 9) pour : ${labels}. Seulement les champs vides, à partir du questionnaire, du message central, de l'offre et des angles.`,
-        { projet: project.id, contenus: askTypes },
-      );
-      await saveAll(true, { contenusDemande: { le: new Date().toISOString(), dossier, types: askTypes } });
-      onMessage({ text: `Demande enregistrée (${dossier}). Dis à Claude « traite les demandes ».` });
+      await saveAll(true); // Claude lit le projet enregistré
+      for (const [i, type] of askTypes.entries()) {
+        setCartes({ type: nom(type), faits: i, total: askTypes.length });
+        try {
+          const r = await fetch("/api/ia/claude-cartes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projet: project.id, type, contenus: contRef.current?.[type] ?? {} }) });
+          const x = await r.json().catch(() => ({ error: `réponse illisible (${r.status})` }));
+          if (!r.ok || x.error) throw new Error(x.error ?? `erreur ${r.status}`);
+          if (x.ecrits) {
+            cartesRemplies.current = true;
+            setCont((c) => {
+              const carte = { ...(c?.[type] ?? {}) };
+              for (const [sec, champs] of Object.entries(x.contenus)) for (const [k, v] of Object.entries(champs)) if (!realText(carte[sec]?.[k])) carte[sec] = { ...(carte[sec] ?? {}), [k]: v };
+              return { ...c, [type]: carte };
+            });
+          }
+          bilan.push(x.ecrits ? `${nom(type)} : ${x.ecrits} champ(s)${x.manques ? `, dont ${x.manques} avec un [MANQUE]` : ""}` : `${nom(type)} : déjà remplie`);
+        } catch (e) {
+          soucis.push(`${nom(type)} : ${e.message}`);
+        }
+      }
+      setCartes({ fini: bilan, soucis });
     } catch (e) {
-      if (!e.shown) onMessage({ error: true, text: e.message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // Pistes de mécanisme demandées à Claude (lot 3) : une demande « fondations »
-  // avec details.mecanismes ; Claude les écrit avec
-  // scripts/fondations-decisions.mjs (ajoutées en « hypothèse », rien n'est remplacé).
-  async function askMecanismes() {
-    if (!foundationsFilled({ fondations: { reponses: rep } }))
-      return onMessage({ error: true, text: "Remplis d'abord le produit, le problème et qui achète (étape 1)." });
-    if (mecas.length >= 5) return onMessage({ error: true, text: "Déjà 5 pistes : supprime celles qui ne servent pas avant d'en demander d'autres." });
-    setBusy(true);
-    try {
-      await saveAll(true);
-      const dossier = await request(
-        "fondations",
-        `Projet « ${project.nom} » : proposer jusqu'à ${5 - mecas.length} piste(s) de mécanisme (mécanisme du problème / de la solution, croyance à faire évoluer, preuves nécessaires et disponibles, limites, formulations interdites) à partir de la recherche clients et des preuves, en hypothèses.`,
-        { projet: project.id, mecanismes: true },
-      );
-      onMessage({ text: `Demande enregistrée (${dossier}). Dis à Claude « traite les demandes ».` });
-    } catch (e) {
+      setCartes(null);
       if (!e.shown) onMessage({ error: true, text: e.message });
     } finally {
       setBusy(false);
@@ -2312,9 +2294,6 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
     </span>
     <button type="button" className={dirty ? "cat-btn cat-fd__enreg" : "cat-btn cat-btn--ghost"} onClick={() => save()}>
       Enregistrer
-    </button>
-    <button type="button" className="cat-btn cat-btn--ghost" disabled={busy} onClick={askClaude}>
-      {busy ? "Envoi…" : "Envoyer une demande à Claude"}
     </button>
     {/* 2026-11-25 (demande de l'utilisateur) : le bouton n'apparaît que quand
         les étapes de base sont prêtes (produit et clients, preuves et offre,
@@ -2356,7 +2335,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
                   : statut === "demandée"
                   ? res
                     ? "Claude a complété les fondations : relis ses résultats plus bas, corrige si besoin, puis valide."
-                    : "Demande envoyée à Claude : dis-lui « traite les demandes »."
+                    : "Fondations à compléter : utilise « ✨ Préparer » à chaque étape, puis valide."
                   : "Brouillon : remplis le questionnaire."}
             </div>
 
@@ -2723,7 +2702,6 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
           onChange={setMecas}
           onChoix={setChoix}
           busy={busy}
-          onAsk={askMecanismes}
           onToMessage={(p) => setMsg({ ...normalizeMessage(msg), mecanisme: `${p.ums}${realText(p.ump) ? ` — là où le reste échoue : ${p.ump}` : ""}` })}
         />
       </section>
@@ -2764,7 +2742,11 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
       </div>
       <div className="cat-fd__step" hidden={step !== 4}>
       <section className="cat-panel">
-        <h3>Contenu par type de page</h3>
+        <h3>Contenu par type de page (facultatif)</h3>
+        <p className="cat-muted">
+          <b>Tu peux passer cette étape :</b> « Écrire la page » lit déjà tes Fondations et prépare son propre plan. Ces cartes servent seulement si tu veux décider
+          à l'avance ce que dit chaque section ; Claude les suivra alors en écrivant la page.
+        </p>
         <p className="cat-muted">
           Ce que chaque page doit dire, section par section, pour ce produit. Les sections sont celles que la couverture de structure attend sur ce type de
           page, dans l'ordre. Écris seulement ce qui est vrai : une preuve ou un chiffre que tu n'as pas se note [MANQUE]. Les cartes des
@@ -2780,17 +2762,28 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
               </label>
             ))}
           </div>
-          <button type="button" className="cat-btn" disabled={busy} onClick={askContenus}>
-            {busy ? "Envoi…" : `Envoyer une demande à Claude (${askTypes.length})`}
+          <button type="button" className="cat-btn" disabled={busy || !askTypes.length} onClick={remplirCartes}>
+            {cartes?.type ? "Claude remplit…" : `✨ Remplir ici avec Claude (${askTypes.length})`}
           </button>
+          {cartes?.type && (
+            <p className="cat-fd__hint" role="status">
+              ⏳ {cartes.type} ({cartes.faits + 1} sur {cartes.total}) : 1 à 3 minutes par type de page. Garde cet onglet ouvert.
+            </p>
+          )}
+          {cartes?.fini && (
+            <div role="status">
+              {cartes.fini.length > 0 && <p className="cat-fd__hint">✓ {cartes.fini.join(" ; ")}. <b>Relis les cartes plus bas, puis clique « Enregistrer ».</b></p>}
+              {cartes.soucis.map((x) => (
+                <p key={x} className="rg__err">⚠ {x}</p>
+              ))}
+            </div>
+          )}
           <p className="cat-fd__hint">
             Claude écrit seulement les champs vides, à partir du questionnaire, du message central, de l'offre et des angles. Ce que tu as
-            déjà écrit n'est jamais remplacé.
-            {f.contenusRemplisLe && (!f.contenusDemande || f.contenusRemplisLe >= f.contenusDemande.le)
+            déjà écrit n'est jamais remplacé. Compris dans ton forfait Claude.
+            {f.contenusRemplisLe
               ? ` Cartes remplies par Claude le ${new Date(f.contenusRemplisLe).toLocaleDateString("fr-CA", { dateStyle: "long" })} : relis et corrige.`
-              : f.contenusDemande
-                ? ` Demande envoyée le ${new Date(f.contenusDemande.le).toLocaleDateString("fr-CA", { dateStyle: "long" })} : dis à Claude « traite les demandes », puis recharge cette page.`
-                : ""}
+              : ""}
           </p>
         </div>
         {(() => {
@@ -2810,7 +2803,7 @@ export function FoundationsTab({ project, onSave, onMessage, request, offer, pag
               )}
               {manques > 0 && (
                 <p className="cat-fd__hint">
-                  {manques} champ(s) marqués [MANQUE] : ajoute d'abord le fait ou la preuve qui manque (étape « Preuves et offre »), puis « Envoyer une demande à Claude » les
+                  {manques} champ(s) marqués [MANQUE] : ajoute d'abord le fait ou la preuve qui manque (étape « Preuves et offre »), puis « Remplir ici avec Claude » les
                   complète — ces champs ne sont jamais comptés comme prêts.
                 </p>
               )}
