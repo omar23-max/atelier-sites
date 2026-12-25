@@ -19,6 +19,46 @@
      "resume": "Pas de feu vert : la marge est inconnue, et le prix de 64,99 $ est environ 1,3 à 2 fois plus élevé que celui des concurrents (23 à 35 $ US), sans avis clients pour le justifier.",
      "marche": "CA+US",
      "moteur": "claude"
+    },
+    {
+     "agent": "Product Validator",
+     "slug": "whitelabeler-product-validator-v-1",
+     "le": "2026-12-25T21:45:55.843Z",
+     "verdict": "à surveiller",
+     "score": 4.2,
+     "resume": "L'agent juge le test risqué, car le produit est vendu 2 à 4 fois plus cher que les alternatives sans avis pour le justifier, et il recommande de ne pas relancer la pub avant d'avoir le coût livré, 5 avis réels et un test ciblé sur les 35 à 64 ans.",
+     "marche": "CA+US",
+     "moteur": "claude"
+    },
+    {
+     "agent": "Niche Analyser",
+     "slug": "whitelabeler-niche-analyser-v-1",
+     "le": "2026-12-25T22:20:23.045Z",
+     "verdict": "à surveiller",
+     "score": 5.5,
+     "resume": "Test limité seulement : la marge passe de peu pour une carte, mais le prix est 1,3 à 2 fois plus élevé que le marché et la confiance (aucun avis publié) reste faible.",
+     "marche": "CA+US",
+     "moteur": "claude"
+    },
+    {
+     "agent": "Product Validator",
+     "slug": "whitelabeler-product-validator-v-1",
+     "le": "2026-12-25T22:21:42.128Z",
+     "verdict": "à surveiller",
+     "score": 4.5,
+     "resume": "L'agent conseille de considérer des alternatives : la marge d'une carte à 64,99 $ CA est saine, mais la pub froide n'est pas prouvée (0 vente pour 150 $ de pub et 282 clics).",
+     "marche": "CA+US",
+     "moteur": "claude"
+    },
+    {
+     "agent": "Niche Analyser",
+     "slug": "whitelabeler-niche-analyser-v-1",
+     "le": "2026-12-25T22:36:11.397Z",
+     "verdict": "à surveiller",
+     "score": 6,
+     "resume": "L'agent est prudent : la marge passe (11,63 $ US par carte) et l'argument « sans abonnement » est chiffré, mais avec zéro avis publié et zéro vente sur 150 $ de pub, il ne recommande qu'un test limité après publication des avis.",
+     "marche": "CA+US",
+     "moteur": "claude"
     }
    ],
    "variantes": [
@@ -74,6 +114,141 @@
      "lien": "",
      "agent": "Niche Analyser",
      "le": "2026-12-25T21:44:33.226Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Lot de 2 (Étudiant + ami)",
+     "type": "offre",
+     "notes": "L'agent suggère de vendre un lot de 2 cartes, car la marge y est plus facile à tenir qu'à l'unité.",
+     "lien": "",
+     "agent": "Product Validator",
+     "le": "2026-12-25T21:45:55.843Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Linq",
+     "type": "concurrent",
+     "notes": "L'agent le cite comme référence de prix, avec 14,99 $ pour la carte standard et 34,99 $ pour la version personnalisée.",
+     "lien": "https://help.linqapp.com/en/articles/7860944-what-is-the-difference-between-linq-fully-custom-card-and-linq-custom-logo-card",
+     "agent": "Product Validator",
+     "le": "2026-12-25T21:45:55.843Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Popl",
+     "type": "concurrent",
+     "notes": "L'agent le juge plus crédible, car il est vendu en magasin chez Staples et Best Buy Canada.",
+     "lien": "https://www.bestbuy.ca/en-ca/product/popl-digital-business-card-black-keychain/19284358",
+     "agent": "Product Validator",
+     "le": "2026-12-25T21:45:55.843Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Blinq",
+     "type": "concurrent",
+     "notes": "L'agent le relève parce qu'il annonce un profil gratuit à vie et aucun abonnement, ce qui affaiblit l'argument « à vie » du produit.",
+     "lien": "https://blinq.me/nfc-cards",
+     "agent": "Product Validator",
+     "le": "2026-12-25T21:45:55.843Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Cartes NFC génériques (Amazon, Walmart, eBay)",
+     "type": "concurrent",
+     "notes": "L'agent les mentionne comme alternatives bon marché, vendues entre 11,99 $ et 14,99 $.",
+     "lien": "",
+     "agent": "Product Validator",
+     "le": "2026-12-25T21:45:55.843Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Lot de 2 cartes NexTap",
+     "type": "offre",
+     "notes": "L'agent propose de tester un lot à environ 99,99 $ CA (Étudiant + ami), qui améliorerait nettement la marge, mais ce prix reste une hypothèse non observée.",
+     "lien": "",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:20:23.045Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Popl (Staples)",
+     "type": "concurrent",
+     "notes": "Carte NFC Popl vendue chez Staples à 24,79 $, un des repères de prix concurrents.",
+     "lien": "https://www.staples.com/buy/digital-business-cards-with-nfc-0awz00a",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:20:23.045Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Wave",
+     "type": "concurrent",
+     "notes": "Carte NFC vendue environ 23 $, le prix le plus bas relevé, qui montre l'écart de prix avec NexTap.",
+     "lien": "https://wavecnct.com/blogs/best-popl-alternative.md",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:20:23.045Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Contact Co.",
+     "type": "substitut",
+     "notes": "Bracelets de montre NFC, un autre type de produit qui répond au même besoin de partage de contact par simple contact.",
+     "lien": "",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:20:23.045Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Lot de 2 cartes",
+     "type": "offre",
+     "notes": "Lot à 99,99 $ CA que l'agent envisage pour les États-Unis, mais le prix n'a pas été observé et il s'agit d'une hypothèse.",
+     "lien": "",
+     "agent": "Product Validator",
+     "le": "2026-12-25T22:21:42.128Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Lot « Étudiant + ami »",
+     "type": "offre",
+     "notes": "L'agent le propose à 89,99 $ CA (hypothèse) parce qu'il reste rentable (26 à 33 $ US de reste) là où la version étudiant seule échoue avec une pub à 30 $.",
+     "lien": "",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:36:11.397Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Version étudiant à 29 $ US",
+     "type": "variante",
+     "notes": "L'agent l'évoque comme prix plus bas pour les étudiants, mais elle ne tient que sans pub payante (Instagram, vente en personne, clubs).",
+     "lien": "",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:36:11.397Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Popl Pro",
+     "type": "concurrent",
+     "notes": "L'agent le cite comme point de comparaison : environ 179 $ US sur 2 ans en abonnement, contre 45 $ US pour NexTap à vie.",
+     "lien": "https://popl.co/pro",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:36:11.397Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "Blinq Premium",
+     "type": "concurrent",
+     "notes": "L'agent le retient comme second comparatif d'abonnement, à environ 201 $ US sur 2 ans à l'année.",
+     "lien": "https://support.blinq.me/en/articles/76752-blinq-plans-overview-free-premium-business-enterprise",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:36:11.397Z",
+     "marche": "CA+US"
+    },
+    {
+     "nom": "QR code ou lien LinkedIn",
+     "type": "substitut",
+     "notes": "L'agent le juge presque équivalent et gratuit, ce qui affaiblit la demande pour la carte NFC.",
+     "lien": "",
+     "agent": "Niche Analyser",
+     "le": "2026-12-25T22:36:11.397Z",
      "marche": "CA+US"
     }
    ]
@@ -7872,7 +8047,24 @@
     "agent": "",
     "candidat": "m-my3inzjd"
    },
-   "le": "2026-12-25T21:26:37.604Z"
+   "le": "2026-12-25T21:26:37.604Z",
+   "infosAgents": [
+    {
+     "id": "i-my3jmuqd",
+     "texte": "Coût réel : 500 cartes achetées 370 $ CA, soit 0,74 $ par carte. Envoi par lettre Postes Canada (timbre 1,24 $ en carnet, 1,44 $ à l'unité) + enveloppe et mot imprimé environ 0,30 $. Coût livré estimé : environ 2,30 $ CA par carte. Prix réel : 64,99 $ CA pour UNE carte (pas un lot de 2 à 99,99 $). Environ 20 vrais avis de ventes en personne arrivent bientôt. Question : un compte Instagram à mon nom sur le réseautage (interviews de gens : comment avez vous eu votre premier job, grâce à votre réseau ? quel conseil aux étudiants ? + vidéos conseils face caméra : sortez, enlevez vos écouteurs, parlez aux gens), avec la carte NexTap utilisée à la fin de chaque interview pour échanger les contacts, est ce que ça améliore la confiance, la demande et les chances de vendre ?",
+     "le": "2026-12-25T22:09:47.029Z"
+    },
+    {
+     "id": "i-my3jv20q",
+     "texte": "J'ai déjà environ 20 vrais avis de clients (ventes faites en personne), je les colle bientôt. Avec 0,74 $ par carte et environ 2,30 $ livrée, la marge est d'environ 60 $ par vente avant pub. Refais le score avec ces chiffres et réponds à la question Instagram.",
+     "le": "2026-12-25T22:16:09.722Z"
+    },
+    {
+     "id": "i-my3kj7jo",
+     "texte": "Pas d'abonnement : 64,99 $ une seule fois, Premium à vie. Popl, Linq et Blinq vendent la carte 15 à 35 $ US mais font payer le Premium chaque mois. Compare le coût total sur 2 ans. Avec un coût livré d'environ 2,30 $, quel prix recommandes-tu pour l'offre cadeau des parents, et pour une version étudiant moins chère ?",
+     "le": "2026-12-25T22:34:56.628Z"
+    }
+   ]
   },
   {
    "id": "s-my1ze6y3",
