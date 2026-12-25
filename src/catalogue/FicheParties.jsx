@@ -39,6 +39,29 @@ export function Menu({ libelle, titre, ouvert, setOuvert, className = "", childr
   );
 }
 
+// « Pas maintenant » (2026-12-24) : la ligne quitte le rouge et le compteur, sans être remplie.
+export function PasMaintenant({ m, nom = m.texte }) {
+  if (!m.plusTard) return null;
+  return (
+    <button type="button" className="fp-tard" aria-label={`Pas maintenant : ${nom}`} title="Retire cette ligne du rouge. Tu pourras la remettre." onClick={() => m.plusTard(true)}>
+      Pas maintenant
+    </button>
+  );
+}
+export function MisDeCote({ liste = [] }) {
+  if (!liste.length) return null;
+  return (
+    <ul className="fp-decote" aria-label="Mis de côté">
+      {liste.map((m) => (
+        <li key={m.texte}>
+          <span>Plus tard : {m.texte}</span>
+          <button type="button" className="fp-lien" aria-label={`Remettre : ${m.texte}`} onClick={() => m.plusTard(false)}>Remettre</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // Menu des parties, à gauche (en bande sur téléphone).
 // manques : { <partie>: [{ texte, action, faire }] }, en rouge dans le menu et en tête de la partie (2026-12-24).
 export function MenuParties({ parties, active, aller, tout, setTout, manques = {} }) {
@@ -73,7 +96,7 @@ export function MenuParties({ parties, active, aller, tout, setTout, manques = {
   );
 }
 
-export function Partie({ cle, titre, intro = null, active, tout, manques = {}, children }) {
+export function Partie({ cle, titre, intro = null, active, tout, manques = {}, decote = {}, children }) {
   return (
     <section id={`fp-${cle}`} className="fp-partie" hidden={!tout && active !== cle}>
       <h2>{titre}</h2>
@@ -82,11 +105,13 @@ export function Partie({ cle, titre, intro = null, active, tout, manques = {}, c
         <ul className="fp-manquant">
           {manques[cle].map((m) => (
             <li key={m.texte}>
-              {m.texte} {m.action && <button type="button" className="fp-lien" onClick={m.faire}>{m.action}</button>}
+              <span>{m.texte} {m.action && <button type="button" className="fp-lien" onClick={m.faire}>{m.action}</button>}</span>
+              <PasMaintenant m={m} />
             </li>
           ))}
         </ul>
       )}
+      {cle !== "questions" && <MisDeCote liste={decote[cle]} />}
       {children}
     </section>
   );
@@ -134,7 +159,7 @@ function Passages({ liste, nomRapport }) {
   ));
 }
 
-export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sourceTops, nbPubs, aller, onDiscuter, projet, perime }) {
+export function Decision({ x, cand, cartes, manque, decote = [], ailleurs = [], docs, nomRapport, tops, sourceTops, nbPubs, aller, onDiscuter, projet, perime }) {
   const avis = derniersAvis(cand?.analyses, docs);
   const rendus = avis.filter((g) => g.avis);
   const attentes = avis.filter((g) => g.attente);
@@ -280,9 +305,22 @@ export function Decision({ x, cand, cartes, manque, docs, nomRapport, tops, sour
               {manque.map((m) => (
                 <li key={m.texte}>
                   {m.texte} {m.action && <button type="button" className="fp-lien" onClick={m.faire}>{m.action}</button>}
+                  <PasMaintenant m={m} />
                 </li>
               ))}
             </ul>
+          )}
+          <MisDeCote liste={decote} />
+          {ailleurs.length > 0 && (
+            <p className="fp-ailleurs">
+              À compléter dans :{" "}
+              {ailleurs.map((a, i) => (
+                <span key={a.cle}>
+                  {i > 0 && ", "}
+                  <button type="button" className="fp-lien" onClick={() => aller(a.cle)}>{a.nom} ({a.n})</button>
+                </span>
+              ))}
+            </p>
           )}
         </aside>
       </div>

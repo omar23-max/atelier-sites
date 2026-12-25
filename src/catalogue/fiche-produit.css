@@ -577,7 +577,17 @@ html .fp :is(h3, .psf-carte > h3, .sp-entete > div:first-child > h3) { text-alig
 .fp .is-manquant:not(.fp-q__case) { margin: 14px 0; padding: 14px 18px; border-left: 4px solid #c62828; border-radius: 0 10px 10px 0; background: #fdf1ef; }
 .fp .is-manquant > h3 { margin-top: 0; color: #b42318; }
 .fp .fp-q__case.is-manquant label { color: #b42318; }
-.fp .fp-q__case.is-manquant textarea, .fp .fp-prixvu input { border-color: #d98c84; background: #fff; }
-.fp .fp-prixvu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-weight: 600; color: #b42318; }
-.fp .fp-prixvu input { font: inherit; font-weight: 400; padding: 8px 11px; border: 1px solid #d98c84; border-radius: 8px; color: var(--encre); }
+.fp .fp-q__case.is-manquant textarea, .fp .fp-prixvu.is-manquant input { border-color: #d98c84; background: #fff; }
+.fp .fp-prixvu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 14px 0; font-weight: 600; }
+.fp .fp-prixvu.is-manquant { color: #b42318; }
+.fp .fp-prixvu input { font: inherit; font-weight: 400; padding: 8px 11px; border: 1px solid #cfd3dc; border-radius: 8px; color: var(--encre); }
 .fp .fp-manque li { color: #b42318; }
+/* « Pas maintenant » et ce qui est mis de côté (2026-12-24). */
+.fp .fp-manquant li { display: flex; align-items: center; justify-content: space-between; gap: 6px 18px; }
+.fp .fp-tard { flex: none; padding: 5px 12px; border: 1px solid #cfd3dc; border-radius: 8px; background: #fff; color: var(--encre); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.fp .fp-tard:hover { border-color: #8b91a0; }
+.fp .fp-manque .fp-tard { display: block; margin-top: 6px; }
+.fp .fp-decote { list-style: none; margin: 0 0 18px; padding: 0; color: var(--doux); font-size: 14px; }
+.fp .fp-decote li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 4px 0; }
+.fp .fp-q__tard { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 6px; color: var(--doux); font-size: 13.5px; }
+.fp .fp-ailleurs { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--trait); font-size: 14.5px; line-height: 1.6; color: var(--encre); }

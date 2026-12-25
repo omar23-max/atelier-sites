@@ -385,6 +385,7 @@ export async function listerCandidats(root) {
     out.fournisseurs = liensFournisseurs(fiche ?? e);
     out.infosAgents = (fiche ?? e).infosAgents ?? [];
     out.reponsesFournisseur = (fiche ?? e).reponsesFournisseur ?? null;
+    out.plusTard = (fiche ?? e).plusTard ?? [];
     out.notesFiche = fiche?.notes && !String(c.notes ?? "").includes(fiche.notes) ? fiche.notes : ""; // notes écrites après la création de la case
     // Pas d'image (tes produits) : la première image Amazon sert de vignette.
     if (!out.image && out.imagesAmazon.length) out.image = out.imagesAmazon[0].url;
@@ -1062,6 +1063,7 @@ function fournisseursVersFiche(e, item) {
   if (s?.fournisseurs) poserFournisseurs(item, s.fournisseurs, true), delete s.fournisseurs;
   if (s?.infosAgents) (item.infosAgents = s.infosAgents), delete s.infosAgents;
   if (s?.reponsesFournisseur) (item.reponsesFournisseur = s.reponsesFournisseur), delete s.reponsesFournisseur;
+  if (s?.plusTard) (item.plusTard = s.plusTard), delete s.plusTard;
 }
 function fournisseursVersCase(e, x, cid) {
   const l = liensFournisseurs(x);
@@ -1069,6 +1071,7 @@ function fournisseursVersCase(e, x, cid) {
   if (Object.keys(l).length) poserFournisseurs((e.etats[cid] ??= {}), l);
   if (x?.infosAgents?.length) (e.etats[cid] ??= {}).infosAgents = x.infosAgents;
   if (x?.reponsesFournisseur) (e.etats[cid] ??= {}).reponsesFournisseur = x.reponsesFournisseur;
+  if (x?.plusTard) (e.etats[cid] ??= {}).plusTard = x.plusTard;
 }
 
 async function routeInterne(req, res, parts, { root, readBody, json }) {
@@ -1464,14 +1467,23 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
   // Liens Teemdrop, CJ Dropshipping et Alibaba (2026-12-20) : seules les cases reçues changent.
   // Infos ajoutées pour les agents (« infosAgents ») : même endroit, une ligne ajoutée ou retirée.
   // Réponses du fournisseur (« reponseFournisseur ») : une question à la fois, vide = retirée.
-  if (b.action === "fournisseurs" || b.action === "infosAgents" || b.action === "reponseFournisseur") {
+  if (b.action === "fournisseurs" || b.action === "infosAgents" || b.action === "reponseFournisseur" || b.action === "plusTard") {
     const { liens, erreur } = lireLiens(b.liens);
     if (erreur) return json(res, 400, { error: erreur });
     const info = String(b.ajouter ?? "").replace(/\r/g, "").trim().slice(0, 3000);
     if (b.action === "infosAgents" && !info && !b.retirer) return json(res, 400, { error: "Écris d'abord tes nouvelles infos." });
     if (b.action === "reponseFournisseur" && (typeof b.texte !== "string" || !poserReponse({}, b.cle, b.texte))) return json(res, 400, { error: "Question inconnue." });
+    // « Pas maintenant » (2026-12-24) : retire une chose du rouge, sans rien remplir.
+    if (b.action === "plusTard" && !/^[a-z][a-zA-Z0-9:.-]{1,60}$/.test(b.cle ?? "")) return json(res, 400, { error: "Point inconnu." });
     let infos = null;
     const poser = (cible, sauve) => {
+      if (b.action === "plusTard") {
+        const l = (cible.plusTard ?? []).filter((k) => k !== b.cle);
+        if (b.oui) l.push(b.cle);
+        if (l.length) cible.plusTard = l.slice(-40);
+        else delete cible.plusTard;
+        return;
+      }
       if (b.action === "reponseFournisseur") return poserReponse(cible, b.cle, b.texte);
       if (b.action === "fournisseurs") return poserFournisseurs(cible, liens, sauve);
       infos = (cible.infosAgents ?? []).filter((i) => i.id !== b.retirer);
@@ -1486,7 +1498,7 @@ async function routeInterne(req, res, parts, { root, readBody, json }) {
       if (x) return poser(x, true), true;
       if (!c) return false;
       // Piste d'un agent : sa copie la garde dans la grille, comme pour les autres actions.
-      const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, fournisseurs, infosAgents, reponsesFournisseur, notesFiche, ...reste } = c;
+      const { statut, ajouts, lance, ancien, analyses, verdictTrouve, dernierAvis, desaccord, variantes, collages, imagesAmazon, pagesSites, fournisseurs, infosAgents, reponsesFournisseur, plusTard, notesFiche, ...reste } = c;
       e.etats[id] = { ...(e.etats[id] ?? {}), ...(id.startsWith("p-") ? { copie: { ...reste, verdict: verdictTrouve ?? reste.verdict } } : {}) };
       poser(e.etats[id], false);
       return true;

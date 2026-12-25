@@ -1482,15 +1482,24 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
   };
   const pret = x.pret ?? pretPourProjet(x, cand);
   const absents = KPI.filter((_, i) => !clesKpi[i] && !secours[i]).map(([, l]) => (l === "Trustpilot" ? "note Trustpilot" : l.toLowerCase()));
-  const manque = [
-    ...pret.points.filter((p) => !p.ok).map((p) => ({ texte: `${p.texte.replace(" (Amazon et Reddit refusent l'IA : à coller toi-même)", "")}.`, action: FAIRE[p.cle]?.[0], faire: FAIRE[p.cle]?.[1] })),
-    ...(absents.length ? [{ texte: `Non relevé : ${absents.join(", ")}.` }] : []),
+  // « Pas maintenant » (2026-12-24) : ce que tu as mis de côté sort du rouge et des compteurs.
+  const estTard = (cle) => (x.plusTard ?? []).includes(cle);
+  const plusTard = async (cle, oui) => {
+    if (await enregistrer({ action: "plusTard", ...(grille ? { id: grille.c.id } : { sid: x.id }), cle, oui })) onChange();
+  };
+  const cleResume = x.resume ? `resume:${String(x.resume.le ?? "").slice(0, 19).replace(/[^0-9T]/g, "")}` : "resume";
+  const tousManques = [
+    ...pret.points.filter((p) => !p.ok).map((p) => ({ cle: p.cle, texte: `${p.texte.replace(" (Amazon et Reddit refusent l'IA : à coller toi-même)", "")}.`, action: FAIRE[p.cle]?.[0], faire: FAIRE[p.cle]?.[1] })),
+    ...(absents.length ? [{ cle: "kpi", texte: `Non relevé : ${absents.join(", ")}.` }] : []),
     ...(!x.resume
-      ? [{ texte: "Pas encore de résumé du produit.", action: "Le rédiger", faire: () => aller("produit") }]
+      ? [{ cle: cleResume, texte: "Pas encore de résumé du produit.", action: "Le rédiger", faire: () => aller("produit") }]
       : !x.resume.valide
-        ? [{ texte: "Le résumé proposé n'est pas encore validé.", action: "Le relire", faire: () => aller("produit") }]
+        ? [{ cle: cleResume, texte: "Le résumé proposé n'est pas encore validé.", action: "Le relire", faire: () => aller("produit") }]
         : []),
-  ];
+  ].map((m) => ({ ...m, plusTard: (oui) => plusTard(m.cle, oui) }));
+  // Les autres sont montrés dans la partie où ils se remplissent, une seule fois.
+  const manque = tousManques.filter((m) => m.cle === "kpi" && !estTard(m.cle));
+  const manqueTard = tousManques.filter((m) => m.cle === "kpi" && estTard(m.cle));
   // Même liste, rangée dans la partie où ça se remplit : compteur rouge du menu et lignes rouges (2026-12-24).
   const OU = {
     cout: ["produit", "Voir les fournisseurs", () => document.getElementById("fp-fournisseurs")?.scrollIntoView({ behavior: "smooth", block: "center" })],
@@ -1500,13 +1509,14 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     clients: ["collages"],
   };
   const manquesPar = {};
-  const range = (cle, texte, action, faire) => (manquesPar[cle] ??= []).push({ texte, action, faire });
-  for (const p of pret.points) if (!p.ok && OU[p.cle]) range(OU[p.cle][0], `${p.texte.replace(" (Amazon et Reddit refusent l'IA : à coller toi-même)", "")}.`, OU[p.cle][1], OU[p.cle][2]);
-  if (!x.resume) range("produit", "Pas encore de résumé du produit.");
-  else if (!x.resume.valide) range("produit", "Le résumé proposé n'est pas encore validé.");
+  const decote = {};
+  const range = (partie, cle, texte, action, faire) => ((estTard(cle) ? decote : manquesPar)[partie] ??= []).push({ texte, action, faire, plusTard: (oui) => plusTard(cle, oui) });
+  for (const p of pret.points) if (!p.ok && OU[p.cle]) range(OU[p.cle][0], p.cle, `${p.texte.replace(" (Amazon et Reddit refusent l'IA : à coller toi-même)", "")}.`, OU[p.cle][1], OU[p.cle][2]);
+  if (!x.resume) range("produit", cleResume, "Pas encore de résumé du produit.");
+  else if (!x.resume.valide) range("produit", cleResume, "Le résumé proposé n'est pas encore validé.");
   const repondues = new Set(lireReponses(x).map((r) => r.cle));
-  for (const q of QUESTIONS) if (!repondues.has(q.cle)) range("questions", q.nom);
-  const pasOk = (cle) => pret.points.some((p) => p.cle === cle && !p.ok);
+  for (const q of QUESTIONS) if (!repondues.has(q.cle)) range("questions", `q-${q.cle}`, q.nom);
+  const pasOk = (cle) => !estTard(cle) && pret.points.some((p) => p.cle === cle && !p.ok);
   const variantes = cand?.variantes ?? [];
   const retenus = cand?.ajouts ?? [];
   const estVariante = Boolean(grille?.c.variante);
@@ -1525,11 +1535,12 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
     ["images", "Images et fichiers", (nbs.images ?? 0) + (nbs.docs ?? 0)],
     ["idees", "Produits cités", variantes.length],
     ["concurrents", "Concurrents", nbs.concurrents],
-    ["questions", "Fournisseur", `${lireReponses(x).length}/${QUESTIONS.length}`],
+    ["questions", "Fournisseur", decote.questions?.length === QUESTIONS.length ? null : `${lireReponses(x).length}/${QUESTIONS.length - (decote.questions?.length ?? 0)}`],
     ["notes", "Notes et sources", (x.sources?.length ?? 0) + retenus.length],
   ];
+  const ailleurs = parties.filter(([k]) => manquesPar[k]?.length).map(([k, nom]) => ({ cle: k, nom, n: manquesPar[k].length }));
   const active = parties.some(([k]) => k === partie) ? partie : "decision";
-  const P = { active, tout, manques: manquesPar };
+  const P = { active, tout, manques: manquesPar, decote };
   const actionsPlus = grille
     ? grille.menu
     : [
@@ -1724,13 +1735,13 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
           <MenuParties parties={parties} manques={{ ...manquesPar, decision: manque }} active={active} aller={aller} tout={tout} setTout={setTout} />
           <main className="fp-main">
             <Partie cle="produit" titre="Produit" {...P}>
-              {!grille && pasOk("prix") && (
-                <label className="fp-prixvu is-manquant">
+              {!grille && pret.points.some((p) => p.cle === "prix" && !p.ok) && (
+                <label className={`fp-prixvu${pasOk("prix") ? " is-manquant" : ""}`}>
                   Prix vu chez un concurrent
                   <input type="text" maxLength={30} placeholder="Exemple : 24 $ US" onKeyDown={(e) => e.key === "Enter" && e.target.blur()} onBlur={async (e) => e.target.value.trim() && (await enregistrer({ action: "modifierSauve", sid: x.id, prix: e.target.value.trim() })) && onChange()} />
                 </label>
               )}
-              <div className={x.resume?.valide ? undefined : "is-manquant"}>
+              <div className={x.resume?.valide || estTard(cleResume) ? undefined : "is-manquant"}>
                 <ResumeFiche x={x} derniereAnalyse={derniereAnalyse} cid={cid} infos={infosResume} onChange={onChange} />
               </div>
               {chiffres.length > 0 && (
@@ -1749,6 +1760,7 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
               {grille?.infos}
               <Fournisseurs
                 x={x}
+                tard={estTard("cout")}
                 enregistrer={async (liens) => {
                   const ok = await enregistrer({ action: "fournisseurs", ...(grille ? { id: grille.c.id } : { sid: x.id }), liens });
                   if (ok) onChange();
@@ -1882,6 +1894,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
                 cand={cand}
                 cartes={cartes}
                 manque={manque}
+                decote={manqueTard}
+                ailleurs={ailleurs}
                 docs={anglesDocs}
                 nomRapport={nomRapport}
                 tops={tops.liste}
@@ -1986,6 +2000,8 @@ export function Fiche({ x, cand = null, wl = false, grille = null, onFermer, onC
             <Partie cle="questions" titre="À demander au fournisseur" intro="Ce que la recherche ne peut pas savoir sur ton vrai produit. Tes réponses vont aux agents et dans le projet ; l'IA les fait passer avant ce qu'elle a lu chez les concurrents." {...P}>
               <QuestionsFournisseur
                 x={x}
+                estTard={estTard}
+                plusTard={plusTard}
                 enregistrer={async (cle, texte) => {
                   const ok = await enregistrer({ action: "reponseFournisseur", ...(grille ? { id: grille.c.id } : { sid: x.id }), cle, texte });
                   if (ok) onChange();
