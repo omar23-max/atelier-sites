@@ -336,6 +336,8 @@ async function remplirPage(nom, modele, source) {
     if (page.content?.length) throw new Error(`la page « ${nom} » a été remplie entre-temps : je n'y ai pas touché. Le template est prêt dans le Catalogue`);
     const a = page.root?.props ?? {};
     const garde = Object.fromEntries(["title", "projet", "produit", "profil", "pageType", "pageAchat", "langue", "origine"].filter((k) => a[k]).map((k) => [k, a[k]]));
+    // Page partie vierge : l'écriture le sait, et retrouve les textes d'origine comme modèle.
+    if (source) garde.origine = { ...(a.origine ?? { type: "template" }), source, vierge: true };
     await writeAtomic(f, JSON.stringify({ ...page, ...modele, content, root: { ...modele.root, props: { ...a, ...modele.root?.props, ...garde } } }, null, 2) + "\n");
     return nom;
   });

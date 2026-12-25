@@ -4700,11 +4700,12 @@ function ClaudeWritePage({ content, root, onApply, onLangue }) {
       const avis = avisDeSection(r.texts, r.label);
       return {
         id: r.item.props.id,
+        type: r.item.type,
         nom: r.label,
         textes: r.texts.map((t, k) => {
           const id = `t${ref.size}`;
           ref.set(id, { sec: r.item.props.id, tid: t.id, nom: r.nom, texte: t.text });
-          return { id, texte: t.text, role: avis(t) ? "customer review: verbatim from facts.json or a placeholder" : t.role || undefined };
+          return { id, cle: t.id, texte: t.text, role: avis(t) ? "customer review: a real one from facts.json, otherwise lorem ipsum" : t.role || undefined };
         }),
       };
     });

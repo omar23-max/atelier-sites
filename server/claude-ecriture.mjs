@@ -14,7 +14,7 @@ import { existsSync } from "node:fs";
 import { mkdir, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { extname, join, resolve, sep } from "node:path";
-import { importsDir, mediasDir, pagesDir, projectsDir, NAME } from "./commun.mjs";
+import { importsDir, mediasDir, pagesDir, projectsDir, sectionsDir, NAME } from "./commun.mjs";
 import { declineParAngle } from "../src/engine/page-types.js";
 import { etatSavoir, savoirPage } from "../src/engine/savoir-page.js";
 import { offreUtile } from "../src/engine/offre-unique.js";
@@ -116,7 +116,7 @@ async function origineDesTextes(page) {
 }
 const TEXTES_EN = {
   autre: "The current texts come from a template about ANOTHER product: keep only each text's job in the page and its approximate length; never reuse its facts, names, numbers or reviews.",
-  consignes: "The page started blank: its current texts are instructions such as [ Paragraphe — 20 mots ] (the element and its length) or a plain section title naming the section's purpose. Use them only for each text's job and length; they hold no facts.",
+  consignes: "The page started blank: its current texts are instructions such as [ Paragraphe — 20 mots ] (the element and its length) or a plain section title naming the section's purpose. Use those only for each text's job and length; they hold no facts. A real sentence about the owner's product is an earlier draft: improve on it or replace it.",
   projet: "The current texts were already written for the OWNER's product (this page is a copy of one of the project's own pages): start from them, keep what is right and consistent with facts.json, rewrite the rest. A number, review or claim that is not in facts.json still becomes a bracketed placeholder.",
 };
 // Le nom d'une section est souvent le titre d'origine du template (2026-12-24).
@@ -263,7 +263,11 @@ export function enMorceaux(textes) {
     const d = decouper(t.texte, t.role || "Text");
     if (!d) return [t];
     plans.set(t.id, d);
-    return d.morceaux.map((m, k) => ({ id: `${t.id}.${k + 1}`, texte: m.texte, role: `${m.nom}, piece ${k + 1} of ${d.morceaux.length} of box ${t.id}` }));
+    // Modèle découpé pareil : chaque morceau reçoit le sien ; sinon le premier reçoit tout.
+    const dm = t.modele ? decouper(t.modele, t.role || "Text") : null;
+    const pareil = dm?.morceaux.length === d.morceaux.length;
+    const quoi = d.lignes ? "line" : "piece";
+    return d.morceaux.map((m, k) => ({ id: `${t.id}.${k + 1}`, texte: m.texte, modele: pareil ? dm.morceaux[k].texte : k ? "" : t.modele, role: `${m.nom}, ${quoi} ${k + 1} of ${d.morceaux.length} of box ${t.id}` }));
   });
   const remonter = (items) => {
     const par = new Map(items.map((x) => [x.id, x.text]));
@@ -276,8 +280,40 @@ export function enMorceaux(textes) {
   };
   return { textes: out, remonter };
 }
-const MORCEAUX_EN = " Some roles say \"piece 2 of 5 of box t12\": the pieces of one box are shown in separate places of that box (option name, badge, price, small note…). Write each piece for its own place, about as long as its current_text, and make the pieces of a box belong together; never put a whole sentence in a name, badge or price. If a piece has no truthful use (an old price without a real discount, for example), return an empty text for it.";
-export async function ecrirePage({ page, projet, typeDePage, format, stade, langue, consigne, contexte = {}, sections = [], plan, modele }, signal) {
+const MODELES_EN = `
+- Many texts come with "model_text": the text that stood in this exact spot on the page this layout was designed for. It is your model. Take from it freely whatever makes the page work: the shape (number of lines, line breaks written <br>, bullets, dashes, check marks, numbered steps, a question then its answer), the length, the rhythm, the angle and the persuasive move, then write it for the owner's product and buyer. When current_text is a single instruction but its model_text has several lines or bullets, give back the same lines and bullets, separated by <br>. It was written about another product: brand, people, features and figures come from facts.json.`;
+// Texte d'origine de chaque case (2026-12-25) : dans la page modèle, sinon dans le contenu de départ de la section.
+// Donné quand la case porte une consigne, ou quand la page est partie vierge (réécriture comprise).
+async function avecModeles(page, sections) {
+  const lire = async (f) => { try { return JSON.parse(await readFile(f, "utf8")); } catch { return null; } };
+  const p = NAME.test(page ?? "") ? (await lire(join(pagesDir, `${page}.json`)))?.root?.props : null;
+  const src = p?.origine?.source || p?.importSource;
+  const origine = NAME.test(src ?? "") && src !== page ? ((await lire(join(pagesDir, `${src}.json`)))?.content ?? []) : [];
+  const caches = new Map();
+  const sectionDe = async (type) => {
+    if (!caches.has(type)) caches.set(type, (async () => ({ item: origine.find((c) => c.type === type)?.props, blocs: NAME.test(type ?? "") ? ((await lire(join(sectionsDir, type, "schema.json")))?.presets?.[0]?.blocks ?? []) : [] }))());
+    return caches.get(type);
+  };
+  const trouver = ({ item, blocs }, cle) => {
+    const [bloc, i, champ] = String(cle ?? "").split(":");
+    if (champ) return item?.[`blocks_${bloc}`]?.[i]?.[champ] ?? blocs.filter((b) => b.type === bloc)[i]?.settings?.[champ];
+    if (bloc === "@") return item?.[i];
+    return item?.blocks_element?.find((b) => b.slot === cle)?.text ?? blocs.find((b) => b.settings?.slot === cle)?.settings?.text;
+  };
+  return Promise.all(sections.map(async (s) => {
+    if (!s.type) return s;
+    const d = await sectionDe(s.type);
+    return { ...s, textes: (s.textes ?? []).map((t) => {
+      if (!p?.origine?.vierge && !/\[ .+ — \d+ mots? \]/.test(t.texte ?? "")) return t;
+      const m = String(trouver(d, t.cle) ?? "").trim();
+      return m && m !== t.texte && !/\[ .+ — \d+ mots? \]/.test(m) ? { ...t, modele: m.slice(0, 2500) } : t;
+    }) };
+  }));
+}
+const formeDe = (h) => String(h ?? "").replace(/\s*\n\s*/g, "<br>").replace(/<\/(p|li|div|h\d)>\s*(?=<)/gi, "<br>").replace(/<(?!br\b)[^>]+>/gi, "").replace(/(?:<br\s*\/?>\s*)+$/i, "").replace(/[ \t]+/g, " ").trim();
+const MORCEAUX_EN = " Some roles say \"line 2 of 4 of box t12\": the lines of one text, shown under each other; its bullet or dash is already there, write only the words. Some roles say \"piece 2 of 5 of box t12\": the pieces of one box are shown in separate places of that box (option name, badge, price, small note…). Write each piece for its own place, about as long as its current_text, and make the pieces of a box belong together; never put a whole sentence in a name, badge or price. If a piece has no truthful use (an old price without a real discount, for example), return an empty text for it.";
+export async function ecrirePage({ page, projet, typeDePage, format, stade, langue, consigne, contexte = {}, sections: recues = [], plan, modele, sansModeles = false }, signal) {
+  const sections = sansModeles ? recues : await avecModeles(page, recues);
   const textes = sections.flatMap((s) => s.textes ?? []);
   if (!textes.length) throw new Error("Aucun texte à écrire.");
   if (textes.length > 400) throw new Error("Trop de textes d'un coup (400 au plus) : coche moins de sections.");
@@ -293,16 +329,16 @@ export async function ecrirePage({ page, projet, typeDePage, format, stade, lang
     const sansAngle = !!typeDePage && !declineParAngle(typeDePage);
     const dossier = await dossierDeTravail({
       "facts.json": faitsComplets,
-      "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: enMorceaux(s.textes).textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined })) })) },
+      "page.json": { page, page_type: typeDePage || null, format: format || null, sections: sections.map((s) => ({ section: s.nom, section_id: s.id, texts: enMorceaux(s.textes).textes.map((t) => ({ id: t.id, current_text: t.texte, role: t.role || undefined, model_text: formeDe(t.modele) || undefined })) })) },
       ...(planPropre && { "page_plan.json": planPropre }),
       ...(recherche && { "research.json": recherche }),
     });
     const ordre = `Use the ${skill} skill (Impact Conversion) to write the copy of a landing page built in the owner's page builder.
 This is a NON-INTERACTIVE run: nobody can answer, so never ask questions and never stop at a checkpoint; treat every phase as approved and go straight to the finished copy.
 - ./facts.json holds the owner's answers to the intake questions (product, buyer, pain, mechanism, offer, proof). Some of it may be in French: use it, but write the page in ${langue || "English"}.
-- ./page.json is the page: its sections in order, each with its texts (id, current_text, role). ${TEXTES_EN[origine]}${NOMS_EN}${MORCEAUX_EN}
+- ./page.json is the page: its sections in order, each with its texts (id, current_text, role). ${TEXTES_EN[origine]}${NOMS_EN}${MORCEAUX_EN}${textes.some((t) => t.modele) ? MODELES_EN : ""}
 - Awareness stage: ${stadeFinal}. Page format: ${format || "long-form landing page"}.${sansAngle ? SANS_ANGLE_EN : ""}${planPropre ? `\n- ./page_plan.json is the page strategy the owner reviewed and approved (Jeffrey + Arsh method, written in French): angle, big idea, unique mechanism (UMP + UMS), the beliefs to install, and for each section_id its job, belief and key message. Follow it: each section must do the job the plan gives it, in the order of the plan's beliefs. Where the plan and the skill's rules disagree on wording, the skill's copy rules win; where they disagree on strategy (angle, mechanism, what a section must say), the plan wins. The plan is not proof: a claim the plan marks as needing proof stays a placeholder unless facts.json proves it.` : ""}${consigne ? `\n- Owner's extra instruction: ${consigne}` : ""}${RESERVES}
-Follow the skill's copy rules fully. Never invent a fact: anything not in facts.json (review counts, ratings, customer quotes, studies, press, experts, numbers, guarantee or shipping terms) becomes a bracketed placeholder such as [REVIEW COUNT] or [CUSTOMER QUOTE ABOUT EDGE RETENTION]. A customer review or quote is copied word for word from facts.json or becomes a placeholder. Keep any HTML tags of a text (<b>, <em>, <br>…). Buttons stay short. Prices, counts and guarantee lengths must match everywhere. Return a text for EVERY id in page.json.
+Follow the skill's copy rules fully. Never invent a fact: anything not in facts.json (review counts, ratings, customer quotes, studies, press, experts, numbers, guarantee or shipping terms) becomes a bracketed placeholder such as [REVIEW COUNT]. Customer reviews and testimonials: copy a real one word for word from facts.json when it fits; otherwise fill the review (its title and its text) with plain lorem ipsum of the same length, and the person's name with [First name]. Never lorem ipsum anywhere else: section headings, benefits, answers and buttons are always real copy. Keep any HTML tags of a text (<b>, <em>, <br>…). Buttons stay short. Prices, counts and guarantee lengths must match everywhere. Return a text for EVERY id in page.json.
 Your final answer is ONLY this JSON object, nothing before or after it:
 {"items":[{"id":"<id from page.json>","text":"<new text>"}],"stage_used":"Unaware|Problem-aware|Solution-aware","assumptions":["…"],"claims_needing_proof":["…"],"placeholders_to_fill":["…"]}`;
     try {
