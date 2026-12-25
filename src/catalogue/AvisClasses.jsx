@@ -177,6 +177,14 @@ const GROUPES = {
   descriptif: ["Ce que dit la description", [["Caractéristiques", "Caractéristiques"], ["Fonctionnement", "Comment ça marche"], ["Limites et compatibilité", "Limites et compatibilité"], ["Positionnement", "Promesses du vendeur"], ["Offres observées", "Offre"], ["Prix observés", "Prix"], ["Affirmations à éviter", "Promesses à ne pas reprendre sans preuve"]]],
 };
 
+// Sites lus pour ce produit (titre d'un document : « Trendosaur · … »), puis les habituels sans résultat.
+const SITES_HABITUELS = ["Trendosaur", "Tendances WinningHunter", "Trevor's Reviews"];
+function nomsDesSites(docs) {
+  const lus = [...new Set(docs.filter((x) => x.genre === "site").map((x) => String(x.titre ?? "").split(" · ")[0].trim()).filter(Boolean))];
+  const sans = SITES_HABITUELS.filter((n) => !lus.includes(n));
+  return `${lus.join(", ")}${lus.length && sans.length ? ` (rien de ${sans.join(" ni de ")})` : ""}`;
+}
+
 // Partie « Clients » (2026-12-20) : tout ce que la fiche sait des acheteurs, au même endroit. Le résumé,
 // puis les informations classées (avis, sites, comptes rendus) ; les passages des agents suivent.
 const SUR_CLIENTS = ["Avatars", "Frustrations", "Résultat recherché", "Objections", "Verbatims clients", "Avis rapportés"];
@@ -350,7 +358,10 @@ export function AvisClasses({ cid, sid, version, lancer }) {
         const volets = [...rubriques.map(([k, t]) => [t, l.filter((x) => x.sous === k)]), ["Autres", l.filter((x) => !connus.has(x.sous))]].filter(([, y]) => y.length);
         return (
           <div key={g} className="fp-classes__bloc">
-            <h3>{titre}</h3>
+            <h3>
+              {titre}
+              {g === "site" && <span className="fp-doux fp-classes__sites">{nomsDesSites(docs)}</span>}
+            </h3>
             <p className="fp-doux">Classé par l'IA, avec les phrases exactes. {g === "avis" ? "À utiliser pour comprendre les clients, pas comme preuve pour ton produit." : g === "site" ? "Ces sites résument des avis et des estimations : utile pour te situer, pas comme preuve." : "C'est le vendeur qui parle : à vérifier sur ton produit."}</p>
             {volets.map(([t, y]) => (
               <details key={t} className="fp-volet">
