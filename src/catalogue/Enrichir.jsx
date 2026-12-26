@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FAMILIES } from "../engine/families.js";
+import { PAGE_TYPES } from "../engine/page-types.js";
 
 export const METHODS = [
   {
@@ -42,12 +43,34 @@ const readAsDataUrl = (file) =>
     reader.readAsDataURL(file);
   });
 
-function FamilySelect({ value, onChange }) {
+// Type de la page importée (2026-12-25) : noms anglais à côté, comme dans les outils américains.
+const NOMS_ANGLAIS = { accueil: "home page", produit: "product page", landing: "landing page", offre: "offer page", comparatif: "comparison page", collection: "collection page", autre: "about, other" };
+const ORDRE_TYPES = ["accueil", "landing", "advertorial", "listicle", "produit", "offre", "comparatif", "collection"];
+const TYPES_IMPORT = [...PAGE_TYPES].sort((a, b) => (ORDRE_TYPES.indexOf(a.id) + 1 || 99) - (ORDRE_TYPES.indexOf(b.id) + 1 || 99));
+function PageTypeSelect({ value, onChange, plusieurs }) {
   return (
     <label className="cat-field">
-      <span>Famille</span>
+      <span>Type de page</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Au choix (je la déduis)</option>
+        <option value="">Automatique (Claude le reconnaît)</option>
+        {TYPES_IMPORT.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.label}
+            {NOMS_ANGLAIS[t.id] ? ` · ${NOMS_ANGLAIS[t.id]}` : ""}
+          </option>
+        ))}
+      </select>
+      {plusieurs && value && <small>Ce type sera donné à toutes les pages de la liste. Si elles sont différentes, laisse « Automatique ».</small>}
+    </label>
+  );
+}
+
+function FamilySelect({ value, onChange, label = "Famille", auto = "Au choix (je la déduis)" }) {
+  return (
+    <label className="cat-field">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{auto}</option>
         {FAMILIES.map((f) => (
           <option key={f.id} value={f.id}>
             {f.label}
@@ -257,12 +280,15 @@ function Method({ method, children, onSubmit, busy, submitLabel, hidden }) {
   );
 }
 
+const SITE_VIDE = { url: "", pageType: "", sections: "", family: "", notes: "" };
+const demandeSite = ({ pageType, ...x }) => ({ ...x, ...(pageType && { details: { pageType } }) });
+
 export function Enrichir({ onSent, onError }) {
   const [busy, setBusy] = useState(null);
   const [source, setSource] = useState(null);
   const [capture, setCapture] = useState({ family: "", notes: "" });
   const [captureImages, setCaptureImages] = useState([]);
-  const [site, setSite] = useState({ url: "", sections: "", family: "", notes: "" });
+  const [site, setSite] = useState(SITE_VIDE);
   const [batch, setBatch] = useState([]); // [{ url, on }] lues dans un fichier ou une Google Sheet
   const batchChecked = batch.filter((u) => u.on).map((u) => u.url);
   const [lib, setLib] = useState({ url: "", sections: "", family: "", notes: "" });
@@ -352,7 +378,7 @@ export function Enrichir({ onSent, onError }) {
           const all = [...new Set([...(site.url.trim() ? [site.url.trim()] : []), ...batchChecked])];
           if (!all.length) return onError("Indique l'adresse d'une page (https://…), ou importe une liste d'adresses.");
           if (all.some((u) => !/^https?:\/\//.test(u))) return onError("Indique l'adresse complète de la page (https://…).");
-          if (all.length === 1) return send("site", { ...site, url: all[0] }, () => (setSite({ url: "", sections: "", family: "", notes: "" }), setBatch([])));
+          if (all.length === 1) return send("site", { ...demandeSite(site), url: all[0] }, () => (setSite(SITE_VIDE), setBatch([])));
           // Plusieurs pages : une demande par adresse, avec les mêmes consignes.
           setBusy("site");
           let done = 0;
@@ -361,12 +387,12 @@ export function Enrichir({ onSent, onError }) {
               const res = await fetch("/api/requests", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ type: "site", ...site, url, notes: [site.notes, `Lot de ${all.length} pages.`].filter(Boolean).join(" ") }),
+                body: JSON.stringify({ type: "site", ...demandeSite(site), url, notes: [site.notes, `Lot de ${all.length} pages.`].filter(Boolean).join(" ") }),
               });
               if (!res.ok) throw new Error((await res.json()).error);
               done++;
             }
-            setSite({ url: "", sections: "", family: "", notes: "" });
+            setSite(SITE_VIDE);
             setBatch([]);
             onSent(`${done} imports`);
           } catch (e) {
@@ -381,11 +407,12 @@ export function Enrichir({ onSent, onError }) {
           <input type="url" placeholder="https://exemple.com/products/…" value={site.url} onChange={(e) => setSite({ ...site, url: e.target.value })} />
         </label>
         <UrlBatch urls={batch} setUrls={setBatch} onError={onError} />
+        <PageTypeSelect value={site.pageType} plusieurs={batchChecked.length + (site.url.trim() ? 1 : 0) > 1} onChange={(pageType) => setSite({ ...site, pageType })} />
         <label className="cat-field">
           <span>Sections à prélever</span>
           <input placeholder="Toutes, ou ex. : la FAQ, le comparatif et les avis" value={site.sections} onChange={(e) => setSite({ ...site, sections: e.target.value })} />
         </label>
-        <FamilySelect value={site.family} onChange={(family) => setSite({ ...site, family })} />
+        <FamilySelect label="Famille des sections (facultatif)" auto="Automatique (chaque section dans sa famille)" value={site.family} onChange={(family) => setSite({ ...site, family })} />
       </Method>
 
       <Method
